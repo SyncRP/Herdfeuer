@@ -3157,6 +3157,71 @@ function rr(e, t) {
   return n;
 }
 var ir = (e) => Math.round(e + 1e-9 * Math.sign(e));
+// --- 1.16: Boni und Mali namentlich im Rechenweg ---
+function rrL(e, t) {
+  let n = [];
+  for (let [r, i] of Object.entries(e.vn)) {
+    let a = fn.get(r);
+    if (!a || a.typ === `S` || a.wirkung !== t) continue;
+    if (i.ausRKP && [`LeP`, `AuP`, `AsP`, `MR`].includes(t)) continue;
+    let o = a.wertJeStufe * (a.stufig ? i.stufe || 0 : 1);
+    o && n.push([(a.typ === `N` ? `Nachteil ` : `Vorteil `) + r + (a.stufig && i.stufe ? ` ${i.stufe}` : ``), o]);
+  }
+  return n;
+}
+var WZ = {
+  atpa: [[1, 1], [2, 1], [5, 2], [6, 2], [7, 2], [3, 2]],
+  schild: [[1, 1], [2, 1], [5, 2], [6, 2], [7, 2], [4, 2]],
+  fk: [[7, 2]],
+  ini: [[0, 2], [2, 1], [5, 2], [6, 2], [7, 2]],
+  ge: [[5, 2], [6, 2], [7, 2]],
+  geist: [[0, 2]],
+  kokk: [[1, 1], [2, 1]],
+};
+function wzAktiv(e) {
+  if (!N(e, `Wunden`)) return [0, 0, 0, 0, 0, 0, 0, 0];
+  let t = N(e, `Selbstbeh`) ? (e.kampf.wundIgn ?? []) : [];
+  return e.wunden.map((e, n) => Math.max(0, e - (t[n] ?? 0)));
+}
+function wzListe(e, t) {
+  let n = wzAktiv(e);
+  return WZ[t]
+    .filter(([e]) => n[e] > 0)
+    .map(([e, t]) => [`Wunde ${yn[e]} ×${n[e]}`, -t * n[e]]);
+}
+function wzText(e, t) {
+  let n = wzListe(e, t);
+  return n.length ? `Wunden: ` + n.map(([e, t]) => `${e} (${t})`).join(`, `) : `Wunden`;
+}
+function eigModListe(e, t) {
+  let n = [];
+  [`MU`, `KL`, `IN`].includes(t) && n.push(...wzListe(e, `geist`));
+  t === `GE` && n.push(...wzListe(e, `ge`));
+  [`KO`, `KK`].includes(t) && n.push(...wzListe(e, `kokk`));
+  if (t === `KO` && N(e, `Erschoepfung`)) {
+    let r = F(e),
+      i = Math.max(0, e.erschoepfung - r.eig.KO);
+    i && n.push([`Überanstrengung`, -i]);
+  }
+  return n;
+}
+function eigModSchritte(e, t, n, r) {
+  let i = L.peek();
+  if (!i) return;
+  let a = F(i),
+    o = new Set();
+  e.forEach((e, s) => {
+    if (o.has(e) || !Kt.includes(e)) return;
+    o.add(e);
+    if (t[s] !== a.probe[e] || a.probe[e] === a.eig[e]) return;
+    let c = eigModListe(i, e);
+    c.length &&
+      r.z(
+        `${e} ${a.eig[e]} → ${a.probe[e]}: ` + c.map(([e, t]) => `${e} (${X(t)})`).join(`, `),
+        X(a.probe[e] - a.eig[e]),
+      );
+  });
+}
 function F(e) {
   let t = mn.get(e.rasse),
     n = hn.get(e.kultur),
@@ -5191,7 +5256,7 @@ function gi(e, t, n = Math.random) {
             (a = r.atBasis + f.atA - Math.floor(f.ebe / 2)));
       let o = t === `FK` ? r.wm.fk : r.wm.atpa;
       if (
-        (o && i.z(`Wundabzug (Trefferzonen)`, X(-o)), (a -= o), c && t !== `FK`)
+        (o && i.z(wzText(e, t === `FK` ? `fk` : `atpa`), X(-o)), (a -= o), c && t !== `FK`)
       ) {
         let n = Math.max(0, Sn.indexOf(c.w.fuehrung)),
           r = N(e, `WM`) ? (t === `PA` ? c.w.wmPa : c.w.wmAt) : 0;
@@ -5216,15 +5281,23 @@ function gi(e, t, n = Math.random) {
       (g = `Ausweichen`),
       i.z(`PA-Basis`, r.paBasis),
       i.z(`BE (effektiv)`, X(-r.beEff)),
-      r.wm.atpa && i.z(`Wundabzug (Trefferzonen)`, X(-r.wm.atpa)));
-    let e = h - r.paBasis + r.beEff + r.wm.atpa;
-    (e && i.z(`SF Ausweichen I–III`, X(e)), i.z(`= Ausweichen`, h));
+      r.wm.atpa && i.z(wzText(e, `atpa`), X(-r.wm.atpa)));
+    let _aw = 0;
+    for (let t of Object.keys(e.sf)) {
+      let n = pn.get(t);
+      if (n && n.typ === `Ausweichen (Wert)` && Number(n.wert)) {
+        i.z(`SF ${t}`, X(Number(n.wert)));
+        _aw += Number(n.wert);
+      }
+    }
+    let _rest = h - r.paBasis + r.beEff + r.wm.atpa - _aw;
+    (_rest && i.z(`sonstige Anpassung`, X(_rest)), i.z(`= Ausweichen`, h));
   } else if (u === `PA` && p === `Schild`)
     ((h = ei(e, r)),
       (g = `Schild-Parade`),
       i.z(`PA-Basis`, r.paBasis),
       i.z(`WM Schild`, X(e.kampf.nebenWM)),
-      r.wm.schild && i.z(`Wundabzug (Trefferzonen)`, X(-r.wm.schild)),
+      r.wm.schild && i.z(wzText(e, `schild`), X(-r.wm.schild)),
       i.z(
         `SF Linkhand/Schildkampf`,
         X(h - r.paBasis - e.kampf.nebenWM + r.wm.schild),
@@ -5785,13 +5858,31 @@ function xi(e, t, n = Math.random) {
     a = Qr(e, r).find((e) => e.w.id === t),
     o = a ? a.ini : r.iniEff,
     s = P(e, `Rüstungsgewöhnung III`) ? Math.floor(r.beEff / 2) : r.beEff;
-  (i.z(`INI-Basis (Held)`, r.iniBasis),
-    i.z(
-      `SF Kampfreflexe/Kampfgespür u. a.`,
-      X(r.iniEff - r.iniBasis + s + r.wm.ini),
+  {
+    let t = r.eig,
+      n = ir((t.MU * 2 + t.IN + t.GE) / 5),
+      c = mn.get(e.rasse)?.ini ?? 0,
+      l = n;
+    i.z(`INI-Grundwert (2×MU ${t.MU} + IN ${t.IN} + GE ${t.GE}) / 5`, n);
+    c && (i.z(`Rasse ${e.rasse}`, X(c)), (l += c));
+    for (let [t, n] of rrL(e, `INI`)) (i.z(t, X(n)), (l += n));
+    e.mods.ini && (i.z(`eigene Anpassung (Charakter)`, X(e.mods.ini)), (l += e.mods.ini));
+    for (let t of Object.keys(e.sf)) {
+      let n = pn.get(t);
+      n &&
+        n.typ === `INI (Wert)` &&
+        Number(n.wert) &&
+        (n.bed !== `BE4` || r.beEff <= 4) &&
+        (i.z(`SF ${t}`, X(Number(n.wert))), (l += Number(n.wert)));
+    }
+    let u = r.iniEff + s + r.wm.ini - l;
+    u && i.z(`sonstige Anpassung`, X(u));
+  }
+  (i.z(
+      `BE-Abzug (eBE ${r.beEff}${s !== r.beEff ? `, halbiert durch SF Rüstungsgewöhnung III` : ``})`,
+      X(-s),
     ),
-    i.z(`BE-Abzug`, X(-s)),
-    r.wm.ini && i.z(`Wundabzug INI-Basis (Trefferzonen)`, X(-r.wm.ini)),
+    r.wm.ini && i.z(wzText(e, `ini`), X(-r.wm.ini)),
     o !== r.iniEff && i.z(`Waffen-INI-Mod.`, X(o - r.iniEff)),
     (o -= ua(e, r, `INI`, i)));
   let c = Math.min(4, e.kampf.ks.ueberzahl);
@@ -6689,7 +6780,7 @@ function ma(e, t, n, r, i, a) {
     u,
     d = 0,
     f = 0;
-  if ((i.z(`= Ausgleichspunkte (Wert ${n} − Erschwernis ${r})`, l), l >= 0)) {
+  if ((i.z(`= Ausgleichspunkte (Wert ${n} − Erschwernis ${r})`, l), eigModSchritte(e, t, n, i), l >= 0)) {
     f = l;
     for (let n = 0; n < 3; n++) {
       let r = Math.max(0, o[n] - t[n]);
@@ -6802,9 +6893,13 @@ function ha(e, t, n, r, i = ``) {
 }
 function ga(e, t, n, r, i = Math.random) {
   let a = new Z(),
-    o = t.eig[n];
-  (a.z(`Eigenschaftswert ${n} (inkl. temp. Mod.)`, o),
-    a.z(`Erschwernis (eingegeben)`, X(r.mod)));
+    o = t.probe[n] ?? t.eig[n],
+    _t = e.eig[n]?.temp ?? 0;
+  a.z(`Eigenschaftswert ${n}`, t.eig[n] - _t);
+  _t && a.z(`vorübergehende Änderung ${n}`, X(_t));
+  for (let [t, r] of eigModListe(e, n)) a.z(t, X(r));
+  o !== t.eig[n] && a.z(`= ${n} für die Probe`, o);
+  a.z(`Erschwernis (eingegeben)`, X(r.mod));
   let s = pa(fa(e, `Eigenschaftsprobe`, n), r.sf ?? {}, a),
     c = ua(e, t, `EIG`, a),
     l = ha(o - r.mod + s - c, a, i, !1, n);
@@ -8569,10 +8664,44 @@ var bo = M(null),
     bo.value = { art: e, name: t };
   },
   Co = {};
+var wurfVibriert = new WeakSet();
+function wurfArt(e) {
+  let t = e?.text || ``;
+  return e?.patzer || /PATZER/.test(t)
+    ? `patzer`
+    : e?.kritisch || /DOPPEL-1|DREIFACH-1|GLÜCKLICHER|KRITISCH/.test(t)
+      ? `krit`
+      : e?.ok
+        ? `ok`
+        : `bad`;
+}
+var wurfLabel = {
+  krit: `Kritischer Erfolg!`,
+  patzer: `Patzer!`,
+  ok: `Erfolg`,
+  bad: `Misserfolg`,
+};
+function wurfVibrieren(e) {
+  if (!e || wurfVibriert.has(e) || !e.wuerfel?.length) return;
+  wurfVibriert.add(e);
+  let t = wurfArt(e);
+  try {
+    t === `krit`
+      ? navigator.vibrate?.([60, 50, 60, 50, 160])
+      : t === `patzer` && navigator.vibrate?.([350, 80, 120]);
+  } catch {}
+}
 function wo({ e, kompakt: t = !1 }) {
-  let [n, r] = j(!t);
+  let [n, r] = j(!t),
+    _a = wurfArt(e);
+  ze(() => {
+    t || wurfVibrieren(e);
+  }, [e]);
   return B(`div`, {
+    class: `wurf wurf-` + _a + (t ? `` : ` wurf-neu`),
     children: [
+      e.wuerfel?.length > 0 &&
+        B(`div`, { class: `wurf-art`, children: wurfLabel[_a] }),
       B(`div`, {
         class: `wuerfel`,
         children: e.wuerfel.map((e, t) =>
@@ -8589,7 +8718,7 @@ function wo({ e, kompakt: t = !1 }) {
         ),
       }),
       B(`div`, {
-        class: `ergebnis ` + (e.ok ? `ok` : `bad`),
+        class: `ergebnis ` + (e.ok ? `ok` : `bad`) + ` ` + _a,
         children: e.text,
       }),
       B(`button`, {
@@ -14988,6 +15117,58 @@ function Oc() {
     ],
   });
 }
+// --- 1.16: Klassen und Standard-Portraits ---
+var GOETTER = [`Praios`, `Rondra`, `Efferd`, `Travia`, `Boron`, `Hesinde`, `Firun`, `Tsa`, `Phex`, `Peraine`, `Ingerimm`, `Rahja`],
+  PORTRAIT_DA = new Set([`krieger`, `magier`, `priester`]),
+  KLASSE_NAME = {
+    krieger: `Krieger`,
+    magier: `Magier`,
+    priester: `Geweihter`,
+    streuner: `Streuner`,
+    jaeger: `Jäger`,
+    gaukler: `Gaukler`,
+    handwerker: `Handwerker / Händler`,
+    paladin: `Paladin`,
+    daemonen: `Dämonenbeschwörer`,
+    barbar: `Barbar`,
+  };
+GOETTER.forEach((e) => (KLASSE_NAME[`geweiht_` + e.toLowerCase()] = `Geweihter ${e}`));
+function heldKlasse(e, t) {
+  let n = (e.profession || ``).toLowerCase(),
+    r = (e) => e.test(n);
+  if (t?.geweiht) {
+    let t = (e.liturgiekenntnis?.gottheit || ``) + ` ` + (e.profession || ``);
+    /angrosch/i.test(t) && (t += ` Ingerimm`);
+    let n = GOETTER.find((e) => new RegExp(e, `i`).test(t));
+    return n ? `geweiht_` + n.toLowerCase() : `priester`;
+  }
+  if (r(/paladin|golgarit|bannstrahl|ritter des|ordensritter|rondrianer|sonnenlegion|hüter der wacht/)) return `paladin`;
+  if (t?.magiebegabt)
+    return !r(/schlangenbeschw/) && r(/dämon|beschwör|borbarad|pentagramm|brabak|erscheinung|zorgan|fasar|nekro|geister|schwarz/)
+      ? `daemonen`
+      : `magier`;
+  if (r(/stammes|ferkina|barbar|trollzack|gjalsk|tierkrieger|nivesen|norbard.*krieger|mammut/)) return `barbar`;
+  if (r(/streuner|dieb|einbrech|bettler|taschen|gauner|schmuggl|betrüger|pirat|räuber|spion|hehler|meuchl|attentät|strolch|halunke|falschspiel/)) return `streuner`;
+  if (r(/jäger|waldläufer|fallensteller|kundschaft|falkner|wildhüter|fährten|hundeführer|krokodill|wildnis|grenzer|späher/)) return `jaeger`;
+  if (r(/gaukler|barde|skald|musikus|schauspiel|tänzer|sharisad|erzähler|akrobat|schlangenbeschw|spielmann|sänger|narr|harfner|possenreißer/)) return `gaukler`;
+  if (r(/krieger|söldner|soldat|gladiator|schwert|leibwäch|garde|reiterei|stabsf|offizier|amazone|kämpfer|knappe|ritter|wache|büttel|kopfgeld/)) return `krieger`;
+  if (r(/händler|kauf|krämer|hausier|geldwechs|schmied|baumeister|bergmann|zimmer|schreiner|handwerk|tischler|gerber|weber|töpfer|steinmetz|bäcker|brauer|koch|wirt|schneider|kutscher|fischer|bauer|hirte|schäfer|schiffer|seefahr|holzfäll|kontor|schreiber|goldsuch|prospektor|salzgänger|kalligraph|diener|knecht|magd|bader|quacksalb|alchimist|gelehrt|rechtsgel|amtsschreib|höfling|pamphlet/)) return `handwerker`;
+  return `krieger`;
+}
+function portraitPfad(e, t) {
+  if (!e) return ``;
+  let n = PORTRAIT_DA.has(e)
+    ? e
+    : e.startsWith(`geweiht_`)
+      ? `priester`
+      : e === `daemonen`
+        ? `magier`
+        : `krieger`;
+  return `portraits/${n}_${t === `weiblich` ? `w` : `m`}.jpg`;
+}
+function heldPortrait(e, t) {
+  return e ? portraitPfad(heldKlasse(e, t ?? F(e)), e.geschlecht) : ``;
+}
 function kc(e, t) {
   return `${t.magiebegabt && t.geweiht ? (t.eig.KL > t.eig.CH ? `magier` : `priester`) : t.magiebegabt ? `magier` : t.geweiht ? `priester` : `krieger`}_${e.geschlecht === `weiblich` ? `w` : `m`}`;
 }
@@ -15588,6 +15769,13 @@ function Hc() {
       [`WS`, String(t.ws).replace(`.`, `,`)],
       [`MR`, t.mr],
     ];
+  let [_ir, _sir] = j(null),
+    _kr = e.kampf.kr,
+    _iniW = () => {
+      let t = zl(e),
+        n = xi(e, t?.typ === `nk` ? t.id : null);
+      (z(n.aenderung, { art: `Initiative`, text: n.text }), _sir(n), (xo.value = n));
+    };
   return B(Vr, {
     id: `tisch.kampf`,
     titel: `Kampfwerte`,
@@ -15625,6 +15813,28 @@ function Hc() {
           style: `margin-top:6px`,
           children: `Basiswerte – Waffen und Kampftalente trägst du auf der Seite „Kampf“ ein.`,
         }),
+      B(`div`, {
+        class: `row`,
+        style: `margin-top:12px;align-items:center`,
+        children: [
+          B(`div`, {
+            class: `grow`,
+            children: [
+              B(`div`, { class: `small muted`, children: `Initiative im Kampf` }),
+              B(`div`, {
+                style: `font-size:20px;font-weight:700`,
+                children: _kr.ini !== null && _kr.ini !== void 0 ? _kr.ini : `–`,
+              }),
+            ],
+          }),
+          B(`button`, {
+            class: `btn`,
+            onClick: _iniW,
+            children: `INI würfeln (Kampfbeginn)`,
+          }),
+        ],
+      }),
+      _ir && B(wo, { e: _ir }),
     ],
   });
 }
@@ -16161,7 +16371,7 @@ function tl() {
     class: `card`,
     style: `display:flex;align-items:center;gap:14px`,
     children: [
-      B(Kc, { bild: e.bild, name: e.name, groesse: 72, onClick: () => n(!0) }),
+      B(Kc, { bild: e.bild || heldPortrait(e, R.value), name: e.name, groesse: 72, onClick: () => n(!0), label: e.bild ? void 0 : `Eigenes Profilbild festlegen` }),
       B(`div`, {
         class: `grow`,
         children: [
@@ -27393,7 +27603,7 @@ function Eu({ fertig: e }) {
                   style: `margin-top:14px`,
                   children: [
                     B(Kc, {
-                      bild: t.bild,
+                      bild: t.bild || heldPortrait(t),
                       name: t.name,
                       groesse: 56,
                       onClick: () => o(!0),
@@ -29491,6 +29701,17 @@ function Zu(e, t) {
     apFrei: t.apFrei,
     apGesamt: e.ap.gesamt,
     geld: { ...e.verw.geld },
+    kultur: e.kultur || ``,
+    geschlecht: e.geschlecht || ``,
+    alter: e.alter || ``,
+    groesse: e.groesse || ``,
+    gewicht: e.gewicht || ``,
+    haar: e.haar || ``,
+    augen: e.augen || ``,
+    wundenZonen: N(e, `Wunden`) ? [...e.wunden] : [],
+    zonen: N(e, `Zonen`),
+    ini: typeof e.kampf?.kr?.ini === `number` ? e.kampf.kr.ini : null,
+    klasse: heldKlasse(e, t),
     ...(e.bildMini ? { bild: e.bildMini } : {}),
     t: Date.now(),
   };
@@ -31208,7 +31429,7 @@ function Pf({ id: e, m: t, eigen: n, wahl: r, onWahl: i }) {
               style: `width:20px;height:20px`,
               "aria-label": `${t.held} auswählen`,
             }),
-          B(Kc, { bild: t.bild, name: t.held, groesse: 40 }),
+          B(Kc, { bild: t.bild || portraitPfad(t.klasse, t.geschlecht), name: t.held, groesse: 40 }),
           B(`div`, {
             class: `grow`,
             children: [
@@ -31285,6 +31506,167 @@ function Pf({ id: e, m: t, eigen: n, wahl: r, onWahl: i }) {
             }),
         ],
       }),
+    ],
+  });
+}
+// --- 1.16: Reiter Spieltisch ---
+function SpielMeta(e) {
+  let t = [
+    e.rasse,
+    e.kultur,
+    e.geschlecht && e.geschlecht !== `offen` ? e.geschlecht : ``,
+    e.alter ? `${e.alter} Jahre` : ``,
+    e.groesse ? `${String(e.groesse).replace(`.`, `,`)} Schritt` : ``,
+    e.gewicht ? `${e.gewicht} Stein` : ``,
+    e.haar ? `Haar ${e.haar}` : ``,
+    e.augen ? `Augen ${e.augen}` : ``,
+  ].filter(Boolean);
+  return t;
+}
+function SpielKarte({ m: e, eigen: t, platz: n }) {
+  let r = Date.now() - e.t > 6e5,
+    i = (e.wundenZonen ?? []).map((e, t) => [t, e]).filter(([, e]) => e > 0),
+    a = (e.zustand || ``).split(` · `)[0];
+  return B(`div`, {
+    class: `card spiel-karte` + (t ? ` eigen` : ``),
+    children: [
+      B(`div`, {
+        class: `row`,
+        style: `align-items:flex-start;gap:12px`,
+        children: [
+          B(Kc, { bild: e.bild || portraitPfad(e.klasse, e.geschlecht), name: e.held, groesse: 64 }),
+          B(`div`, {
+            class: `grow`,
+            children: [
+              B(`div`, {
+                class: `spiel-name`,
+                children: [e.held, t && B(`span`, { class: `small muted`, children: ` · du` })],
+              }),
+              e.name && B(`div`, { class: `small muted`, children: [`Spieler: `, e.name] }),
+              B(`div`, { class: `spiel-meta`, children: SpielMeta(e).join(` · `) || `keine Angaben` }),
+            ],
+          }),
+          typeof e.ini == `number` &&
+            B(`div`, {
+              class: `spiel-ini`,
+              title: `Initiative`,
+              children: [
+                B(`div`, { class: `small`, children: n ? `${n}.` : `INI` }),
+                B(`b`, { children: e.ini }),
+              ],
+            }),
+        ],
+      }),
+      B(`div`, {
+        class: `row`,
+        style: `margin-top:10px;gap:12px;flex-wrap:wrap`,
+        children: [
+          B(Nf, { n: `LeP`, v: e.lep, m: e.lepMax, c: `var(--lep)` }),
+          B(Nf, { n: `AuP`, v: e.aup, m: e.aupMax, c: `var(--aup)` }),
+          B(Nf, { n: `AsP`, v: e.asp, m: e.aspMax, c: `var(--asp)` }),
+          B(Nf, { n: `KaP`, v: e.kap, m: e.kapMax, c: `var(--kap)` }),
+        ],
+      }),
+      B(`div`, {
+        class: `chips`,
+        style: `margin-top:8px`,
+        children: [
+          B(`span`, {
+            class: `chip` + (a && !a.startsWith(`in Ordnung`) ? ` warn` : ``),
+            children: a || `in Ordnung`,
+          }),
+          e.zonen === !1
+            ? e.wunden > 0 &&
+              B(`span`, { class: `chip`, style: `color:var(--bad)`, children: [e.wunden, ` Wunde`, e.wunden > 1 ? `n` : ``] })
+            : i.map(([e, t]) =>
+                B(`span`, { class: `chip`, style: `color:var(--bad)`, children: [yn[e], ` `, t] }, `w` + e),
+              ),
+          (e.zustaende ?? []).map((e) => B(`span`, { class: `chip`, children: e }, e)),
+        ],
+      }),
+      r && B(`div`, { class: `small muted`, style: `margin-top:4px`, children: [`Stand `, wf(e.t)] }),
+    ],
+  });
+}
+function Spieltisch() {
+  let e = tf.value,
+    t = nf.value,
+    n = L.value,
+    r = R.value;
+  if (!e)
+    return B(E, {
+      children: [
+        B(`h2`, { style: `margin:4px 0 8px;font-size:22px`, children: `Spieltisch` }),
+        B(`div`, {
+          class: `card leer`,
+          style: `padding:28px 16px`,
+          children: [
+            B(`div`, { style: `font-size:15px;color:var(--text);margin-bottom:6px`, children: `Noch in keiner Party` }),
+            `Hier siehst du deine Mitspieler: Bild, Name, Herkunft, Energie, Zustand, Wunden und im Kampf die Zugreihenfolge nach Initiative. Sonderfertigkeiten, Inventar und Talente bleiben privat.`,
+            B(`div`, {
+              children: B(`button`, {
+                class: `btn`,
+                style: `margin-top:14px`,
+                onClick: () => {
+                  ((Jp.value = `party`), window.scrollTo(0, 0));
+                },
+                children: `Party beitreten oder gründen`,
+              }),
+            }),
+          ],
+        }),
+      ],
+    });
+  let i = { ...(t?.mitglieder ?? {}) };
+  e.heldId && n && e.heldId === n.id && (i[n.id] = Zu(n, r));
+  let a = Object.keys(i),
+    o = a
+      .filter((e) => typeof i[e].ini == `number`)
+      .sort((e, t) => i[t].ini - i[e].ini || (i[e].held || ``).localeCompare(i[t].held || ``)),
+    s = [...o, ...a.filter((e) => !o.includes(e)).sort((e, t) => (i[e].held || ``).localeCompare(i[t].held || ``))];
+  return B(E, {
+    children: [
+      B(`div`, {
+        class: `row`,
+        style: `margin:4px 0 8px`,
+        children: [
+          B(`h2`, { class: `grow`, style: `margin:0;font-size:22px`, children: `Spieltisch` }),
+          B(`span`, { class: `small muted`, children: [a.length, ` `, a.length === 1 ? `Held` : `Helden`] }),
+        ],
+      }),
+      o.length > 0 &&
+        B(`div`, {
+          class: `card`,
+          children: [
+            B(`b`, { children: `Zugreihenfolge im Kampf` }),
+            B(`div`, {
+              class: `small muted`,
+              style: `margin:2px 0 8px`,
+              children: `Nach Initiative, höchste zuerst. Wer noch nicht gewürfelt hat, fehlt hier.`,
+            }),
+            B(`ol`, {
+              class: `zugfolge`,
+              children: o.map((t, r) =>
+                B(
+                  `li`,
+                  {
+                    class: t === e.heldId ? `eigen` : ``,
+                    children: [
+                      B(`span`, { class: `nr`, children: r + 1 }),
+                      B(Kc, { bild: i[t].bild || portraitPfad(i[t].klasse, i[t].geschlecht), name: i[t].held, groesse: 32 }),
+                      B(`span`, { class: `grow`, children: i[t].held }),
+                      B(`b`, { children: [`INI `, i[t].ini] }),
+                    ],
+                  },
+                  t,
+                ),
+              ),
+            }),
+          ],
+        }),
+      a.length === 0 &&
+        B(`div`, { class: `card leer`, children: `Noch keine Helden in der Party.` }),
+      s.map((t) => B(SpielKarte, { m: i[t], eigen: t === e.heldId, platz: o.includes(t) ? o.indexOf(t) + 1 : 0 }, t)),
     ],
   });
 }
@@ -32683,7 +33065,11 @@ var wp = [
     ],
     [
       `Spieltisch`,
-      `Alles für die Spielrunde: Energie, Eigenschaften, Kampfwerte, Wunden und eine Suche für jede Probe. Jeden Bereich kannst du über seine Überschrift einklappen – die App merkt sich das. Eigenschaft oder Talent antippen = würfeln.`,
+      `Deine Party auf einen Blick: Bild, Name, Herkunft und Aussehen jedes Helden, Energie, Zustand und Wunden. Im Kampf steht oben die Zugreihenfolge nach Initiative. Sonderfertigkeiten, Inventar und Talente der anderen bleiben privat.`,
+    ],
+    [
+      `Status`,
+      `Alles für deinen Helden in der Spielrunde: Energie, Eigenschaften, Kampfwerte mit INI-Wurf zum Kampfbeginn, Wunden und eine Suche für jede Probe. Jeden Bereich kannst du über seine Überschrift einklappen – die App merkt sich das. Eigenschaft oder Talent antippen = würfeln.`,
     ],
     [
       `Kampf`,
@@ -32703,15 +33089,15 @@ var wp = [
     ],
     [
       `Untere Leiste`,
-      `Neben Spieltisch, Kampf, Talente, Magie, Charakter und Notizen stehen dort Inventar, Zustände, Vor-/Nachteile, Sonderfertigkeiten, Party und Protokoll. Passen nicht alle hin, die Leiste seitlich wischen. Welche zusätzlich erscheinen: Menü ☰ → Ansicht & Farbschema.`,
+      `Welche Reiter unten stehen und in welcher Reihenfolge, stellst du unter Menü ☰ → Ansicht & Farbschema ein. Ausgeblendete Reiter bleiben über das Menü erreichbar. Passen nicht alle hin, die Leiste seitlich wischen.`,
     ],
     [
       `Notizen`,
-      `Einträge mit Datum, Art (Spielabend, Person, Ort …), Titel und Text – wie das Excel-Blatt Notizen. Oben stehen die allgemeinen Notizen. Durchsuchbar, landet auch im Druckbogen.`,
+      `Ein liniertes Notizbuch: antippen und lostippen, gespeichert wird automatisch. Schreibst du an einem neuen Tag, setzt die App eine Datumszeile.`,
     ],
     [
       `Rechenweg`,
-      `Nach jedem Wurf erscheint unten die Leiste mit dem letzten Ergebnis. Antippen zeigt die ganze Berechnung, die Uhr den Verlauf der letzten 20 Würfe, ✕ klappt die Leiste zu einem kleinen Knopf ein.`,
+      `Jeder Wurf zeigt farbig, wie er ausging: grün Erfolg, rot Misserfolg, gold kritischer Erfolg, dunkelrot Patzer (bei kritisch und Patzer vibriert das Handy). Die Berechnung nennt jeden Bonus und Malus mit Namen. Nach jedem Wurf erscheint unten die Leiste mit dem letzten Ergebnis. Antippen zeigt die ganze Berechnung, die Uhr den Verlauf der letzten 20 Würfe, ✕ klappt die Leiste zu einem kleinen Knopf ein.`,
     ],
     [
       `Einstellungen`,
@@ -32921,6 +33307,43 @@ function Rp() {
   return Fp.map(([e]) => e);
 }
 var zp = M(Rp());
+// --- 1.16: untere Leiste frei sortier- und ausblendbar ---
+var LEISTE_KEY = `dsa41.leiste`,
+  LEISTE_ALLE = [`tisch`, `spiel`, `kampf`, `tal`, `magie`, `held`, `notiz`, `inv`, `zus`, `vn`, `sf`, `party`, `prot`],
+  LEISTE_NAME = {
+    tisch: `Status`,
+    spiel: `Spieltisch`,
+    kampf: `Kampf`,
+    tal: `Talente`,
+    magie: `Magie / Liturgien`,
+    held: `Charakter`,
+    notiz: `Notizen`,
+    inv: `Inventar & Geld`,
+    zus: `Zustände & Reise`,
+    vn: `Vor- und Nachteile`,
+    sf: `Sonderfertigkeiten`,
+    party: `Party`,
+    prot: `Protokoll`,
+  };
+function leisteLaden() {
+  try {
+    let e = JSON.parse(localStorage.getItem(LEISTE_KEY) || `null`);
+    if (Array.isArray(e)) {
+      let t = e.filter((e) => e && LEISTE_ALLE.includes(e.k)).map((e) => ({ k: e.k, an: e.an !== !1 }));
+      for (let e of LEISTE_ALLE) t.some((t) => t.k === e) || t.push({ k: e, an: !0 });
+      return t;
+    }
+  } catch {}
+  let e = Rp();
+  return LEISTE_ALLE.map((t) => ({ k: t, an: Fp.some(([e]) => e === t) ? e.includes(t) : !0 }));
+}
+var leiste = M(leisteLaden());
+function leisteSetzen(e) {
+  leiste.value = e;
+  try {
+    localStorage.setItem(LEISTE_KEY, JSON.stringify(e));
+  } catch {}
+}
 function Bp(e) {
   let t = zp.value.includes(e)
     ? zp.value.filter((t) => t !== e)
@@ -33900,6 +34323,70 @@ function em() {
     .map(([e, t]) => [e, t.filter(([e]) => !n.includes(e))])
     .filter(([, e]) => e.length > 0);
 }
+function LeisteEinstellen() {
+  let e = leiste.value,
+    t = e.filter((e) => e.an).length,
+    n = (t, n) => {
+      let r = [...e],
+        i = t + n;
+      i < 0 || i >= r.length || (([r[t], r[i]] = [r[i], r[t]]), leisteSetzen(r));
+    },
+    r = (n) => {
+      if (e[n].an && t <= 1) return;
+      leisteSetzen(e.map((e, t) => (t === n ? { ...e, an: !e.an } : e)));
+    };
+  return B(`div`, {
+    class: `card`,
+    children: [
+      B(`b`, { children: `Reiter in der unteren Leiste` }),
+      B(`div`, {
+        class: `small muted`,
+        style: `margin:2px 0 10px`,
+        children: `Schalter: Reiter ein- oder ausblenden. Pfeile: Reihenfolge ändern. Ausgeblendete Reiter erreichst du weiter über das Menü ☰. Passen nicht alle aufs Handy, lässt sich die Leiste seitlich wischen.`,
+      }),
+      B(`div`, {
+        class: `list leiste-liste`,
+        children: e.map((i, a) =>
+          B(
+            `div`,
+            {
+              class: `item` + (i.an ? `` : ` aus`),
+              children: [
+                B(W, {
+                  checked: i.an,
+                  onChange: () => r(a),
+                  label: `${LEISTE_NAME[i.k]} anzeigen`,
+                }),
+                B(`span`, { class: `grow`, style: `margin-left:10px`, children: LEISTE_NAME[i.k] }),
+                B(`button`, {
+                  class: `icon-btn`,
+                  disabled: a === 0,
+                  "aria-label": `${LEISTE_NAME[i.k]} nach vorne`,
+                  onClick: () => n(a, -1),
+                  children: `▲`,
+                }),
+                B(`button`, {
+                  class: `icon-btn`,
+                  disabled: a === e.length - 1,
+                  "aria-label": `${LEISTE_NAME[i.k]} nach hinten`,
+                  onClick: () => n(a, 1),
+                  children: `▼`,
+                }),
+              ],
+            },
+            i.k,
+          ),
+        ),
+      }),
+      B(`button`, {
+        class: `btn txt`,
+        style: `margin-top:6px;padding-left:0`,
+        onClick: () => (localStorage.removeItem(LEISTE_KEY), leisteSetzen(LEISTE_ALLE.map((e) => ({ k: e, an: !0 })))),
+        children: `Standard wiederherstellen`,
+      }),
+    ],
+  });
+}
 function tm() {
   let e = L.value,
     t = sl(e, R.value);
@@ -33925,32 +34412,7 @@ function tm() {
           }),
         ],
       }),
-      B(`div`, {
-        class: `card`,
-        children: [
-          B(`b`, { children: `Reiter in der unteren Leiste` }),
-          B(`div`, {
-            class: `small muted`,
-            style: `margin:2px 0 10px`,
-            children: `Spieltisch, Kampf, Talente, Magie, Charakter und Notizen sind immer da. Diese Bereiche kannst du zusätzlich unten anzeigen; passen nicht alle aufs Handy, lässt sich die Leiste seitlich wischen.`,
-          }),
-          B(`div`, {
-            class: `chips`,
-            children: Fp.map(([e]) =>
-              B(
-                `button`,
-                {
-                  class: `chip` + (zp.value.includes(e) ? ` on` : ``),
-                  "aria-pressed": zp.value.includes(e),
-                  onClick: () => Bp(e),
-                  children: [zp.value.includes(e) ? `✓ ` : ``, Ip[e]],
-                },
-                e,
-              ),
-            ),
-          }),
-        ],
-      }),
+      B(LeisteEinstellen, {}),
       B(`div`, {
         class: `card`,
         children: B(`div`, {
@@ -34129,7 +34591,7 @@ function im({
             class: `sb-held`,
             onClick: () => u(() => a(`held`)),
             children: [
-              B(Kc, { bild: s.bild, name: s.name, groesse: 44 }),
+              B(Kc, { bild: s.bild || heldPortrait(s, R.value), name: s.name, groesse: 44 }),
               B(`div`, {
                 class: `grow`,
                 children: [
@@ -34217,271 +34679,99 @@ var am = [`Spielabend`, `Person`, `Ort`, `Hinweis`, `Beute`, `Sonstiges`],
     return t ? `${t[3]}.${t[2]}.${t[1]}` : e;
   },
   cm = () => Math.random().toString(36).slice(2, 10);
+function notizKopf(e) {
+  let t = new Date(e + `T12:00:00`);
+  return `— ${t.toLocaleDateString(`de-DE`, { weekday: `long` })}, ${sm(e)} —`;
+}
+function notizMigrieren(e) {
+  if (!e.notizbuch?.length || e.notizbuchUebernommen) return;
+  let t = [...e.notizbuch]
+    .sort((e, t) => e.datum.localeCompare(t.datum) || e.t - t.t)
+    .map((e) => notizKopf(e.datum) + `\n` + [[e.kat, e.titel].filter(Boolean).join(`: `), e.text].filter(Boolean).join(`\n`));
+  ((e.notizen = [(e.notizen || ``).trim(), ...t].filter(Boolean).join(`\n\n`)),
+    (e.notizbuchUebernommen = !0),
+    (e.notizDatum = e.notizbuch.map((e) => e.datum).sort().pop()));
+}
 function lm() {
-  let e = L.value,
-    t = e.notizbuch ?? [],
-    [n, r] = j(``),
-    [i, a] = j(``),
-    [o, s] = j(null),
-    [c, l] = j(!1),
-    u = n.trim().toLowerCase(),
-    d = t
-      .filter(
-        (e) =>
-          (!i || e.kat === i) &&
-          (!u ||
-            [e.titel, e.text, e.kat, sm(e.datum)].some((e) =>
-              e.toLowerCase().includes(u),
-            )),
-      )
-      .sort((e, t) => t.datum.localeCompare(e.datum) || t.t - e.t),
-    f = () =>
-      s({
-        id: cm(),
-        datum: om(),
-        titel: ``,
-        text: ``,
-        kat: i || `Spielabend`,
-        t: Date.now(),
-      }),
-    p = (e) => {
-      z(
-        (t) => {
-          let n = (t.notizbuch ??= []),
-            r = n.findIndex((t) => t.id === e.id);
-          r >= 0
-            ? (n[r] = { ...e, t: Date.now() })
-            : n.push({ ...e, t: Date.now() });
-        },
-        {
-          art: `Notiz`,
-          text: `${t.some((t) => t.id === e.id) ? `geändert` : `neu`}: ${e.titel || e.text.slice(0, 30) || sm(e.datum)}`,
-        },
-      );
+  let e = L.value;
+  return e ? B(NotizBuch, { h: e }, e.id) : null;
+}
+function NotizBuch({ h: e }) {
+  let [t, n] = j(e.notizen || ``),
+    r = Be(null),
+    i = Be(null),
+    a = Be(``),
+    o = () => {
+      let e = r.current;
+      e && ((e.style.height = `auto`), (e.style.height = Math.max(e.scrollHeight, window.innerHeight * 0.6) + `px`));
     },
-    m = (e) =>
-      z(
-        (t) => {
-          t.notizbuch = (t.notizbuch ?? []).filter((t) => t.id !== e.id);
-        },
-        { art: `Notiz`, text: `gelöscht: ${e.titel || sm(e.datum)}` },
-      ),
-    h = am.filter((e) => t.some((t) => t.kat === e));
+    _id = Be(e.id),
+    s = (e) => {
+      (clearTimeout(i.current), (i.current = null));
+      let t = I.value.find((e) => e.id === _id.current);
+      if (!t || (t.notizen || ``) === e) return;
+      let n = structuredClone(t);
+      ((n.notizen = e),
+        a.current && e.includes(a.current) && (n.notizDatum = om()),
+        (n.geaendert = Math.max(Date.now(), t.geaendert + 1)),
+        (I.value = I.value.map((e) => (e.id === n.id ? n : e))),
+        dr());
+    };
+  (ze(() => {
+    e.notizbuch?.length && !e.notizbuchUebernommen && z((e) => notizMigrieren(e));
+  }, []),
+    ze(() => {
+      i.current || n(e.notizen || ``);
+    }, [e.notizen]),
+    ze(o, [t]),
+    ze(() => () => {
+      i.current && (clearTimeout(i.current), s(r.current?.value ?? ``));
+    }, []));
+  let c = () => {
+      if (e.notizDatum === om() || a.current) return;
+      let i = notizKopf(om()),
+        s = t.replace(/\s+$/, ``),
+        c = (s ? s + `\n\n` : ``) + i + `\n`;
+      ((a.current = i), n(c));
+      requestAnimationFrame(() => {
+        let e = r.current;
+        e && ((e.value = c), e.setSelectionRange(c.length, c.length), o());
+      });
+    },
+    l = () => {
+      let e = r.current?.value ?? t;
+      if (a.current && e.replace(/\s+$/, ``).endsWith(a.current)) {
+        let t = e.replace(/\s+$/, ``);
+        ((e = t.slice(0, t.length - a.current.length).replace(/\s+$/, ``)), n(e), (a.current = ``));
+      }
+      (i.current && clearTimeout(i.current), (i.current = null), s(e));
+    };
   return B(E, {
     children: [
       B(`div`, {
         class: `row`,
         style: `margin:4px 0 8px`,
         children: [
-          B(`h2`, {
-            class: `grow`,
-            style: `margin:0;font-size:22px`,
-            children: `Notizen`,
-          }),
-          B(`button`, {
-            class: `btn`,
-            onClick: f,
-            children: `+ Neuer Eintrag`,
-          }),
+          B(`h2`, { class: `grow`, style: `margin:0;font-size:22px`, children: `Notizen` }),
+          B(`span`, { class: `small muted`, children: `wird automatisch gespeichert` }),
         ],
       }),
-      B(Vr, {
-        id: `notiz.allg`,
-        titel: `Allgemeine Notizen`,
-        info: e.notizen
-          ? e.notizen.slice(0, 40) + (e.notizen.length > 40 ? ` …` : ``)
-          : `leer`,
-        aktion: B(`button`, {
-          class: `btn txt bearb`,
-          onClick: () => l(!0),
-          children: [K.stift, `Bearbeiten`],
-        }),
-        children: e.notizen
-          ? B(`div`, { class: `notiz-text`, children: e.notizen })
-          : B(`div`, {
-              class: `muted small`,
-              children: `Platz für Dauerhaftes: Ziele, Schulden, Verbündete …`,
-            }),
-      }),
-      t.length > 0 &&
-        B(Ir, { value: n, onInput: r, placeholder: `Notizen durchsuchen …` }),
-      h.length > 1 &&
-        B(`div`, {
-          class: `chips`,
-          style: `margin:0 0 10px`,
-          children: [
-            B(`button`, {
-              class: `chip` + (i ? `` : ` on`),
-              onClick: () => a(``),
-              children: `Alle`,
-            }),
-            h.map((e) =>
-              B(
-                `button`,
-                {
-                  class: `chip` + (i === e ? ` on` : ``),
-                  onClick: () => a(i === e ? `` : e),
-                  children: e,
-                },
-                e,
-              ),
-            ),
-          ],
-        }),
-      t.length === 0 &&
-        B(`div`, {
-          class: `leer`,
-          style: `padding:32px 16px`,
-          children: [
-            B(`div`, {
-              style: `font-size:15px;color:var(--text);margin-bottom:6px`,
-              children: `Noch keine Einträge`,
-            }),
-            `Halte fest, was am Spielabend passiert ist, wen ihr getroffen habt oder was ihr gefunden habt – mit Datum, wie im Excel-Blatt „Notizen“.`,
-          ],
-        }),
       B(`div`, {
-        class: `list notiz-liste`,
-        children: [
-          d.map((e) =>
-            B(
-              `button`,
-              {
-                class: `item notiz`,
-                onClick: () => s({ ...e }),
-                children: B(`div`, {
-                  class: `grow`,
-                  children: [
-                    B(`div`, {
-                      class: `notiz-kopf`,
-                      children: [
-                        B(`span`, {
-                          class: `notiz-datum`,
-                          children: sm(e.datum),
-                        }),
-                        e.kat &&
-                          B(`span`, { class: `notiz-kat`, children: e.kat }),
-                      ],
-                    }),
-                    e.titel && B(`div`, { class: `t`, children: e.titel }),
-                    B(`div`, { class: `notiz-vorschau`, children: e.text }),
-                  ],
-                }),
-              },
-              e.id,
-            ),
-          ),
-          t.length > 0 &&
-            !d.length &&
-            B(`div`, {
-              class: `item muted`,
-              children: [`Nichts gefunden`, n ? ` für „${n}“` : ``],
-            }),
-        ],
-      }),
-      B(V, {
-        open: !!o,
-        onClose: () => s(null),
-        children:
-          o &&
-          B(E, {
-            children: [
-              B(`h3`, {
-                children: t.some((e) => e.id === o.id)
-                  ? `Eintrag bearbeiten`
-                  : `Neuer Eintrag`,
-              }),
-              B(`div`, {
-                class: `row`,
-                children: B(`div`, {
-                  class: `grow`,
-                  children: [
-                    B(`label`, { class: `fl`, children: `Datum` }),
-                    B(`input`, {
-                      class: `f`,
-                      type: `date`,
-                      value: o.datum,
-                      onInput: (e) => s({ ...o, datum: e.target.value }),
-                    }),
-                  ],
-                }),
-              }),
-              B(`label`, { class: `fl`, children: `Art` }),
-              B(`div`, {
-                class: `chips`,
-                children: am.map((e) =>
-                  B(
-                    `button`,
-                    {
-                      class: `chip` + (o.kat === e ? ` on` : ``),
-                      onClick: () => s({ ...o, kat: e }),
-                      children: e,
-                    },
-                    e,
-                  ),
-                ),
-              }),
-              B(`label`, { class: `fl`, children: `Titel (optional)` }),
-              B(`input`, {
-                class: `f`,
-                value: o.titel,
-                placeholder: `z. B. Abend 12: Ankunft in Gareth`,
-                onInput: (e) => s({ ...o, titel: e.target.value }),
-              }),
-              B(`label`, { class: `fl`, children: `Text` }),
-              B(`textarea`, {
-                class: `f`,
-                rows: 8,
-                value: o.text,
-                placeholder: `Was ist passiert? Namen, Orte, Hinweise, Beute …`,
-                onInput: (e) => s({ ...o, text: e.target.value }),
-              }),
-              B(`div`, {
-                class: `row`,
-                style: `margin-top:16px`,
-                children: [
-                  t.some((e) => e.id === o.id) &&
-                    B(`button`, {
-                      class: `btn ton grow`,
-                      onClick: () => {
-                        (m(o), H());
-                      },
-                      children: `Löschen`,
-                    }),
-                  B(`button`, {
-                    class: `btn grow`,
-                    disabled: !o.text.trim() && !o.titel.trim(),
-                    onClick: () => {
-                      (p(o), H());
-                    },
-                    children: `Speichern`,
-                  }),
-                ],
-              }),
-            ],
-          }),
-      }),
-      B(V, {
-        open: c,
-        onClose: () => l(!1),
-        children: [
-          B(`h3`, { children: `Allgemeine Notizen` }),
-          B(`textarea`, {
-            class: `f`,
-            rows: 10,
-            value: e.notizen,
-            onChange: (e) =>
-              z((t) => {
-                t.notizen = e.target.value;
-              }),
-          }),
-          B(`button`, {
-            class: `btn block`,
-            style: `margin-top:16px`,
-            onClick: H,
-            children: `Fertig`,
-          }),
-        ],
+        class: `notizbuch`,
+        children: B(`textarea`, {
+          ref: r,
+          class: `notizbuch-blatt`,
+          value: t,
+          spellcheck: !0,
+          placeholder: `Einfach lostippen … Wer, wo, was ist passiert? Jeder neue Tag bekommt automatisch eine Datumszeile.`,
+          "aria-label": `Notizbuch`,
+          onFocus: c,
+          onBlur: l,
+          onInput: (e) => {
+            let t = e.target.value;
+            (n(t), clearTimeout(i.current), (i.current = setTimeout(() => s(t), 700)));
+          },
+        }),
       }),
     ],
   });
@@ -34826,15 +35116,21 @@ function Om() {
       held: d ? String(d) : n.ers.fertig ? `` : `!`,
       kampf: f ? String(f) : ``,
     },
-    m = [
-      [`tisch`, `Spieltisch`, K.wuerfel],
-      [`kampf`, `Kampf`, K.schwert],
-      [`tal`, `Talente`, K.buch],
-      [`magie`, u ? `Liturgien` : `Magie`, u ? K.sonne : K.stern],
-      [`held`, `Charakter`, K.held],
-      [`notiz`, `Notizen`, K.notiz],
-    ].filter(([e]) => e !== `magie` || !l),
+    _haupt = {
+      tisch: [`tisch`, `Status`, K.wuerfel],
+      spiel: [`spiel`, `Spieltisch`, K.flamme],
+      kampf: [`kampf`, `Kampf`, K.schwert],
+      tal: [`tal`, `Talente`, K.buch],
+      magie: [`magie`, u ? `Liturgien` : `Magie`, u ? K.sonne : K.stern],
+      held: [`held`, `Charakter`, K.held],
+      notiz: [`notiz`, `Notizen`, K.notiz],
+    },
+    m = leiste.value
+      .map((e) => _haupt[e.k])
+      .filter((e) => e && (e[0] !== `magie` || !l)),
     h = wm.value === `magie` && l ? `tisch` : wm.value,
+    _sicht = leiste.value.filter((e) => e.an && (e.k !== `magie` || !l)),
+    mBar = _sicht.filter((e) => _haupt[e.k]).map((e) => _haupt[e.k]),
     g = Fp.filter(([e]) => zp.value.includes(e));
   return B(E, {
     children: [
@@ -34853,7 +35149,7 @@ function Om() {
             ],
           }),
           B(Kc, {
-            bild: n.bild,
+            bild: n.bild || heldPortrait(n, c),
             name: n.name,
             groesse: 36,
             onClick: () => t(!0),
@@ -34934,16 +35230,18 @@ function Om() {
                   h === `tal` && B(Sl, {}),
                   h === `magie` && B(Cl, {}),
                   h === `notiz` && B(lm, {}),
+                  h === `spiel` && B(Spieltisch, {}),
                 ],
               }),
         ],
       }),
       B(xm, {}),
       B(`nav`, {
-        class: `bottom` + (m.length + g.length > 6 ? ` viele` : ``),
+        class: `bottom` + (_sicht.length > 6 ? ` viele` : ``),
         ref: s,
-        children: [
-          m.map(([e, t, n]) =>
+        children: _sicht.map((_x) =>
+          _haupt[_x.k]
+            ? (([e, t, n]) =>
             B(
               `button`,
               {
@@ -34972,9 +35270,10 @@ function Om() {
                 ],
               },
               e,
-            ),
-          ),
-          g.map(([e, t]) =>
+            )
+          )(_haupt[_x.k])
+            : Ip[_x.k]
+              ? (([e, t]) =>
             B(
               `button`,
               {
@@ -35001,9 +35300,10 @@ function Om() {
                 ],
               },
               e,
-            ),
-          ),
-        ],
+            )
+          )([_x.k, Fp.find(([e]) => e === _x.k)[1]])
+              : null,
+        ),
       }),
       B(Eo, {}),
       B(yo, {}),

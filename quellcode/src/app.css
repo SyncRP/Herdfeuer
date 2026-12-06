@@ -669,9 +669,10 @@ label.fl {
   background: color-mix(in srgb, var(--warn) 18%, var(--surface));
 }
 .koerper {
-  align-items: center;
+  align-items: stretch;
   gap: 14px;
   display: flex;
+  flex-direction: column;
 }
 .koerper svg {
   flex: none;
@@ -1398,7 +1399,8 @@ nav.bottom button {
   background: #08080f;
   border-radius: 12px;
   flex: none;
-  width: 160px;
+  width: min(100%, 300px);
+  margin: 0 auto;
   position: relative;
   overflow: hidden;
 }
@@ -1411,10 +1413,10 @@ nav.bottom button {
   border: 2px solid #ffffffd9;
   border-radius: 50%;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 36px;
+  height: 36px;
   padding: 0;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 700;
   display: grid;
   position: absolute;
@@ -1424,3 +1426,69 @@ nav.bottom button {
 .zone-pkt:focus-visible {
   outline: 3px solid var(--accent);
 }
+
+/* 1.16: Würfel-Feedback */
+.wurf { border-radius: 16px; padding: 10px 12px 4px; margin: 6px -4px 0; position: relative; }
+.wurf-ok { background: color-mix(in srgb, #2e9e4f 14%, transparent); }
+.wurf-bad { background: color-mix(in srgb, #d23a3a 13%, transparent); }
+.wurf-krit { background: linear-gradient(135deg, #f6d36533, #e0a40a2e); box-shadow: inset 0 0 0 2px #e0b02a; }
+.wurf-patzer { background: linear-gradient(135deg, #5a0b0b38, #8b111133); box-shadow: inset 0 0 0 2px #8b1111; }
+.wurf-art { font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 6px; }
+.wurf-ok .wurf-art { color: #2e9e4f; }
+.wurf-bad .wurf-art { color: #d23a3a; }
+.wurf-krit .wurf-art { color: #c08a00; }
+.wurf-patzer .wurf-art { color: #a31515; }
+.ergebnis.krit { color: #b07d00; }
+.ergebnis.patzer { color: #8b1111; }
+.wurf-ok .w20 { border-bottom-color: #2e9e4f; }
+.wurf-bad .w20 { border-bottom-color: #d23a3a; }
+.wurf-krit .w20 { background: #f6d365; color: #3a2a00; border-bottom-color: #c08a00; }
+.wurf-patzer .w20 { background: #6b0d0d; color: #fff; border-bottom-color: #2a0000; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ergebnis.krit, :root:not([data-theme="light"]) .wurf-krit .wurf-art { color: #f3c94a; }
+  :root:not([data-theme="light"]) .ergebnis.patzer, :root:not([data-theme="light"]) .wurf-patzer .wurf-art { color: #ff6b6b; }
+}
+:root[data-theme="dark"] .ergebnis.krit, :root[data-theme="dark"] .wurf-krit .wurf-art { color: #f3c94a; }
+:root[data-theme="dark"] .ergebnis.patzer, :root[data-theme="dark"] .wurf-patzer .wurf-art { color: #ff6b6b; }
+.wurf-neu .w20 { animation: w-rein .35s ease-out both; }
+.wurf-neu .w20:nth-child(2) { animation-delay: .06s; }
+.wurf-neu .w20:nth-child(3) { animation-delay: .12s; }
+.wurf-neu.wurf-krit .w20 { animation: w-rein .35s ease-out both, w-glanz 1.4s ease-in-out .35s 2; }
+.wurf-neu.wurf-patzer { animation: w-wackeln .5s ease-in-out .2s both; }
+.wurf-neu.wurf-krit { animation: w-puls 1s ease-out .2s both; }
+@keyframes w-rein { from { transform: translateY(-14px) rotate(-25deg) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes w-glanz { 0%, 100% { box-shadow: 0 0 0 #f6d36500; } 50% { box-shadow: 0 0 18px 4px #f6d365cc; } }
+@keyframes w-wackeln { 0%, 100% { transform: none; } 15%, 55% { transform: translateX(-7px); } 35%, 75% { transform: translateX(7px); } }
+@keyframes w-puls { 0% { box-shadow: inset 0 0 0 2px #e0b02a, 0 0 0 0 #f6d365aa; } 100% { box-shadow: inset 0 0 0 2px #e0b02a, 0 0 0 16px #f6d36500; } }
+@media (prefers-reduced-motion: reduce) { .wurf-neu, .wurf-neu .w20 { animation: none !important; } }
+
+/* 1.16: Leiste einstellen */
+.leiste-liste .item { padding: 6px 8px 6px 12px; min-height: 48px; }
+.leiste-liste .item.aus span.grow { color: var(--muted); }
+.leiste-liste .icon-btn:disabled { opacity: .25; }
+
+/* 1.16: Spieltisch */
+.spiel-karte.eigen { outline: 2px solid var(--accent-soft); }
+.spiel-name { font-weight: 700; font-size: 17px; }
+.spiel-meta { font-size: 13px; color: var(--muted); margin-top: 4px; line-height: 1.4; }
+.spiel-ini { text-align: center; background: var(--accent-soft); border-radius: 12px; padding: 4px 10px; min-width: 48px; flex: none; }
+.spiel-ini b { font-size: 20px; display: block; }
+.chip.warn { color: var(--warn); }
+.zugfolge { list-style: none; margin: 0; padding: 0; }
+.zugfolge li { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-top: 1px solid var(--line); }
+.zugfolge li:first-child { border-top: 0; }
+.zugfolge li.eigen { background: var(--accent-soft); border-radius: 10px; }
+.zugfolge .nr { width: 24px; text-align: center; font-weight: 700; color: var(--accent); }
+
+/* 1.16: Notizbuch */
+.notizbuch { background: #fbf6e6; border-radius: 6px 14px 14px 6px; box-shadow: 0 2px 10px #0002, inset 10px 0 0 #e7dcbc; padding: 0 0 0 30px; position: relative; }
+.notizbuch::before { content: ""; position: absolute; top: 0; bottom: 0; left: 44px; border-left: 2px solid #e8a3a3; }
+.notizbuch-blatt { display: block; width: 100%; min-height: 60vh; border: 0; outline: none; resize: none; background: transparent;
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 27px, #b9cbe4 27px, #b9cbe4 28px);
+  background-attachment: local; background-position: 0 14px;
+  font: 17px/28px "Segoe Print", "Bradley Hand", "Comic Neue", Roboto, system-ui, sans-serif; color: #24324a;
+  padding: 14px 14px 28px 24px; box-sizing: border-box; overflow: hidden; }
+.notizbuch-blatt::placeholder { color: #8a93a3; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .notizbuch { background: #2a2720; box-shadow: 0 2px 10px #0006, inset 10px 0 0 #3a3528; } :root:not([data-theme="light"]) .notizbuch-blatt { color: #e9e2cf; background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 27px, #4a5566 27px, #4a5566 28px); } }
+:root[data-theme="dark"] .notizbuch { background: #2a2720; box-shadow: 0 2px 10px #0006, inset 10px 0 0 #3a3528; }
+:root[data-theme="dark"] .notizbuch-blatt { color: #e9e2cf; background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 27px, #4a5566 27px, #4a5566 28px); }

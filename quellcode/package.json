@@ -1,8 +1,12 @@
 {
   "name": "herdfeuer",
-  "version": "1.15.1",
+  "version": "1.16.0",
   "private": true,
   "type": "module",
-  "scripts": { "build": "node build.mjs" },
-  "devDependencies": { "esbuild": "^0.24.0" }
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0"
+  }
 }
