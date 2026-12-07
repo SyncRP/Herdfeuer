@@ -15912,18 +15912,41 @@ function _c() {
     ],
   });
 }
-// Tränke: Wirkung nach Qualität (Quelle: eigene Heldenbogen-Tabelle; fehlende Stufen über freie Eingabe)
+// Tränke nach Wege der Alchimie (Heiltrank S. 56, Zaubertrank S. 74); nur Werte, keine Buchtexte
 var TRAENKE = [
-  { id: `heil`, n: `Heiltrank`, ziel: `lep`, q: { C: `2W6+4`, D: `3W6+6` } },
-  { id: `zauber`, n: `Zaubertrank (Astraltrank)`, ziel: `asp`, q: { C: `2W6+4` } },
+  {
+    id: `heil`, n: `Heiltrank`, ziel: `lep`, quelle: `WdA S. 56`,
+    q: {
+      M: { schaden: `2W6`, hinweis: `Gebräu erzeugt 2W6 SP bei heftigem Erbrechen.` },
+      A: { f: `1W6`, hinweis: `Leichte Sinnestrübung: KL und GE −1 für 1 Stunde.` },
+      B: { f: `1W6+2` },
+      C: { f: `2W6+4` },
+      D: { f: `3W6+6` },
+      E: { alle: !0 },
+      F: { f: `3W6+25`, ueber: !0, hinweis: `Auch über das Maximum; neutralisiert eine Woche lang alle anderen alchimistischen Tränke, Gifte und Elixiere.` },
+    },
+  },
+  {
+    id: `zauber`, n: `Zaubertrank`, ziel: `asp`, quelle: `WdA S. 74`,
+    q: {
+      M: { verlust: `1W6`, hinweis: `2W6 Stunden starke Kopfschmerzen: KL, IN, GE, FF je −2.` },
+      A: { f: `1W6`, hinweis: `Leichte Geistesverwirrung: KL −2 für 1 Stunde.` },
+      B: { f: `2W6`, hinweis: `Binnen einer Stunde verbrauchen, sonst schwerer Kopfschmerz (KL, IN, GE, FF je −4 für 7 Stunden).` },
+      C: { f: `3W6` },
+      D: { f: `3W6+6`, ueber: !0, lepAbzug: !0 },
+      E: { f: `5W6+6`, ueber: !0, lepAbzug: !0 },
+      F: { f: `2W20+5`, ueber: !0 },
+    },
+  },
 ];
-var TRANK_QUAL = [`A`, `B`, `C`, `D`, `E`, `F`];
+var TRANK_QUAL = [`M`, `A`, `B`, `C`, `D`, `E`, `F`];
 var TRANK_ZIELE = [
   [`lep`, `LeP`],
   [`asp`, `AsP`],
   [`aup`, `AuP`],
   [`kap`, `KaP`],
 ];
+var ENERGIE_N = { lep: `LeP`, asp: `AsP`, aup: `AuP`, kap: `KaP` };
 function wuerfelFormel(e) {
   let t = String(e ?? ``)
     .replace(/\s+/g, ``)
@@ -15940,47 +15963,110 @@ function trankAusName(e) {
   let t = String(e ?? ``),
     n = t.match(/(\d*\s*[WwDd]\s*\d+\s*(?:[+-]\s*\d+)?)/),
     r = /heil/i.test(t) ? TRAENKE[0] : /zauber|astral/i.test(t) ? TRAENKE[1] : null,
-    i = t.match(/(?:Stufe|Qualit[aä]t|Qual\.?)\s*([A-F])\b/i) || t.match(/\b([A-F])\s*$/),
+    i = t.match(/(?:Stufe|Qualit[aä]t|Qual\.?)\s*([A-FM])\b/i) || t.match(/\b([A-FM])\s*$/),
     a = i ? i[1].toUpperCase() : null,
-    o = n ? n[1].replace(/\s+/g, ``) : r && a ? r.q[a] : null,
     s = /LeP|HP|Leben/i.test(t) ? `lep` : /AsP|Mana|Astral/i.test(t) ? `asp` : /AuP|Ausdauer/i.test(t) ? `aup` : /KaP|Karma/i.test(t) ? `kap` : null;
-  return !r && !n ? null : { formel: o, ziel: s || r?.ziel || `lep`, typ: r?.id ?? null, qual: a };
+  return !r && !n
+    ? null
+    : r && a
+      ? { typ: r.id, qual: a, ziel: r.ziel, formel: r.q[a].f ?? null }
+      : { typ: null, qual: null, ziel: s || r?.ziel || `lep`, formel: n ? n[1].replace(/\s+/g, ``) : null };
+}
+function wuerfeln(e, t, n, r) {
+  let i = wuerfelFormel(e);
+  if (!i || (i.n > 0 && (i.s < 2 || i.n > 20)))
+    throw Error(`Wirkung „${e ?? ``}“ nicht lesbar – z. B. 2W6+4.`);
+  let a = [];
+  for (let e = 0; e < i.n; e++) a.push(Y(i.s, n));
+  let o = a.reduce((e, t) => e + t, 0);
+  return (
+    i.n && r.z(`${t}: ${i.n}W${i.s} (${a.join(`+`)})`, o),
+    i.mod && (r.z(i.n ? `Zuschlag` : t, mitVorzeichen(i.mod)), (o += i.mod)),
+    { summe: o, wuerfel: a }
+  );
 }
 function trankTrinken(e, t, n = Math.random) {
   let r = structuredClone(e),
     i = new RechenSchritte(),
-    a = wuerfelFormel(t.formel);
-  if (!a || (a.n > 0 && (a.s < 2 || a.n > 20)))
-    throw Error(`Wirkung „${t.formel ?? ``}“ nicht lesbar – z. B. 2W6+4.`);
-  let o = [];
-  for (let e = 0; e < a.n; e++) o.push(Y(a.s, n));
-  let s = o.reduce((e, t) => e + t, 0);
-  a.n && i.z(`${t.name}: ${a.n}W${a.s} (${o.join(`+`)})`, s);
-  a.mod && (i.z(a.n ? `Zuschlag` : t.name, mitVorzeichen(a.mod)), (s += a.mod));
-  let c = t.misslungen ? -s : s;
-  t.misslungen && i.z(`Misslungenes Elixier: Wirkung umgekehrt (WdA)`, -s);
-  s < 0 && (c = 0);
-  let l = { lep: `LeP`, asp: `AsP`, aup: `AuP`, kap: `KaP` }[t.ziel],
-    u = berechneWerte(r)[t.ziel];
-  J(r, t.ziel, c, !0);
-  let d = berechneWerte(r)[t.ziel] - u;
-  i.z(`= ${l}`, mitVorzeichen(c));
-  d !== c && i.z(`gutgeschrieben (Maximum erreicht)`, mitVorzeichen(d));
-  let f = ``;
+    a = t.typ ? TRAENKE.find((e) => e.id === t.typ) : null,
+    o = a ? a.q[t.qual] : { f: t.formel },
+    s = a ? a.ziel : t.ziel,
+    c = ENERGIE_N[s],
+    l = berechneWerte(r),
+    u = l[s],
+    d = s === `lep` ? l.lepMax : s === `asp` ? l.aspMax : s === `aup` ? l.aupMax : l.kapMax,
+    f = [],
+    p = ``;
+  if (!o) throw Error(`Unbekannte Qualität.`);
+  a && i.z(`${a.n}, Qualität ${t.qual} (${a.quelle})`, ``);
+  if (o.schaden) {
+    let e = wuerfeln(o.schaden, `Schaden`, n, i);
+    f = e.wuerfel;
+    J(r, `lep`, -e.summe, !0);
+    i.z(`= Schadenspunkte`, -e.summe);
+    p = `${e.summe} SP`;
+  } else if (o.verlust) {
+    let e = wuerfeln(o.verlust, `Verlust`, n, i);
+    f = e.wuerfel;
+    let t = u - e.summe;
+    t < 0
+      ? ((r.energie[s] = 0), J(r, `lep`, t, !0), i.z(`AsP auf 0, Rest von den LeP`, t))
+      : (r.energie[s] = t);
+    i.z(`= ${c}`, -e.summe);
+    p = `${c} −${e.summe}`;
+  } else {
+    let e = 0;
+    if (o.alle) ((e = Math.max(0, d - u)), i.z(`Alle ${c} zurück`, `+` + e));
+    else {
+      let a = wuerfeln(o.f, t.name ?? `Trank`, n, i);
+      ((f = a.wuerfel), (e = a.summe < 0 ? 0 : a.summe));
+    }
+    if (o.ueber) {
+      r.energie[s] = u + e;
+      i.z(`auch über das Maximum (${d})`, ``);
+      if (o.lepAbzug && u + e > d) {
+        let t = u + e - Math.max(u, d);
+        (J(r, `lep`, -t, !0), i.z(`Überschuss von den LeP abgezogen`, -t));
+      }
+    } else J(r, s, e, !0);
+    let l = berechneWerte(r)[s] - u;
+    i.z(`= ${c}`, mitVorzeichen(e));
+    l !== e && i.z(`gutgeschrieben (Maximum erreicht)`, mitVorzeichen(l));
+    p = `${c} ${mitVorzeichen(l)}`;
+    if (s === `lep` && t.typ === `heil` && l >= 7) {
+      let e = Math.floor(l / 7), t = 0;
+      for (let n = 0; n < e; n++) {
+        let e = r.wunden.reduce((e, t, n, r) => (t > r[e] ? n : e), 0);
+        if (!(r.wunden[e] > 0)) break;
+        (r.wunden[e]--, t++);
+      }
+      t && (i.z(`Je 7 LeP eine Wunde geheilt`, `−${t} Wunde${t > 1 ? `n` : ``}`), (p += `, ${t} Wunde${t > 1 ? `n` : ``} geheilt`));
+    }
+  }
+  o.hinweis && i.z(o.hinweis, ``);
   if (t.invId) {
     let e = r.verw.inventar.find((e) => e.id === t.invId);
-    e && e.anzahl > 0 && (e.anzahl--, (f = ` · noch ${e.anzahl}× im Inventar`));
+    e && e.anzahl > 0 && (e.anzahl--, (p += ` · noch ${e.anzahl}× im Inventar`));
   }
   return {
     erg: {
-      titel: t.name,
-      ok: !t.misslungen,
-      text: `${t.name}: ${l} ${mitVorzeichen(d)}${f}`,
-      wuerfel: o.map((e) => ({ w: e })),
+      titel: t.name ?? (a ? `${a.n} (${t.qual})` : `Trank`),
+      ok: t.qual !== `M`,
+      text: `${t.name ?? (a ? `${a.n} (${t.qual})` : `Trank`)}: ${p}`,
+      wuerfel: f.map((e) => ({ w: e })),
       schritte: i.schritte,
     },
     h: r,
   };
+}
+function trankBeschreibung(e, t) {
+  return e.schaden
+    ? `${e.schaden} SP (Fehlschlag)`
+    : e.verlust
+      ? `−${e.verlust} ${t} (Fehlschlag)`
+      : e.alle
+        ? `alle ${t}`
+        : `${e.f} ${t}${e.ueber ? `, auch über das Maximum` : ``}${e.lepAbzug ? ` (Überschuss kostet LeP)` : ``}`;
 }
 function TrankBereich(p) {
   let { held: n, w, C, te } = p,
@@ -15988,13 +16074,17 @@ function TrankBereich(p) {
       .filter((e) => (e.anzahl ?? 1) > 0)
       .map((e) => ({ item: e, t: trankAusName(e.name) }))
       .filter((e) => e.t),
-    typ = TRAENKE.find((e) => e.id === p.tTyp),
     gewInv = inv.find((e) => e.item.id === p.tInv),
-    frei = p.tTyp === `frei`,
-    formel = gewInv ? gewInv.t.formel : frei ? p.tFrei : typ?.q[p.tQual],
-    ziel = gewInv ? gewInv.t.ziel : frei ? p.tZiel : typ?.ziel,
-    name = gewInv ? gewInv.item.name.replace(/\s*\(.*?\)\s*/g, ` `).trim() : frei ? `Trank` : `${typ.n} (${p.tQual})`,
-    zielN = { lep: `LeP`, asp: `AsP`, aup: `AuP`, kap: `KaP` }[ziel];
+    frei = !gewInv && p.tTyp === `frei`,
+    typId = gewInv ? gewInv.t.typ : frei ? null : p.tTyp,
+    qual = gewInv ? gewInv.t.qual : p.tQual,
+    typ = typId ? TRAENKE.find((e) => e.id === typId) : null,
+    wirk = typ ? typ.q[qual] : null,
+    formel = typ ? null : gewInv ? gewInv.t.formel : p.tFrei,
+    ziel = typ ? typ.ziel : gewInv ? gewInv.t.ziel : p.tZiel,
+    kurz = (e) => e.replace(/\s*\(.*?\)\s*/g, ` `).trim(),
+    name = gewInv ? kurz(gewInv.item.name) : typ ? `${typ.n} (${qual})` : `Trank`,
+    bereit = typ ? !!wirk : !!formel;
   return jsx(Fragment, {
     children: [
       inv.length > 0 &&
@@ -16009,7 +16099,7 @@ function TrankBereich(p) {
                   {
                     class: `chip` + (p.tInv === e.id ? ` on` : ``),
                     onClick: () => (p.setTInv(p.tInv === e.id ? null : e.id), C(null), te(``)),
-                    children: [e.name.replace(/\s*\(.*?\)\s*/g, ` `).trim(), ` ×`, e.anzahl ?? 1],
+                    children: [kurz(e.name), ` ×`, e.anzahl ?? 1],
                   },
                   e.id,
                 ),
@@ -16023,7 +16113,7 @@ function TrankBereich(p) {
             jsx(`label`, { class: `fl`, children: `Trank` }),
             jsx(G, {
               value: p.tTyp,
-              options: [...TRAENKE.map((e) => [e.id, e.id === `zauber` ? `Zaubertrank` : e.n]), [`frei`, `Frei`]],
+              options: [...TRAENKE.map((e) => [e.id, e.n]), [`frei`, `Frei`]],
               onChange: (e) => (p.setTTyp(e), C(null), te(``)),
             }),
             !frei &&
@@ -16036,7 +16126,7 @@ function TrankBereich(p) {
                       jsx(
                         `button`,
                         {
-                          class: `chip` + (p.tQual === e ? ` on` : ``) + (typ.q[e] ? `` : ` aus`),
+                          class: `chip` + (p.tQual === e ? ` on` : ``) + (e === `M` ? ` warn` : ``),
                           onClick: () => (p.setTQual(e), C(null), te(``)),
                           children: e,
                         },
@@ -16067,25 +16157,26 @@ function TrankBereich(p) {
       jsx(`div`, {
         class: `small muted`,
         style: `margin-top:8px`,
-        children: formel
-          ? [`Wirkung: `, jsx(`b`, { children: formel }), ` ${zielN}`, gewInv ? ` · danach 1× weniger im Inventar` : ``]
-          : `Für diese Qualität ist noch kein Wert hinterlegt – bitte „Frei“ wählen und die Wirkung eintragen.`,
-      }),
-      jsx(`label`, {
-        class: `row small`,
-        style: `margin-top:8px;gap:8px;align-items:center`,
-        children: [
-          jsx(`input`, { type: `checkbox`, checked: p.tMiss, onChange: (e) => p.setTMiss(e.currentTarget.checked) }),
-          `Misslungenes Elixier (M): Wirkung umgekehrt`,
-        ],
+        children: bereit
+          ? [
+              `Wirkung: `,
+              jsx(`b`, { children: typ ? trankBeschreibung(wirk, ENERGIE_N[ziel]) : `${formel} ${ENERGIE_N[ziel]}` }),
+              typ ? ` · ${typ.quelle}` : ``,
+              wirk?.hinweis ? jsx(`div`, { children: wirk.hinweis }) : ``,
+              typ?.id === `heil` && !wirk?.schaden ? jsx(`div`, { children: `Je 7 gewonnene LeP heilt eine Wunde.` }) : ``,
+              gewInv ? jsx(`div`, { children: `Danach 1× weniger im Inventar.` }) : ``,
+            ]
+          : gewInv
+            ? `Qualität unbekannt – im Inventar z. B. „Heiltrank Stufe C“ eintragen.`
+            : `Bitte eine Wirkung eintragen, z. B. 2W6+4.`,
       }),
       jsx(`button`, {
         class: `btn block`,
         style: `margin-top:14px`,
-        disabled: !formel,
+        disabled: !bereit,
         onClick: () =>
           w(() => {
-            let e = trankTrinken(n, { formel, ziel, name, invId: gewInv?.item.id, misslungen: p.tMiss });
+            let e = trankTrinken(n, { typ: typId, qual, formel, ziel, name, invId: gewInv?.item.id });
             (C(e.erg), fc(e.erg, `Trank`, e.h), gewInv && (gewInv.item.anzahl ?? 1) <= 1 && p.setTInv(null));
           }),
         children: `Trinken & würfeln`,
@@ -16111,12 +16202,11 @@ function ErholungSheet({ open: e, onClose: t, start: _start }) {
     [tQual, setTQual] = useState(`C`),
     [tInv, setTInv] = useState(null),
     [tFrei, setTFrei] = useState(``),
-    [tZiel, setTZiel] = useState(`lep`),
-    [tMiss, setTMiss] = useState(!1);
+    [tZiel, setTZiel] = useState(`lep`);
   useEffect(() => {
     if (!e) return;
     let t = _start || `nacht`;
-    (C(null), te(``), setTInv(null), setTMiss(!1));
+    (C(null), te(``), setTInv(null));
     t === `trank-asp`
       ? (a(`trank`), setTTyp(`zauber`), setTZiel(`asp`))
       : t === `trank` || t === `trank-lep`
@@ -16169,7 +16259,7 @@ function ErholungSheet({ open: e, onClose: t, start: _start }) {
       }),
       i === `trank` && jsx(TrankBereich, {
         held: n, w, C, te,
-        tTyp, setTTyp, tQual, setTQual, tInv, setTInv, tFrei, setTFrei, tZiel, setTZiel, tMiss, setTMiss,
+        tTyp, setTTyp, tQual, setTQual, tInv, setTInv, tFrei, setTFrei, tZiel, setTZiel,
       }),
       i === `nacht` &&
         jsx(Fragment, {

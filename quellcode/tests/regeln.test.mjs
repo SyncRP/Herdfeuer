@@ -119,16 +119,18 @@ test('Party-Regeln: Abweichungen werden erkannt und übernommen', async () => {
   assert.deepEqual(r, [['Wunden'], 0]);
 });
 
-test('Tränke: Formel, Inventar-Erkennung und Wirkung mit Rechenweg', async () => {
-  const h = await held(`h.energie.lep = 5; h.verw.inventar.push({ id: 'tr1', name: 'Heiltrank Stufe D (3W6+6 = 9-24 HP)', anzahl: 2, gewicht: 0, wert: 0 });`);
+test('Tränke nach Wege der Alchimie: Qualitäten, Inventar, Wunden, Fehlschlag', async () => {
+  const h = await held(`h.energie.lep = 5; h.wunden = [0,0,2,0,0,0,0,0]; h.verw.inventar.push({ id: 'tr1', name: 'Heiltrank Stufe D (3W6+6 = 9-24 HP)', anzahl: 2, gewicht: 0, wert: 0 });`);
   const r = await page.evaluate((h) => {
-    const f = __herdfeuer.wuerfelFormel('2W6+4');
-    const t = __herdfeuer.trankAusName('Zaubertrank Stufe C (2W6+4 = 6-16 Mana)');
-    const t2 = __herdfeuer.trankAusName('Heiltrank Qualität D');
-    const e = __herdfeuer.trankTrinken(h, { formel: '3W6+6', ziel: 'lep', name: 'Heiltrank (D)', invId: 'tr1' }, () => 0);
-    const m = __herdfeuer.trankTrinken(h, { formel: '2W6', ziel: 'lep', name: 'Heiltrank', misslungen: true }, () => 0);
-    return [f, t.formel, t.ziel, t2.formel, e.h.energie.lep, e.h.verw.inventar.find((i) => i.id === 'tr1').anzahl,
-      e.erg.schritte.length > 2, m.h.energie.lep];
+    const H = __herdfeuer;
+    const t = H.trankAusName('Zaubertrank Stufe C (2W6+4 = 6-16 Mana)');
+    const d = H.trankTrinken(h, { typ: 'heil', qual: 'D', invId: 'tr1' }, () => 0);   // 3+6 = 9 LeP → 1 Wunde
+    const m = H.trankTrinken(h, { typ: 'heil', qual: 'M' }, () => 0);                 // 2 SP
+    const f = H.trankTrinken(h, { typ: 'heil', qual: 'F' }, () => 0.999);            // 18+25, über Max
+    const lepMax = H.berechneWerte(h).lepMax;
+    const frei = H.trankTrinken(h, { formel: '1W6+1', ziel: 'lep' }, () => 0);
+    return [H.wuerfelFormel('2W6+4'), t.typ, t.qual, d.h.energie.lep, d.h.wunden[2],
+      d.h.verw.inventar.find((i) => i.id === 'tr1').anzahl, m.h.energie.lep, f.h.energie.lep === 5 + 43 && 48 > lepMax, frei.h.energie.lep];
   }, h);
-  assert.deepEqual(r, [{ n: 2, s: 6, mod: 4 }, '2W6+4', 'asp', '3W6+6', 14, 1, true, 3]);
+  assert.deepEqual(r, [{ n: 2, s: 6, mod: 4 }, 'zauber', 'C', 14, 1, 1, 3, true, 7]);
 });
