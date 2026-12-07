@@ -5135,6 +5135,95 @@ function kulturFarbe(e, t) {
   let n = RASSE_KULTUR[e];
   return !n ? `` : n.u.includes(t) ? `gut` : n.m.includes(t) ? `` : `schlecht`;
 }
+// 1.32: Farben für Professionen (nach Kultur, WdH S. 39–92) und Vor-/Nachteile (Empfehlungen von Rasse, Kultur, Profession)
+var wdhFarben = signal(null),
+  wdhFarbenLaden = null;
+function wdhFarbenHolen() {
+  return (
+    wdhFarbenLaden ||
+      (wdhFarbenLaden = fetch(`daten/wdh-farben-1.json`)
+        .then((e) => (e.ok ? e.json() : {}))
+        .then((e) => (wdhFarben.value = e))
+        .catch(() => ((wdhFarbenLaden = null), (wdhFarben.value = {})))),
+    wdhFarben.value
+  );
+}
+var PROF_KAT = {},
+  _pk = (e, t) => t.forEach((t) => (PROF_KAT[t] = e));
+(_pk(`K`, [`Amazone`, `Fähnrich`, `Gardist`, `Gladiator`, `Jahrmarktskämpfer`, `Krieger`, `Ritter`, `Schwertgeselle`, `Soldat`, `Söldner`, `Stammeskrieger`, `Aranischer Sippenkrieger`]),
+  _pk(`R`, [`Botenreiter`, `Entdecker`, `Fernhändler`, `Fischer`, `Fuhrmann`, `Grenzjäger`, `Großwildjäger`, `Sklavenjäger`, `Kopfgeldjäger`, `Hirte`, `Jäger`, `Karawanenführer`, `Kundschafter`, `Prospektor`, `Schiffer`, `Schmuggler`, `Seefahrer`, `Straßenräuber`]),
+  _pk(`G`, [`Ausrufer`, `Barde`, `Bettler`, `Dieb`, `Einbrecher`, `Gaukler`, `Händler`, `Herold`, `Hofkünstler`, `Höfling`, `Kurtisane`, `Hure`, `Privatlehrer`, `Schriftsteller`, `Spitzel`, `Streuner`, `Taugenichts`]),
+  _pk(`H`, [`Bader`, `Bauer`, `Bergmann`, `Domestik`, `Edelhandwerker`, `Gelehrter`, `Handwerker`, `Rattenfänger`, `Schreiber`, `Tagelöhner`, `Tierbändiger`, `Wundarzt`, `Wirt`, `Quacksalber`]),
+  _pk(`M`, [`Alchimist`, `Derwisch, Rufer der Macht Rastullahs`, `Druide`, `Durro-Dûn (Tierkrieger)`, `Geode`, `Hexe`, `Kristallomant`, `Magier`, `Scharlatan`, `Schelm`, `Zaubertänzer`, `Zibilja`, `Schamane`, `Elfischer Kämpfer`, `Legendensänger`, `Wildnisläufer`, `Zauberweber`]));
+var PROF_STICH = { "Durro-Dûn (Tierkrieger)": [`tierkrieger`], Zaubertänzer: [`sharisad`, `tänzer`, `hazaqi`, `majuna`], "Derwisch, Rufer der Macht Rastullahs": [`derwisch`], "Aranischer Sippenkrieger": [`sippenkrieger`] };
+function _wn(e) {
+  return e.toLowerCase().replace(/[^a-zäöüß ]/g, ` `).split(/\s+/).filter(Boolean);
+}
+function profFarbe(e, t) {
+  let n = wdhFarben.value?.kp?.[e];
+  if (!n || !t) return ``;
+  let r = PROF_GRUPPE[t] ?? t,
+    i = r.startsWith(`Geweiht`) || /Priester|Prediger|Rastullah/.test(r) ? `P` : PROF_KAT[r];
+  if (!i) return ``;
+  let a = i === `P` ? (n.P ?? (/Priesterl|Geweiht/.test(n.M ?? ``) ? n.M : void 0)) : n[i];
+  if (a == null) return ``;
+  let o = a.trim().toLowerCase();
+  if (/^(keine|-|—)/.test(o)) return `schlecht`;
+  let s = PROF_STICH[r] ?? (i === `P` ? [`geweiht`] : [_wn(r)[0].slice(0, 5)]),
+    c = (e) => _wn(e).some((e) => s.some((t) => e.startsWith(t)));
+  if (o.startsWith(`alle`)) {
+    let [, e = ``] = o.split(/außer/);
+    return c(e.split(/[;.]/)[0]) ? `schlecht` : `gut`;
+  }
+  if (i === `P`) {
+    if (!r.startsWith(`Geweiht`)) return o.includes(_wn(r)[0].slice(0, 5)) ? `gut` : `schlecht`;
+    if (!c(o)) return `schlecht`;
+    let e = (r.match(/(?:der|des)\s+(\S+)/) ?? [])[1]?.toLowerCase();
+    if (!e) return `gut`;
+    if (new RegExp(`außer[^;)]*` + e).test(o)) return `schlecht`;
+    let t = [`praios`, `rondra`, `efferd`, `travia`, `boron`, `hesinde`, `firun`, `tsa`, `phex`, `peraine`, `ingerimm`, `rahja`];
+    return o.includes(e) || (t.includes(e) && /zw(ö|o)lfg(ö|o)tt|alle zwölfgötter/.test(o)) ? `gut` : `schlecht`;
+  }
+  return c(o) ? `gut` : `schlecht`;
+}
+function vnFarbe(e, t) {
+  let n = wdhFarben.value?.vn;
+  if (!n) return ``;
+  let r = [n.r?.[e.rasse], n.k?.[e.kultur], n.p?.[PROF_GRUPPE[e.profession] ?? e.profession] ?? n.p?.[e.profession]].filter(Boolean),
+    i = t.toLowerCase().replace(/\s*\[.*$/, ``).replace(/\s*\(.*$/, ``).trim(),
+    a = (e) =>
+      (e ?? ``)
+        .toLowerCase()
+        .split(/[,/;]/)
+        .map((e) => e.replace(/\(.*?\)/g, ``).replace(/\s+\d+$/, ``).trim())
+        .some((e) => e.length > 3 && (e === i || (i.length > 5 && (e.startsWith(i) || i.startsWith(e)))));
+  return r.some((e) => a(e.u)) ? `schlecht` : r.some((e) => a(e.e)) ? `gut` : ``;
+}
+// SF-Voraussetzungen der Kampf-SF aus Wege des Schwerts (S. 74–78)
+var SF_VORAUS = {"Ausfall":"KO 12; SF Finte","Beidhändiger Kampf I":"GE 12, SF Linkhand","Beidhändiger Kampf II":"GE 15, SF Beidhändiger Kampf I","Betäubungsschlag":"SF Finte und Wuchtschlag","Blindkampf":"GE 12; TaW Sinnenschärfe 15; SF Kampfgespür; gilt nicht für Fernkampffertigkeiten.","Defensiver Kampfstil":"GE 12, SF Meisterparade","Doppelangriff":"SF Beidhändiger Kampf I","Entwaffnen":"KK 12; SF Binden","Festnageln":"GE 13, KK 13","Finte":"GE 12; AT-Basiswert mindestens 8","Formation":"SF Aufmerksamkeit","Gegenhalten":"MU 15, GE 12; SF Meisterparade","Gezielter Stich":"SF Finte","Halbschwert":"SF Aufmerksamkeit","Hammerschlag":"MU 15; SF Niederwerfen","Improvisierte Waffen":"IN 12, GE 12; TaW Raufen 10; um die SF auch mit WurfWaffen nutzen zu können, muss der TaW einer Wurfwaffe mindestens 10 betragen.","Kampf im Wasser":"GE 12, TaW Körperbeherrschung 7","Kampfreflexe":"INI-Basiswert 10","Klingentänzer":"GE 15, SF Kampfgespür, Klingensturm, Klingenwand","Klingenwand":"PA-Basiswert 9; SF Defensiver Kampfstil und Kampfreflexe","Linkhand":"KK 10, GE 10","Meisterliches Entwaffnen":"GE 15, SF Entwaffnen","Meisterparade":"PA-Basiswert mindestens 8","Rüstungsgewöhnung I":"KK 10","Rüstungsgewöhnung II":"KK 12; SF Rüstungsgewöhnung I","Schildkampf I":"KK 12; SF Linkhand","Schildkampf II":"KK 15; SF Schildkampf I","Schildspalter":"KK 15; SF Niederwerfen","Schnellziehen":"GE 12, FF 10","Umreißen":"KK 12; SF Finte","Windmühle":"SF Gegenhalten und Wuchtschlag","Wuchtschlag":"KK 12","Gladiatorenstil":"TaW Raufen und Ringen je 7","Ausweichen I":"GE 10","Ausweichen II":"GE 12; SF Ausweichen I und Aufmerksamkeit","Ausweichen III":"GE 15; SF Ausweichen II und Kampfreflexe","Kampfgespür":"IN 15; SF Aufmerksamkeit und Kampfreflexe"};
+function sfPruefen(e, t, n) {
+  let r = SF_VORAUS[n];
+  if (!r) return null;
+  let i = [],
+    a = (e, n) => i.push([e, n]);
+  for (let [, n, o] of r.matchAll(/\b(MU|KL|IN|CH|FF|GE|KO|KK)\s*(\d+)/g)) a(`${n} ${o}`, (t.eig?.[n] ?? 0) >= +o);
+  for (let [, e, n] of r.matchAll(/(AT|PA|INI)-Basiswert(?: mindestens)?\s*(\d+)/g))
+    a(`${e}-Basis ${n}`, ((e === `AT` ? t.atBasis : e === `PA` ? t.paBasis : t.iniBasis) ?? 0) >= +n);
+  let o = r.match(/TaW ([A-ZÄÖÜ][\wäöüß]+)(?: und ([A-ZÄÖÜ][\wäöüß]+))?(?: je)?\s*(\d+)/);
+  if (o) for (let t of [o[1], o[2]].filter(Boolean)) a(`TaW ${t} ${o[3]}`, ((e.talente[t]?.taw ?? e.kampf.talente[t]?.taw) ?? -99) >= +o[3]);
+  let s = r.match(/SF ([^;.]+)/);
+  if (s)
+    for (let t of s[1].split(/,| und /).map((e) => e.trim()).filter(Boolean)) {
+      let n = t.split(/ oder /).map((e) => e.trim());
+      a(`SF ${t}`, n.some((t) => Object.keys(e.sf).some((e) => e.toLowerCase() === t.toLowerCase())));
+    }
+  return i.length ? i : null;
+}
+function sfFarbe(e, t, n) {
+  if (n in e.sf) return ``;
+  let r = sfPruefen(e, t, n);
+  return r ? (r.every((e) => e[1]) ? `gut` : `schlecht`) : ``;
+}
 function FarbLegende({ text: e }) {
   return jsx(`div`, {
     class: `farb-legende small`,
@@ -32370,7 +32459,10 @@ function hu({ art: e }) {
       jsx(Lr, {
         label: `Profession`,
         value: t.profession,
-        optionen: nn.map((e) => ({
+        farbInfo: t.kultur ? `Grün: laut Wege der Helden für ${t.kultur} üblich, rot: nicht vorgesehen, ohne Farbe: keine Angabe im Buch.` : `Erst eine Kultur wählen, dann zeigen die Farben, welche Professionen passen.`,
+        optionen: (wdhFarbenHolen(), nn).map((e) => ({
+          farbe: profFarbe(t.kultur, e.name),
+          farbText: `${e.name} ist laut Wege der Helden für die Kultur ${t.kultur} nicht vorgesehen – nur mit Zustimmung des Meisters.`,
           gruppe: e.gruppe,
           name: e.name,
           info: [
@@ -41731,14 +41823,16 @@ function Vp() {
           class: `leer`,
           children: `Nichts gewählt.`,
         }),
+      (wdhFarbenHolen(), jsx(FarbLegende, { text: `Grün: laut Wege der Helden für ${[e.rasse, e.kultur, e.profession].filter(Boolean).join(` / `) || `deine Herkunft`} empfohlen, rot: ungeeignet.` })),
       jsx(`div`, {
         class: `list`,
         children: c.map((t) => {
-          let n = e.vn[t.name];
+          let n = e.vn[t.name],
+            _f = vnFarbe(e, t.name);
           return jsx(
             `div`,
             {
-              class: `item`,
+              class: `item` + (_f ? ` farbe-` + _f : ``),
               children: [
                 jsx(`span`, {
                   class: `chip`,
@@ -41948,6 +42042,7 @@ function Hp() {
         value: r,
         onInput: i,
       }),
+      t === `Kampf` && jsx(FarbLegende, { text: `Grün: alle Voraussetzungen laut Wege des Schwerts erfüllt, rot: mindestens eine fehlt (Haken und Kreuze zeigen welche). Ohne Farbe: keine prüfbaren Voraussetzungen hinterlegt.` }),
       t === `gew` &&
         jsx(`div`, {
           class: `small muted`,
@@ -41983,11 +42078,14 @@ function Hp() {
               jsx(`div`, {
                 class: `list`,
                 children: n.map((t) => {
-                  let n = e.sf[t.name];
+                  let n = e.sf[t.name],
+                    _w = heldWerte.value,
+                    _f = sfFarbe(e, _w, t.name),
+                    _p = n ? null : sfPruefen(e, _w, t.name);
                   return jsx(
                     `div`,
                     {
-                      class: `item`,
+                      class: `item` + (_f ? ` farbe-` + _f : ``),
                       style: `align-items:flex-start`,
                       children: [
                         jsx(`div`, {
@@ -41997,6 +42095,12 @@ function Hp() {
                               class: `t`,
                               children: t.name,
                             }),
+                            _p &&
+                              jsx(`div`, {
+                                class: `small`,
+                                style: `margin:2px 0`,
+                                children: [`Voraussetzungen (WdS): `, _p.map(([e, t], n) => jsx(`span`, { style: `color:${t ? `var(--ok)` : `var(--bad)`}`, children: [n ? `, ` : ``, t ? `✓ ` : `✗ `, e] }, n))],
+                              }),
                             jsx(`div`, {
                               class: `small muted`,
                               children: t.text,
