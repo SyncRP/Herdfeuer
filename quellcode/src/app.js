@@ -32686,6 +32686,24 @@ function wdhPaketeLaden() {
     wdhPakete.value
   );
 }
+var wdhRK = signal(null),
+  wdhRKLaden = null;
+function wdhRKHolen() {
+  return (
+    wdhRKLaden ||
+      (wdhRKLaden = fetch(`daten/wdh-rk-1.json`)
+        .then((e) => (e.ok ? e.json() : {}))
+        .then((e) => (wdhRK.value = e))
+        .catch(() => ((wdhRKLaden = null), (wdhRK.value = {})))),
+    wdhRK.value
+  );
+}
+function wdhRKZeilen(e, t, n) {
+  let r = e.ers.pakete.filter((e) => e.quelle !== t || e.gebucht);
+  for (let [e, i, a, o] of n.z) r.push({ id: Kn(), quelle: t, art: e, name: i, wert: a, gebucht: !1, ...(o ? { alt: o } : {}) });
+  e.ers.pakete = r;
+  t === `Rasse` ? (e.ers.wdhRasse = e.rasse) : (e.ers.wdhKultur = e.kultur);
+}
 function wdhVorschlag(e) {
   let t = wdhPakete.value;
   return t ? (t[e] ?? t[PROF_FIX[e]] ?? null) : null;
@@ -32699,8 +32717,19 @@ function wdhZeilenUebernehmen(e, t) {
 function WdhPaketKarte() {
   let e = aktHeld.value;
   useEffect(() => {
-    wdhPaketeLaden();
+    (wdhPaketeLaden(), wdhRKHolen());
   }, []);
+  let _rk = wdhRK.value,
+    _ra = _rk?.rasse?.[e.rasse],
+    _ku = _rk?.kultur?.[e.kultur];
+  useEffect(() => {
+    _ra && e.ers.wdhRasse !== e.rasse && !e.ers.pakete.some((e) => e.quelle === `Rasse` && e.gebucht) &&
+      heldAendern((e) => wdhRKZeilen(e, `Rasse`, _ra), { art: `Erschaffung`, text: `Paket-Vorschlag Rasse ${e.rasse}` });
+  }, [e.rasse, !!_ra]);
+  useEffect(() => {
+    _ku && e.ers.wdhKultur !== e.kultur && !e.ers.pakete.some((e) => e.quelle === `Kultur` && e.gebucht) &&
+      heldAendern((e) => wdhRKZeilen(e, `Kultur`, _ku), { art: `Erschaffung`, text: `Paket-Vorschlag Kultur ${e.kultur}` });
+  }, [e.kultur, !!_ku]);
   let t = wdhVorschlag(e.profession);
   if (
     (useEffect(() => {
@@ -32720,6 +32749,9 @@ function WdhPaketKarte() {
       : !t
         ? jsx(`div`, { class: `small muted`, children: [`Für „`, e.profession, `“ gibt es noch keinen Vorschlag – Paketzeilen bitte von Hand eintragen.`] })
         : [
+            jsx(`div`, { class: `small`, style: `margin-bottom:6px`, children: [
+              `Rasse: `, e.rasse ? (_ra ? `${_ra.z.length} Zeilen (${_ra.q})` : _rk ? `keine Talentänderungen bzw. kein Vorschlag` : `…`) : `–`, ` · Kultur: `,
+              e.kultur ? (_ku ? `${_ku.z.length} Zeilen (${_ku.q})` : _rk ? `noch kein Vorschlag – bitte von Hand eintragen` : `…`) : `–`] }),
             jsx(`div`, { children: [jsx(`b`, { children: `Profession vorausgewählt` }), ` · `, t.q] }),
             jsx(`div`, {
               class: `small muted`,
