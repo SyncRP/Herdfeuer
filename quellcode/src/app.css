@@ -1546,3 +1546,43 @@ nav.bottom button {
   .bogen41 .bg-seite:last-child { break-after: auto; page-break-after: auto; }
   .bogen41 .bg-spalten { columns: 2; }
 }
+
+/* 1.19: Status als HUD */
+.hud-seite { display: flex; flex-direction: column; gap: 0; }
+.hud { padding: 12px; background: linear-gradient(160deg, var(--surface) 0%, var(--surface2) 100%); }
+.hud-kopf { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+.hud-name { font-weight: 800; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud-kopf .chips { margin-top: 4px; gap: 4px; }
+.hud-kopf .chip { font-size: 11.5px; padding: 2px 8px; min-height: 0; }
+.chip.gut { color: var(--ok); }
+.hud-mitte { display: grid; grid-template-columns: 44% 1fr; gap: 10px; align-items: start; }
+.hud-mitte.ohne-figur { grid-template-columns: 1fr; }
+.hud-figur { width: 100%; margin: 0; border-radius: 12px; overflow: hidden; position: relative; background: #08080f; }
+.hud-figur img { width: 100%; height: auto; display: block; }
+.hud-figur .zone-pkt { width: 26px !important; height: 26px !important; font-size: 12px !important; }
+.hud .energie { grid-template-columns: 1fr; gap: 6px; }
+.hud .en { padding: 7px 10px; box-shadow: none; background: var(--bg); }
+.hud .en .k { font-size: 11px; }
+.hud .en .v { font-size: 19px; }
+.hud-mitte.ohne-figur .energie { grid-template-columns: 1fr 1fr; }
+.hud-block { padding: 12px; }
+.hud-titel { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; align-items: center; }
+.hud-unter { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 12px 0 6px; }
+.hud-tasten { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.hud-taste { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border: 0; border-radius: 12px; padding: 8px 4px; background: var(--surface2); color: var(--text); font: inherit; cursor: pointer; border-bottom: 3px solid var(--accent); min-height: 54px; }
+.hud-taste:active { transform: translateY(1px); border-bottom-width: 1px; }
+.hud-taste .k { font-size: 11px; color: var(--muted); font-weight: 700; letter-spacing: .05em; }
+.hud-taste b { font-size: 20px; }
+.hud-taste.breit b { font-size: 15px; }
+.hud-mini { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.hud-mini b { color: var(--text); }
+.hud-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.hud-chip { display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 999px; padding: 7px 8px 7px 12px; background: var(--surface2); color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer; max-width: 100%; }
+.hud-chip .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud-chip b { background: var(--accent-soft); border-radius: 999px; padding: 1px 8px; font-size: 13px; }
+.hud-chip.zau b { background: color-mix(in srgb, var(--asp) 30%, transparent); }
+.hud-chip.lit b { background: color-mix(in srgb, var(--kap) 30%, transparent); }
+.hud-block .eig-grid { gap: 6px; }
+.hud-block .eig { padding: 6px 4px; }
+.fav-stern { font-size: 22px; color: var(--muted); }
+.fav-stern.an { color: #e0a40a; }

@@ -8661,7 +8661,7 @@ function yo() {
 var bo = M(null),
   xo = M(null),
   So = (e, t) => {
-    bo.value = { art: e, name: t };
+    (nutzZaehlen(e, t), (bo.value = { art: e, name: t }));
   },
   Co = {};
 var wurfVibriert = new WeakSet();
@@ -8887,7 +8887,20 @@ function Eo() {
       bo.value = null;
     },
     children: [
-      B(`h3`, { children: Te }),
+      B(`div`, {
+        class: `row`,
+        style: `align-items:center`,
+        children: [
+          B(`h3`, { class: `grow`, style: `margin:0`, children: Te }),
+          A && [`tal`, `zau`, `lit`].includes(k) &&
+            B(`button`, {
+              class: `icon-btn fav-stern` + (favIst(t, k, A) ? ` an` : ``),
+              "aria-label": favIst(t, k, A) ? `Favorit entfernen` : `Als Favorit anheften`,
+              onClick: () => favUmschalten(k, A),
+              children: favIst(t, k, A) ? `★` : `☆`,
+            }),
+        ],
+      }),
       B(`div`, {
         class: `muted small`,
         children: [Ee, De].filter(Boolean).join(` · `),
@@ -15685,72 +15698,305 @@ function Bc(e) {
   } catch {}
   zc.value++;
 }
-function Vc() {
-  let e = R.value,
-    [t, n] = j(!1),
-    r = zc.value,
-    i = e.zustand.startsWith(`in Ordnung`),
-    a = `LeP ${e.lep}/${e.lepMax} · AuP ${e.aup}/${e.aupMax}${e.aspMax > 0 ? ` · AsP ${e.asp}` : ``}${e.kapMax > 0 ? ` · KaP ${e.kap}` : ``}`;
-  return B(
-    `div`,
-    {
-      children: [
-        B(`div`, {
-          class: `tisch-leiste`,
-          children: [
-            B(`span`, {
-              class: `small muted grow`,
-              children: `Bereiche antippen zum Ein- und Ausklappen`,
-            }),
-            B(`button`, {
-              class: `btn txt small`,
-              onClick: () => Bc(!1),
-              children: `Alle zu`,
-            }),
-            B(`button`, {
-              class: `btn txt small`,
-              onClick: () => Bc(!0),
-              children: `Alle auf`,
-            }),
-          ],
-        }),
-        B(Vr, {
-          id: `tisch.energie`,
-          titel: `Energie & Zustand`,
-          info: B(E, {
+// --- 1.19: Status als HUD, Schnellwürfe, Favoriten, Nutzung ---
+var NUTZ_KEY = (e) => `dsa41.nutzung.` + e,
+  nutzSig = M(0);
+function nutzLesen(e) {
+  try {
+    return JSON.parse(localStorage.getItem(NUTZ_KEY(e)) || `{}`);
+  } catch {
+    return {};
+  }
+}
+function nutzZaehlen(e, t) {
+  let n = L.peek();
+  if (!n || !t || ![`tal`, `zau`, `lit`].includes(e)) return;
+  let r = nutzLesen(n.id),
+    i = e + `:` + t;
+  r[i] = (r[i] ?? 0) + 1;
+  try {
+    localStorage.setItem(NUTZ_KEY(n.id), JSON.stringify(r));
+  } catch {}
+  nutzSig.value++;
+}
+function favIst(e, t, n) {
+  return (e.favoriten ?? []).includes(t + `:` + n);
+}
+function favUmschalten(e, t) {
+  let n = e + `:` + t;
+  z((e) => {
+    let t = e.favoriten ?? [];
+    e.favoriten = t.includes(n) ? t.filter((e) => e !== n) : [...t, n];
+  });
+}
+function probeEintrag(e, t, n) {
+  return t === `tal`
+    ? e.talente[n] && { art: t, name: n, wert: e.talente[n].taw, s: ln.get(n)?.probe.join(`/`) }
+    : t === `zau`
+      ? e.zauber[n] && { art: t, name: n, wert: e.zauber[n].zfw, s: un.get(n)?.probe.join(`/`) }
+      : t === `lit`
+        ? n in e.liturgien && { art: t, name: n, wert: e.liturgiekenntnis.taw ?? ``, s: dn.get(n)?.grad !== void 0 ? `Grad ${dn.get(n).grad}` : `` }
+        : null;
+}
+function IcFigur() {
+  let e = L.value,
+    t = R.value,
+    [n, r] = j(null);
+  if (!N(e, `Wunden`)) return null;
+  let i = N(e, `Zonen`),
+    a = kc(e, t),
+    o = (e) => (e === 0 ? `var(--surface2)` : e === 1 ? `#e6b428` : e === 2 ? `#e66e1e` : `#c81e28`),
+    s = (e) => (e === 0 ? `var(--muted)` : e === 1 ? `#1b1d23` : `#fff`),
+    c = (t, n) =>
+      z(
+        (e) => {
+          e.wunden[t] = Math.max(0, e.wunden[t] + n);
+        },
+        { art: `Wunden`, text: `${yn[t]} ${n > 0 ? `+` : ``}${n}` },
+      );
+  return B(E, {
+    children: [
+      B(`div`, {
+        class: `figur hud-figur`,
+        role: `group`,
+        "aria-label": `Trefferzonen`,
+        children: [
+          B(`img`, { src: Mc(a), alt: ``, width: `336`, height: `528` }),
+          i
+            ? yn.map((t, n) => {
+                let [i, a] = jc(kc(e, R.value), n);
+                return B(
+                  `button`,
+                  {
+                    class: `zone-pkt`,
+                    style: { left: `${i * 100}%`, top: `${a * 100}%`, background: o(e.wunden[n]), color: s(e.wunden[n]) },
+                    onClick: () => r(n),
+                    "aria-label": `${t}: ${e.wunden[n]} Wunden`,
+                    children: e.wunden[n],
+                  },
+                  n,
+                );
+              })
+            : B(`button`, {
+                class: `zone-pkt`,
+                style: { left: `50%`, top: `92%`, background: o(e.wunden[7]), color: s(e.wunden[7]) },
+                onClick: () => r(7),
+                "aria-label": `Wunden: ${e.wunden[7]}`,
+                children: e.wunden[7],
+              }),
+        ],
+      }),
+      B(V, {
+        open: n !== null,
+        onClose: () => r(null),
+        children:
+          n !== null &&
+          B(E, {
             children: [
-              a,
-              !i && B(`b`, { style: `color:var(--warn)`, children: ` · !` }),
+              B(`h3`, { children: i ? yn[n] : `Wunden` }),
+              B(`div`, { class: `muted small`, children: bn[n] }),
+              B(`div`, {
+                class: `row`,
+                style: `margin-top:16px;justify-content:center`,
+                children: B(U, { value: e.wunden[n], onChange: (t) => c(n, t - e.wunden[n]), min: 0, max: 9, eingabe: !1 }),
+              }),
+              B(`button`, { class: `btn block`, style: `margin-top:16px`, onClick: H, children: `Fertig` }),
             ],
           }),
+      }),
+    ],
+  });
+}
+function HudZustand({ kopf: e = !0 }) {
+  let t = L.value,
+    n = R.value,
+    r = n.zustand.split(` · `),
+    i = r[0],
+    a = r.slice(1),
+    o = N(t, `Wunden`);
+  return B(`div`, {
+    class: `card hud`,
+    children: [
+      e &&
+        B(`div`, {
+          class: `hud-kopf`,
           children: [
-            B(Fc, {}),
+            B(Kc, { bild: t.bild || heldPortrait(t, n), name: t.name, groesse: 48 }),
             B(`div`, {
-              class: `zustand` + (i ? `` : ` warn`),
-              children: e.zustand,
-            }),
-            B(`button`, {
-              class: `btn block ton`,
-              style: `margin-top:10px`,
-              onClick: () => n(!0),
-              children: `Erholung & Heilung …`,
+              class: `grow`,
+              style: `min-width:0`,
+              children: [
+                B(`div`, { class: `hud-name`, children: t.name || `Unbenannt` }),
+                B(`div`, {
+                  class: `chips`,
+                  children: [
+                    B(`span`, { class: `chip` + (i.startsWith(`in Ordnung`) ? ` gut` : ` warn`), children: i }),
+                    a.map((e) => B(`span`, { class: `chip warn`, children: e }, e)),
+                  ],
+                }),
+              ],
             }),
           ],
         }),
-        B(vc, { open: t, onClose: () => n(!1) }),
-        B(Vr, {
-          id: `tisch.eig`,
-          titel: `Eigenschaften`,
-          info: Kt.map((t) => `${t} ${e.probe[t]}`).join(` · `),
-          children: B(Pc, {}),
-        }),
-        B(Hc, {}),
-        N(L.value, `Wunden`) && B(Ic, {}),
-        B(Lc, {}),
+      B(`div`, {
+        class: `hud-mitte` + (o ? `` : ` ohne-figur`),
+        children: [o && B(`div`, { class: `hud-links`, children: B(IcFigur, {}) }), B(`div`, { class: `hud-rechts`, children: B(Fc, {}) })],
+      }),
+    ],
+  });
+}
+function HudWerte() {
+  let e = L.value,
+    t = R.value,
+    n = Ur(e, t),
+    r = Qr(e, t, n),
+    i = $r(e, t, n),
+    a = r.find((t) => t.w.id === e.kampf.waffe) ?? r[0],
+    o = i.find((t) => t.w.id === e.kampf.waffe) ?? i[0],
+    s = e.kampf.kr,
+    [c, l] = j(null),
+    [u, d] = j(null),
+    f = zl(e),
+    p = [
+      [`AT`, a?.at ?? t.atBasis, () => l({ art: `AT`, wahl: f })],
+      [`PA`, a?.pa ?? t.paBasis, () => l({ art: `PA`, wahl: f })],
+      [`AW`, t.ausweichen, () => l({ art: `AW`, wahl: f })],
+      ...(i.length ? [[`FK`, o?.fk ?? t.fkBasis, () => l({ art: `FK`, wahl: o ? { typ: `fk`, id: o.w.id } : f })]] : []),
+      [
+        `INI`,
+        typeof s.ini == `number` ? s.ini : a ? a.ini : t.iniEff,
+        () => {
+          let t = xi(e, f?.typ === `nk` ? f.id : null);
+          (z(t.aenderung, { art: `Initiative`, text: t.text }), d(t), (xo.value = t));
+        },
       ],
-    },
-    r,
-  );
+    ],
+    m = [
+      [`RS`, In(e.kampf).grs],
+      [`WS`, String(t.ws).replace(`.`, `,`)],
+      [`MR`, t.mr],
+      [`GS`, t.gs],
+      [`BE`, t.beEff],
+    ];
+  return B(`div`, {
+    class: `card hud-block`,
+    children: [
+      B(`div`, {
+        class: `hud-titel`,
+        children: [`Kampf`, a && B(`span`, { class: `small muted`, children: [` · `, a.w.name] })],
+      }),
+      B(`div`, {
+        class: `hud-tasten`,
+        children: p.map(([e, t, n]) =>
+          B(`button`, { class: `hud-taste`, onClick: n, children: [B(`span`, { class: `k`, children: e }), B(`b`, { children: t ?? `–` })] }, e),
+        ),
+      }),
+      B(`div`, {
+        class: `hud-mini`,
+        children: m.map(([e, t]) => B(`span`, { children: [e, ` `, B(`b`, { children: t })] }, e)),
+      }),
+      u && B(wo, { e: u }),
+      B(Ul, { anf: c, onClose: () => l(null) }),
+    ],
+  });
+}
+function HudProben() {
+  let e = L.value,
+    t = R.value;
+  nutzSig.value;
+  let [n, r] = j(``),
+    [i, a] = j(!1),
+    o = nutzLesen(e.id),
+    s = (e.favoriten ?? []).map((t) => probeEintrag(e, ...t.split(/:(.*)/s))).filter(Boolean),
+    c = (t) =>
+      Object.entries(o)
+        .filter(([e]) => e.startsWith(t + `:`))
+        .sort((e, t) => t[1] - e[1])
+        .map(([t]) => probeEintrag(e, ...t.split(/:(.*)/s)))
+        .filter((e) => e && !favIst(L.value, e.art, e.name)),
+    l = c(`tal`),
+    u = l.length < 6 ? Object.entries(e.talente).sort((e, t) => (t[1].taw ?? 0) - (e[1].taw ?? 0)).map(([t]) => probeEintrag(e, `tal`, t)).filter((e) => !l.some((t) => t.name === e.name) && !favIst(L.value, `tal`, e.name)) : [],
+    d = [...l, ...u].slice(0, 6),
+    f = t.magiebegabt && Object.keys(e.zauber).length > 0,
+    p = t.geweiht && (Object.keys(e.liturgien).length > 0 || e.liturgiekenntnis.taw !== null),
+    m = f
+      ? [...c(`zau`), ...Object.entries(e.zauber).sort((e, t) => (t[1].zfw ?? 0) - (e[1].zfw ?? 0)).map(([t]) => probeEintrag(e, `zau`, t))]
+          .filter((e, t, n) => n.findIndex((t) => t.name === e.name) === t && !favIst(L.value, `zau`, e.name))
+          .slice(0, 4)
+      : [],
+    h = p ? [...c(`lit`), ...Object.keys(e.liturgien).map((t) => probeEintrag(e, `lit`, t))].filter((e, t, n) => n.findIndex((t) => t.name === e.name) === t && !favIst(L.value, `lit`, e.name)).slice(0, 4) : [],
+    g = n.trim().toLowerCase(),
+    _ = g
+      ? [
+          ...Object.keys(e.talente).filter((e) => e.toLowerCase().includes(g)).map((t) => probeEintrag(e, `tal`, t)),
+          ...Object.keys(e.zauber).filter((e) => e.toLowerCase().includes(g)).map((t) => probeEintrag(e, `zau`, t)),
+          ...Object.keys(e.liturgien).filter((e) => e.toLowerCase().includes(g)).map((t) => probeEintrag(e, `lit`, t)),
+        ].slice(0, 24)
+      : [],
+    v = (e) =>
+      B(
+        `button`,
+        {
+          class: `hud-chip` + (e.art === `zau` ? ` zau` : e.art === `lit` ? ` lit` : ``),
+          onClick: () => So(e.art, e.name),
+          children: [B(`span`, { class: `t`, children: e.name }), e.wert !== `` && B(`b`, { children: e.wert })],
+        },
+        e.art + e.name,
+      ),
+    y = (e, t) => t.length > 0 && B(E, { children: [B(`div`, { class: `hud-unter`, children: e }), B(`div`, { class: `hud-chips`, children: t.map(v) })] });
+  return B(`div`, {
+    class: `card hud-block`,
+    children: [
+      B(`div`, {
+        class: `hud-titel row`,
+        children: [
+          B(`span`, { class: `grow`, children: `Proben` }),
+          B(`button`, { class: `icon-btn`, "aria-label": `Probe suchen`, onClick: () => a(!i), children: B(`svg`, { class: `i`, viewBox: `0 0 24 24`, children: [B(`circle`, { cx: `11`, cy: `11`, r: `6` }), B(`path`, { d: `M20 20l-4.5-4.5` })] }) }),
+        ],
+      }),
+      i && B(Ir, { value: n, onInput: r, placeholder: `Talent, Zauber oder Liturgie …` }),
+      g ? B(`div`, { class: `hud-chips`, style: `margin-top:8px`, children: _.length ? _.map(v) : B(`span`, { class: `small muted`, children: `Nichts gefunden.` }) }) : null,
+      B(`div`, { class: `hud-unter`, children: `Eigenschaften` }),
+      B(Pc, {}),
+      y(`★ Favoriten`, s),
+      s.length === 0 && B(`div`, { class: `small muted`, style: `margin-top:6px`, children: `Tipp: In jeder Probe mit ☆ als Favorit anheften.` }),
+      y(`Häufig`, d),
+      y(`Zauber`, m),
+      y(`Liturgien`, h),
+    ],
+  });
+}
+function Vc() {
+  let [e, t] = j(!1),
+    n = L.value,
+    r = R.value;
+  return B(`div`, {
+    class: `hud-seite`,
+    children: [
+      B(HudZustand, {}),
+      B(HudWerte, {}),
+      B(HudProben, {}),
+      B(`div`, {
+        class: `card hud-block`,
+        children: [
+          B(`div`, { class: `hud-titel`, children: `Erholung` }),
+          B(`div`, {
+            class: `hud-tasten zwei`,
+            children: [
+              B(`button`, { class: `hud-taste breit`, onClick: () => t(!0), children: [B(`span`, { class: `k`, children: `Nachtruhe · Rast · Heilung` }), B(`b`, { children: `Erholung` })] }),
+              (r.aspMax > 0 || r.kapMax > 0) &&
+                B(`button`, {
+                  class: `hud-taste breit`,
+                  onClick: () => t(!0),
+                  children: [B(`span`, { class: `k`, children: [r.aspMax > 0 ? `AsP` : ``, r.aspMax > 0 && r.kapMax > 0 ? ` / ` : ``, r.kapMax > 0 ? `KaP` : ``] }), B(`b`, { children: `Regeneration` })],
+                }),
+            ],
+          }),
+        ],
+      }),
+      B(vc, { open: e, onClose: () => t(!1) }),
+    ],
+  });
 }
 function Hc() {
   let e = L.value,
@@ -26496,6 +26742,7 @@ function su() {
     [t, n] = j(null);
   return B(E, {
     children: [
+      B(HudZustand, { kopf: !1 }),
       B(Bl, { onAktion: n }),
       B(Kl, {}),
       B(Gl, {}),
@@ -35498,13 +35745,13 @@ function im({
               e,
             ),
           ),
-          B(`div`, { class: `sb-gruppe`, children: `Einstellungen` }),
+          B(`div`, { class: `sb-gruppe`, children: `App` }),
           B(`button`, {
             class: `sb-item` + (r === `einst` && !i ? ` on` : ``),
             onClick: () => u(() => a(`einst`)),
             children: [
               K.regler,
-              B(`span`, { class: `grow`, children: `Party, Druck, Regeln, Konto …` }),
+              B(`span`, { class: `grow`, children: `Einstellungen` }),
               l > 0 && B(`span`, { class: `sb-badge`, children: l }),
             ],
           }),
