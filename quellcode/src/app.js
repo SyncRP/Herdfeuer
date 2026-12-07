@@ -28324,20 +28324,574 @@ function Du() {
     ],
   });
 }
+// --- 1.18: Druck – Heldenbogen im klassischen DSA-4.1-Stil (Standard) ---
+function bgBox(e, t, n = ``) {
+  return B(`section`, { class: `bg-box ` + n, children: [B(`h3`, { children: e }), t] });
+}
+function bgFeld(e, t, n = ``) {
+  return B(`div`, {
+    class: `bg-feld ` + n,
+    children: [B(`span`, { class: `bg-wert`, children: t === `` || t == null ? ` ` : String(t) }), B(`label`, { children: e })],
+  });
+}
+function bgKaestchen(e, t, n) {
+  let r = Math.max(0, Math.min(200, e || 0));
+  return B(`div`, {
+    class: `bg-leiste`,
+    children: [
+      B(`b`, { children: n }),
+      B(`div`, {
+        class: `bg-kasten`,
+        children: Array.from({ length: r }, (e, n) => B(`i`, { class: n >= t ? `weg` : `` }, n)),
+      }),
+      B(`span`, { children: [t, ` / `, e] }),
+    ],
+  });
+}
+function bgTabelle(e, t, n = ``) {
+  return B(`table`, {
+    class: `bg-tab ` + n,
+    children: [
+      B(`thead`, { children: B(`tr`, { children: e.map((e) => B(`th`, { children: e }, e)) }) }),
+      B(`tbody`, {
+        children: t.length
+          ? t.map((e, t) => B(`tr`, { children: e.map((e, t) => B(`td`, { class: t ? `z` : ``, children: e ?? `` }, t)) }, t))
+          : B(`tr`, { children: B(`td`, { colSpan: e.length, class: `leer`, children: `–` }) }),
+      }),
+    ],
+  });
+}
+function Bogen41() {
+  let e = L.value,
+    t = R.value,
+    n = Ur(e, t),
+    r = Qr(e, t, n),
+    i = $r(e, t, n),
+    a = In(e.kampf),
+    o = Jt.filter((t) => t.name in e.talente),
+    s = [...new Set(o.map((e) => e.gruppe))],
+    c = Object.entries(e.zauber).sort((e, t) => e[0].localeCompare(t[0], `de`)),
+    l = e.verw.geld,
+    u = Object.entries(e.vn).filter(([e]) => fn.get(e)?.typ === `V`),
+    d = Object.entries(e.vn).filter(([e]) => fn.get(e)?.typ !== `V`),
+    f = ([e, t]) => `${e}${fn.get(e)?.stufig || fn.get(e)?.typ === `S` ? ` ` + t.stufe : ``}${t.ziel ? ` (${t.ziel})` : ``}`,
+    p = e.bild || heldPortrait(e, t),
+    m = c.length > 0 || e.magie.rituale.length > 0 || e.liturgiekenntnis.taw !== null || Object.keys(e.liturgien).length > 0,
+    h = (t) => B(`div`, { class: `bg-fuss`, children: [`Herdfeuer · Heldenbogen DSA 4.1 · `, e.name || `Unbenannt`, ` · Seite `, t] }),
+    g = 1;
+  return B(`div`, {
+    class: `druckbogen bogen41`,
+    children: [
+      B(`div`, {
+        class: `bg-seite`,
+        children: [
+          B(`div`, {
+            class: `bg-titel`,
+            children: [B(`div`, { children: `Heldenbogen` }), B(`small`, { children: `Das Schwarze Auge · Regeledition 4.1` })],
+          }),
+          B(`div`, {
+            class: `bg-zeile`,
+            children: [
+              bgBox(
+                `Persönliche Daten`,
+                B(`div`, {
+                  class: `bg-raster bg-r3`,
+                  children: [
+                    bgFeld(`Name`, e.name, `breit`),
+                    bgFeld(`Spieler`, e.spieler),
+                    bgFeld(`Rasse`, e.rasse),
+                    bgFeld(`Kultur`, e.kultur),
+                    bgFeld(`Profession`, e.profession),
+                    bgFeld(`Geschlecht`, e.geschlecht),
+                    bgFeld(`Alter`, e.alter),
+                    bgFeld(`Größe`, e.groesse),
+                    bgFeld(`Gewicht`, e.gewicht),
+                    bgFeld(`Haarfarbe`, e.haar),
+                    bgFeld(`Augenfarbe`, e.augen),
+                    bgFeld(`Stand`, e.stand),
+                    bgFeld(`Titel`, e.titel),
+                    bgFeld(`Sozialstatus`, e.so),
+                  ],
+                }),
+                `grow`,
+              ),
+              B(`div`, {
+                class: `bg-bild`,
+                children: p ? B(`img`, { src: p, alt: `` }) : B(`span`, { children: `Bild` }),
+              }),
+            ],
+          }),
+          B(`div`, {
+            class: `bg-zeile`,
+            children: [
+              bgBox(
+                `Eigenschaften`,
+                bgTabelle(
+                  [`Eigenschaft`, `Start`, `Akt.`, `Max.`],
+                  Kt.map((e) => [`${qt[e]} (${e})`, t.startwert?.[e] ?? ``, t.eig[e], t.max[e]]),
+                ),
+                `grow`,
+              ),
+              bgBox(
+                `Basiswerte`,
+                bgTabelle(
+                  [`Wert`, ``],
+                  [
+                    [`Lebensenergie (LeP)`, t.lepMax],
+                    [`Ausdauer (AuP)`, t.aupMax],
+                    ...(t.aspMax ? [[`Astralenergie (AsP)`, t.aspMax]] : []),
+                    ...(t.kapMax ? [[`Karmaenergie (KaP)`, t.kapMax]] : []),
+                    [`Magieresistenz`, t.mr],
+                    [`INI-Basiswert`, t.iniBasis],
+                    [`AT-Basiswert`, t.atBasis],
+                    [`PA-Basiswert`, t.paBasis],
+                    [`FK-Basiswert`, t.fkBasis],
+                    [`Ausweichen`, t.ausweichen],
+                    [`Wundschwelle`, String(t.ws).replace(`.`, `,`)],
+                    [`Geschwindigkeit`, t.gs],
+                  ],
+                ),
+                `grow`,
+              ),
+            ],
+          }),
+          B(`div`, {
+            class: `bg-zeile`,
+            children: [
+              bgBox(`Vorteile`, B(`p`, { children: u.map(f).join(` · `) || `–` }), `grow`),
+              bgBox(`Nachteile`, B(`p`, { children: d.map(f).join(` · `) || `–` }), `grow`),
+            ],
+          }),
+          bgBox(`Sonderfertigkeiten`, B(`p`, { children: Object.keys(e.sf).filter((e) => pn.has(e)).join(` · `) || `–` })),
+          bgBox(
+            `Abenteuerpunkte`,
+            B(`div`, {
+              class: `bg-raster bg-r3`,
+              children: [bgFeld(`gesamt`, e.ap.gesamt), bgFeld(`ausgegeben`, e.ap.ausgegeben), bgFeld(`frei`, t.apFrei)],
+            }),
+          ),
+          h(g++),
+        ],
+      }),
+      B(`div`, {
+        class: `bg-seite`,
+        children: [
+          B(`div`, { class: `bg-titel klein`, children: B(`div`, { children: `Talente` }) }),
+          B(`div`, {
+            class: `bg-spalten`,
+            children: s.map((n) =>
+              bgBox(
+                n,
+                bgTabelle(
+                  [`Talent`, `Probe`, `eBE`, `TaW`],
+                  o
+                    .filter((e) => e.gruppe === n)
+                    .map((n) => [
+                      n.name + (e.talente[n.name].spez ? ` (${e.talente[n.name].spez})` : ``),
+                      n.probe.join(`/`),
+                      n.be && n.be !== `-` ? X(ar(n.be, t.beEff)) : `–`,
+                      B(`b`, { children: e.talente[n.name].taw }),
+                    ]),
+                ),
+                `keinbruch`,
+              ),
+            ),
+          }),
+          h(g++),
+        ],
+      }),
+      B(`div`, {
+        class: `bg-seite`,
+        children: [
+          B(`div`, { class: `bg-titel klein`, children: B(`div`, { children: `Kampfbogen` }) }),
+          bgBox(
+            `Energie`,
+            B(E, {
+              children: [
+                bgKaestchen(t.lepMax, t.lep, `LeP`),
+                bgKaestchen(t.aupMax, t.aup, `AuP`),
+                t.aspMax > 0 && bgKaestchen(t.aspMax, t.asp, `AsP`),
+                t.kapMax > 0 && bgKaestchen(t.kapMax, t.kap, `KaP`),
+                B(`div`, {
+                  class: `bg-raster bg-r4`,
+                  style: `margin-top:4px`,
+                  children: [
+                    bgFeld(`INI-Basis`, t.iniBasis),
+                    bgFeld(`Ausweichen`, t.ausweichen),
+                    bgFeld(`Wundschwelle`, String(t.ws).replace(`.`, `,`)),
+                    bgFeld(`eBE / BE Rüstung`, `${t.beEff} / ${t.beRuest}`),
+                  ],
+                }),
+              ],
+            }),
+          ),
+          bgBox(`Kampftalente`, bgTabelle([`Kampftalent`, `TaW`, `AT`, `PA`], [...n.values()].map((e) => [e.name, e.taw, B(`b`, { children: e.at }), B(`b`, { children: e.pa ?? `–` })]))),
+          bgBox(
+            `Nahkampfwaffen`,
+            bgTabelle(
+              [`Waffe`, `TP`, `TP/KK`, `INI`, `AT`, `PA`, `DK`, `BF`],
+              r.map((e) => [e.w.name, e.w.tp, e.w.tpkk, e.ini, B(`b`, { children: e.at ?? `–` }), B(`b`, { children: e.pa ?? `–` }), e.w.dk, e.w.bf ?? ``]),
+            ),
+          ),
+          bgBox(
+            `Fernkampfwaffen`,
+            bgTabelle([`Waffe`, `TP`, `Reichweiten`, `FK`, `Munition`], i.map((e) => [e.w.name, e.w.tp, e.w.reichweiten, B(`b`, { children: e.fk ?? `–` }), e.w.munition ?? ``])),
+          ),
+          B(`div`, {
+            class: `bg-zeile`,
+            children: [
+              bgBox(
+                `Rüstung`,
+                B(E, {
+                  children: [
+                    B(`p`, { children: e.kampf.ruestung.filter((e) => e.an).map((e) => e.name).join(`, `) || `–` }),
+                    B(`div`, {
+                      class: `bg-raster bg-r4`,
+                      children: [bgFeld(`gRS`, a.grs), bgFeld(`BE`, a.be), ...Dn.map((e, t) => bgFeld(e, a.rs[t]))],
+                    }),
+                  ],
+                }),
+                `grow`,
+              ),
+              N(e, `Wunden`) &&
+                bgBox(
+                  `Wunden`,
+                  B(`div`, {
+                    class: `bg-wunden`,
+                    children: (N(e, `Zonen`) ? yn : [`Wunden`]).map((t, n) =>
+                      B(
+                        `div`,
+                        {
+                          children: [
+                            B(`span`, { children: t }),
+                            B(`span`, {
+                              class: `bg-kreise`,
+                              children: [0, 1, 2].map((t) =>
+                                B(`i`, { class: t < (N(e, `Zonen`) ? e.wunden[n] : e.wunden.reduce((e, t) => e + t, 0)) ? `voll` : `` }, t),
+                              ),
+                            }),
+                          ],
+                        },
+                        t,
+                      ),
+                    ),
+                  }),
+                ),
+            ],
+          }),
+          h(g++),
+        ],
+      }),
+      m &&
+        B(`div`, {
+          class: `bg-seite`,
+          children: [
+            B(`div`, { class: `bg-titel klein`, children: B(`div`, { children: c.length ? `Zauberbogen` : `Liturgiebogen` }) }),
+            c.length > 0 &&
+              bgBox(
+                `Zauber`,
+                bgTabelle(
+                  [`Zauber`, `Probe`, `ZfW`, `Kosten`, `ZD`, `RW`, `WD`],
+                  c.map(([e, t]) => {
+                    let n = un.get(e);
+                    return [e + (t.rep ? ` (${t.rep})` : ``), n?.probe.join(`/`), B(`b`, { children: t.zfw }), n?.kosten, n?.zd, n?.rw, n?.wd];
+                  }),
+                ),
+              ),
+            e.magie.rituale.length > 0 &&
+              bgBox(`Rituale`, bgTabelle([`Ritual`, `Probe`, `Kosten`], e.magie.rituale.map((e) => [e.name, e.probe.join(`/`), e.kosten ? `${e.kosten} AsP` : ``]))),
+            e.magie.artefakte.length > 0 &&
+              bgBox(`Artefakte`, bgTabelle([`Artefakt`, `Art`, `Ladungen`], e.magie.artefakte.map((e) => [e.name, e.art, e.max ? `${e.akt}/${e.max}` : ``]))),
+            (e.liturgiekenntnis.taw !== null || Object.keys(e.liturgien).length > 0) &&
+              bgBox(
+                `Liturgien`,
+                B(E, {
+                  children: [
+                    e.liturgiekenntnis.taw !== null &&
+                      B(`p`, {
+                        children: [
+                          `Liturgiekenntnis`,
+                          e.liturgiekenntnis.gottheit ? ` (${e.liturgiekenntnis.gottheit})` : ``,
+                          `: `,
+                          B(`b`, { children: e.liturgiekenntnis.taw }),
+                          ` (`,
+                          e.liturgiekenntnis.probe.join(`/`),
+                          `)`,
+                        ],
+                      }),
+                    bgTabelle(
+                      [`Liturgie`, `Grad`, `Mod.`],
+                      Object.keys(e.liturgien).map((e) => {
+                        let t = dn.get(e);
+                        return [e, t?.grad ?? ``, t && t.mod !== `` ? X(Number(t.mod)) : ``];
+                      }),
+                    ),
+                  ],
+                }),
+              ),
+            h(g++),
+          ],
+        }),
+      B(`div`, {
+        class: `bg-seite`,
+        children: [
+          B(`div`, { class: `bg-titel klein`, children: B(`div`, { children: `Ausrüstung` }) }),
+          bgBox(
+            `Gegenstände`,
+            bgTabelle([`Gegenstand`, `Anzahl`], e.verw.inventar.map((e) => [e.name, e.anzahl ?? 1]), `zwei`),
+          ),
+          bgBox(
+            `Geld`,
+            B(`div`, {
+              class: `bg-raster bg-r4`,
+              children: [bgFeld(`Dukaten`, l.D), bgFeld(`Silbertaler`, l.S), bgFeld(`Heller`, l.H), bgFeld(`Kreuzer`, l.K)],
+            }),
+          ),
+          N(e, `Last`) &&
+            bgBox(
+              `Last`,
+              B(`div`, { class: `bg-raster bg-r3`, children: [bgFeld(`Last (Stein)`, String(t.last).replace(`.`, `,`)), bgFeld(`Tragkraft`, t.tragkraft), bgFeld(`BE durch Last`, t.beLast)] }),
+            ),
+          e.notizen && bgBox(`Notizen`, B(`p`, { style: `white-space:pre-wrap`, children: e.notizen })),
+          h(g++),
+        ],
+      }),
+    ],
+  });
+}
+// --- 1.18: Druck – eigener offizieller Bogen als PDF (Option) ---
+var PDF_DB = `herdfeuer-dateien`;
+function pdfDb() {
+  return new Promise((e, t) => {
+    let n = indexedDB.open(PDF_DB, 1);
+    ((n.onupgradeneeded = () => n.result.createObjectStore(`dateien`)), (n.onsuccess = () => e(n.result)), (n.onerror = () => t(n.error)));
+  });
+}
+async function pdfLesen() {
+  let e = await pdfDb();
+  return new Promise((t) => {
+    let n = e.transaction(`dateien`).objectStore(`dateien`).get(`bogen`);
+    ((n.onsuccess = () => t(n.result ?? null)), (n.onerror = () => t(null)));
+  });
+}
+async function pdfSchreiben(e) {
+  let t = await pdfDb();
+  return new Promise((n, r) => {
+    let i = t.transaction(`dateien`, `readwrite`);
+    (e ? i.objectStore(`dateien`).put(e, `bogen`) : i.objectStore(`dateien`).delete(`bogen`), (i.oncomplete = () => n()), (i.onerror = () => r(i.error)));
+  });
+}
+var pdfNorm = (e) =>
+  String(e)
+    .toLowerCase()
+    .replace(/ä/g, `ae`)
+    .replace(/ö/g, `oe`)
+    .replace(/ü/g, `ue`)
+    .replace(/ß/g, `ss`)
+    .replace(/[^a-z0-9]/g, ``);
+function pdfWerte(e, t) {
+  let n = {},
+    r = (e, t) => {
+      t === `` || t == null || (Array.isArray(e) ? e : [e]).forEach((e) => (n[pdfNorm(e)] = String(t)));
+    };
+  (r([`Name`, `Heldenname`, `Name des Helden`, `Charaktername`], e.name),
+    r([`Spieler`, `Spielername`], e.spieler),
+    r(`Rasse`, e.rasse),
+    r(`Kultur`, e.kultur),
+    r(`Profession`, e.profession),
+    r(`Geschlecht`, e.geschlecht),
+    r(`Alter`, e.alter),
+    r(`Größe`, e.groesse),
+    r(`Gewicht`, e.gewicht),
+    r([`Haarfarbe`, `Haare`, `Haar`], e.haar),
+    r([`Augenfarbe`, `Augen`], e.augen),
+    r(`Stand`, e.stand),
+    r(`Titel`, e.titel),
+    r([`Sozialstatus`, `SO`], e.so));
+  for (let n of Kt) (r([n, qt[n], n + `akt`, n + `aktuell`, n + `wert`], t.eig[n]), r([n + `start`, n + `startwert`], t.startwert?.[n]), r([n + `max`], t.max[n]));
+  (r([`LE`, `LeP`, `Lebensenergie`, `LEmax`, `LePmax`], t.lepMax),
+    r([`AU`, `AuP`, `Ausdauer`, `AUmax`, `AuPmax`], t.aupMax),
+    t.aspMax && r([`AE`, `AsP`, `Astralenergie`, `AEmax`, `AsPmax`], t.aspMax),
+    t.kapMax && r([`KE`, `KaP`, `Karmaenergie`, `KEmax`, `KaPmax`], t.kapMax),
+    r([`MR`, `Magieresistenz`], t.mr),
+    r([`INI`, `INIBasis`, `INIBasiswert`, `Initiative`], t.iniBasis),
+    r([`AT`, `ATBasis`, `ATBasiswert`, `AttackeBasiswert`], t.atBasis),
+    r([`PA`, `PABasis`, `PABasiswert`, `ParadeBasiswert`], t.paBasis),
+    r([`FK`, `FKBasis`, `FKBasiswert`, `FernkampfBasiswert`], t.fkBasis),
+    r(`Ausweichen`, t.ausweichen),
+    r([`WS`, `Wundschwelle`], String(t.ws).replace(`.`, `,`)),
+    r([`GS`, `Geschwindigkeit`], t.gs),
+    r([`BE`, `eBE`], t.beEff),
+    r([`AP`, `APgesamt`, `Abenteuerpunkte`], e.ap.gesamt),
+    r([`APausgegeben`, `ausgegeben`], e.ap.ausgegeben),
+    r([`APfrei`, `APuebrig`, `frei`], t.apFrei),
+    r([`Vorteile`], Object.entries(e.vn).filter(([e]) => fn.get(e)?.typ === `V`).map(([e]) => e).join(`, `)),
+    r([`Nachteile`], Object.entries(e.vn).filter(([e]) => fn.get(e)?.typ !== `V`).map(([e]) => e).join(`, `)),
+    r([`Sonderfertigkeiten`, `SF`], Object.keys(e.sf).join(`, `)),
+    r([`Dukaten`], e.verw.geld.D),
+    r([`Silbertaler`], e.verw.geld.S),
+    r([`Heller`], e.verw.geld.H),
+    r([`Kreuzer`], e.verw.geld.K));
+  for (let [t, n] of Object.entries(e.talente)) r([t, t + `TaW`], n.taw);
+  for (let [t, n] of Object.entries(e.zauber)) r([t, t + `ZfW`], n.zfw);
+  for (let e of Ur(L.value, t).values()) (r([e.name + `AT`], e.at), r([e.name + `PA`], e.pa), r([e.name + `TaW`], e.taw));
+  return n;
+}
+async function pdfAusfuellen(e, t, n) {
+  let r = await import(`./pdf-lib.esm.min.js`),
+    i = await r.PDFDocument.load(e, { ignoreEncryption: !0 }),
+    a = i.getForm(),
+    o = a.getFields(),
+    s = pdfWerte(t, n),
+    c = Object.keys(s).sort((e, t) => t.length - e.length),
+    l = 0,
+    u = [];
+  for (let e of o) {
+    let t = e.getName(),
+      n = pdfNorm(t.split(`.`).pop()),
+      i = s[n] ?? (n.length > 3 ? s[c.find((e) => e.length > 3 && n.startsWith(e) && /^\d*$/.test(n.slice(e.length)))] : void 0);
+    if (i === void 0 || !(e instanceof r.PDFTextField)) {
+      e instanceof r.PDFTextField && u.push(t);
+      continue;
+    }
+    try {
+      (e.setText(i), l++);
+    } catch {
+      u.push(t);
+    }
+  }
+  try {
+    a.updateFieldAppearances();
+  } catch {}
+  return { bytes: await i.save(), gefuellt: l, felder: o.length, offen: u };
+}
+function DruckPdf() {
+  let [e, t] = j(null),
+    [n, r] = j(``),
+    [i, a] = j(null),
+    o = Be(null);
+  ze(() => {
+    pdfLesen().then((e) => t(e || !1)).catch(() => t(!1));
+  }, []);
+  let s = async (e) => {
+      let n = e.target.files?.[0];
+      if (!n) return;
+      let i = await n.arrayBuffer();
+      (await pdfSchreiben({ name: n.name, daten: i, t: Date.now() }), t({ name: n.name, daten: i, t: Date.now() }), a(null), r(``));
+    },
+    c = async () => {
+      (r(`Fülle den Bogen aus …`), a(null));
+      try {
+        let t = await pdfAusfuellen(e.daten, L.value, R.value);
+        if (!t.felder) {
+          r(`Diese PDF hat keine ausfüllbaren Formularfelder. Wähle die ausfüllbare Version des Heldenbogens oder nutze den Standard-Bogen.`);
+          return;
+        }
+        let n = new Blob([t.bytes], { type: `application/pdf` }),
+          i = `Heldenbogen ${L.value.name || `Held`}.pdf`;
+        (a({ ...t, url: URL.createObjectURL(n), datei: new File([n], i, { type: `application/pdf` }), name: i }), r(``));
+      } catch (e) {
+        r(`Die PDF konnte nicht gelesen werden: ` + Tf(e));
+      }
+    };
+  return B(`div`, {
+    class: `card`,
+    children: [
+      B(`b`, { children: `Eigener offizieller Bogen` }),
+      B(`div`, {
+        class: `small muted`,
+        style: `margin:4px 0 10px`,
+        children: `Wähle einmal die ausfüllbare PDF des offiziellen DSA-4.1-Heldenbogens von deinem Handy. Sie wird nur auf diesem Gerät gespeichert – nie hochgeladen. Die App trägt die Werte deines Helden in die Formularfelder ein.`,
+      }),
+      e === null && B(`div`, { class: `small muted`, children: `Lade …` }),
+      e === !1 && B(`button`, { class: `btn block`, onClick: () => o.current?.click(), children: `PDF auswählen …` }),
+      e &&
+        B(E, {
+          children: [
+            B(`div`, { class: `small`, children: [`Gespeichert: `, B(`b`, { children: e.name })] }),
+            B(`div`, {
+              class: `row`,
+              style: `margin-top:10px;gap:8px`,
+              children: [
+                B(`button`, { class: `btn grow`, onClick: c, children: `Bogen ausfüllen` }),
+                B(`button`, { class: `btn ton`, onClick: () => o.current?.click(), children: `Andere PDF` }),
+              ],
+            }),
+            B(`button`, {
+              class: `btn txt`,
+              style: `padding-left:0;margin-top:4px`,
+              onClick: async () => (await pdfSchreiben(null), t(!1), a(null)),
+              children: `PDF vom Gerät entfernen`,
+            }),
+          ],
+        }),
+      B(`input`, { ref: o, type: `file`, accept: `application/pdf,.pdf`, style: `display:none`, onChange: s }),
+      n && B(`div`, { class: `small`, style: `margin-top:10px`, children: n }),
+      i &&
+        B(`div`, {
+          style: `margin-top:12px`,
+          children: [
+            B(`div`, { class: `small`, children: [`${i.gefuellt} von ${i.felder} Feldern ausgefüllt.`] }),
+            B(`div`, {
+              class: `row`,
+              style: `margin-top:8px;gap:8px`,
+              children: [
+                B(`a`, { class: `btn grow`, href: i.url, target: `_blank`, rel: `noopener`, children: `Öffnen / drucken` }),
+                B(`a`, { class: `btn ton`, href: i.url, download: i.name, children: `Speichern` }),
+                navigator.canShare?.({ files: [i.datei] }) &&
+                  B(`button`, { class: `btn ton`, onClick: () => navigator.share({ files: [i.datei], title: i.name }).catch(() => {}), children: `Teilen` }),
+              ],
+            }),
+            i.offen.length > 0 &&
+              B(`details`, {
+                style: `margin-top:10px`,
+                children: [
+                  B(`summary`, { class: `small`, children: `${i.offen.length} Felder ohne Zuordnung anzeigen` }),
+                  B(`div`, {
+                    class: `small muted`,
+                    style: `margin-top:6px;word-break:break-word`,
+                    children: [
+                      `Schick mir diese Liste (oder die PDF) im Chat, dann ordne ich die Felder zu: `,
+                      i.offen.join(`, `),
+                    ],
+                  }),
+                ],
+              }),
+          ],
+        }),
+    ],
+  });
+}
+var DRUCK_KEY = `dsa41.druckart`;
 function Ou() {
+  let [e, t] = j(() => localStorage.getItem(DRUCK_KEY) || `bogen`),
+    n = (e) => {
+      (t(e), localStorage.setItem(DRUCK_KEY, e));
+    };
   return B(E, {
     children: [
       B(`div`, {
-        class: `small muted`,
-        style: `margin:0 4px 10px`,
-        children: `Der Bogen wird über den Druckdialog des Browsers gedruckt. Dort kannst du auch „Als PDF speichern“ wählen.`,
+        class: `chips`,
+        style: `margin:0 0 10px`,
+        children: [
+          [`bogen`, `Heldenbogen (Standard)`],
+          [`kompakt`, `Kompakt`],
+          [`pdf`, `Offizieller Bogen (eigene PDF)`],
+        ].map(([t, r]) => B(`button`, { class: `chip` + (e === t ? ` on` : ``), onClick: () => n(t), children: r }, t)),
       }),
-      B(`button`, {
-        class: `btn block`,
-        onClick: () => window.print(),
-        children: `Drucken / als PDF speichern`,
-      }),
-      B(`div`, { class: `druck-vorschau`, children: B(Du, {}) }),
+      e === `pdf`
+        ? B(DruckPdf, {})
+        : B(E, {
+            children: [
+              B(`div`, {
+                class: `small muted`,
+                style: `margin:0 4px 10px`,
+                children: `Gedruckt wird über den Druckdialog des Browsers. Dort kannst du auch „Als PDF speichern“ wählen.`,
+              }),
+              B(`button`, { class: `btn block`, onClick: () => window.print(), children: `Drucken / als PDF speichern` }),
+              B(`div`, { class: `druck-vorschau`, children: B(e === `kompakt` ? Du : Bogen41, {}) }),
+            ],
+          }),
     ],
   });
 }
