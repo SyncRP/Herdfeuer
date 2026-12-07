@@ -11435,6 +11435,7 @@ function Eo() {
                 class: `hinweis`,
                 children: Ce,
               }),
+            jsx(VerdecktSchalter, {}),
             jsx(`button`, {
               class: `btn block`,
               style: `margin-top:18px`,
@@ -37320,6 +37321,12 @@ var Gd = class {
     verbinden(e, t, n) {
       return this.db.beobachten(this.p(e, ``), t, n);
     }
+    verdecktSetzen(e, t, n) {
+      return this.db.setzen(`verdeckt/${e}/${t}`, n);
+    }
+    verdecktVerbinden(e, t) {
+      return this.db.beobachten(`verdeckt/${e}`, t, () => {});
+    }
   },
   qd = `dsa41.party.lokal.`,
   Jd = class {
@@ -37353,6 +37360,12 @@ var Gd = class {
       let n = this.lies(e);
       for (let e of Ud(t)) n = n?.[e];
       return n ?? null;
+    }
+    verdecktSetzen(e, t, n) {
+      return this.setzen(`verdeckt.` + e, t, n);
+    }
+    verdecktVerbinden(e, t) {
+      return this.verbinden(`verdeckt.` + e, t, () => {});
     }
     verbinden(e, t, n) {
       let r = (n) => {
@@ -37631,8 +37644,10 @@ function $d({ open: e, onClose: t, onFertig: n }) {
       "regeln": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
       "mitglieder": { "$id": { ".write": "auth != null && (!data.exists() || !data.child('uid').exists() || data.child('uid').val() === auth.uid || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid) && (!newData.exists() || newData.child('uid').val() === auth.uid)" } },
       "belohnungen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
-      "verlauf": { "$v": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (data.exists() && root.child('parties').child($code).child('mitglieder').child(data.child('an').val()).child('uid').val() === auth.uid))" } }
+      "verlauf": { "$v": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (data.exists() && root.child('parties').child($code).child('mitglieder').child(data.child('an').val()).child('uid').val() === auth.uid))" } },
+      "wuerfe": { "$w": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))" } }
     } },
+    "verdeckt": { "$code": { ".read": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$w": { ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid)" } } },
     "users": { "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null && auth.uid === $uid" } }
   }
 }`,
@@ -37650,8 +37665,10 @@ function $d({ open: e, onClose: t, onFertig: n }) {
       "regeln": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
       "mitglieder": { "$id": { ".write": "auth != null && (!data.exists() || !data.child('uid').exists() || data.child('uid').val() === auth.uid || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid) && (!newData.exists() || newData.child('uid').val() === auth.uid)" } },
       "belohnungen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
-      "verlauf": { "$v": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (data.exists() && root.child('parties').child($code).child('mitglieder').child(data.child('an').val()).child('uid').val() === auth.uid))" } }
+      "verlauf": { "$v": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (data.exists() && root.child('parties').child($code).child('mitglieder').child(data.child('an').val()).child('uid').val() === auth.uid))" } },
+      "wuerfe": { "$w": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))" } }
     } },
+    "verdeckt": { "$code": { ".read": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$w": { ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid)" } } },
     "users": { "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null && auth.uid === $uid" } }
   }
 }`,
@@ -37960,6 +37977,7 @@ function cf() {
     : (rf.value = {
         s: `aus`,
       });
+  verdecktVerbinden();
 }
 function lf(e) {
   ((partySitzung.value = e),
@@ -38115,6 +38133,10 @@ function Sf() {
     ((xf = !0),
     effektAusfuehren(() => {
       (partyServer.value, cf());
+    }),
+    effektAusfuehren(() => {
+      let e = letzterWurf.value;
+      e && e !== letzterGeteilt && ((letzterGeteilt = e), setTimeout(() => wurfTeilen(e), 0));
     }),
     effektAusfuehren(() => {
       (alleHelden.value,
@@ -38763,6 +38785,159 @@ function SpielKarte({ m: e, eigen: t, platz: n }) {
     ],
   });
 }
+// 1.27: Würfelprotokoll der Party (letzte 20; verdeckte Würfe nur für den Meister)
+var WUERFE_MAX = 20,
+  verdecktNaechster = signal(!1),
+  verdecktWuerfe = signal(null),
+  eigeneVerdeckt = signal({}),
+  verdecktAbo = null,
+  letzterGeteilt = null;
+function wurfId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+}
+function wurfEintrag(e, t) {
+  let n = aktHeld.value;
+  return JSON.parse(
+    JSON.stringify({
+      t: Date.now(),
+      von: t.rolle === `meister` ? `Meister` : n?.name || `Held`,
+      held: t.heldId || ``,
+      titel: e.titel || ``,
+      text: e.text || ``,
+      art: wurfArt(e),
+      wuerfel: (e.wuerfel || []).map((e) => e?.w ?? e).filter((e) => typeof e == `number`).slice(0, 12),
+      schritte: (e.schritte || []).slice(0, 18).map((e) => [String(e?.text ?? e?.[0] ?? ``), String(e?.wert ?? e?.[1] ?? ``)]),
+    }),
+  );
+}
+async function wuerfeKuerzen(e, t) {
+  try {
+    let n = await meineUid(),
+      r = istMeister.value,
+      i = Object.entries((t ? verdecktWuerfe.value : partyDaten.value?.wuerfe) ?? {})
+        .sort((e, t) => (t[1]?.t ?? 0) - (e[1]?.t ?? 0))
+        .slice(WUERFE_MAX);
+    for (let [a, o] of i)
+      (r || o?.uid === n) &&
+        (t ? await partyServer.value.verdecktSetzen(e, a, null) : await partyServer.value.setzen(e, `wuerfe/${a}`, null));
+  } catch {}
+}
+function wurfTeilen(e) {
+  let t = partySitzung.value;
+  if (!t || !e || (!e.text && !e.titel)) return;
+  let n = verdecktNaechster.value && t.rolle !== `meister`,
+    r = wurfId(),
+    i = wurfEintrag(e, t);
+  ((verdecktNaechster.value = !1),
+    n &&
+      (i.verdeckt = !0,
+      (eigeneVerdeckt.value = Object.fromEntries(
+        Object.entries({ ...eigeneVerdeckt.value, [r]: i })
+          .sort((e, t) => t[1].t - e[1].t)
+          .slice(0, WUERFE_MAX),
+      ))),
+    meineUid()
+      .then((e) => ((i.uid = e), n ? partyServer.value.verdecktSetzen(t.code, r, i) : partyServer.value.setzen(t.code, `wuerfe/${r}`, i)))
+      .then(() => wuerfeKuerzen(t.code, !1))
+      .catch((e) => {
+        rf.value = { s: `fehler`, text: `Wurf nicht geteilt: ` + (e?.message || String(e)) };
+      }));
+}
+function verdecktVerbinden() {
+  (verdecktAbo?.(), (verdecktAbo = null), (verdecktWuerfe.value = null));
+  let e = partySitzung.value;
+  e?.rolle === `meister` &&
+    partyServer.value.verdecktVerbinden &&
+    (verdecktAbo = partyServer.value.verdecktVerbinden(e.code, (t) => {
+      ((verdecktWuerfe.value = t), t && Object.keys(t).length > WUERFE_MAX && wuerfeKuerzen(e.code, !0));
+    }));
+}
+function VerdecktSchalter() {
+  let e = partySitzung.value;
+  return !e || e.rolle === `meister`
+    ? null
+    : jsx(`label`, {
+        class: `row small verdeckt-schalter`,
+        children: [
+          jsx(`input`, {
+            type: `checkbox`,
+            checked: verdecktNaechster.value,
+            onChange: (e) => (verdecktNaechster.value = e.currentTarget.checked),
+          }),
+          jsx(`span`, { children: `Verdeckt würfeln – nur der Meister sieht das Ergebnis` }),
+        ],
+      });
+}
+function WuerfeKarte() {
+  let e = partySitzung.value,
+    t = partyDaten.value,
+    [n, r] = useState(null);
+  if (!e) return null;
+  let i = Object.entries({
+    ...(t?.wuerfe ?? {}),
+    ...(e.rolle === `meister` ? (verdecktWuerfe.value ?? {}) : eigeneVerdeckt.value),
+  })
+    .filter(([, e]) => e && e.t)
+    .sort((e, t) => t[1].t - e[1].t)
+    .slice(0, WUERFE_MAX),
+    a = (e) => new Date(e).toLocaleTimeString(`de-DE`, { hour: `2-digit`, minute: `2-digit` });
+  return jsx(`div`, {
+    class: `card`,
+    children: [
+      jsx(`b`, { children: `Letzte Würfe` }),
+      jsx(`div`, {
+        class: `small muted`,
+        style: `margin:2px 0 8px`,
+        children:
+          e.rolle === `meister`
+            ? `Die letzten ${WUERFE_MAX} Würfe der Runde. Mit Schloss: verdeckt, nur du siehst sie.`
+            : `Die letzten ${WUERFE_MAX} Würfe der Runde. Mit Schloss: deine verdeckten Würfe, nur du und der Meister sehen sie.`,
+      }),
+      i.length === 0 && jsx(`div`, { class: `small muted`, children: `Noch keine Würfe.` }),
+      jsx(`div`, {
+        class: `wuerfe-liste`,
+        children: i.map(([e, t]) =>
+          jsx(
+            `div`,
+            {
+              class: `wurf-eintrag ` + (t.art || ``),
+              children: [
+                jsx(`button`, {
+                  class: `wurf-kopf`,
+                  onClick: () => r(n === e ? null : e),
+                  "aria-expanded": n === e,
+                  children: [
+                    jsx(`span`, { class: `wurf-zeit`, children: a(t.t) }),
+                    jsx(`span`, {
+                      class: `grow`,
+                      children: [
+                        jsx(`b`, { children: [t.verdeckt ? `🔒 ` : ``, t.von] }),
+                        jsx(`div`, { class: `small`, children: t.text || t.titel }),
+                      ],
+                    }),
+                    jsx(`span`, { class: `wurf-art`, children: wurfLabel[t.art] ?? `` }),
+                  ],
+                }),
+                n === e &&
+                  jsx(`div`, {
+                    class: `schritte`,
+                    children: [
+                      t.wuerfel?.length > 0 &&
+                        jsx(`div`, { children: [jsx(`span`, { children: `Würfel` }), jsx(`span`, { children: t.wuerfel.join(` · `) })] }),
+                      ...(t.schritte ?? []).map(([e, t], n) =>
+                        jsx(`div`, { children: [jsx(`span`, { children: e }), jsx(`span`, { children: t })] }, n),
+                      ),
+                    ],
+                  }),
+              ],
+            },
+            e,
+          ),
+        ),
+      }),
+    ],
+  });
+}
 function Spieltisch() {
   let e = partySitzung.value,
     t = partyDaten.value,
@@ -38879,6 +39054,7 @@ function Spieltisch() {
             }),
           ],
         }),
+      jsx(WuerfeKarte, {}),
       a.length === 0 &&
         jsx(`div`, {
           class: `card leer`,
@@ -40377,8 +40553,10 @@ function yp() {
       "regeln": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
       "mitglieder": { "$id": { ".write": "auth != null && (!data.exists() || !data.child('uid').exists() || data.child('uid').val() === auth.uid || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid) && (!newData.exists() || newData.child('uid').val() === auth.uid)" } },
       "belohnungen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
-      "verlauf": { "$v": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (data.exists() && root.child('parties').child($code).child('mitglieder').child(data.child('an').val()).child('uid').val() === auth.uid))" } }
+      "verlauf": { "$v": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (data.exists() && root.child('parties').child($code).child('mitglieder').child(data.child('an').val()).child('uid').val() === auth.uid))" } },
+      "wuerfe": { "$w": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))" } }
     } },
+    "verdeckt": { "$code": { ".read": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$w": { ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid)" } } },
     "users": { "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null && auth.uid === $uid" } }
   }
 }`,
@@ -40396,8 +40574,10 @@ function yp() {
       "regeln": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
       "mitglieder": { "$id": { ".write": "auth != null && (!data.exists() || !data.child('uid').exists() || data.child('uid').val() === auth.uid || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid) && (!newData.exists() || newData.child('uid').val() === auth.uid)" } },
       "belohnungen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
-      "verlauf": { "$v": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (data.exists() && root.child('parties').child($code).child('mitglieder').child(data.child('an').val()).child('uid').val() === auth.uid))" } }
+      "verlauf": { "$v": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (data.exists() && root.child('parties').child($code).child('mitglieder').child(data.child('an').val()).child('uid').val() === auth.uid))" } },
+      "wuerfe": { "$w": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))" } }
     } },
+    "verdeckt": { "$code": { ".read": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$w": { ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid)" } } },
     "users": { "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null && auth.uid === $uid" } }
   }
 }`),

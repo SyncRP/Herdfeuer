@@ -1664,3 +1664,12 @@ h2.sec { margin: 18px 2px 8px; }
 .schnell-btn:disabled{opacity:.35}
 .schnell-wert{min-width:24px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
 .kt-zeile{display:flex;align-items:center}.kt-zeile>.item{flex:1;min-width:0}
+.verdeckt-schalter{gap:8px;align-items:center;margin-top:12px;color:var(--muted)}
+.wuerfe-liste{display:flex;flex-direction:column;gap:6px}
+.wurf-eintrag{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.wurf-kopf{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;padding:8px 10px;color:var(--text);font:inherit}
+.wurf-zeit{font-size:12px;color:var(--muted);min-width:38px;padding-top:2px;font-variant-numeric:tabular-nums}
+.wurf-art{font-size:12px;font-weight:600;white-space:nowrap;padding-top:2px}
+.wurf-eintrag.ok .wurf-art,.wurf-eintrag.krit .wurf-art{color:var(--ok)}
+.wurf-eintrag.bad .wurf-art,.wurf-eintrag.patzer .wurf-art{color:var(--bad)}
+.wurf-eintrag .schritte{padding:0 10px 8px}
