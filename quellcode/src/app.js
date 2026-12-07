@@ -23409,8 +23409,9 @@ function SchnellSteiger({ art: e, name: t, onMeldung: n }) {
     ],
   });
 }
-// Spezialisierungen: Kosten vorläufig 20 × Spaltenfaktor × (Anzahl + 1); Prüfung gegen WdH folgt
-var SPEZ_VORSCHLAEGE = {};
+// Spezialisierungen: 20 AP × Aktivierungsfaktor, 2. das Doppelte, 3. das Dreifache (WdS S. 43, WdZ S. 17); TaW/ZfW 7/14/21/28
+var SPEZ_WDS = {"Akrobatik":{"l":["Balancieren","Bodenakrobatik","Schwingen","Sprünge","Winden"]},"Athletik":{"l":["Hochsprung","Kraftakte","Langlauf","Sprint","Weitsprung"]},"Fliegen":{"l":["Hexenbesen","Fliegender Teppich"]},"Gaukeleien":{"l":["Bauchreden","Feuerkunst","Jonglieren","Possenreißen","Taschenspielereien"]},"Klettern":{"l":["Bergsteigen","Eisklettern","Freiklettern","Seilklettern"]},"Körperbeherrschung":{"l":["Fallen","Sprünge","Standfestigkeit"]},"Reiten":{"l":["Pferd/Esel/Muli","Kamel","Strauß","Reitechse","Flugechse","Hippogriff","goblinisches Reit-Wildschwein"],"h":"nach Tierart"},"Schleichen":{"l":["Eis/ Schnee","Gebäude","Geröll","Straßen","Wald/ Dschungel"],"h":"nach Gelände"},"Selbstbeherrschung":{"l":["Erschöpfung Ignorieren","Schmerz Unterdrücken","Störungen Ignorieren","Wunden Ignorieren"]},"Singen":{"l":["Balladenvortrag","Chorgesang","Mehrstimmigkeit","Operngesang"]},"Sinnenschärfe":{"l":["Hören","Riechen/Schmecken","Sehen","Tasten"]},"Stimmen Imitieren":{"l":["Haustiere","Jagdwild","Menschliche Stimmen","Raubtiere","Vögel"]},"Tanzen":{"l":["Ausdruckstänze","Formationstänze","Höfische Tänze (Etikette 6+ als Voraussetzung)","Kulttänze (Götter/Kulte 6 + als Voraussetzung)","Meditationstänze"]},"Etikette":{"h":"nach Kultur"},"Lehren":{"l":["Kampftalente","Körperliche Talente","Gesellschaftliche Talente","Natur-Talente","Wissenstalente","Handwerkstalente"],"h":"nach Talentgruppe"},"Menschenkenntnis":{"h":"nach Kultur"},"Schauspielerei":{"l":["Komödie","Posse","Tragödie"]},"Sich Verkleiden":{"l":["anderer Stand","anderes Geschlecht","andere Rasse","fremde Kultur"]},"Fährtensuchen":{"l":["Eis/Schnee","Gebirge","Grasland","Stadt","Sumpf","Unterirdisch","Wald/ Dschungel","Wüste"]},"Überzeugen":{"l":["Öffentliche Rede (Demagogie, Plädoyer, Predigt)","Einzelgespräch (Verhör, Bekehrung)","Diskussions-Rhetorik","schriftliche Rhetorik"]},"Fallenstellen":{"l":["Gruben","Schlingen"]},"Fischen/Angeln":{"l":["Flüsse/Bäche","Hochseeangeln","Seen/Sumpf/Brackwasser","Strand/ Riff","Seefischerei"]},"Fesseln/Entfesseln":{"l":["Entfesseln","Fesseln","Knotenkunde","Taue Spleißen","Netze Knüpfen"]},"Orientierung":{"l":["Dschungel","Eis/Schnee"]},"Wildnisleben":{"l":["Dschungel","Eis/Schnee","Gebirge","Meer","Steppe","Sumpf","Wald","Wüste"]},"Anatomie":{"h":"nach Spezies"},"Brett-/Kartenspiel":{"h":"nach Spiel"},"Geographie":{"h":"nach Region"},"Geschichtswissen":{"l":["Bau- und Kunstgeschichte","Militärgeschichte","Religionsgeschichte","Wissenschaftsgeschichte"],"h":"nach Kultur oder nach Thema"},"Gesteinskunde":{"l":["Baugestein","Edelmetalle","Edelsteine"]},"Götter/Kulte":{"l":["je nach Glaubensausrichtung"]},"Kryptographie":{"h":"nach Staat"},"Hüttenkunde":{"h":"nach Metall/Erz (Edelmetalle, Eisen/Stahl, Kupfer/Bronze/Messing, Zinn, Magische Metalle .. )"},"Magiekunde":{"l":["Artefaktherstellung","Dämonologie","Elementarismus","Magiehistorie","Magietheorie","Magische Analyse","Sphärologie","Zauberpraxis","Zauberwerkstatt"]},"Mechanik":{"l":["Belagerungswaffen","Kräne/Hebewerke/Mahlwerke","Materialkunde","Pumpen und Wasserkraft","Windkraft"]},"Pflanzenkunde":{"l":["Dschungel","Gebirge","Grasland","Meer","Steppe","Sumpf","Tundra","Wald","Wüste"],"h":"nach Gelände"},"Sprachenkunde":{"h":"nach Sprachfamilie"},"Sternkunde":{"l":["Himmelskartographie","Horoskope","Navigation","Zeitbestimmung"]},"Tierkunde":{"l":["Drachen","Jagdwild"]},"Abrichten":{"l":["Dompteur","Echsenbändiger","Falkner","Hundeführer","Zureiter"]},"Alchimie":{"l":["Brandmittel","Gifte","Laborpraxis","Zauber-Elixiere","Farben/Lacke","Theoretische Alchimie (Elementarismus und Sympathetik)"]},"Bogenbau":{"l":["Armbrust","Bogen","Bolzen/Pfeile","Torsionswaffen"]},"Drucker":{"l":["Buchdruck","Druckereitechnik","Pamphlete","Typographie"]},"Fahrzeug Lenken":{"l":["Lastkarren","Streitwagen"]},"Feinmechanik":{"l":["Gold- und Silberschmied","Gravieren","Schlösser","Siegelstöcke","Trickwaffen/Fallen","Uhrwerke"]},"Fleischer":{"l":["Fische","Geflügel","Reptilien","Säugetiere"]},"Glaskunst":{"l":["Fensterscheiben","Glasbläserei","Linsenschleifen","Spiegel"]},"Hauswirtschaft":{"l":["Bewirtung/Feiern","Personal","Vorratshaltung"]},"Heilkunde Gift":{"h":"nach Art (alchimistische/ Zaubergifte, mineralische Gifte, pflanzliche Gifte, tierische Gifte) oder Wirkung (Atemgifte, Einnahmegifte, Kontaktgifte, Waffengifte), Tierheilkunde"},"Heilkunde Krankheiten":{"h":"nach Region, Tierheilkunde"},"Heilkunde Wunden":{"l":["Brüche/Quetschungen","Innere Verletzungen","Schnitte","Tierheilkunde","Verbrennungen","Zahnleiden"]},"Lederarbeiten":{"l":["Gurte/Riemen","Lederkleidung","Lederrüstungen","Sättel","Schuhwerk"]},"Malen/Zeichnen":{"l":["Architektur","Landschaften","Porträt","technische Skizze"]},"Maurer":{"l":["Steinbau","Steinguss","Ziegelbau"]},"Metallguss":{"l":["Klangkörper","Rohre","Reliefplatten/Statuen"]},"Schnaps Brennen":{"l":["alchimistische Destillation","Beeren-/Obstbrände","Kornbrände","Kräuterschnäpse","Lagerung"]},"Schneidern":{"l":["Entwurf","Festgewänder","Flick-/Gebrauchsschneiderei","Maßschneidern","Tuchrüstungen"]},"Seefahrt":{"l":["Ruderschiff","Segelschiff","Steuermann"]},"Steinmetz":{"l":["Baugestein","Reliefs","Statuen"]},"Stellmacher":{"l":["Karren/Wagen","Schlitten","Streitwagen"]},"Stoffe Färben":{"l":["alchimistische Farben","mineralische Farben","pflanzliche Farben","tierische Farben oder nach Art des Stoffes oder Stoffdruck"]},"Töpfern":{"l":["Gefäße","Statuetten","Ziegelei"]},"Viehzucht":{"l":["Rind","Schaf/ Ziege","Schwein","Pferd","Hund etc"],"h":"nach Tierart"},"Winzer":{"l":["Schaumweine","Weinkenner"]},"Grobschmied":{"l":["Drahtzieher/Sarwirker","Hufschmied","Plättner","Schwarzschmied","Spengler","Waffenschmied"]},"Falschspiel":{"l":["Würfel","Karten"]},"Schlösser Knacken":{"l":["Fallen","Schlösser"]}},
+  SPEZ_VORSCHLAEGE = Object.fromEntries(Object.entries(SPEZ_WDS).filter(([, e]) => e.l).map(([e, t]) => [e, t.l]));
 function spezListe(e) {
   return e?.spezL ?? (e?.spez ? e.spez.split(/\s*,\s*/).filter(Boolean).map((e) => ({ n: e, ap: 0 })) : []);
 }
@@ -23440,6 +23441,8 @@ function SpezBereich({ art: e, name: t }) {
       if (!i) return;
       if (o.some((e) => e.n.toLowerCase() === i.toLowerCase())) return zeigeMeldung(`${i} ist schon aktiv.`, !1);
       if (s > c) return zeigeMeldung(`Nicht genug ${n.ers.fertig ? `AP` : `Talent-AP`} (${c}).`, !1);
+      let _min = 7 * (o.length + 1), _w = (e === `tal` ? n.talente[t]?.taw : n.zauber[t]?.zfw) ?? 0;
+      if (_w < _min) return zeigeMeldung(`Für die ${o.length + 1}. Spezialisierung braucht ${t} einen ${e === `tal` ? `TaW` : `ZfW`} von mindestens ${_min} (aktuell ${_w}).`, !1);
       heldAendern(
         (n) => {
           let r = e === `tal` ? n.talente[t] : n.zauber[t],
@@ -23502,8 +23505,9 @@ function SpezBereich({ art: e, name: t }) {
         class: `small muted`,
         style: `margin-top:4px`,
         children: [
-          `Kosten: 20 × Spaltenfaktor (Spalte `, a.spalte, `) × `, o.length + 1, `. Spezialisierung `, o.length + 1,
-          `. Vorläufige Regel, wird mit Wege der Helden geprüft.`,
+          `Kosten: 20 AP × Aktivierungsfaktor (Spalte `, a.spalte, `) × `, o.length + 1, ` für die `, o.length + 1,
+          `. Spezialisierung; Voraussetzung `, e === `tal` ? `TaW` : `ZfW`, ` `, 7 * (o.length + 1), ` (`, e === `tal` ? `WdS S. 43` : `WdZ S. 17`, `).`,
+          SPEZ_WDS[t]?.h ? jsx(`div`, { children: [`Laut WdS: `, SPEZ_WDS[t].h, `.`] }) : ``,
         ],
       }),
     ],
@@ -32691,7 +32695,7 @@ var wdhRK = signal(null),
 function wdhRKHolen() {
   return (
     wdhRKLaden ||
-      (wdhRKLaden = fetch(`daten/wdh-rk-1.json`)
+      (wdhRKLaden = fetch(`daten/wdh-rk-2.json`)
         .then((e) => (e.ok ? e.json() : {}))
         .then((e) => (wdhRK.value = e))
         .catch(() => ((wdhRKLaden = null), (wdhRK.value = {})))),
