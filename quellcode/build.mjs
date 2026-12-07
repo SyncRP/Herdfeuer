@@ -42,9 +42,14 @@ const sammle = (dir, rel = '') => {
     const p = path.join(dir, f), r = rel ? rel + '/' + f : f;
     if (fs.statSync(p).isDirectory()) { if (!['quellcode', '.git', '.github'].includes(f)) sammle(p, r); continue; }
     if (/^(sw\.js|workbox-[^/]*\.js|\.nojekyll|LIESMICH\.md|README\.md|\.gitignore)$/.test(r)) continue;
+    // Selten gebrauchte Teile lädt der Service Worker erst bei Bedarf (und speichert sie dann offline)
+    if (/^(figuren|portraits)\/|^assets\/(pdf-lib|jsQR|index\.esm)/.test(r)) { bedarf += fs.statSync(p).size; continue; }
+    vorab += fs.statSync(p).size;
     liste.push({ url: r, revision: md5(fs.readFileSync(p)) });
   }
 };
+let vorab = 0, bedarf = 0;
 sammle(ZIEL);
+console.log(`Erstinstallation ${(vorab / 1024).toFixed(0)} KB, bei Bedarf ${(bedarf / 1024).toFixed(0)} KB`);
 fs.writeFileSync(path.join(ZIEL, 'sw.js'), lies('sw-vorlage.js').replace('__PRECACHE__', JSON.stringify(liste)));
 console.log(`Herdfeuer ${version} gebaut: ${nApp} (${(jsFertig.length / 1024).toFixed(0)} KB), ${liste.length} Dateien im Offline-Speicher`);

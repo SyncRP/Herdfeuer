@@ -1,0 +1,120 @@
+// Regeltests für Herdfeuer: startet die gebaute App im Browser und prüft Rechenwerte.
+// Aufruf: cd quellcode && npm run build && npm test
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { chromium } from 'playwright';
+
+const WURZEL = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+const TYPEN = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
+let server, browser, page, port;
+
+before(async () => {
+  server = http.createServer((req, res) => {
+    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (p.endsWith('/')) p += 'index.html';
+    const datei = path.join(WURZEL, p);
+    if (!datei.startsWith(WURZEL) || !fs.existsSync(datei)) return res.writeHead(404).end();
+    res.writeHead(200, { 'content-type': TYPEN[path.extname(datei)] ?? 'application/octet-stream' });
+    fs.createReadStream(datei).pipe(res);
+  });
+  await new Promise((r) => server.listen(0, r));
+  port = server.address().port;
+  browser = await chromium.launch();
+  page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const fehler = [];
+  page.on('pageerror', (e) => fehler.push(String(e)));
+  await page.goto(`http://localhost:${port}/?test`);
+  await page.getByText('Held anlegen').click();
+  await page.waitForTimeout(500);
+  assert.deepEqual(fehler, []);
+});
+after(async () => {
+  await browser?.close();
+  server?.close();
+});
+
+// Testheld: Mittelländer, alle Eigenschaften 13
+const held = (extra = '') =>
+  page.evaluate(`(async () => {
+    const h = JSON.parse(localStorage.getItem('dsa41.helden.v1'))[0];
+    h.rasse = 'Mittelländer'; h.kultur = 'Mittelreich'; h.profession = 'Standard-Krieger';
+    for (const k of Object.keys(h.eig)) h.eig[k].start = 13;
+    h.wunden = [0,0,0,0,0,0,0,0];
+    ${extra}
+    return h;
+  })()`);
+const rechne = (h) => page.evaluate((h) => { const w = __herdfeuer.berechneWerte(h); return { eig: w.eig, probe: w.probe, lepMax: w.lepMax, aupMax: w.aupMax, mr: w.mr, iniBasis: w.iniBasis, atBasis: w.atBasis, paBasis: w.paBasis, fkBasis: w.fkBasis, ws: w.ws }; }, h);
+
+test('Basiswerte nach DSA 4.1 (Mittelländer, alle Eigenschaften 13)', async () => {
+  const w = await rechne(await held());
+  assert.equal(w.lepMax, 30, 'LeP = (KO+KO+KK)/2 + 10');
+  assert.equal(w.aupMax, 30, 'AuP = (MU+KO+GE)/2 + 10');
+  assert.equal(w.mr, 4, 'MR = (MU+KL+KO)/5 − 4');
+  assert.equal(w.iniBasis, 10, 'INI = (2·MU+IN+GE)/5');
+  assert.equal(w.atBasis, 8, 'AT = (MU+GE+KK)/5');
+  assert.equal(w.paBasis, 8, 'PA = (IN+GE+KK)/5');
+  assert.equal(w.fkBasis, 8, 'FK = (IN+FF+KK)/5');
+  assert.equal(w.ws, 6.5, 'WS = KO/2');
+});
+
+test('Kopfwunde senkt MU, KL und IN für Proben um 2', async () => {
+  const w = await rechne(await held(`h.opt.Wunden = true; h.wunden[0] = 1;`));
+  for (const k of ['MU', 'KL', 'IN']) assert.equal(w.probe[k], 11, k);
+  assert.equal(w.probe.KO, 13);
+});
+
+test('Ohne Optionalregel Wunden wirken Wunden nicht', async () => {
+  const w = await rechne(await held(`h.opt.Wunden = false; h.wunden[0] = 2;`));
+  assert.equal(w.probe.MU, 13);
+});
+
+test('Dreifach-1 gelingt immer, Dreifach-20 ist ein Patzer', async () => {
+  const h = await held(`h.talente['Klettern'] = { taw: 0 };`);
+  const r = await page.evaluate((h) => {
+    const w = __herdfeuer.berechneWerte(h);
+    const eins = __herdfeuer.talentProbe(h, w, 'Klettern', { mod: 0 }, () => 0);
+    const zwanzig = __herdfeuer.talentProbe(h, w, 'Klettern', { mod: 0 }, () => 0.999);
+    return [eins.ok, __herdfeuer.wurfArt(eins), zwanzig.ok, __herdfeuer.wurfArt(zwanzig)];
+  }, h);
+  assert.deepEqual(r, [true, 'krit', false, 'patzer']);
+});
+
+test('Eigenschaftsprobe nennt Wunden im Rechenweg', async () => {
+  const h = await held(`h.opt.Wunden = true; h.wunden[0] = 1;`);
+  const schritte = await page.evaluate((h) => {
+    const w = __herdfeuer.berechneWerte(h);
+    return __herdfeuer.eigenschaftsProbe(h, w, 'KL', { mod: 0 }, () => 0.2).schritte.map((s) => s.text ?? s[0] ?? JSON.stringify(s));
+  }, h);
+  assert.ok(schritte.some((s) => String(s).includes('Wunde Kopf')), schritte.join(' | '));
+});
+
+test('INI-Wurf: benannte Bestandteile ergeben die Summe', async () => {
+  const h = await held(`h.sf['Kampfreflexe'] = { bez: 'AP' };`);
+  const r = await page.evaluate((h) => __herdfeuer.initiativeWurf(h, null, () => 0.5), h);
+  const text = JSON.stringify(r.schritte);
+  assert.ok(text.includes('SF Kampfreflexe'), text);
+  assert.ok(/= Initiative/.test(text));
+});
+
+test('Klassen werden an Profession und Gottheit erkannt', async () => {
+  const r = await page.evaluate(() => {
+    const k = (p, w = {}) => __herdfeuer.heldKlasse({ profession: p, liturgiekenntnis: {} }, w);
+    return [k('Streuner'), k('Ferkina-Stammeskrieger'), k('Gaukler'), k('Bannstrahler'), k('Söldner'),
+      __herdfeuer.heldKlasse({ profession: 'Geweihter des Praios', liturgiekenntnis: {} }, { geweiht: true })];
+  });
+  assert.deepEqual(r, ['streuner', 'barbar', 'gaukler', 'paladin', 'krieger', 'geweiht_praios']);
+});
+
+test('Party-Regeln: Abweichungen werden erkannt und übernommen', async () => {
+  const h = await held(`h.opt.Wunden = true; h.opt.BF = true;`);
+  const r = await page.evaluate((h) => {
+    const regeln = { opt: { Wunden: false, BF: true }, t: 1 };
+    const vorher = __herdfeuer.regelDiff(h, regeln).map((e) => e.key);
+    __herdfeuer.regelAnwenden(h, regeln);
+    return [vorher, __herdfeuer.regelDiff(h, regeln).length];
+  }, h);
+  assert.deepEqual(r, [['Wunden'], 0]);
+});

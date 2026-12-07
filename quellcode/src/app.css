@@ -13,8 +13,8 @@
   --accent-soft: #f3e6c2;
   --ok: #2e7d32;
   --bad: #c62828;
-  --warn: #b26a00;
-  --lep: #d64545;
+  --warn: #995a00;
+  --lep: #c42f2f;
   --aup: #3a8f5c;
   --asp: #3d6fd1;
   --kap: #b8860b;
@@ -1586,3 +1586,15 @@ nav.bottom button {
 .hud-block .eig { padding: 6px 4px; }
 .fav-stern { font-size: 22px; color: var(--muted); }
 .fav-stern.an { color: #e0a40a; }
+
+/* 1.21: Sicherungsanzeige */
+.gesichert { border: 0; background: none; padding: 0; font: inherit; font-size: 11px; color: var(--ok); cursor: pointer; min-height: 24px; }
+
+/* 1.21: Notizen-Knopf auf jeder Seite */
+.notiz-knopf { position: fixed; right: 14px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 30; width: 52px; height: 52px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; box-shadow: 0 4px 14px #0004; display: grid; place-items: center; cursor: pointer; }
+.notiz-knopf .i, .notiz-knopf svg { width: 24px; height: 24px; stroke: currentColor; }
+.notiz-knopf.hoch { bottom: calc(148px + env(safe-area-inset-bottom)); }
+
+/* 1.21: größere Tippflächen für Zonenpunkte */
+.zone-pkt { touch-action: manipulation; }
+.zone-pkt::after { content: ""; position: absolute; inset: -10px; border-radius: 50%; }
