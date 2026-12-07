@@ -1598,3 +1598,46 @@ nav.bottom button {
 /* 1.21: größere Tippflächen für Zonenpunkte */
 .zone-pkt { touch-action: manipulation; }
 .zone-pkt::after { content: ""; position: absolute; inset: -10px; border-radius: 50%; }
+
+/* ===== 1.22: ruhigere Optik ===== */
+.card { box-shadow: none; border: 1px solid var(--line); margin: 10px 0; }
+.card h2, h2.sec, .grp, .hud-titel, .hud-unter { text-transform: none; letter-spacing: 0; color: var(--text); font-size: 15px; font-weight: 700; }
+.hud-unter { font-size: 13px; color: var(--muted); font-weight: 600; margin: 14px 0 6px; }
+h2.sec { margin: 18px 2px 8px; }
+.grp { background: none; padding: 14px 14px 4px; font-size: 13px; color: var(--muted); }
+.btn.ton { background: var(--surface2); color: var(--text); }
+.hud-taste { border-bottom: 0; background: var(--surface2); }
+.hud-taste b { color: var(--text); }
+.hud { background: var(--surface); }
+.hud .en { background: var(--surface2); }
+.chip { border-color: var(--line); }
+/* Kopfzeile */
+.kopf-knoepfe { display: flex; gap: 2px; flex: none; margin-left: auto; }
+.kopf-knoepfe .icon-btn { width: 40px; height: 40px; background: none; color: var(--muted); }
+.kopf-knoepfe .icon-btn.an { background: var(--accent); color: var(--accent-c); }
+.kopf-sicher { color: var(--ok) !important; }
+.kopf-sicher.aus { color: var(--muted) !important; opacity: .6; }
+.topbar { gap: 10px; }
+/* Talente einzeilig */
+.tal-gruppe { margin: 0 0 6px; }
+.tal-kopf { text-align: left; display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: var(--bg); color: var(--text); font: inherit; font-weight: 700; font-size: 15px; padding: 12px 4px 6px; position: sticky; top: calc(env(safe-area-inset-top) + 62px); z-index: 2; cursor: pointer; }
+.tal-pfeil { color: var(--muted); width: 16px; text-align: center; }
+.tal-liste { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.tal-zeile { display: flex; align-items: center; border-top: 1px solid var(--line); }
+.tal-zeile:first-child { border-top: 0; }
+.tal-wurf { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; padding: 12px 14px; min-height: 48px; cursor: pointer; }
+.tal-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px; }
+.tal-name small { color: var(--muted); }
+.tal-probe { flex: none; font-size: 12px; color: var(--muted); }
+.tal-wert { flex: none; min-width: 30px; text-align: right; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tal-zeile.off .tal-name, .tal-zeile.off .tal-wert { color: var(--muted); }
+.tal-stift { background: none !important; margin-right: 6px; }
+/* Kampf: schmale Energieleiste */
+.kampf-leiste { display: block; width: 100%; border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius); padding: 10px 12px; margin: 10px 0; text-align: left; color: var(--text); font: inherit; cursor: pointer; }
+.kl-balken { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
+.kl-b span { font-size: 12px; color: var(--muted); }
+.kl-b span b { color: var(--text); font-size: 15px; }
+.kl-b > i { display: block; height: 5px; border-radius: 3px; background: var(--surface2); margin-top: 3px; overflow: hidden; }
+.kl-b > i > i { display: block; height: 100%; border-radius: 3px; }
+.kl-wunden { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 12px; color: var(--bad); }
+.kl-wunden span { border: 1px solid currentColor; border-radius: 999px; padding: 1px 8px; }

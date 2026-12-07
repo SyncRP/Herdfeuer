@@ -4,11 +4,19 @@ var FEHLER_KEY = `dsa41.fehler`;
 function fehlerMerken(e, t) {
   try {
     let n = JSON.parse(localStorage.getItem(FEHLER_KEY) || `[]`);
-    (n.unshift({ t: Date.now(), v: __APP_VERSION__, text: String(e?.message ?? e).slice(0, 400), stelle: String(e?.stack ?? t ?? ``).slice(0, 1200), seite: location.hash || location.pathname }),
+    (n.unshift({
+      t: Date.now(),
+      v: __APP_VERSION__,
+      text: String(e?.message ?? e).slice(0, 400),
+      stelle: String(e?.stack ?? t ?? ``).slice(0, 1200),
+      seite: location.hash || location.pathname,
+    }),
       localStorage.setItem(FEHLER_KEY, JSON.stringify(n.slice(0, 30))));
   } catch {}
 }
-(addEventListener(`error`, (e) => fehlerMerken(e.error ?? e.message, `${e.filename}:${e.lineno}`)),
+(addEventListener(`error`, (e) =>
+  fehlerMerken(e.error ?? e.message, `${e.filename}:${e.lineno}`),
+),
   addEventListener(`unhandledrejection`, (e) => fehlerMerken(e.reason)));
 const __vite__mapDeps = (
   i,
@@ -4487,14 +4495,17 @@ var alleHelden = signal(lr()),
 var IDB_NAME = `herdfeuer`,
   idbVerbindung = null,
   SICHERUNG_MAX = 30,
-  sicherungStand = signal(Number(localStorage.getItem(`dsa41.sicherung.zuletzt`)) || 0),
+  sicherungStand = signal(
+    Number(localStorage.getItem(`dsa41.sicherung.zuletzt`)) || 0,
+  ),
   idbSchreibTimer = null,
   sicherungTimer = null;
 function idbOeffnen() {
   return (idbVerbindung ??= new Promise((e, t) => {
     let n = indexedDB.open(IDB_NAME, 1);
     ((n.onupgradeneeded = () => {
-      (n.result.createObjectStore(`daten`), n.result.createObjectStore(`sicherungen`, { keyPath: `t` }));
+      (n.result.createObjectStore(`daten`),
+        n.result.createObjectStore(`sicherungen`, { keyPath: `t` }));
     }),
       (n.onsuccess = () => e(n.result)),
       (n.onerror = () => t(n.error)));
@@ -4511,16 +4522,29 @@ async function idbAktion(e, t, n) {
 var idbLesen = (e) => idbAktion(`daten`, `readonly`, (t) => t.get(e)),
   idbSchreiben = (e, t) => idbAktion(`daten`, `readwrite`, (n) => n.put(t, e));
 async function sicherungenListe() {
-  return ((await idbAktion(`sicherungen`, `readonly`, (e) => e.getAll())) ?? []).sort((e, t) => t.t - e.t);
+  return (
+    (await idbAktion(`sicherungen`, `readonly`, (e) => e.getAll())) ?? []
+  ).sort((e, t) => t.t - e.t);
 }
 async function sicherungAnlegen(e = `automatisch`) {
   let t = alleHelden.value;
   if (!t.length) return null;
-  let n = { t: Date.now(), art: e, anzahl: t.length, namen: t.map((e) => e.name || `Unbenannt`), helden: structuredClone(t) };
+  let n = {
+    t: Date.now(),
+    art: e,
+    anzahl: t.length,
+    namen: t.map((e) => e.name || `Unbenannt`),
+    helden: structuredClone(t),
+  };
   await idbAktion(`sicherungen`, `readwrite`, (e) => e.put(n));
   let r = await sicherungenListe();
-  for (let e of r.slice(SICHERUNG_MAX)) await idbAktion(`sicherungen`, `readwrite`, (t) => t.delete(e.t));
-  return ((sicherungStand.value = n.t), localStorage.setItem(`dsa41.sicherung.zuletzt`, String(n.t)), n);
+  for (let e of r.slice(SICHERUNG_MAX))
+    await idbAktion(`sicherungen`, `readwrite`, (t) => t.delete(e.t));
+  return (
+    (sicherungStand.value = n.t),
+    localStorage.setItem(`dsa41.sicherung.zuletzt`, String(n.t)),
+    n
+  );
 }
 async function sicherungWiederherstellen(e) {
   let t = (await sicherungenListe()).find((t) => t.t === e);
@@ -4532,8 +4556,14 @@ function sicherungPlanen() {
   (clearTimeout(sicherungTimer),
     (sicherungTimer = setTimeout(async () => {
       try {
-        let e = alleHelden.value.reduce((e, t) => Math.max(e, t.geaendert || 0), 0);
-        e > sicherungStand.value && Date.now() - sicherungStand.value > 18e5 && (await sicherungAnlegen(), zeigeMeldung(`Automatisch gesichert ✓`, !1));
+        let e = alleHelden.value.reduce(
+          (e, t) => Math.max(e, t.geaendert || 0),
+          0,
+        );
+        e > sicherungStand.value &&
+          Date.now() - sicherungStand.value > 18e5 &&
+          (await sicherungAnlegen(),
+          zeigeMeldung(`Automatisch gesichert ✓`, !1));
       } catch (e) {
         console.error(e);
       }
@@ -4557,8 +4587,11 @@ function heldenSpeichern() {
       t = (e) => (e ?? []).reduce((e, t) => Math.max(e, t.geaendert || 0), 0);
     Array.isArray(e) && e.length && t(e) > t(alleHelden.value)
       ? fr(e)
-      : alleHelden.value.length && (await idbSchreiben(`helden`, alleHelden.value));
-    Date.now() - sicherungStand.value > 6 * 36e5 && alleHelden.value.length && (await sicherungAnlegen());
+      : alleHelden.value.length &&
+        (await idbSchreiben(`helden`, alleHelden.value));
+    Date.now() - sicherungStand.value > 6 * 36e5 &&
+      alleHelden.value.length &&
+      (await sicherungAnlegen());
   } catch (e) {
     console.error(e);
   }
@@ -4567,8 +4600,8 @@ document.addEventListener(`visibilitychange`, () => {
   document.visibilityState === `hidden` &&
     (clearTimeout(idbSchreibTimer),
     idbSchreiben(`helden`, alleHelden.value).catch(() => {}),
-    alleHelden.value.reduce((e, t) => Math.max(e, t.geaendert || 0), 0) > sicherungStand.value &&
-      sicherungAnlegen().catch(() => {}));
+    alleHelden.value.reduce((e, t) => Math.max(e, t.geaendert || 0), 0) >
+      sicherungStand.value && sicherungAnlegen().catch(() => {}));
 });
 function fr(e) {
   ((alleHelden.value = e.map(or)),
@@ -19871,6 +19904,7 @@ function el() {
   let e = aktHeld.value,
     t = heldWerte.value,
     [n, r] = useState(!1),
+    [_fo, _setFo] = useState(null),
     i = [
       [`Lebensenergie`, t.lepMax, `(KO+KO+KK)/2`],
       [`Ausdauer`, t.aupMax, `(MU+KO+GE)/2`],
@@ -19922,14 +19956,18 @@ function el() {
             jsx(
               `tr`,
               {
+                onClick: () => _setFo((t) => (t === e ? null : e)),
+                style: `cursor:pointer`,
+                title: `Antippen für die Formel`,
                 children: [
                   jsx(`td`, {
                     children: [
                       e,
-                      jsx(`div`, {
-                        class: `f`,
-                        children: n,
-                      }),
+                      _fo === e &&
+                        jsx(`div`, {
+                          class: `f`,
+                          children: n,
+                        }),
                     ],
                   }),
                   jsx(`td`, {
@@ -19946,7 +19984,7 @@ function el() {
       jsx(`div`, {
         class: `small muted`,
         style: `margin-top:8px`,
-        children: `Rasse, Kultur, Profession und Vor-/Nachteile werden automatisch eingerechnet.`,
+        children: `Rasse, Kultur, Profession und Vor-/Nachteile werden automatisch eingerechnet. Wert antippen zeigt die Formel.`,
       }),
       jsx(Sheet, {
         open: n,
@@ -20129,174 +20167,204 @@ var rl = ({ onClick: e, label: t = `Bearbeiten` }) =>
     ],
   });
 function il() {
-  let e = aktHeld.value,
+  let [_rt, _setRtS] = useState(
+      () => localStorage.getItem(`dsa41.heldreiter`) || `ueb`,
+    ),
+    _setRt = (e) => {
+      (_setRtS(e),
+        localStorage.setItem(`dsa41.heldreiter`, e),
+        window.scrollTo(0, 0));
+    },
+    e = aktHeld.value,
     t = heldWerte.value,
     [n, r] = useState(``),
     i = () => r(``);
   return jsx(Fragment, {
     children: [
-      jsx(tl, {}),
-      jsx(Klappkarte, {
-        id: `held.pers`,
-        titel: `Persönliches`,
-        start: !e.ers.fertig,
-        info:
-          [e.geschlecht, e.alter && `${e.alter} J.`, e.titel]
-            .filter(Boolean)
-            .join(` · `) || `Name, Aussehen, Stand`,
-        aktion: jsx(rl, {
-          onClick: () => r(`pers`),
-        }),
-        children: jsx(`div`, {
-          class: `angaben`,
-          children: [
-            jsx(nl, {
-              k: `Name`,
-              v: e.name,
-            }),
-            jsx(nl, {
-              k: `Spieler`,
-              v: e.spieler,
-            }),
-            jsx(nl, {
-              k: `Geschlecht`,
-              v: e.geschlecht,
-            }),
-            jsx(nl, {
-              k: `Alter`,
-              v: e.alter && `${e.alter} Jahre`,
-            }),
-            jsx(nl, {
-              k: `Größe`,
-              v: e.groesse && `${e.groesse} Schritt`,
-            }),
-            jsx(nl, {
-              k: `Gewicht`,
-              v: e.gewicht && `${e.gewicht} Stein`,
-            }),
-            jsx(nl, {
-              k: `Haarfarbe`,
-              v: e.haar,
-            }),
-            jsx(nl, {
-              k: `Augenfarbe`,
-              v: e.augen,
-            }),
-            jsx(nl, {
-              k: `Stand`,
-              v: e.stand,
-            }),
-            jsx(nl, {
-              k: `Titel`,
-              v: e.titel,
-            }),
-          ],
-        }),
+      jsx(G, {
+        value: _rt,
+        options: [
+          [`ueb`, `Übersicht`],
+          [`eig`, `Werte`],
+          [`vn`, `Vor-/Nachteile`],
+          [`sf`, `SF`],
+          [`ap`, `AP`],
+        ],
+        onChange: _setRt,
       }),
-      jsx(Klappkarte, {
-        id: `held.herkunft`,
-        titel: `Herkunft`,
-        start: !e.ers.fertig,
-        info:
-          [e.rasse, e.kultur, e.profession].filter(Boolean).join(` · `) ||
-          `offen`,
-        aktion: jsx(rl, {
-          onClick: () => r(`herk`),
-        }),
-        children: jsx(`div`, {
-          class: `angaben`,
+      _rt === `ueb` &&
+        jsx(Fragment, {
           children: [
-            jsx(nl, {
-              k: `Rasse`,
-              v: e.rasse,
-            }),
-            jsx(nl, {
-              k: `Kultur`,
-              v: e.kultur,
-            }),
-            jsx(nl, {
-              k: `Profession`,
-              v: e.profession,
-            }),
-            jsx(nl, {
-              k: `Magiebegabt`,
-              v: t.magiebegabt ? `ja` : `nein`,
-            }),
-            jsx(nl, {
-              k: `Geweiht`,
-              v: t.geweiht ? `ja` : `nein`,
-            }),
-          ],
-        }),
-      }),
-      jsx($c, {}),
-      jsx(el, {}),
-      jsx(gc, {}),
-      jsx(Klappkarte, {
-        id: `held.ap`,
-        titel: `Abenteuerpunkte`,
-        info: `${t.apFrei} frei von ${e.ap.gesamt}`,
-        aktion: jsx(rl, {
-          onClick: () => r(`ap`),
-        }),
-        children: jsx(`div`, {
-          class: `angaben`,
-          children: [
-            jsx(nl, {
-              k: `AP gesamt`,
-              v: e.ap.gesamt,
-            }),
-            jsx(nl, {
-              k: `ausgegeben`,
-              v: e.ap.ausgegeben,
-            }),
-            jsx(nl, {
-              k: `frei`,
-              v: t.apFrei,
-            }),
-          ],
-        }),
-      }),
-      jsx(Klappkarte, {
-        id: `held.zustand`,
-        titel: `Belastung`,
-        start: !1,
-        info: `BE ${t.beEff}${regelAn(e, `Erschoepfung`) ? ` · Erschöpfung ${e.erschoepfung}` : ``}${e.aufrecht ? ` · ${e.aufrecht} Zauber aufrecht` : ``}`,
-        aktion: jsx(rl, {
-          onClick: () => r(`last`),
-        }),
-        children: jsx(`div`, {
-          class: `angaben`,
-          children: [
-            jsx(nl, {
-              k: `BE effektiv`,
-              v: t.beEff,
-            }),
-            jsx(nl, {
-              k: `davon Rüstung`,
-              v: t.beRuest,
-            }),
-            jsx(nl, {
-              k: `Zusätzliche BE`,
-              v: e.be,
-            }),
-            regelAn(e, `Erschoepfung`) &&
-              jsx(nl, {
-                k: `Erschöpfung`,
-                v: e.erschoepfung,
+            jsx(tl, {}),
+            jsx(Klappkarte, {
+              id: `held.pers`,
+              titel: `Persönliches`,
+              start: !e.ers.fertig,
+              info:
+                [e.geschlecht, e.alter && `${e.alter} J.`, e.titel]
+                  .filter(Boolean)
+                  .join(` · `) || `Name, Aussehen, Stand`,
+              aktion: jsx(rl, {
+                onClick: () => r(`pers`),
               }),
-            regelAn(e, `Erschoepfung`) &&
-              jsx(nl, {
-                k: `Überanstrengung`,
-                v: t.ueberanstrengung || 0,
+              children: jsx(`div`, {
+                class: `angaben`,
+                children: [
+                  jsx(nl, {
+                    k: `Name`,
+                    v: e.name,
+                  }),
+                  jsx(nl, {
+                    k: `Spieler`,
+                    v: e.spieler,
+                  }),
+                  jsx(nl, {
+                    k: `Geschlecht`,
+                    v: e.geschlecht,
+                  }),
+                  jsx(nl, {
+                    k: `Alter`,
+                    v: e.alter && `${e.alter} Jahre`,
+                  }),
+                  jsx(nl, {
+                    k: `Größe`,
+                    v: e.groesse && `${e.groesse} Schritt`,
+                  }),
+                  jsx(nl, {
+                    k: `Gewicht`,
+                    v: e.gewicht && `${e.gewicht} Stein`,
+                  }),
+                  jsx(nl, {
+                    k: `Haarfarbe`,
+                    v: e.haar,
+                  }),
+                  jsx(nl, {
+                    k: `Augenfarbe`,
+                    v: e.augen,
+                  }),
+                  jsx(nl, {
+                    k: `Stand`,
+                    v: e.stand,
+                  }),
+                  jsx(nl, {
+                    k: `Titel`,
+                    v: e.titel,
+                  }),
+                ],
               }),
-            jsx(nl, {
-              k: `Zauber aufrecht`,
-              v: e.aufrecht,
+            }),
+            jsx(Klappkarte, {
+              id: `held.herkunft`,
+              titel: `Herkunft`,
+              start: !e.ers.fertig,
+              info:
+                [e.rasse, e.kultur, e.profession].filter(Boolean).join(` · `) ||
+                `offen`,
+              aktion: jsx(rl, {
+                onClick: () => r(`herk`),
+              }),
+              children: jsx(`div`, {
+                class: `angaben`,
+                children: [
+                  jsx(nl, {
+                    k: `Rasse`,
+                    v: e.rasse,
+                  }),
+                  jsx(nl, {
+                    k: `Kultur`,
+                    v: e.kultur,
+                  }),
+                  jsx(nl, {
+                    k: `Profession`,
+                    v: e.profession,
+                  }),
+                  jsx(nl, {
+                    k: `Magiebegabt`,
+                    v: t.magiebegabt ? `ja` : `nein`,
+                  }),
+                  jsx(nl, {
+                    k: `Geweiht`,
+                    v: t.geweiht ? `ja` : `nein`,
+                  }),
+                ],
+              }),
             }),
           ],
         }),
-      }),
+      _rt === `eig` && jsx(Fragment, { children: [jsx($c, {}), jsx(el, {})] }),
+      _rt === `vn` && jsx(Vp, {}),
+      _rt === `sf` && jsx(Hp, {}),
+      _rt === `ap` &&
+        jsx(Fragment, {
+          children: [
+            jsx(gc, {}),
+            jsx(Klappkarte, {
+              id: `held.ap`,
+              titel: `Abenteuerpunkte`,
+              info: `${t.apFrei} frei von ${e.ap.gesamt}`,
+              aktion: jsx(rl, {
+                onClick: () => r(`ap`),
+              }),
+              children: jsx(`div`, {
+                class: `angaben`,
+                children: [
+                  jsx(nl, {
+                    k: `AP gesamt`,
+                    v: e.ap.gesamt,
+                  }),
+                  jsx(nl, {
+                    k: `ausgegeben`,
+                    v: e.ap.ausgegeben,
+                  }),
+                  jsx(nl, {
+                    k: `frei`,
+                    v: t.apFrei,
+                  }),
+                ],
+              }),
+            }),
+            jsx(Klappkarte, {
+              id: `held.zustand`,
+              titel: `Belastung`,
+              start: !1,
+              info: `BE ${t.beEff}${regelAn(e, `Erschoepfung`) ? ` · Erschöpfung ${e.erschoepfung}` : ``}${e.aufrecht ? ` · ${e.aufrecht} Zauber aufrecht` : ``}`,
+              aktion: jsx(rl, {
+                onClick: () => r(`last`),
+              }),
+              children: jsx(`div`, {
+                class: `angaben`,
+                children: [
+                  jsx(nl, {
+                    k: `BE effektiv`,
+                    v: t.beEff,
+                  }),
+                  jsx(nl, {
+                    k: `davon Rüstung`,
+                    v: t.beRuest,
+                  }),
+                  jsx(nl, {
+                    k: `Zusätzliche BE`,
+                    v: e.be,
+                  }),
+                  regelAn(e, `Erschoepfung`) &&
+                    jsx(nl, {
+                      k: `Erschöpfung`,
+                      v: e.erschoepfung,
+                    }),
+                  regelAn(e, `Erschoepfung`) &&
+                    jsx(nl, {
+                      k: `Überanstrengung`,
+                      v: t.ueberanstrengung || 0,
+                    }),
+                  jsx(nl, {
+                    k: `Zauber aufrecht`,
+                    v: e.aufrecht,
+                  }),
+                ],
+              }),
+            }),
+          ],
+        }),
       jsx(Sheet, {
         open: n === `pers`,
         onClose: i,
@@ -23118,6 +23186,13 @@ function xl({ art: e, name: t, onClose: n }) {
 function Sl() {
   let e = aktHeld.value,
     t = heldWerte.value,
+    [zu, setZu] = useState(() => {
+      try {
+        return JSON.parse(localStorage.getItem(`dsa41.talzu`) || `{}`);
+      } catch {
+        return {};
+      }
+    }),
     [n, r] = useState(`gel`),
     [i, a] = useState(``),
     [o, s] = useState(null),
@@ -23135,6 +23210,11 @@ function Sl() {
       }
       return [...r.entries()];
     }, [e.talente, n, i]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(`dsa41.talzu`, JSON.stringify(zu));
+    } catch {}
+  }, [zu]);
   return jsx(Fragment, {
     children: [
       jsx(G, {
@@ -23167,69 +23247,76 @@ function Sl() {
         }),
       c.map(([n, r]) =>
         jsx(
-          `div`,
+          `section`,
           {
-            style: `margin-bottom:14px`,
+            class: `tal-gruppe`,
             children: [
-              jsx(`h2`, {
-                class: `sec`,
-                children: n,
+              jsx(`button`, {
+                class: `tal-kopf`,
+                "aria-expanded": !zu[n],
+                onClick: () => setZu((e) => ({ ...e, [n]: !e[n] })),
+                children: [
+                  jsx(`span`, { class: `grow`, children: n }),
+                  jsx(`span`, { class: `small muted`, children: r.length }),
+                  jsx(`span`, {
+                    class: `tal-pfeil`,
+                    children: zu[n] ? `›` : `⌄`,
+                  }),
+                ],
               }),
-              jsx(`div`, {
-                class: `list`,
-                children: r.map((n) => {
-                  let r = e.talente[n.name],
-                    i = effektiveBE(n.be, t.beEff);
-                  return jsx(
-                    `div`,
-                    {
-                      class: `item` + (r ? `` : ` off`),
-                      style: `padding:0`,
-                      children: [
-                        jsx(`button`, {
-                          class: `item grow`,
-                          style: `border:0`,
-                          onClick: () =>
-                            r ? probeOeffnen(`tal`, n.name) : s(n.name),
-                          children: [
-                            jsx(`div`, {
-                              class: `grow`,
-                              children: [
-                                jsx(`div`, {
-                                  class: `t`,
-                                  children: n.name,
-                                }),
-                                jsx(`div`, {
-                                  class: `s`,
-                                  children: [
-                                    n.probe
-                                      .map((e) => `${e} ${t.probe[e]}`)
-                                      .join(` · `),
-                                    i ? ` · eBE ${i}` : ``,
-                                    r?.spez ? ` · Spez. ${r.spez}` : ``,
-                                  ],
-                                }),
-                              ],
+              (!zu[n] || i.trim()) &&
+                jsx(`div`, {
+                  class: `tal-liste`,
+                  children: r.map((n) => {
+                    let r = e.talente[n.name],
+                      i = effektiveBE(n.be, t.beEff);
+                    return jsx(
+                      `div`,
+                      {
+                        class: `tal-zeile` + (r ? `` : ` off`),
+                        children: [
+                          jsx(`button`, {
+                            class: `tal-wurf`,
+                            onClick: () =>
+                              r ? probeOeffnen(`tal`, n.name) : s(n.name),
+                            "aria-label": r
+                              ? `${n.name} würfeln`
+                              : `${n.name} lernen`,
+                            children: [
+                              jsx(`span`, {
+                                class: `tal-name`,
+                                children: [
+                                  n.name,
+                                  r?.spez &&
+                                    jsx(`small`, { children: [` · `, r.spez] }),
+                                ],
+                              }),
+                              jsx(`span`, {
+                                class: `tal-probe`,
+                                children: [
+                                  n.probe.join(`/`),
+                                  i ? ` · eBE ${i}` : ``,
+                                ],
+                              }),
+                              jsx(`span`, {
+                                class: `tal-wert`,
+                                children: r ? r.taw : `–`,
+                              }),
+                            ],
+                          }),
+                          bearbeitenModus.value &&
+                            jsx(`button`, {
+                              class: `icon-btn tal-stift`,
+                              "aria-label": `${n.name} bearbeiten`,
+                              onClick: () => s(n.name),
+                              children: Icon.stift,
                             }),
-                            jsx(`span`, {
-                              class: `wert`,
-                              children: r ? r.taw : `–`,
-                            }),
-                          ],
-                        }),
-                        jsx(`button`, {
-                          class: `icon-btn`,
-                          style: `background:none;margin-right:6px`,
-                          "aria-label": `bearbeiten`,
-                          onClick: () => s(n.name),
-                          children: Icon.stift,
-                        }),
-                      ],
-                    },
-                    n.name,
-                  );
+                        ],
+                      },
+                      n.name,
+                    );
+                  }),
                 }),
-              }),
             ],
           },
           n,
@@ -23400,13 +23487,14 @@ function Cl() {
                                 }),
                               ],
                             }),
-                            jsx(`button`, {
-                              class: `icon-btn`,
-                              style: `background:none;margin-right:6px`,
-                              "aria-label": `bearbeiten`,
-                              onClick: () => f(t.name),
-                              children: Icon.stift,
-                            }),
+                            bearbeitenModus.value &&
+                              jsx(`button`, {
+                                class: `icon-btn`,
+                                style: `background:none;margin-right:6px`,
+                                "aria-label": `bearbeiten`,
+                                onClick: () => f(t.name),
+                                children: Icon.stift,
+                              }),
                           ],
                         },
                         t.name,
@@ -23452,13 +23540,14 @@ function Cl() {
                             }),
                           ],
                         }),
-                        jsx(`button`, {
-                          class: `icon-btn`,
-                          style: `background:none;margin-right:6px`,
-                          "aria-label": `bearbeiten`,
-                          onClick: () => m(!0),
-                          children: Icon.stift,
-                        }),
+                        bearbeitenModus.value &&
+                          jsx(`button`, {
+                            class: `icon-btn`,
+                            style: `background:none;margin-right:6px`,
+                            "aria-label": `bearbeiten`,
+                            onClick: () => m(!0),
+                            children: Icon.stift,
+                          }),
                       ],
                     }),
                   }),
@@ -31301,14 +31390,66 @@ function ou() {
     ],
   });
 }
+function AusruestungSeite() {
+  return jsx(Fragment, {
+    children: [jsx(nu, {}), jsx(ru, {}), jsx(Ql, {}), jsx(ou, {})],
+  });
+}
+function KampfLeiste() {
+  let e = aktHeld.value,
+    t = heldWerte.value,
+    n = [
+      [`LeP`, t.lep, t.lepMax, `var(--lep)`],
+      [`AuP`, t.aup, t.aupMax, `var(--aup)`],
+      ...(t.aspMax > 0 ? [[`AsP`, t.asp, t.aspMax, `var(--asp)`]] : []),
+      ...(t.kapMax > 0 ? [[`KaP`, t.kap, t.kapMax, `var(--kap)`]] : []),
+    ],
+    r = regelAn(e, `Wunden`) ? wzAktiv(e) : [],
+    i = r.map((e, t) => [t, e]).filter(([, e]) => e > 0);
+  return jsx(`button`, {
+    class: `kampf-leiste`,
+    "aria-label": `Energie und Wunden – im Status ändern`,
+    onClick: () => Tm?.(`tisch`),
+    children: [
+      jsx(`div`, {
+        class: `kl-balken`,
+        children: n.map(([e, t, n, r]) =>
+          jsx(
+            `div`,
+            {
+              class: `kl-b`,
+              children: [
+                jsx(`span`, { children: [e, ` `, jsx(`b`, { children: t })] }),
+                jsx(`i`, {
+                  children: jsx(`i`, {
+                    style: {
+                      width: `${Math.max(0, Math.min(100, (t / (n || 1)) * 100))}%`,
+                      background: r,
+                    },
+                  }),
+                }),
+              ],
+            },
+            e,
+          ),
+        ),
+      }),
+      i.length > 0 &&
+        jsx(`div`, {
+          class: `kl-wunden`,
+          children: i.map(([e, t]) =>
+            jsx(`span`, { children: [ZONEN[e], ` `, t] }, e),
+          ),
+        }),
+    ],
+  });
+}
 function KampfSeite() {
   let e = aktHeld.value,
     [t, n] = useState(null);
   return jsx(Fragment, {
     children: [
-      jsx(HudZustand, {
-        kopf: !1,
-      }),
+      jsx(KampfLeiste, {}),
       jsx(KampfAktion, {
         onAktion: n,
       }),
@@ -31319,11 +31460,15 @@ function KampfSeite() {
         Object.keys(e.kampf.talente).some((e) => _n.get(e)?.art === `FK`)) &&
         jsx(Yl, {}),
       jsx(au, {}),
-      jsx(ou, {}),
       jsx(iu, {}),
-      jsx(Ql, {}),
-      jsx(nu, {}),
-      jsx(ru, {}),
+      jsx(`button`, {
+        class: `btn txt block`,
+        style: `margin:4px 0 12px`,
+        onClick: () => {
+          ((offeneSicht.value = `ausr`), window.scrollTo(0, 0));
+        },
+        children: `Waffen, Rüstung und Kampftalente bearbeiten ›`,
+      }),
       jsx(KampfProbe, {
         anf: t,
         onClose: () => n(null),
@@ -37325,7 +37470,9 @@ async function meisterKennungSichern(e) {
     let t = await meineUid();
     if (!t) return;
     let n = await partyServer.value.lesen(e, `info`);
-    n && !n.meisterUid && (await partyServer.value.ergaenzen(e, `info`, { meisterUid: t }));
+    n &&
+      !n.meisterUid &&
+      (await partyServer.value.ergaenzen(e, `info`, { meisterUid: t }));
   } catch {}
 }
 function cf() {
@@ -37483,14 +37630,19 @@ function partyEigenenHeldSenden() {
   r !== vf &&
     ((vf = r),
     meineUid()
-      .then((t) => partyServer.value.setzen(e.code, `mitglieder/${e.heldId}`, { ...n, uid: t }))
+      .then((t) =>
+        partyServer.value.setzen(e.code, `mitglieder/${e.heldId}`, {
+          ...n,
+          uid: t,
+        }),
+      )
       .catch((e) => {
-      ((vf = ``),
-        (rf.value = {
-          s: `fehler`,
-          text: e?.message || String(e),
-        }));
-    }));
+        ((vf = ``),
+          (rf.value = {
+            s: `fehler`,
+            text: e?.message || String(e),
+          }));
+      }));
 }
 var xf = !1;
 function Sf() {
@@ -40517,6 +40669,7 @@ function Pp() {
   (effektAusfuehren(e), Mp?.addEventListener?.(`change`, e));
 }
 var ZUSATZ_SICHTEN = [
+    [`ausr`, `Ausrüstung`],
     [`inv`, `Inventar`],
     [`zus`, `Zustände`],
     [`vn`, `Vor-/Nacht.`],
@@ -40525,6 +40678,7 @@ var ZUSATZ_SICHTEN = [
     [`prot`, `Protokoll`],
   ],
   ZUSATZ_KOMPONENTEN = {
+    ausr: `Ausrüstung`,
     inv: `Inventar & Geld`,
     zus: `Zustände & Reise`,
     vn: `Vor- und Nachteile`,
@@ -40594,6 +40748,20 @@ function leisteLaden() {
   return LEISTE_ALLE.map((e) => ({ k: e, an: LEISTE_STANDARD.includes(e) }));
 }
 var leiste = signal(leisteLaden());
+// 1.22: Spielmodus / Bearbeitungsmodus
+var bearbeitenModus = signal(localStorage.getItem(`dsa41.bearbeiten`) === `1`);
+function bearbeitenUmschalten() {
+  bearbeitenModus.value = !bearbeitenModus.value;
+  try {
+    localStorage.setItem(`dsa41.bearbeiten`, bearbeitenModus.value ? `1` : `0`);
+  } catch {}
+  zeigeMeldung(
+    bearbeitenModus.value
+      ? `Bearbeiten: Werte ändern, steigern, hinzufügen`
+      : `Spielmodus: antippen zum Würfeln`,
+    !1,
+  );
+}
 function leisteSetzen(e) {
   leiste.value = e;
   try {
@@ -41215,7 +41383,10 @@ function AutoSicherungen() {
   let [e, t] = useState(null),
     [n, r] = useState(null),
     [i, a] = useState(!1),
-    o = () => sicherungenListe().then(t).catch(() => t([]));
+    o = () =>
+      sicherungenListe()
+        .then(t)
+        .catch(() => t([]));
   useEffect(() => {
     o();
   }, [sicherungStand.value]);
@@ -41229,7 +41400,9 @@ function AutoSicherungen() {
           jsx(`span`, {
             class: `small`,
             style: `color:var(--ok)`,
-            children: sicherungStand.value ? `✓ ${new Date(sicherungStand.value).toLocaleString(`de-DE`, { day: `2-digit`, month: `2-digit`, hour: `2-digit`, minute: `2-digit` })}` : `–`,
+            children: sicherungStand.value
+              ? `✓ ${new Date(sicherungStand.value).toLocaleString(`de-DE`, { day: `2-digit`, month: `2-digit`, hour: `2-digit`, minute: `2-digit` })}`
+              : `–`,
           }),
         ],
       }),
@@ -41244,10 +41417,20 @@ function AutoSicherungen() {
         children: [
           jsx(`button`, {
             class: `btn ton grow`,
-            onClick: async () => (await sicherungAnlegen(`von Hand`), zeigeMeldung(`Gesichert ✓`, !1), o()),
+            onClick: async () => (
+              await sicherungAnlegen(`von Hand`),
+              zeigeMeldung(`Gesichert ✓`, !1),
+              o()
+            ),
             children: `Jetzt sichern`,
           }),
-          jsx(`button`, { class: `btn ton grow`, onClick: () => a(!i), children: i ? `Liste ausblenden` : `Sicherungen (${e?.length ?? 0})` }),
+          jsx(`button`, {
+            class: `btn ton grow`,
+            onClick: () => a(!i),
+            children: i
+              ? `Liste ausblenden`
+              : `Sicherungen (${e?.length ?? 0})`,
+          }),
         ],
       }),
       i &&
@@ -41263,8 +41446,19 @@ function AutoSicherungen() {
                   jsx(`div`, {
                     class: `grow`,
                     children: [
-                      jsx(`div`, { children: new Date(e.t).toLocaleString(`de-DE`, { weekday: `short`, day: `2-digit`, month: `2-digit`, hour: `2-digit`, minute: `2-digit` }) }),
-                      jsx(`div`, { class: `small muted`, children: [e.art, ` · `, e.namen.join(`, `)] }),
+                      jsx(`div`, {
+                        children: new Date(e.t).toLocaleString(`de-DE`, {
+                          weekday: `short`,
+                          day: `2-digit`,
+                          month: `2-digit`,
+                          hour: `2-digit`,
+                          minute: `2-digit`,
+                        }),
+                      }),
+                      jsx(`div`, {
+                        class: `small muted`,
+                        children: [e.art, ` · `, e.namen.join(`, `)],
+                      }),
                     ],
                   }),
                   n === e.t
@@ -41272,14 +41466,24 @@ function AutoSicherungen() {
                         class: `btn`,
                         onClick: async () => {
                           try {
-                            (await sicherungWiederherstellen(e.t), zeigeMeldung(`Stand vom ${new Date(e.t).toLocaleString(`de-DE`)} wiederhergestellt`, !1), r(null), o());
+                            (await sicherungWiederherstellen(e.t),
+                              zeigeMeldung(
+                                `Stand vom ${new Date(e.t).toLocaleString(`de-DE`)} wiederhergestellt`,
+                                !1,
+                              ),
+                              r(null),
+                              o());
                           } catch (e) {
                             zeigeMeldung(fehlerText(e), !1);
                           }
                         },
                         children: `Sicher?`,
                       })
-                    : jsx(`button`, { class: `btn ton`, onClick: () => r(e.t), children: `Zurückholen` }),
+                    : jsx(`button`, {
+                        class: `btn ton`,
+                        onClick: () => r(e.t),
+                        children: `Zurückholen`,
+                      }),
                 ],
               },
               e.t,
@@ -41587,6 +41791,7 @@ var SICHT_NAMEN = {
     konto: `Konto & Online-Speicher`,
     hilfe: `Hilfe & Begriffe`,
     fehler: `Fehlerprotokoll`,
+    ausr: `Ausrüstung`,
   },
   SICHT_GRUPPE = {
     vn: `Dein Held`,
@@ -41634,6 +41839,7 @@ function ZusatzSicht() {
               },
             }),
           e === `inv` && jsx(_c, {}),
+          e === `ausr` && jsx(AusruestungSeite, {}),
           e === `druck` && jsx(DruckSeite, {}),
           e === `zus` && jsx(Oc, {}),
           e === `vn` && jsx(Vp, {}),
@@ -41660,6 +41866,11 @@ function menueGruppen() {
     [
       `Dein Held`,
       [
+        [
+          `ausr`,
+          `Ausrüstung`,
+          `${e.kampf.nk.length + e.kampf.fk.length} Waffen · ${e.kampf.ruestung.length} Rüstungsteile · Kampftalente`,
+        ],
         [`vn`, `Vor- und Nachteile`, `${Object.keys(e.vn).length} gewählt`],
         [`sf`, `Sonderfertigkeiten`, `${Object.keys(e.sf).length} erworben`],
         [
@@ -41738,8 +41949,12 @@ function menueGruppen() {
           `Fehlerprotokoll`,
           (() => {
             try {
-              let e = JSON.parse(localStorage.getItem(FEHLER_KEY) || `[]`).length;
-              return e ? `${e} Fehler aufgezeichnet – melden` : `keine Fehler aufgezeichnet`;
+              let e = JSON.parse(
+                localStorage.getItem(FEHLER_KEY) || `[]`,
+              ).length;
+              return e
+                ? `${e} Fehler aufgezeichnet – melden`
+                : `keine Fehler aufgezeichnet`;
             } catch {
               return ``;
             }
@@ -41758,13 +41973,6 @@ function NotizKnopf() {
   return e && e.ers?.fertig !== !1
     ? jsx(Fragment, {
         children: [
-          !notizOffen.value &&
-            jsx(`button`, {
-              class: `notiz-knopf` + (ym.value ? ` hoch` : ``),
-              "aria-label": `Notizen öffnen`,
-              onClick: () => (notizOffen.value = !0),
-              children: Icon.notiz,
-            }),
           jsx(Sheet, {
             open: notizOffen.value,
             onClose: () => (notizOffen.value = !1),
@@ -41784,14 +41992,28 @@ function FehlerSeite() {
       }
     }),
     n = () =>
-      [`Herdfeuer ${__APP_VERSION__} · ${navigator.userAgent}`, ``, ...e.map((e) => `${new Date(e.t).toLocaleString(`de-DE`)} · v${e.v} · ${e.seite}\n${e.text}\n${e.stelle}`)].join(`\n`),
+      [
+        `Herdfeuer ${__APP_VERSION__} · ${navigator.userAgent}`,
+        ``,
+        ...e.map(
+          (e) =>
+            `${new Date(e.t).toLocaleString(`de-DE`)} · v${e.v} · ${e.seite}\n${e.text}\n${e.stelle}`,
+        ),
+      ].join(`\n`),
     r = async () => {
       let e = n();
       try {
-        navigator.share ? await navigator.share({ title: `Herdfeuer – Fehlerbericht`, text: e }) : (await navigator.clipboard.writeText(e), zeigeMeldung(`Fehlerbericht kopiert – füge ihn im Chat ein.`, !1));
+        navigator.share
+          ? await navigator.share({
+              title: `Herdfeuer – Fehlerbericht`,
+              text: e,
+            })
+          : (await navigator.clipboard.writeText(e),
+            zeigeMeldung(`Fehlerbericht kopiert – füge ihn im Chat ein.`, !1));
       } catch {
         try {
-          (await navigator.clipboard.writeText(e), zeigeMeldung(`Fehlerbericht kopiert`, !1));
+          (await navigator.clipboard.writeText(e),
+            zeigeMeldung(`Fehlerbericht kopiert`, !1));
         } catch {}
       }
     };
@@ -41804,15 +42026,26 @@ function FehlerSeite() {
         children: `Stürzt etwas ab, notiert die App den Fehler hier – nur auf diesem Gerät. Mit „Fehler melden“ teilst oder kopierst du den Bericht, z. B. in den Chat mit Claude.`,
       }),
       e.length === 0
-        ? jsx(`div`, { class: `leer`, children: `Keine Fehler aufgezeichnet. 👍` })
+        ? jsx(`div`, {
+            class: `leer`,
+            children: `Keine Fehler aufgezeichnet. 👍`,
+          })
         : jsx(Fragment, {
             children: [
               jsx(`div`, {
                 class: `row`,
                 style: `gap:8px;margin-bottom:10px`,
                 children: [
-                  jsx(`button`, { class: `btn grow`, onClick: r, children: `Fehler melden` }),
-                  jsx(`button`, { class: `btn ton`, onClick: () => (localStorage.removeItem(FEHLER_KEY), t([])), children: `Leeren` }),
+                  jsx(`button`, {
+                    class: `btn grow`,
+                    onClick: r,
+                    children: `Fehler melden`,
+                  }),
+                  jsx(`button`, {
+                    class: `btn ton`,
+                    onClick: () => (localStorage.removeItem(FEHLER_KEY), t([])),
+                    children: `Leeren`,
+                  }),
                 ],
               }),
               jsx(`div`, {
@@ -41824,8 +42057,18 @@ function FehlerSeite() {
                       class: `item`,
                       style: `display:block`,
                       children: [
-                        jsx(`div`, { class: `small muted`, children: [new Date(e.t).toLocaleString(`de-DE`), ` · Version `, e.v] }),
-                        jsx(`div`, { style: `word-break:break-word`, children: e.text }),
+                        jsx(`div`, {
+                          class: `small muted`,
+                          children: [
+                            new Date(e.t).toLocaleString(`de-DE`),
+                            ` · Version `,
+                            e.v,
+                          ],
+                        }),
+                        jsx(`div`, {
+                          style: `word-break:break-word`,
+                          children: e.text,
+                        }),
                       ],
                     },
                     t,
@@ -42163,6 +42406,7 @@ var SICHT_ICONS = {
   druck: Icon.drucker,
   hilfe: Icon.hilfe,
   fehler: Icon.hilfe,
+  ausr: Icon.schwert,
   opt: Icon.regler,
   ansicht: Icon.auge,
   prot: Icon.buch,
@@ -42890,20 +43134,6 @@ function HauptApp() {
       jsx(`header`, {
         class: `topbar`,
         children: [
-          jsx(`button`, {
-            class: `icon-btn burger`,
-            "aria-label": `Menü öffnen`,
-            "aria-expanded": a,
-            onClick: () => o(!0),
-            children: [
-              Icon.burger,
-              (d > 0 || !n.ers.fertig) &&
-                jsx(`span`, {
-                  class: `punkt`,
-                  "aria-hidden": `true`,
-                }),
-            ],
-          }),
           jsx(Avatar, {
             bild: n.bild || heldPortrait(n, c),
             name: n.name,
@@ -42937,27 +43167,45 @@ function HauptApp() {
             ],
           }),
           jsx(`div`, {
-            class: `small muted`,
-            style: `text-align:right;flex:none`,
+            class: `kopf-knoepfe`,
             children: [
-              `LeP `,
-              jsx(`b`, {
-                style: `color:var(--lep)`,
-                children: c.lep,
-              }),
-              jsx(`br`, {}),
-              `AP `,
-              c.apFrei,
-              jsx(`br`, {}),
               jsx(`button`, {
-                class: `gesichert`,
-                title: `Automatische Sicherung – antippen für alle Sicherungen`,
+                class:
+                  `icon-btn kopf-sicher` + (sicherungStand.value ? `` : ` aus`),
+                "aria-label": sicherungStand.value
+                  ? `Gesichert um ${new Date(sicherungStand.value).toLocaleTimeString(`de-DE`, { hour: `2-digit`, minute: `2-digit` })} – Sicherungen anzeigen`
+                  : `Noch nicht gesichert – Sicherungen anzeigen`,
+                title: sicherungStand.value
+                  ? `gesichert ${new Date(sicherungStand.value).toLocaleTimeString(`de-DE`, { hour: `2-digit`, minute: `2-digit` })}`
+                  : `noch nicht gesichert`,
                 onClick: () => {
                   ((offeneSicht.value = `helden`), window.scrollTo(0, 0));
                 },
-                children: sicherungStand.value
-                  ? [`✓ gesichert `, new Date(sicherungStand.value).toLocaleTimeString(`de-DE`, { hour: `2-digit`, minute: `2-digit` })]
-                  : `noch nicht gesichert`,
+                children: jsx(`svg`, {
+                  class: `i`,
+                  viewBox: `0 0 24 24`,
+                  children: [
+                    jsx(`path`, {
+                      d: `M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z`,
+                    }),
+                    jsx(`path`, { d: `M8.5 12l2.5 2.5 4.5-5` }),
+                  ],
+                }),
+              }),
+              jsx(`button`, {
+                class: `icon-btn` + (bearbeitenModus.value ? ` an` : ``),
+                "aria-label": bearbeitenModus.value
+                  ? `Bearbeiten beenden`
+                  : `Bearbeiten`,
+                "aria-pressed": bearbeitenModus.value,
+                onClick: bearbeitenUmschalten,
+                children: Icon.stift,
+              }),
+              jsx(`button`, {
+                class: `icon-btn`,
+                "aria-label": `Notizen`,
+                onClick: () => (notizOffen.value = !0),
+                children: Icon.notiz,
               }),
             ],
           }),
@@ -43016,60 +43264,32 @@ function HauptApp() {
       jsx(`nav`, {
         class: `bottom` + (_sicht.length + 1 > 6 ? ` viele` : ``),
         ref: s,
-        children: [..._sicht.map((_x) =>
-          _haupt[_x.k]
-            ? (([e, t, n]) =>
-                jsx(
-                  `button`,
-                  {
-                    class: h === e && !offeneSicht.value ? `on` : ``,
-                    "aria-current":
-                      h === e && !offeneSicht.value ? `page` : void 0,
-                    onClick: () => Tm(e),
-                    children: [
-                      jsx(`span`, {
-                        class: `ic`,
-                        children: [
-                          n,
-                          p[e] &&
-                            jsx(`span`, {
-                              class: `badge`,
-                              "aria-label":
-                                e === `kampf`
-                                  ? `${p[e]} Wunden`
-                                  : e === `held` && d
-                                    ? `${d} Belohnungen`
-                                    : `Erschaffung offen`,
-                              children: p[e],
-                            }),
-                        ],
-                      }),
-                      t,
-                    ],
-                  },
-                  e,
-                ))(_haupt[_x.k])
-            : ZUSATZ_KOMPONENTEN[_x.k]
-              ? (([e, t]) =>
+        children: [
+          ..._sicht.map((_x) =>
+            _haupt[_x.k]
+              ? (([e, t, n]) =>
                   jsx(
                     `button`,
                     {
-                      class: offeneSicht.value === e ? `on` : ``,
-                      "aria-current": offeneSicht.value === e ? `page` : void 0,
-                      onClick: () => {
-                        ((offeneSicht.value = e), window.scrollTo(0, 0));
-                      },
+                      class: h === e && !offeneSicht.value ? `on` : ``,
+                      "aria-current":
+                        h === e && !offeneSicht.value ? `page` : void 0,
+                      onClick: () => Tm(e),
                       children: [
                         jsx(`span`, {
                           class: `ic`,
                           children: [
-                            Sm[e],
-                            e === `party` &&
-                              d > 0 &&
+                            n,
+                            p[e] &&
                               jsx(`span`, {
                                 class: `badge`,
-                                "aria-label": `${d} Belohnungen`,
-                                children: d,
+                                "aria-label":
+                                  e === `kampf`
+                                    ? `${p[e]} Wunden`
+                                    : e === `held` && d
+                                      ? `${d} Belohnungen`
+                                      : `Erschaffung offen`,
+                                children: p[e],
                               }),
                           ],
                         }),
@@ -43077,16 +43297,49 @@ function HauptApp() {
                       ],
                     },
                     e,
-                  ))([_x.k, ZUSATZ_SICHTEN.find(([e]) => e === _x.k)[1]])
-              : null,
-        ),
+                  ))(_haupt[_x.k])
+              : ZUSATZ_KOMPONENTEN[_x.k]
+                ? (([e, t]) =>
+                    jsx(
+                      `button`,
+                      {
+                        class: offeneSicht.value === e ? `on` : ``,
+                        "aria-current":
+                          offeneSicht.value === e ? `page` : void 0,
+                        onClick: () => {
+                          ((offeneSicht.value = e), window.scrollTo(0, 0));
+                        },
+                        children: [
+                          jsx(`span`, {
+                            class: `ic`,
+                            children: [
+                              Sm[e],
+                              e === `party` &&
+                                d > 0 &&
+                                jsx(`span`, {
+                                  class: `badge`,
+                                  "aria-label": `${d} Belohnungen`,
+                                  children: d,
+                                }),
+                            ],
+                          }),
+                          t,
+                        ],
+                      },
+                      e,
+                    ))([_x.k, ZUSATZ_SICHTEN.find(([e]) => e === _x.k)[1]])
+                : null,
+          ),
           jsx(
             `button`,
             {
               class: a ? `on` : ``,
               "aria-label": `Mehr: alle weiteren Bereiche`,
               onClick: () => o(!0),
-              children: [jsx(`span`, { class: `ic`, children: Icon.burger }), `Mehr`],
+              children: [
+                jsx(`span`, { class: `ic`, children: [Icon.burger, (d > 0 || !n.ers.fertig) && jsx(`span`, { class: `badge`, children: d > 0 ? d : `!` })] }),
+                `Mehr`,
+              ],
             },
             `mehr`,
           ),
