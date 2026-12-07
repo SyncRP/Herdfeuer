@@ -134,3 +134,16 @@ test('Tränke nach Wege der Alchimie: Qualitäten, Inventar, Wunden, Fehlschlag'
   }, h);
   assert.deepEqual(r, [{ n: 2, s: 6, mod: 4 }, 'zauber', 'C', 14, 1, 1, 3, true, 7]);
 });
+
+test('Erschaffung: Steigern bucht Talent-AP, Abschluss füllt Energien, Spezialisierungskosten', async () => {
+  const h = await held(`h.energie.lep = 3; h.energie.aup = 1;`);
+  const r = await page.evaluate((h) => {
+    const H = __herdfeuer;
+    const vorher = H.berechneWerte(h);
+    const frei0 = (vorher.startwert.KL + vorher.startwert.IN) * 20 - h.ap.ausgegeben;
+    const s = H.steigerPlan(h, 'tal', 'Athletik');
+    const fertig = H.erschaffungAbschliessen(h).h;
+    return [s.kosten > 0, s.frei === frei0 - s.kosten, fertig.energie.lep, fertig.energie.aup, H.spezKosten('B', 0), H.spezKosten('B', 1), H.spezKosten('D', 0)];
+  }, h);
+  assert.deepEqual(r, [true, true, null, null, 40, 80, 80]);
+});

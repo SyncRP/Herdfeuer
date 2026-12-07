@@ -1657,3 +1657,10 @@ h2.sec { margin: 18px 2px 8px; }
 .trank-asp { background: var(--asp); }
 .trank-kap { background: var(--kap); }
 
+.schnell{display:flex;align-items:center;gap:4px;flex:none;padding-right:6px}
+.schnell-btn{min-width:36px;height:36px;border-radius:10px;border:1px solid var(--line,#ccc);background:var(--surface);color:var(--text);font-size:18px;line-height:1;display:inline-flex;align-items:center;justify-content:center;gap:2px;padding:0 6px}
+.schnell-btn.plus{background:color-mix(in srgb,var(--accent) 14%,var(--surface))}
+.schnell-btn small{font-size:10px;opacity:.75}
+.schnell-btn:disabled{opacity:.35}
+.schnell-wert{min-width:24px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.kt-zeile{display:flex;align-items:center}.kt-zeile>.item{flex:1;min-width:0}

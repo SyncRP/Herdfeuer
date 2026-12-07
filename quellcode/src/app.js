@@ -14785,6 +14785,7 @@ function rc(e) {
         ((t.talente[n] = {
           ...(t.talente[n] ?? {}),
           taw: (t.talente[n]?.taw ?? 0) + e.wert,
+          pk: (t.talente[n]?.pk ?? 0) + e.wert,
         }),
         (a = !0));
     } else if (e.art === `Kampftalent`) {
@@ -14797,6 +14798,7 @@ function rc(e) {
         ((t.kampf.talente[n] = {
           ...r,
           taw: r.taw + e.wert,
+          pk: (r.pk ?? 0) + e.wert,
           at:
             r.at + (_n.get(n).art === `NK` ? Math.floor((e.wert + 1) / 2) : 0),
         }),
@@ -14810,6 +14812,7 @@ function rc(e) {
         ((t.zauber[n] = {
           ...(t.zauber[n] ?? {}),
           zfw: (t.zauber[n]?.zfw ?? 0) + e.wert,
+          pk: (t.zauber[n]?.pk ?? 0) + e.wert,
         }),
         (a = !0));
     } else if (e.art === `SF`) {
@@ -14879,6 +14882,7 @@ function oc(e) {
   return (
     (t.ap.gesamt += n),
     (t.ap.ausgegeben += r),
+    (t.energie = { lep: null, aup: null, asp: null, kap: null }),
     (t.ers.fertig = !0),
     (t.ers.schritt = 2),
     {
@@ -23278,6 +23282,170 @@ function bl() {
     ],
   });
 }
+// Schnelles Steigern/Senken um eine Stufe mit AP-Buchung (v. a. in der Erschaffung)
+function paketMin(e, t, n) {
+  let r = t === `tal` ? e.talente[n] : t === `kt` ? e.kampf.talente[n] : t === `zau` ? e.zauber[n] : null;
+  return r?.pk ?? (t === `tal` && talentDaten.get(n)?.basis ? 0 : null);
+}
+function schnellSchritt(e, t, n) {
+  let r = aktHeld.value,
+    i = heldWerte.value,
+    a = Po(r, i, e, t);
+  if (n) {
+    let n = { stufen: 1, verschiebung: a.vorschlag, seEinsatz: 0, lern: 0, lehren: 10 },
+      o = Fo(r, i, a, n);
+    if (o.fehler) return o.fehler;
+    let s = Js(r, i);
+    if (o.kosten > s) return `Nicht genug ${r.ers.fertig ? `AP` : `Talent-AP`} (${s}).`;
+    heldAendern((e) => Io(e, a, o, n, Math.floor((o.neu - (a.wert ?? 0) + 1) / 2)), {
+      art: `Steigerung`,
+      text: `${o.text}; −${o.kosten} AP`,
+    });
+    return ``;
+  }
+  let o = paketMin(r, e, t);
+  if (a.wert === null || (o !== null && a.wert <= o))
+    return o !== null && a.wert !== null ? `Unter ${o} geht nicht – so viel bringen Rasse, Kultur oder Profession mit.` : `Nicht aktiviert.`;
+  let s = Lo(r, a);
+  if (s.fehler) return s.fehler;
+  heldAendern((e) => Ro(e, a, s, !1), { art: `Senkung`, text: `${s.text}` });
+  return ``;
+}
+function SchnellSteiger({ art: e, name: t, onMeldung: n }) {
+  let r = aktHeld.value,
+    i = heldWerte.value,
+    a = Po(r, i, e, t),
+    o = Fo(r, i, a, { stufen: 1, verschiebung: a.vorschlag, seEinsatz: 0, lern: 0, lehren: 10 }),
+    s = paketMin(r, e, t),
+    c = a.wert !== null && (s === null || a.wert > s),
+    l = a.wert === null ? null : Lo(r, a),
+    u = (e) => (r) => {
+      r.stopPropagation();
+      let i = e();
+      i && (n ? n(i) : zeigeMeldung(i, !1));
+    };
+  return jsx(`div`, {
+    class: `schnell`,
+    children: [
+      jsx(`button`, {
+        class: `schnell-btn`,
+        disabled: !c,
+        "aria-label": `${t} senken`,
+        title: l && !l.fehler ? `Senken: +${l.kosten} AP zurück` : ``,
+        onClick: u(() => schnellSchritt(e, t, !1)),
+        children: `−`,
+      }),
+      jsx(`span`, { class: `schnell-wert`, children: a.wert ?? `–` }),
+      jsx(`button`, {
+        class: `schnell-btn plus`,
+        disabled: !!o.fehler,
+        "aria-label": `${t} steigern, ${o.kosten} AP`,
+        onClick: u(() => schnellSchritt(e, t, !0)),
+        children: [`+`, jsx(`small`, { children: o.fehler ? `` : o.kosten })],
+      }),
+    ],
+  });
+}
+// Spezialisierungen: Kosten vorläufig 20 × Spaltenfaktor × (Anzahl + 1); Prüfung gegen WdH folgt
+var SPEZ_VORSCHLAEGE = {};
+function spezListe(e) {
+  return e?.spezL ?? (e?.spez ? e.spez.split(/\s*,\s*/).filter(Boolean).map((e) => ({ n: e, ap: 0 })) : []);
+}
+function spezKosten(e, t) {
+  let n = Ao(e);
+  return n < 0 ? 0 : (rn.aktivierung[n] / 5) * 20 * (t + 1);
+}
+function SpezBereich({ art: e, name: t }) {
+  let n = aktHeld.value,
+    r = heldWerte.value,
+    i = e === `tal` ? n.talente[t] : n.zauber[t],
+    a = (e === `tal` ? talentDaten : zauberDaten).get(t),
+    o = spezListe(i),
+    s = spezKosten(a.spalte, o.length),
+    c = Js(n, r),
+    [l, u] = useState(``),
+    d = (SPEZ_VORSCHLAEGE[t] ?? []).filter((e) => !o.some((t) => t.n === e)),
+    f = (r) =>
+      heldAendern(
+        (n) => {
+          let i = e === `tal` ? n.talente[t] : n.zauber[t];
+          ((i.spezL = r), (i.spez = r.map((e) => e.n).join(`, `) || void 0));
+        },
+      ),
+    p = (r) => {
+      let i = r.trim();
+      if (!i) return;
+      if (o.some((e) => e.n.toLowerCase() === i.toLowerCase())) return zeigeMeldung(`${i} ist schon aktiv.`, !1);
+      if (s > c) return zeigeMeldung(`Nicht genug ${n.ers.fertig ? `AP` : `Talent-AP`} (${c}).`, !1);
+      heldAendern(
+        (n) => {
+          let r = e === `tal` ? n.talente[t] : n.zauber[t],
+            a = [...spezListe(r), { n: i, ap: s }];
+          ((r.spezL = a), (r.spez = a.map((e) => e.n).join(`, `)), (n.ap.ausgegeben += s));
+        },
+        { art: `Spezialisierung`, text: `${t}: ${i} (−${s} AP)` },
+      );
+      u(``);
+    };
+  return jsx(Fragment, {
+    children: [
+      jsx(`label`, { class: `fl`, children: `Spezialisierungen (+2 bei passender Probe)` }),
+      o.length > 0 &&
+        jsx(`div`, {
+          class: `chips`,
+          children: o.map((r, i) =>
+            jsx(
+              `button`,
+              {
+                class: `chip on`,
+                title: `Entfernen${r.ap ? `, ${r.ap} AP zurück` : ``}`,
+                onClick: () =>
+                  heldAendern(
+                    (n) => {
+                      let a = e === `tal` ? n.talente[t] : n.zauber[t],
+                        o = spezListe(a).filter((e, t) => t !== i);
+                      ((a.spezL = o), (a.spez = o.map((e) => e.n).join(`, `) || void 0), (n.ap.ausgegeben -= r.ap || 0));
+                    },
+                    { art: `Spezialisierung`, text: `${t}: ${r.n} entfernt${r.ap ? ` (+${r.ap} AP)` : ``}` },
+                  ),
+                children: [r.n, r.ap ? ` · ${r.ap} AP` : ``, ` ×`],
+              },
+              r.n,
+            ),
+          ),
+        }),
+      d.length > 0 &&
+        jsx(`div`, {
+          class: `chips`,
+          style: `margin-top:6px`,
+          children: d.map((e) =>
+            jsx(`button`, { class: `chip`, onClick: () => p(e), children: [`+ `, e] }, e),
+          ),
+        }),
+      jsx(`div`, {
+        class: `row`,
+        style: `margin-top:6px;gap:8px`,
+        children: [
+          jsx(`input`, {
+            class: `f grow`,
+            value: l,
+            placeholder: `Spezialisierung eintragen`,
+            onInput: (e) => u(e.currentTarget.value),
+          }),
+          jsx(`button`, { class: `btn ton`, disabled: !l.trim(), onClick: () => p(l), children: [`Aktivieren · `, s, ` AP`] }),
+        ],
+      }),
+      jsx(`div`, {
+        class: `small muted`,
+        style: `margin-top:4px`,
+        children: [
+          `Kosten: 20 × Spaltenfaktor (Spalte `, a.spalte, `) × `, o.length + 1, `. Spezialisierung `, o.length + 1,
+          `. Vorläufige Regel, wird mit Wege der Helden geprüft.`,
+        ],
+      }),
+    ],
+  });
+}
 function xl({ art: e, name: t, onClose: n }) {
   let r = aktHeld.value;
   if (!t)
@@ -23340,7 +23508,15 @@ function xl({ art: e, name: t, onClose: n }) {
           jsx(SchalterFeld, {
             checked: i,
             onChange: (n) =>
-              heldAendern(
+              !r.ers.fertig && (e === `tal` || e === `zau`)
+                ? ((x) => x && zeigeMeldung(x, !1))(
+                    n
+                      ? schnellSchritt(e, t, !0)
+                      : a && a[o] > 0
+                        ? `Erst mit − auf 0 senken, dann deaktivieren.`
+                        : schnellSchritt(e, t, !1),
+                  )
+                : heldAendern(
                 (r) => {
                   let i = e === `tal` ? r.talente : r.zauber;
                   n
@@ -23366,10 +23542,14 @@ function xl({ art: e, name: t, onClose: n }) {
               children: [
                 jsx(`span`, {
                   class: `grow`,
-                  children:
+                  children: [
                     e === `tal` ? `Talentwert (TaW)` : `Zauberfertigkeit (ZfW)`,
+                    jsx(`div`, { class: `small muted`, children: r.ers.fertig ? `Korrektur ohne AP – Steigern bucht AP` : `+ / − bucht die Talent-AP` }),
+                  ],
                 }),
-                jsx(Zaehler, {
+                !r.ers.fertig
+                  ? jsx(SchnellSteiger, { art: e, name: t })
+                  : jsx(Zaehler, {
                   value: a[o],
                   min: -20,
                   max: 40,
@@ -23380,20 +23560,7 @@ function xl({ art: e, name: t, onClose: n }) {
                 }),
               ],
             }),
-            jsx(`label`, {
-              class: `fl`,
-              children: `Spezialisierung (+2 bei passender Probe)`,
-            }),
-            jsx(`input`, {
-              class: `f`,
-              value: a.spez ?? ``,
-              placeholder: `keine`,
-              onChange: (n) =>
-                heldAendern((r) => {
-                  let i = e === `tal` ? r.talente[t] : r.zauber[t];
-                  i.spez = n.target.value || void 0;
-                }),
-            }),
+            jsx(SpezBereich, { art: e, name: t }),
             e === `zau` &&
               jsx(Fragment, {
                 children: [
@@ -23433,7 +23600,7 @@ function xl({ art: e, name: t, onClose: n }) {
         class: `row`,
         style: `margin-top:16px`,
         children: [
-          i &&
+          i && r.ers.fertig &&
             jsx(`button`, {
               class: `btn ton grow`,
               onClick: () => {
@@ -23562,7 +23729,7 @@ function Sl() {
                           jsx(`button`, {
                             class: `tal-wurf`,
                             onClick: () =>
-                              r ? probeOeffnen(`tal`, n.name) : s(n.name),
+                              r && e.ers.fertig ? probeOeffnen(`tal`, n.name) : s(n.name),
                             "aria-label": r
                               ? `${n.name} würfeln`
                               : `${n.name} lernen`,
@@ -23582,12 +23749,14 @@ function Sl() {
                                   i ? ` · eBE ${i}` : ``,
                                 ],
                               }),
-                              jsx(`span`, {
-                                class: `tal-wert`,
-                                children: r ? r.taw : `–`,
-                              }),
+                              e.ers.fertig &&
+                                jsx(`span`, {
+                                  class: `tal-wert`,
+                                  children: r ? r.taw : `–`,
+                                }),
                             ],
                           }),
+                          !e.ers.fertig && jsx(SchnellSteiger, { art: `tal`, name: n.name }),
                           bearbeitenModus.value &&
                             jsx(`button`, {
                               class: `icon-btn tal-stift`,
@@ -29870,9 +30039,10 @@ function Ql() {
             .sort((e, t) => e.name.localeCompare(t.name, `de`))
             .map((e) =>
               jsx(
-                `button`,
+                `div`,
+                { class: `kt-zeile`, children: [ jsx(`button`,
                 {
-                  class: `item`,
+                  class: `item grow`,
                   onClick: () => r(e.name),
                   children: [
                     jsx(`div`, {
@@ -29901,7 +30071,9 @@ function Ql() {
                       children: e.art === `NK` ? `${e.at} / ${e.pa}` : e.at,
                     }),
                   ],
-                },
+                }),
+                !aktHeld.value.ers.fertig && jsx(SchnellSteiger, { art: `kt`, name: e.name }),
+                ] },
                 e.name,
               ),
             ),
@@ -33172,7 +33344,7 @@ function ErschaffungSeite({ fertig: e }) {
               children: [
                 jsx(fu, {
                   children: [
-                    `Talente steigerst du im Bearbeiten-Fenster (Stift) mit „Steigern“ – bezahlt wird aus den Talent-AP ((KL + IN) × 20 = `,
+                    `Talente steigerst du direkt mit + und − (die kleine Zahl am + sind die AP für den nächsten Punkt). Bezahlt wird aus den Talent-AP ((KL + IN) × 20 = `,
                     Ks(n),
                     `). Höchstens 5 Talente dürfen neu aktiviert werden (bisher `,
                     t.ers.neuAkt,
@@ -43901,5 +44073,8 @@ var Rm = document.getElementById(`app`);
     trankTrinken,
     trankAusName,
     wuerfelFormel,
+    spezKosten,
+    erschaffungAbschliessen: oc,
+    steigerPlan: (h, art, name) => { const w = berechneWerte(h), p = Po(h, w, art, name), o = { stufen: 1, verschiebung: p.vorschlag, seEinsatz: 0, lern: 0, lehren: 10 }, m = Fo(h, w, p, o); Io(h, p, m, o); return { kosten: m.kosten, frei: qs(h, berechneWerte(h)) }; },
   });
 export { o as t };
