@@ -19762,12 +19762,13 @@ function HudZustand({ kopf: e = !0, onErholung: _erhOeffnen }) {
               e && jsx(`div`, { class: `hud-zustand-box`, children: [jsx(`div`, { class: `hud-unter`, children: `Zustand` }), jsx(`div`, {
                   class: `chips hud-zustand`,
                   children: [
-                    jsx(`span`, {
-                      class:
-                        `chip` +
-                        (i.startsWith(`in Ordnung`) ? ` gut` : ` warn`),
-                      children: i,
-                    }),
+                    !(i.startsWith(`in Ordnung`) && a.length) &&
+                      jsx(`span`, {
+                        class:
+                          `chip` +
+                          (i.startsWith(`in Ordnung`) ? ` gut` : ` warn`),
+                        children: i,
+                      }),
                     a.map((e) =>
                       jsx(
                         `span`,
@@ -39501,8 +39502,8 @@ function SpielKarte({ m: e, eigen: t, platz: n }) {
         style: `margin-top:8px`,
         children: [
           jsx(`span`, {
-            class: `chip` + (a && !a.startsWith(`in Ordnung`) ? ` warn` : ``),
-            children: a || `in Ordnung`,
+            class: `chip` + (a && a !== `in Ordnung` ? ` warn` : ``),
+            children: (a || `in Ordnung`).replace(/^in Ordnung · /, ``),
           }),
           e.zonen === !1
             ? e.wunden > 0 &&
