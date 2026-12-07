@@ -118,3 +118,17 @@ test('Party-Regeln: Abweichungen werden erkannt und übernommen', async () => {
   }, h);
   assert.deepEqual(r, [['Wunden'], 0]);
 });
+
+test('Tränke: Formel, Inventar-Erkennung und Wirkung mit Rechenweg', async () => {
+  const h = await held(`h.energie.lep = 5; h.verw.inventar.push({ id: 'tr1', name: 'Heiltrank Stufe D (3W6+6 = 9-24 HP)', anzahl: 2, gewicht: 0, wert: 0 });`);
+  const r = await page.evaluate((h) => {
+    const f = __herdfeuer.wuerfelFormel('2W6+4');
+    const t = __herdfeuer.trankAusName('Zaubertrank Stufe C (2W6+4 = 6-16 Mana)');
+    const t2 = __herdfeuer.trankAusName('Heiltrank Qualität D');
+    const e = __herdfeuer.trankTrinken(h, { formel: '3W6+6', ziel: 'lep', name: 'Heiltrank (D)', invId: 'tr1' }, () => 0);
+    const m = __herdfeuer.trankTrinken(h, { formel: '2W6', ziel: 'lep', name: 'Heiltrank', misslungen: true }, () => 0);
+    return [f, t.formel, t.ziel, t2.formel, e.h.energie.lep, e.h.verw.inventar.find((i) => i.id === 'tr1').anzahl,
+      e.erg.schritte.length > 2, m.h.energie.lep];
+  }, h);
+  assert.deepEqual(r, [{ n: 2, s: 6, mod: 4 }, '2W6+4', 'asp', '3W6+6', 14, 1, true, 3]);
+});

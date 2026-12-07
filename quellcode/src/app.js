@@ -15912,7 +15912,188 @@ function _c() {
     ],
   });
 }
-function ErholungSheet({ open: e, onClose: t }) {
+// Tränke: Wirkung nach Qualität (Quelle: eigene Heldenbogen-Tabelle; fehlende Stufen über freie Eingabe)
+var TRAENKE = [
+  { id: `heil`, n: `Heiltrank`, ziel: `lep`, q: { C: `2W6+4`, D: `3W6+6` } },
+  { id: `zauber`, n: `Zaubertrank (Astraltrank)`, ziel: `asp`, q: { C: `2W6+4` } },
+];
+var TRANK_QUAL = [`A`, `B`, `C`, `D`, `E`, `F`];
+var TRANK_ZIELE = [
+  [`lep`, `LeP`],
+  [`asp`, `AsP`],
+  [`aup`, `AuP`],
+  [`kap`, `KaP`],
+];
+function wuerfelFormel(e) {
+  let t = String(e ?? ``)
+    .replace(/\s+/g, ``)
+    .replace(/[dD]/g, `W`)
+    .toUpperCase()
+    .match(/^(\d*)W(\d+)([+-]\d+)?$|^([+-]?\d+)$/);
+  return t
+    ? t[4] != null
+      ? { n: 0, s: 0, mod: Number(t[4]) }
+      : { n: Number(t[1] || 1), s: Number(t[2]), mod: Number(t[3] || 0) }
+    : null;
+}
+function trankAusName(e) {
+  let t = String(e ?? ``),
+    n = t.match(/(\d*\s*[WwDd]\s*\d+\s*(?:[+-]\s*\d+)?)/),
+    r = /heil/i.test(t) ? TRAENKE[0] : /zauber|astral/i.test(t) ? TRAENKE[1] : null,
+    i = t.match(/(?:Stufe|Qualit[aä]t|Qual\.?)\s*([A-F])\b/i) || t.match(/\b([A-F])\s*$/),
+    a = i ? i[1].toUpperCase() : null,
+    o = n ? n[1].replace(/\s+/g, ``) : r && a ? r.q[a] : null,
+    s = /LeP|HP|Leben/i.test(t) ? `lep` : /AsP|Mana|Astral/i.test(t) ? `asp` : /AuP|Ausdauer/i.test(t) ? `aup` : /KaP|Karma/i.test(t) ? `kap` : null;
+  return !r && !n ? null : { formel: o, ziel: s || r?.ziel || `lep`, typ: r?.id ?? null, qual: a };
+}
+function trankTrinken(e, t, n = Math.random) {
+  let r = structuredClone(e),
+    i = new RechenSchritte(),
+    a = wuerfelFormel(t.formel);
+  if (!a || (a.n > 0 && (a.s < 2 || a.n > 20)))
+    throw Error(`Wirkung „${t.formel ?? ``}“ nicht lesbar – z. B. 2W6+4.`);
+  let o = [];
+  for (let e = 0; e < a.n; e++) o.push(Y(a.s, n));
+  let s = o.reduce((e, t) => e + t, 0);
+  a.n && i.z(`${t.name}: ${a.n}W${a.s} (${o.join(`+`)})`, s);
+  a.mod && (i.z(a.n ? `Zuschlag` : t.name, mitVorzeichen(a.mod)), (s += a.mod));
+  let c = t.misslungen ? -s : s;
+  t.misslungen && i.z(`Misslungenes Elixier: Wirkung umgekehrt (WdA)`, -s);
+  s < 0 && (c = 0);
+  let l = { lep: `LeP`, asp: `AsP`, aup: `AuP`, kap: `KaP` }[t.ziel],
+    u = berechneWerte(r)[t.ziel];
+  J(r, t.ziel, c, !0);
+  let d = berechneWerte(r)[t.ziel] - u;
+  i.z(`= ${l}`, mitVorzeichen(c));
+  d !== c && i.z(`gutgeschrieben (Maximum erreicht)`, mitVorzeichen(d));
+  let f = ``;
+  if (t.invId) {
+    let e = r.verw.inventar.find((e) => e.id === t.invId);
+    e && e.anzahl > 0 && (e.anzahl--, (f = ` · noch ${e.anzahl}× im Inventar`));
+  }
+  return {
+    erg: {
+      titel: t.name,
+      ok: !t.misslungen,
+      text: `${t.name}: ${l} ${mitVorzeichen(d)}${f}`,
+      wuerfel: o.map((e) => ({ w: e })),
+      schritte: i.schritte,
+    },
+    h: r,
+  };
+}
+function TrankBereich(p) {
+  let { held: n, w, C, te } = p,
+    inv = (n.verw.inventar || [])
+      .filter((e) => (e.anzahl ?? 1) > 0)
+      .map((e) => ({ item: e, t: trankAusName(e.name) }))
+      .filter((e) => e.t),
+    typ = TRAENKE.find((e) => e.id === p.tTyp),
+    gewInv = inv.find((e) => e.item.id === p.tInv),
+    frei = p.tTyp === `frei`,
+    formel = gewInv ? gewInv.t.formel : frei ? p.tFrei : typ?.q[p.tQual],
+    ziel = gewInv ? gewInv.t.ziel : frei ? p.tZiel : typ?.ziel,
+    name = gewInv ? gewInv.item.name.replace(/\s*\(.*?\)\s*/g, ` `).trim() : frei ? `Trank` : `${typ.n} (${p.tQual})`,
+    zielN = { lep: `LeP`, asp: `AsP`, aup: `AuP`, kap: `KaP` }[ziel];
+  return jsx(Fragment, {
+    children: [
+      inv.length > 0 &&
+        jsx(Fragment, {
+          children: [
+            jsx(`label`, { class: `fl`, children: `Aus dem Inventar` }),
+            jsx(`div`, {
+              class: `chips`,
+              children: inv.map(({ item: e }) =>
+                jsx(
+                  `button`,
+                  {
+                    class: `chip` + (p.tInv === e.id ? ` on` : ``),
+                    onClick: () => (p.setTInv(p.tInv === e.id ? null : e.id), C(null), te(``)),
+                    children: [e.name.replace(/\s*\(.*?\)\s*/g, ` `).trim(), ` ×`, e.anzahl ?? 1],
+                  },
+                  e.id,
+                ),
+              ),
+            }),
+          ],
+        }),
+      !gewInv &&
+        jsx(Fragment, {
+          children: [
+            jsx(`label`, { class: `fl`, children: `Trank` }),
+            jsx(G, {
+              value: p.tTyp,
+              options: [...TRAENKE.map((e) => [e.id, e.id === `zauber` ? `Zaubertrank` : e.n]), [`frei`, `Frei`]],
+              onChange: (e) => (p.setTTyp(e), C(null), te(``)),
+            }),
+            !frei &&
+              jsx(Fragment, {
+                children: [
+                  jsx(`label`, { class: `fl`, children: `Qualität` }),
+                  jsx(`div`, {
+                    class: `chips`,
+                    children: TRANK_QUAL.map((e) =>
+                      jsx(
+                        `button`,
+                        {
+                          class: `chip` + (p.tQual === e ? ` on` : ``) + (typ.q[e] ? `` : ` aus`),
+                          onClick: () => (p.setTQual(e), C(null), te(``)),
+                          children: e,
+                        },
+                        e,
+                      ),
+                    ),
+                  }),
+                ],
+              }),
+            frei &&
+              jsx(Fragment, {
+                children: [
+                  jsx(`label`, { class: `fl`, children: `Wirkung (z. B. 2W6+4)` }),
+                  jsx(`input`, {
+                    class: `f`,
+                    value: p.tFrei,
+                    placeholder: `2W6+4`,
+                    onInput: (e) => p.setTFrei(e.currentTarget.value),
+                  }),
+                  jsx(`div`, {
+                    style: `margin-top:8px`,
+                    children: jsx(G, { value: p.tZiel, options: TRANK_ZIELE, onChange: p.setTZiel }),
+                  }),
+                ],
+              }),
+          ],
+        }),
+      jsx(`div`, {
+        class: `small muted`,
+        style: `margin-top:8px`,
+        children: formel
+          ? [`Wirkung: `, jsx(`b`, { children: formel }), ` ${zielN}`, gewInv ? ` · danach 1× weniger im Inventar` : ``]
+          : `Für diese Qualität ist noch kein Wert hinterlegt – bitte „Frei“ wählen und die Wirkung eintragen.`,
+      }),
+      jsx(`label`, {
+        class: `row small`,
+        style: `margin-top:8px;gap:8px;align-items:center`,
+        children: [
+          jsx(`input`, { type: `checkbox`, checked: p.tMiss, onChange: (e) => p.setTMiss(e.currentTarget.checked) }),
+          `Misslungenes Elixier (M): Wirkung umgekehrt`,
+        ],
+      }),
+      jsx(`button`, {
+        class: `btn block`,
+        style: `margin-top:14px`,
+        disabled: !formel,
+        onClick: () =>
+          w(() => {
+            let e = trankTrinken(n, { formel, ziel, name, invId: gewInv?.item.id, misslungen: p.tMiss });
+            (C(e.erg), fc(e.erg, `Trank`, e.h), gewInv && (gewInv.item.anzahl ?? 1) <= 1 && p.setTInv(null));
+          }),
+        children: `Trinken & würfeln`,
+      }),
+    ],
+  });
+}
+function ErholungSheet({ open: e, onClose: t, start: _start }) {
   let n = aktHeld.value,
     r = heldWerte.value,
     [i, a] = useState(`nacht`),
@@ -15925,7 +16106,23 @@ function ErholungSheet({ open: e, onClose: t }) {
     [v, y] = useState(null),
     [b, x] = useState(0),
     [S, C] = useState(null),
-    [ee, te] = useState(``);
+    [ee, te] = useState(``),
+    [tTyp, setTTyp] = useState(`heil`),
+    [tQual, setTQual] = useState(`C`),
+    [tInv, setTInv] = useState(null),
+    [tFrei, setTFrei] = useState(``),
+    [tZiel, setTZiel] = useState(`lep`),
+    [tMiss, setTMiss] = useState(!1);
+  useEffect(() => {
+    if (!e) return;
+    let t = _start || `nacht`;
+    (C(null), te(``), setTInv(null), setTMiss(!1));
+    t === `trank-asp`
+      ? (a(`trank`), setTTyp(`zauber`), setTZiel(`asp`))
+      : t === `trank` || t === `trank-lep`
+        ? (a(`trank`), setTTyp(`heil`), setTZiel(`lep`))
+        : a(t);
+  }, [e, _start]);
   if (!e) return null;
   let w = (e) => {
       te(``);
@@ -15949,6 +16146,7 @@ function ErholungSheet({ open: e, onClose: t }) {
         class: `chips`,
         style: `margin-top:8px`,
         children: [
+          [`trank`, `Trank trinken`],
           [`nacht`, `Nachtruhe`],
           [`pause`, `Verschnaufpause`],
           [`rast`, `Erschöpfung abbauen`],
@@ -15968,6 +16166,10 @@ function ErholungSheet({ open: e, onClose: t }) {
             e,
           ),
         ),
+      }),
+      i === `trank` && jsx(TrankBereich, {
+        held: n, w, C, te,
+        tTyp, setTTyp, tQual, setTQual, tInv, setTInv, tFrei, setTFrei, tZiel, setTZiel, tMiss, setTMiss,
       }),
       i === `nacht` &&
         jsx(Fragment, {
@@ -18289,9 +18491,9 @@ function EnergieKarte({ trank: _trank } = {}) {
             (e.k === `lep` || (e.k === `asp` ) || (e.k === `kap` && !a.some((e) => e.k === `asp`))) &&
             jsx(`button`, {
               class: `trank trank-` + e.k,
-              "aria-label": e.k === `lep` ? `Erholung und Heilung` : `${e.n}-Regeneration`,
-              title: e.k === `lep` ? `Erholung & Heilung` : `Regeneration`,
-              onClick: _trank,
+              "aria-label": e.k === `lep` ? `Heiltrank oder Erholung` : e.k === `asp` ? `Zaubertrank oder Erholung` : `Karma-Regeneration`,
+              title: e.k === `lep` ? `Trank & Erholung` : e.k === `asp` ? `Zaubertrank` : `Karma-Regeneration`,
+              onClick: () => _trank(e.k),
               children: TRANK_ICON,
             }),
               ],
@@ -18970,7 +19172,7 @@ function HudZustand({ kopf: e = !0, onErholung: _erhOeffnen }) {
             }),
           jsx(`div`, {
             class: `hud-rechts`,
-            children: jsx(EnergieKarte, { trank: () => _erhOeffnen?.() }),
+            children: jsx(EnergieKarte, { trank: (k) => _erhOeffnen?.(k === `kap` ? `kap` : `trank-` + k) }),
           }),
         ],
       }),
@@ -19303,11 +19505,12 @@ function StatusSeite() {
   return jsx(`div`, {
     class: `hud-seite`,
     children: [
-      jsx(HudZustand, { onErholung: () => t(!0) }),
+      jsx(HudZustand, { onErholung: (k) => t(k || `nacht`) }),
       jsx(HudWerte, {}),
       jsx(HudProben, {}),
       jsx(ErholungSheet, {
-        open: e,
+        open: !!e,
+        start: e || void 0,
         onClose: () => t(!1),
       }),
     ],
@@ -43605,5 +43808,8 @@ var Rm = document.getElementById(`app`);
     heldKlasse,
     wurfArt,
     OPT_REGELN,
+    trankTrinken,
+    trankAusName,
+    wuerfelFormel,
   });
 export { o as t };
