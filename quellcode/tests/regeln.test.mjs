@@ -227,3 +227,14 @@ test('1.36 Bild nur nach Profession: AsP/KaP ändern es nicht, Unbekanntes → H
   });
   assert.deepEqual(r, ['jaeger', 'handwerker', 'krieger', 'daemonen']);
 });
+
+test('1.37 Geteilte Bilder: Sichtbarkeit nach Empfängern; Efferd/Rondra-Bilder', async () => {
+  const r = await page.evaluate(() => {
+    const H = __herdfeuer;
+    const d = { bilder: { a: { t: 1, daten: 'data:x', an: null }, b: { t: 2, daten: 'data:y', an: ['h1'] }, c: { t: 3, daten: 'data:z', an: ['h2'] } } };
+    const ids = (s) => H.sichtbareBilder(d, s).map((e) => e[0]).join('');
+    const k = (p) => H.heldKlasse({ profession: p, liturgiekenntnis: {} }, {});
+    return [ids({ rolle: 'spieler', heldId: 'h1' }), ids({ rolle: 'meister' }), k('Geweihte der Rondra'), k('Geweihter des Efferd')];
+  });
+  assert.deepEqual(r, ['ba', 'cba', 'geweiht_rondra', 'geweiht_efferd']);
+});

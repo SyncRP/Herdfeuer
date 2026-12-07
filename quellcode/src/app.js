@@ -18763,6 +18763,8 @@ var GOETTER = [
     `magier`,
     `priester`,
     `geweiht_praios`,
+    `geweiht_efferd`,
+    `geweiht_rondra`,
     `barbar`,
     `daemonen`,
     `paladin`,
@@ -18884,6 +18886,10 @@ function figurSchluessel(e, t) {
   return ZONEN_KOORD[`${_b}_${_g}`] ? `${_b}_${_g}` : `handwerker_${_g}`;
 }
 var ZONEN_KOORD = {
+    geweiht_efferd_w: [0.5, 0.21, 0.52, 0.35, 0.52, 0.47, 0.36, 0.56, 0.8, 0.4, 0.58, 0.86, 0.42, 0.86, 0.5, 0.965],
+    geweiht_efferd_m: [0.53, 0.2, 0.52, 0.33, 0.52, 0.46, 0.3, 0.52, 0.76, 0.42, 0.58, 0.86, 0.42, 0.86, 0.5, 0.965],
+    geweiht_rondra_w: [0.5, 0.17, 0.5, 0.33, 0.5, 0.47, 0.27, 0.45, 0.73, 0.43, 0.58, 0.8, 0.42, 0.8, 0.5, 0.965],
+    geweiht_rondra_m: [0.5, 0.16, 0.5, 0.33, 0.5, 0.47, 0.25, 0.45, 0.76, 0.43, 0.58, 0.8, 0.42, 0.8, 0.5, 0.965],
     geweiht_praios_w: [
       0.5, 0.15, 0.5, 0.33, 0.5, 0.44, 0.3, 0.5, 0.75, 0.41, 0.58, 0.85, 0.42,
       0.85, 0.5, 0.965,
@@ -38404,7 +38410,8 @@ function $d({ open: e, onClose: t, onFertig: n }) {
       "mitglieder": { "$id": { ".write": "auth != null && (!data.exists() || !data.child('uid').exists() || data.child('uid').val() === auth.uid || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid) && (!newData.exists() || newData.child('uid').val() === auth.uid)" } },
       "belohnungen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
       "verlauf": { "$v": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (data.exists() && root.child('parties').child($code).child('mitglieder').child(data.child('an').val()).child('uid').val() === auth.uid))" } },
-      "wuerfe": { "$w": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))" } }
+      "wuerfe": { "$w": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))" } },
+      "bilder": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } }
     } },
     "verdeckt": { "$code": { ".read": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$w": { ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid)" } } },
     "users": { "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null && auth.uid === $uid" } }
@@ -38425,7 +38432,8 @@ function $d({ open: e, onClose: t, onFertig: n }) {
       "mitglieder": { "$id": { ".write": "auth != null && (!data.exists() || !data.child('uid').exists() || data.child('uid').val() === auth.uid || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid) && (!newData.exists() || newData.child('uid').val() === auth.uid)" } },
       "belohnungen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
       "verlauf": { "$v": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (data.exists() && root.child('parties').child($code).child('mitglieder').child(data.child('an').val()).child('uid').val() === auth.uid))" } },
-      "wuerfe": { "$w": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))" } }
+      "wuerfe": { "$w": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))" } },
+      "bilder": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } }
     } },
     "verdeckt": { "$code": { ".read": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$w": { ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid)" } } },
     "users": { "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null && auth.uid === $uid" } }
@@ -39813,6 +39821,7 @@ function Spieltisch() {
             }),
           ],
         }),
+      istMeister.value && jsx(BilderSpieltisch, {}),
       jsx(WuerfeKarte, {}),
       a.length === 0 &&
         jsx(`div`, {
@@ -40242,6 +40251,243 @@ function zf() {
         ],
       });
 }
+
+// --- 1.37: Bilder teilen (Meister → alle oder ausgewählte Spieler) ---
+var BILD_MAX = 1280;
+function bildVerkleinern(datei) {
+  return new Promise((ok, fehler) => {
+    let r = new FileReader();
+    r.onerror = () => fehler(Error(`Bild konnte nicht gelesen werden.`));
+    r.onload = () => {
+      let img = new Image();
+      img.onerror = () => fehler(Error(`Kein gültiges Bild.`));
+      img.onload = () => {
+        let f = Math.min(1, BILD_MAX / Math.max(img.width, img.height)),
+          c = document.createElement(`canvas`);
+        ((c.width = Math.round(img.width * f)), (c.height = Math.round(img.height * f)));
+        c.getContext(`2d`).drawImage(img, 0, 0, c.width, c.height);
+        let q = 0.8,
+          d = c.toDataURL(`image/jpeg`, q);
+        for (; d.length > 450000 && q > 0.35; ) ((q -= 0.1), (d = c.toDataURL(`image/jpeg`, q)));
+        ok(d);
+      };
+      img.src = r.result;
+    };
+    r.readAsDataURL(datei);
+  });
+}
+async function bildTeilen(daten, titel, an) {
+  let e = partySitzung.value;
+  if (!e || e.rolle !== `meister`) throw Error(`Nur der Meister kann Bilder teilen.`);
+  if (!daten) throw Error(`Bitte zuerst ein Bild wählen.`);
+  let id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  return (
+    await partyServer.value.setzen(e.code, `bilder/${id}`, {
+      t: Date.now(),
+      titel: (titel || ``).trim(),
+      an: an && an.length ? an : null,
+      daten,
+    }),
+    id
+  );
+}
+async function bildBeenden(id) {
+  let e = partySitzung.value;
+  e && (await partyServer.value.setzen(e.code, `bilder/${id}`, null));
+}
+function sichtbareBilder(d, s) {
+  if (!d || !s) return [];
+  return Object.entries(d.bilder ?? {})
+    .filter(([, b]) => b && b.daten && (s.rolle === `meister` || !b.an || b.an.includes(s.heldId)))
+    .sort((a, b) => b[1].t - a[1].t);
+}
+function BilderMeister({ ids, wahl, mitglieder, offen, setOffen }) {
+  let [daten, setDaten] = useState(``),
+    [titel, setTitel] = useState(``),
+    [fehler, setFehler] = useState(``),
+    [laeuft, setLaeuft] = useState(!1),
+    aktiv = sichtbareBilder(partyDaten.value, partySitzung.value),
+    alle = wahl.length === ids.length,
+    namen = (an) => (an ? an.map((e) => mitglieder[e]?.held || `?`).join(`, `) : `alle Spieler`);
+  return jsx(Fragment, {
+    children: [
+      jsx(`button`, {
+        class: `btn ton block`,
+        style: `margin-top:6px`,
+        onClick: () => (setFehler(``), setOffen(!0)),
+        children: alle || !ids.length ? `Bild teilen (alle)` : `Bild teilen (${wahl.length} ausgewählt)`,
+      }),
+      aktiv.length > 0 &&
+        jsx(Fragment, {
+          children: [
+            jsx(`h2`, { class: `sec`, style: `margin:18px 4px 6px`, children: `Geteilte Bilder (${aktiv.length})` }),
+            jsx(`div`, {
+              class: `list`,
+              children: aktiv.map(([id, b]) =>
+                jsx(
+                  `div`,
+                  {
+                    class: `item bild-item`,
+                    children: [
+                      jsx(`img`, { src: b.daten, alt: b.titel || `Bild`, class: `bild-mini` }),
+                      jsx(`div`, {
+                        class: `grow`,
+                        style: `min-width:0`,
+                        children: [
+                          jsx(`div`, { children: b.titel || `Bild` }),
+                          jsx(`div`, { class: `small muted`, children: `sichtbar für ${namen(b.an)}` }),
+                        ],
+                      }),
+                      jsx(`button`, {
+                        class: `btn ton`,
+                        onClick: () => bildBeenden(id).catch((e) => zeigeMeldung(e.message, !1)),
+                        children: `Teilen beenden`,
+                      }),
+                    ],
+                  },
+                  id,
+                ),
+              ),
+            }),
+          ],
+        }),
+      jsx(Sheet, {
+        open: offen,
+        onClose: () => setOffen(!1),
+        children:
+          offen &&
+          jsx(Fragment, {
+            children: [
+              jsx(`h3`, { children: `Bild teilen` }),
+              jsx(`div`, {
+                class: `small muted`,
+                children: `Das Bild erscheint bei den Spielern als Bubble und bleibt sichtbar, bis du das Teilen beendest. Empfänger: ${alle || !ids.length ? `alle Spieler (auch später beitretende)` : namen(wahl)} – Auswahl über die Häkchen in der Gruppe.`,
+              }),
+              jsx(`label`, {
+                class: `btn ton block`,
+                style: `margin-top:12px;text-align:center;display:block;position:relative`,
+                children: [
+                  daten ? `Anderes Bild wählen` : `Bild wählen …`,
+                  jsx(`input`, {
+                    type: `file`,
+                    accept: `image/*`,
+                    style: `display:none`,
+                    onChange: async (e) => {
+                      let f = e.target.files?.[0];
+                      if (!f) return;
+                      setFehler(``);
+                      try {
+                        setDaten(await bildVerkleinern(f));
+                      } catch (e) {
+                        setFehler(e.message);
+                      }
+                    },
+                  }),
+                ],
+              }),
+              daten && jsx(`img`, { src: daten, alt: ``, class: `bild-vorschau` }),
+              jsx(`label`, { class: `fl`, children: `Titel (optional)` }),
+              jsx(`input`, { class: `f`, value: titel, placeholder: `z. B. Karte der Gruft`, onInput: (e) => setTitel(e.target.value) }),
+              fehler && jsx(`div`, { class: `warn`, style: `margin-top:8px`, children: fehler }),
+              jsx(`button`, {
+                class: `btn block`,
+                style: `margin-top:14px`,
+                disabled: !daten || laeuft,
+                onClick: async () => {
+                  setLaeuft(!0);
+                  try {
+                    (await bildTeilen(daten, titel, alle ? null : wahl),
+                      setDaten(``),
+                      setTitel(``),
+                      setOffen(!1),
+                      zeigeMeldung(`Bild geteilt`, !1));
+                  } catch (e) {
+                    setFehler(e.message);
+                  }
+                  setLaeuft(!1);
+                },
+                children: laeuft ? `Wird gesendet …` : `Teilen`,
+              }),
+            ],
+          }),
+      }),
+    ],
+  });
+}
+function BilderSpieltisch() {
+  let [o, setO] = useState(!1),
+    m = partyDaten.value?.mitglieder ?? {},
+    ids = Object.keys(m);
+  return jsx(`div`, {
+    class: `card`,
+    children: [
+      jsx(`b`, { children: `Bilder für die Spieler` }),
+      jsx(`div`, { class: `small muted`, children: `Teilt ein Bild mit allen. Nur ausgewählte Spieler: unter Party die Häkchen setzen und dort teilen.` }),
+      jsx(BilderMeister, { ids, wahl: ids, mitglieder: m, offen: o, setOffen: setO }),
+    ],
+  });
+}
+var bildZu = signal(!1),
+  bildGesehen = signal(``);
+function BildBubble() {
+  let s = partySitzung.value,
+    liste = s && s.rolle !== `meister` ? sichtbareBilder(partyDaten.value, s) : [],
+    [nr, setNr] = useState(0);
+  if (!liste.length) return null;
+  let i = Math.min(nr, liste.length - 1),
+    [id, b] = liste[i],
+    neu = liste[0][0] !== bildGesehen.value;
+  if (bildZu.value)
+    return jsx(`button`, {
+      class: `bild-bubble` + (neu ? ` neu` : ``),
+      "aria-label": `Geteiltes Bild vom Meister öffnen`,
+      onClick: () => ((bildZu.value = !1), setNr(0)),
+      children: [
+        jsx(`img`, { src: liste[0][1].daten, alt: `` }),
+        liste.length > 1 && jsx(`span`, { class: `bild-zahl`, children: liste.length }),
+      ],
+    });
+  return jsx(`div`, {
+    class: `bild-ansicht`,
+    role: `dialog`,
+    "aria-label": `Geteiltes Bild`,
+    onClick: (e) => e.target === e.currentTarget && ((bildGesehen.value = liste[0][0]), (bildZu.value = !0)),
+    children: jsx(`div`, {
+      class: `bild-rahmen`,
+      children: [
+        jsx(`div`, {
+          class: `row`,
+          style: `align-items:center;gap:8px`,
+          children: [
+            jsx(`div`, {
+              class: `grow`,
+              children: [
+                jsx(`b`, { children: b.titel || `Bild vom Meister` }),
+                liste.length > 1 && jsx(`div`, { class: `small muted`, children: `${i + 1} von ${liste.length}` }),
+              ],
+            }),
+            jsx(`button`, {
+              class: `btn ton`,
+              onClick: () => ((bildGesehen.value = liste[0][0]), (bildZu.value = !0)),
+              children: `Verkleinern`,
+            }),
+          ],
+        }),
+        jsx(`img`, { src: b.daten, alt: b.titel || `Bild vom Meister`, class: `bild-gross` }),
+        liste.length > 1 &&
+          jsx(`div`, {
+            class: `row`,
+            style: `gap:8px;margin-top:8px`,
+            children: [
+              jsx(`button`, { class: `btn ton grow`, disabled: i === 0, onClick: () => setNr(i - 1), children: `‹ Neuer` }),
+              jsx(`button`, { class: `btn ton grow`, disabled: i >= liste.length - 1, onClick: () => setNr(i + 1), children: `Älter ›` }),
+            ],
+          }),
+        jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `Bleibt verfügbar, bis der Meister das Teilen beendet.` }),
+      ],
+    }),
+  });
+}
 function PartyVerbunden() {
   let e = partySitzung.value,
     t = partyDaten.value,
@@ -40253,6 +40499,7 @@ function PartyVerbunden() {
     [o, s] = useState(!1),
     [c, l] = useState(!1),
     [u, d] = useState(!1),
+    [bildOffen, setBildOffen] = useState(!1),
     f = r.filter((e) => i[e] !== !1),
     p = Af(e.code),
     m = async () => {
@@ -40379,6 +40626,14 @@ function PartyVerbunden() {
           disabled: !f.length,
           onClick: () => s(!0),
           children: [`Belohnung verteilen (`, f.length, `)`],
+        }),
+      istMeister.value &&
+        jsx(BilderMeister, {
+          ids: r,
+          wahl: f,
+          mitglieder: n,
+          offen: bildOffen,
+          setOffen: setBildOffen,
         }),
       h.length > 0 &&
         jsx(Fragment, {
@@ -41313,7 +41568,8 @@ function yp() {
       "mitglieder": { "$id": { ".write": "auth != null && (!data.exists() || !data.child('uid').exists() || data.child('uid').val() === auth.uid || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid) && (!newData.exists() || newData.child('uid').val() === auth.uid)" } },
       "belohnungen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
       "verlauf": { "$v": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (data.exists() && root.child('parties').child($code).child('mitglieder').child(data.child('an').val()).child('uid').val() === auth.uid))" } },
-      "wuerfe": { "$w": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))" } }
+      "wuerfe": { "$w": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))" } },
+      "bilder": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } }
     } },
     "verdeckt": { "$code": { ".read": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$w": { ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid)" } } },
     "users": { "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null && auth.uid === $uid" } }
@@ -41334,7 +41590,8 @@ function yp() {
       "mitglieder": { "$id": { ".write": "auth != null && (!data.exists() || !data.child('uid').exists() || data.child('uid').val() === auth.uid || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid) && (!newData.exists() || newData.child('uid').val() === auth.uid)" } },
       "belohnungen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
       "verlauf": { "$v": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (data.exists() && root.child('parties').child($code).child('mitglieder').child(data.child('an').val()).child('uid').val() === auth.uid))" } },
-      "wuerfe": { "$w": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))" } }
+      "wuerfe": { "$w": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))" } },
+      "bilder": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } }
     } },
     "verdeckt": { "$code": { ".read": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$w": { ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid)" } } },
     "users": { "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null && auth.uid === $uid" } }
@@ -44649,8 +44906,10 @@ function HauptApp() {
               offeneSicht.value = `party`;
             },
           }),
+          jsx(BildBubble, {}),
           !n.ers.fertig &&
             offeneSicht.value !== `ers` &&
+            !istMeister.value &&
             jsx(Dm, {
               onWeiter: () => {
                 offeneSicht.value = `ers`;
@@ -45038,6 +45297,7 @@ var Rm = document.getElementById(`app`);
     zauber: (n) => zauberDaten.get(n),
     steigerInfo: (h, art, name) => Po(h, berechneWerte(h), art, name),
     spaetBegabung,
+    sichtbareBilder,
     steigerPlan: (h, art, name) => { const w = berechneWerte(h), p = Po(h, w, art, name), o = { stufen: 1, verschiebung: p.vorschlag, seEinsatz: 0, lern: 0, lehren: 10 }, m = Fo(h, w, p, o); Io(h, p, m, o); return { kosten: m.kosten, frei: qs(h, berechneWerte(h)) }; },
   });
 export { o as t };
