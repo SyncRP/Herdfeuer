@@ -219,3 +219,11 @@ test('1.35 Nachträgliche Magiebegabung und Spätweihe', async () => {
   // (13+13+13)/2 = 19,5 → 20; +6 = 26
   assert.deepEqual(r, [0, 26, 1, 0, 1000, 1500, 24, 3, 2, true]);
 });
+
+test('1.36 Bild nur nach Profession: AsP/KaP ändern es nicht, Unbekanntes → Handwerker', async () => {
+  const r = await page.evaluate(() => {
+    const k = (p, w = {}) => __herdfeuer.heldKlasse({ profession: p, liturgiekenntnis: {} }, w);
+    return [k('Jäger', { magiebegabt: true, geweiht: true }), k('Bettelmönch'), k('Söldner', { geweiht: true }), k('Bannakademie Fasar')];
+  });
+  assert.deepEqual(r, ['jaeger', 'handwerker', 'krieger', 'daemonen']);
+});

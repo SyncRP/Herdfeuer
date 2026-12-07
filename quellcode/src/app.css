@@ -1689,3 +1689,10 @@ h2.sec { margin: 18px 2px 8px; }
 .tal-zeile.farbe-schlecht{box-shadow:inset 3px 0 0 var(--bad)}
 .liste-gruppe{padding:10px 14px 4px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);background:var(--surface2,transparent);border-top:1px solid var(--line)}
 .item.eingerueckt{padding-left:28px}
+
+/* 1.36: Trefferzonen durchsichtiger, Zustand neben der Figur */
+.hud-figur .zone-pkt { opacity: .72; border-color: #ffffff99; box-shadow: 0 1px 3px #0006; backdrop-filter: blur(1px); }
+.hud-figur .zone-pkt:hover, .hud-figur .zone-pkt:focus-visible { opacity: 1; }
+.hud-zustand-box { margin-top: 8px; }
+.hud-zustand-box .hud-unter { margin: 4px 0 6px; }
+.hud-zustand { flex-wrap: wrap; gap: 6px; }

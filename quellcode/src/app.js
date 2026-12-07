@@ -18787,9 +18787,11 @@ GOETTER.forEach(
   (e) => (KLASSE_NAME[`geweiht_` + e.toLowerCase()] = `Geweihter ${e}`),
 );
 function heldKlasse(e, t) {
+  // 1.36: Bild nur nach Profession (und Geschlecht) – nicht nach AsP/KaP
   let n = (e.profession || ``).toLowerCase(),
-    r = (e) => e.test(n);
-  if (t?.geweiht) {
+    r = (e) => e.test(n),
+    pt = professionDaten.get(e.profession || ``)?.typ ?? ``;
+  if (pt === `geweiht` || r(/geweiht|priester/)) {
     let t = (e.liturgiekenntnis?.gottheit || ``) + ` ` + (e.profession || ``);
     /angrosch/i.test(t) && (t += ` Ingerimm`);
     let n = GOETTER.find((e) => new RegExp(e, `i`).test(t));
@@ -18801,7 +18803,19 @@ function heldKlasse(e, t) {
     )
   )
     return `paladin`;
-  if (t?.magiebegabt)
+  let mag = () =>
+    !r(/schlangenbeschw/) &&
+    r(
+      /dämon|beschwör|borbarad|pentagramm|brabak|erscheinung|zorgan|fasar|nekro|geister|schwarz/,
+    )
+      ? `daemonen`
+      : `magier`;
+  if (
+    pt === `magie` &&
+    r(/akademie|halle|schule|seminar|magier|zauber|hexe|druid|geode|herr der erde|scharlatan|schelm|kristallo|elementarist|zweig|sumu|derwisch|schamane/)
+  )
+    return mag();
+  if (!1)
     return !r(/schlangenbeschw/) &&
       r(
         /dämon|beschwör|borbarad|pentagramm|brabak|erscheinung|zorgan|fasar|nekro|geister|schwarz/,
@@ -18844,7 +18858,7 @@ function heldKlasse(e, t) {
     )
   )
     return `handwerker`;
-  return `krieger`;
+  return pt === `magie` ? mag() : `handwerker`;
 }
 function portraitPfad(e, t) {
   if (!e) return ``;
@@ -18854,7 +18868,7 @@ function portraitPfad(e, t) {
       ? `priester`
       : e === `daemonen`
         ? `magier`
-        : `krieger`;
+        : `handwerker`;
   return `portraits/${n}_${t === `weiblich` ? `w` : `m`}.webp`;
 }
 function heldPortrait(e, t) {
@@ -18865,7 +18879,9 @@ function heldPortrait(e, t) {
 function figurSchluessel(e, t) {
   let _k = heldKlasse(e, t) + `_` + (e.geschlecht === `weiblich` ? `w` : `m`);
   if (ZONEN_KOORD[_k]) return _k;
-  return `${t.magiebegabt && t.geweiht ? (t.eig.KL > t.eig.CH ? `magier` : `priester`) : t.magiebegabt ? `magier` : t.geweiht ? `priester` : `krieger`}_${e.geschlecht === `weiblich` ? `w` : `m`}`;
+  let _g = e.geschlecht === `weiblich` ? `w` : `m`,
+    _b = _k.startsWith(`geweiht_`) ? `priester` : _k.startsWith(`daemonen`) ? `magier` : `handwerker`;
+  return ZONEN_KOORD[`${_b}_${_g}`] ? `${_b}_${_g}` : `handwerker_${_g}`;
 }
 var ZONEN_KOORD = {
     geweiht_praios_w: [
@@ -19731,25 +19747,20 @@ function HudZustand({ kopf: e = !0, onErholung: _erhOeffnen }) {
   return jsx(`div`, {
     class: `card hud`,
     children: [
-      e &&
-        jsx(`div`, {
-          class: `hud-kopf`,
-          children: [
-            jsx(Avatar, {
-              bild: t.bild || heldPortrait(t, n),
-              name: t.name,
-              groesse: 48,
-            }),
+      jsx(`div`, {
+        class: `hud-mitte` + (o ? `` : ` ohne-figur`),
+        children: [
+          o &&
             jsx(`div`, {
-              class: `grow`,
-              style: `min-width:0`,
-              children: [
-                jsx(`div`, {
-                  class: `hud-name`,
-                  children: t.name || `Unbenannt`,
-                }),
-                jsx(`div`, {
-                  class: `chips`,
+              class: `hud-links`,
+              children: jsx(IcFigur, {}),
+            }),
+          jsx(`div`, {
+            class: `hud-rechts`,
+            children: [
+              jsx(EnergieKarte, { trank: (k) => _erhOeffnen?.(k === `kap` ? `kap` : `trank-` + k) }),
+              e && jsx(`div`, { class: `hud-zustand-box`, children: [jsx(`div`, { class: `hud-unter`, children: `Zustand` }), jsx(`div`, {
+                  class: `chips hud-zustand`,
                   children: [
                     jsx(`span`, {
                       class:
@@ -19768,22 +19779,8 @@ function HudZustand({ kopf: e = !0, onErholung: _erhOeffnen }) {
                       ),
                     ),
                   ],
-                }),
-              ],
-            }),
-          ],
-        }),
-      jsx(`div`, {
-        class: `hud-mitte` + (o ? `` : ` ohne-figur`),
-        children: [
-          o &&
-            jsx(`div`, {
-              class: `hud-links`,
-              children: jsx(IcFigur, {}),
-            }),
-          jsx(`div`, {
-            class: `hud-rechts`,
-            children: jsx(EnergieKarte, { trank: (k) => _erhOeffnen?.(k === `kap` ? `kap` : `trank-` + k) }),
+                })] }),
+            ],
           }),
         ],
       }),
