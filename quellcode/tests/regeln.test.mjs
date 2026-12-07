@@ -159,3 +159,46 @@ test('WdS S. 58/63/109: Wundschwelle gerundet, GS durch Wunden, Finte-Grenzen', 
   }, h);
   assert.deepEqual(r, [0, 1, 1, 2, 2, 3, 1]);
 });
+
+test('1.34 WdS: Sicht-Vorteile, Kampf im Wasser, Ausweichen-Boni, Fernkampf, Patzer', async () => {
+  const h = await held(`h.talente['Akrobatik'] = { taw: 15 };`);
+  const r = await page.evaluate((h) => {
+    const H = __herdfeuer;
+    const k = (mod) => { const x = structuredClone(h); mod(x); return H.kampfSituation(x); };
+    const mond = (x) => { x.kampf.ks.sicht = 'Mondlicht'; };
+    const ohne = k(mond).at, daem = k((x) => { mond(x); x.vn['Dämmerungssicht'] = {}; }).at,
+      blind = k((x) => { x.kampf.ks.sicht = 'Sternenlicht'; x.vn['Nachtblind'] = {}; }).at,
+      nacht = k((x) => { x.kampf.ks.sicht = 'Dunkelheit'; x.vn['Nachtsicht'] = {}; }).at,
+      wasser = k((x) => { x.kampf.ks.wasser = 'schultertief'; x.sf['Kampf im Wasser'] = {}; }).pa;
+    const aw = H.awBoni(h).reduce((s, x) => s + x[1], 0);
+    const flink = structuredClone(h); flink.vn.Flink = {};
+    const f = (mod) => { const x = structuredClone(h); mod(x.kampf.fkm); return H.fkMod(x); };
+    const basis = f(() => {}), nebel = f((m) => { m.sicht = 'Nebel (+4)'; }) - basis,
+      unbew = f((m) => { m.bew = 'unbeweglich / fest montiert (−4)'; }) - basis,
+      tuem = f((m) => { m.getuemmel = 'Nahkampf/Stangen (+3 je Kämpfer)'; m.kaempfer = 2; }) - basis,
+      uw = f((m) => { m.wasser = 'unter Wasser (+3)'; }) - basis;
+    const p = H.patzer('NK', () => 0, h, true);
+    return [ohne, daem, blind, nacht, wasser, aw, H.awBoni(flink).reduce((s, x) => s + x[1], 0), nebel, unbew, tuem, uw, /12/.test(p)];
+  }, h);
+  assert.deepEqual(r, [3, 2, 8, 2, 3, 2, 3, 4, -4, 6, 3, true]);
+});
+
+test('1.34 WdZ/LC/WdG: Regeneration, Repräsentation, Zauberdaten, Mirakelprobe', async () => {
+  const h = await held(`h.magiebegabt = true; h.eig.KL.start = 15; h.zauber['Ecliptifactus Schattenkraft'] = { zfw: 5, rep: 'Elf' }; h.zauber['Attributo'] = { zfw: 5 };`);
+  const r = await page.evaluate((h) => {
+    const H = __herdfeuer;
+    const m = structuredClone(h); m.sf['Meisterliche Regeneration'] = {}; m.sf['Regeneration II'] = {}; m.sf['Regeneration I'] = {}; m.energie.asp = 0; m.magie.reps = ['Mag'];
+    const n = H.nachtruhe(m, { umst: 0, stunden: 8 }, () => 0.999).erg.schritte.map((s) => s.text);
+    const kr = H.nachtruhe(m, { umst: 0, stunden: 8, krank: true }, () => 0).erg.text;
+    const g = structuredClone(h); g.magie.reps = ['Mag'];
+    const st = H.steigerInfo(g, 'zau', 'Ecliptifactus Schattenkraft');
+    let fehler = '';
+    try { H.zauberProbe(g, H.berechneWerte(g), 'Ecliptifactus Schattenkraft', { mod: 0, spontan: { schritte: [], erschw: 0 } }); } catch (e) { fehler = e.message; }
+    const at = H.zauberProbe(h, H.berechneWerte(h), 'Attributo', { mod: 0, attrEig: 'KK' }, () => 0.3);
+    const z = H.zauber('Ecliptifactus Schattenkraft');
+    const s = { z() {} };
+    const mir = H.probe3W20(['MU','IN','CH'], [5,5,5], 0, 0, s, () => 0.999, true);
+    return [n.some((t) => /Meisterliche Regeneration \(KL\/3\)/.test(t)), n.some((t) => /ersetzt/.test(t)), /LeP \+0/.test(kr), st.vorschlag, st.max, /Matrixverständnis/.test(fehler), at.titel, z.probe.join('/') + z.spalte, mir.ok === false && !/PATZER/.test(mir.text)];
+  }, h);
+  assert.deepEqual(r, [true, true, true, 2, 13, true, 'Zauber Attributo (KL/CH/KK)', 'MU/KL/KOD', true]);
+});
