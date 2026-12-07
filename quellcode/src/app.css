@@ -1641,3 +1641,7 @@ h2.sec { margin: 18px 2px 8px; }
 .kl-b > i > i { display: block; height: 100%; border-radius: 3px; }
 .kl-wunden { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 12px; color: var(--bad); }
 .kl-wunden span { border: 1px solid currentColor; border-radius: 999px; padding: 1px 8px; }
+
+.seg-zeile { gap: 8px; align-items: center; }
+.seg-zeile .seg { margin: 0; }
+.bearbeiten-knopf { flex: none; padding: 9px 14px; }

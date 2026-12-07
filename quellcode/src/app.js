@@ -23217,13 +23217,22 @@ function Sl() {
   }, [zu]);
   return jsx(Fragment, {
     children: [
-      jsx(G, {
-        value: n,
-        options: [
-          [`gel`, `Gelernt`],
-          [`alle`, `Alle`],
+      jsx(`div`, {
+        class: `row seg-zeile`,
+        children: [
+          jsx(`div`, {
+            class: `grow`,
+            children: jsx(G, {
+              value: n,
+              options: [
+                [`gel`, `Gelernt`],
+                [`alle`, `Alle`],
+              ],
+              onChange: r,
+            }),
+          }),
+          jsx(BearbeitenKnopf, {}),
         ],
-        onChange: r,
       }),
       jsx(Suchfeld, {
         value: i,
@@ -23396,13 +23405,22 @@ function Cl() {
             jsx(`div`, {
               style: `height:8px`,
             }),
-            jsx(G, {
-              value: s,
-              options: [
-                [`gel`, `Gelernt`],
-                [`alle`, `Alle`],
+            jsx(`div`, {
+              class: `row seg-zeile`,
+              children: [
+                jsx(`div`, {
+                  class: `grow`,
+                  children: jsx(G, {
+                    value: s,
+                    options: [
+                      [`gel`, `Gelernt`],
+                      [`alle`, `Alle`],
+                    ],
+                    onChange: c,
+                  }),
+                }),
+                jsx(BearbeitenKnopf, {}),
               ],
-              onChange: c,
             }),
             jsx(Suchfeld, {
               value: l,
@@ -40757,8 +40775,8 @@ function bearbeitenUmschalten() {
   } catch {}
   zeigeMeldung(
     bearbeitenModus.value
-      ? `Bearbeiten: Werte ändern, steigern, hinzufügen`
-      : `Spielmodus: antippen zum Würfeln`,
+      ? `Stift neben jedem Eintrag: Werte ändern und steigern. Antippen würfelt weiterhin.`
+      : `Fertig – antippen würfelt`,
     !1,
   );
 }
@@ -41968,9 +41986,17 @@ function menueGruppen() {
 }
 // 1.21: Notizen auf jeder Seite über einen schwebenden Knopf
 var notizOffen = signal(!1);
+function BearbeitenKnopf() {
+  return jsx(`button`, {
+    class: `btn bearbeiten-knopf` + (bearbeitenModus.value ? `` : ` ton`),
+    "aria-pressed": bearbeitenModus.value,
+    onClick: bearbeitenUmschalten,
+    children: bearbeitenModus.value ? `Fertig` : `Bearbeiten`,
+  });
+}
 function NotizKnopf() {
   let e = aktHeld.value;
-  return e && e.ers?.fertig !== !1
+  return e
     ? jsx(Fragment, {
         children: [
           jsx(Sheet, {
@@ -43191,15 +43217,6 @@ function HauptApp() {
                     jsx(`path`, { d: `M8.5 12l2.5 2.5 4.5-5` }),
                   ],
                 }),
-              }),
-              jsx(`button`, {
-                class: `icon-btn` + (bearbeitenModus.value ? ` an` : ``),
-                "aria-label": bearbeitenModus.value
-                  ? `Bearbeiten beenden`
-                  : `Bearbeiten`,
-                "aria-pressed": bearbeitenModus.value,
-                onClick: bearbeitenUmschalten,
-                children: Icon.stift,
               }),
               jsx(`button`, {
                 class: `icon-btn`,
