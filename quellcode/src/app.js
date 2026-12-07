@@ -3059,7 +3059,7 @@ var Xn = [`Talent`, `Sprache`, `Schrift`, `Kampftalent`, `Zauber`, `SF`],
   Zn = [`Rasse`, `Kultur`, `Profession`, `sonstiges`],
   Qn = (e = !1) => ({
     fertig: e,
-    schritt: 2,
+    schritt: 1,
     startGP: 110,
     korrGP: 0,
     soKauf: 0,
@@ -15106,11 +15106,12 @@ function Oc() {
       B(Cc, { zeige: n }),
       B(Dc, { zeige: n }),
       B(wc, {}),
-      B(`div`, {
-        class: `small muted`,
-        style: `margin:12px 4px`,
-        children: [`Erschöpfung `, e.erschoepfung],
-      }),
+      N(L.value, `Erschoepfung`) &&
+        B(`div`, {
+          class: `small muted`,
+          style: `margin:12px 4px`,
+          children: [`Erschöpfung `, e.erschoepfung],
+        }),
       B(vc, { open: r === `erh`, onClose: () => i(``) }),
       B(Tc, { open: r === `gef`, onClose: () => i(``) }),
       B(Ec, { open: r === `alch`, onClose: () => i(``) }),
@@ -15744,7 +15745,7 @@ function Vc() {
           children: B(Pc, {}),
         }),
         B(Hc, {}),
-        B(Ic, {}),
+        N(L.value, `Wunden`) && B(Ic, {}),
         B(Lc, {}),
       ],
     },
@@ -16498,7 +16499,7 @@ function il() {
         id: `held.zustand`,
         titel: `Belastung`,
         start: !1,
-        info: `BE ${t.beEff} · Erschöpfung ${e.erschoepfung}${e.aufrecht ? ` · ${e.aufrecht} Zauber aufrecht` : ``}`,
+        info: `BE ${t.beEff}${N(e, `Erschoepfung`) ? ` · Erschöpfung ${e.erschoepfung}` : ``}${e.aufrecht ? ` · ${e.aufrecht} Zauber aufrecht` : ``}`,
         aktion: B(rl, { onClick: () => r(`last`) }),
         children: B(`div`, {
           class: `angaben`,
@@ -16506,8 +16507,8 @@ function il() {
             B(nl, { k: `BE effektiv`, v: t.beEff }),
             B(nl, { k: `davon Rüstung`, v: t.beRuest }),
             B(nl, { k: `Zusätzliche BE`, v: e.be }),
-            B(nl, { k: `Erschöpfung`, v: e.erschoepfung }),
-            B(nl, { k: `Überanstrengung`, v: t.ueberanstrengung || 0 }),
+            N(e, `Erschoepfung`) && B(nl, { k: `Erschöpfung`, v: e.erschoepfung }),
+            N(e, `Erschoepfung`) && B(nl, { k: `Überanstrengung`, v: t.ueberanstrengung || 0 }),
             B(nl, { k: `Zauber aufrecht`, v: e.aufrecht }),
           ],
         }),
@@ -16741,7 +16742,7 @@ function il() {
               }),
             min: 0,
           }),
-          B(Qc, {
+          N(e, `Erschoepfung`) && B(Qc, {
             label: `Erschöpfung`,
             hinweis: t.ueberanstrengung
               ? `Überanstrengung ${t.ueberanstrengung}`
@@ -19241,7 +19242,7 @@ function Cl() {
                                     y.mirakel_minus,
                                   ],
                                 }),
-                                B(`div`, {
+                                N(e, `PrimSeg`) && B(`div`, {
                                   class: `small muted`,
                                   children: [
                                     `Primäre Segnung: `,
@@ -19256,7 +19257,7 @@ function Cl() {
                               class: `small muted`,
                               children: `Gottheit über ✎ bei der Liturgiekenntnis wählen: zeigt Mirakel+/−, primäre Segnung und filtert die Liturgien der Kirche.`,
                             }),
-                        B(`div`, {
+                        N(e, `Entrueck`) && B(`div`, {
                           class: `small muted`,
                           style: `margin-top:6px`,
                           children: [
@@ -25337,7 +25338,7 @@ function nu() {
                           t.tp = e;
                         }),
                     }),
-                    B(Xl, {
+                    N(L.value, `TPKK`) && B(Xl, {
                       l: `TP/KK (z. B. 11/4)`,
                       v: c.tpkk,
                       set: (e) =>
@@ -25358,7 +25359,7 @@ function nu() {
                           t.dk = e.toUpperCase();
                         }),
                     }),
-                    B(Xl, {
+                    N(L.value, `BF`) && B(Xl, {
                       l: `Bruchfaktor`,
                       v: c.bf === null ? `` : String(c.bf),
                       set: (e) =>
@@ -25375,7 +25376,7 @@ function nu() {
                   class: `row`,
                   style: `flex-wrap:wrap`,
                   children: [
-                    B(Zl, {
+                    N(L.value, `WM`) && B(Zl, {
                       l: `INI-Mod.`,
                       v: c.ini,
                       set: (e) =>
@@ -25383,7 +25384,7 @@ function nu() {
                           t.ini = e;
                         }),
                     }),
-                    B(Zl, {
+                    N(L.value, `WM`) && B(Zl, {
                       l: `WM AT`,
                       v: c.wmAt,
                       set: (e) =>
@@ -25391,7 +25392,7 @@ function nu() {
                           t.wmAt = e;
                         }),
                     }),
-                    B(Zl, {
+                    N(L.value, `WM`) && B(Zl, {
                       l: `WM PA`,
                       v: c.wmPa,
                       set: (e) =>
@@ -27472,7 +27473,7 @@ function xu(e, t, n) {
   }
   return ``;
 }
-var Su = [2, 4, 7, 8, 9, 10, 11, 12, 13, 14, 1, 15],
+var Su = [1, 2, 4, 7, 8, 9, 10, 11, 12, 13, 14, 15],
   Cu = { 1: `Regeln der Runde`, 2: `Name und Persönliches`, 4: `Herkunft` },
   wu = (e) => (e === 3 ? 2 : e === 5 || e === 6 ? 4 : e);
 function Tu(e, t) {
@@ -27560,8 +27561,34 @@ function Eu({ fertig: e }) {
             B(E, {
               children: [
                 B(fu, {
-                  children: `Fast geschafft. Prüfe kurz, ob die Regeln zu eurer Runde passen – frag im Zweifel deinen Meister. Du kannst sie später im Menü ☰ → Optionale Regeln jederzeit ändern.`,
+                  children: `Leg zuerst fest, mit welchen Regeln eure Runde spielt – davon hängt ab, welche Werte, Proben und Knöpfe dein Held bekommt. Frag im Zweifel deinen Meister. Später änderst du sie unter Einstellungen → Optionale Regeln.`,
                 }),
+                regelnDerParty() &&
+                  regelDiff(t, regelnDerParty()).length > 0 &&
+                  B(`div`, {
+                    class: `card`,
+                    style: `background:var(--accent-soft)`,
+                    children: [
+                      B(`b`, { children: `Dein Meister hat Regeln vorgegeben` }),
+                      B(`div`, {
+                        class: `small`,
+                        style: `margin:4px 0 10px`,
+                        children: `Die Party „${nf.value?.info?.name ?? tf.value?.code}“ weicht in ${regelDiff(t, regelnDerParty()).length} Regel(n) von deiner Auswahl ab.`,
+                      }),
+                      B(`button`, {
+                        class: `btn block`,
+                        onClick: () =>
+                          z(
+                            (e) => {
+                              (regelAnwenden(e, regelnDerParty()),
+                                tf.value && (e.regelnGesehen = `${tf.value.code}:${regelnDerParty().t}`));
+                            },
+                            { art: `Regeln`, text: `Regeln der Party übernommen` },
+                          ),
+                        children: `Regeln der Party übernehmen`,
+                      }),
+                    ],
+                  }),
                 B(Gp, {}),
               ],
             }),
@@ -28244,11 +28271,9 @@ function Du() {
               l.H,
               ` H, `,
               l.K,
-              ` K · Last `,
-              String(t.last).replace(`.`, `,`),
-              ` Stein (Tragkraft `,
-              t.tragkraft,
-              `)`,
+              ` K`,
+              N(e, `Last`) &&
+                ` · Last ${String(t.last).replace(`.`, `,`)} Stein (Tragkraft ${t.tragkraft})`,
             ],
           }),
         ],
@@ -32237,8 +32262,220 @@ function Bf() {
     ],
   });
 }
+// --- 1.17: Regeln der Party (Meister gibt vor, Spieler bestätigt) ---
+var REGEL_FELDER = [
+  [`lepMax`, `LeP max`], [`aupMax`, `AuP max`], [`aspMax`, `AsP max`], [`kapMax`, `KaP max`],
+  [`lep`, `LeP aktuell`], [`aup`, `AuP aktuell`], [`iniBasis`, `INI-Basis`], [`iniEff`, `INI`],
+  [`atBasis`, `AT-Basis`], [`paBasis`, `PA-Basis`], [`fkBasis`, `FK-Basis`], [`ausweichen`, `Ausweichen`],
+  [`mr`, `MR`], [`ws`, `Wundschwelle`], [`gs`, `GS`], [`beEff`, `eBE`],
+];
+function regelnDerParty() {
+  let e = nf.value?.regeln;
+  return e && e.opt && typeof e.opt == `object` ? e : null;
+}
+function regelDiff(e, t) {
+  return an.filter((n) => typeof t.opt[n.key] == `boolean` && N(e, n.key) !== t.opt[n.key]);
+}
+function regelAnwenden(e, t) {
+  for (let n of an) typeof t.opt[n.key] == `boolean` && (e.opt[n.key] = t.opt[n.key]);
+}
+function regelFolgen(e, t) {
+  let n = F(e),
+    r = structuredClone(e);
+  regelAnwenden(r, t);
+  let i = F(r),
+    a = REGEL_FELDER.filter(([e]) => typeof n[e] == `number` && n[e] !== i[e]).map(([e, t]) => [t, n[e], i[e]]);
+  for (let e of Kt) n.probe[e] !== i.probe[e] && a.push([`${e} für Proben`, n.probe[e], i.probe[e]]);
+  return a;
+}
+function RegelVergleich({ h: e, r: t }) {
+  let n = regelDiff(e, t),
+    r = regelFolgen(e, t);
+  return B(E, {
+    children: [
+      B(`div`, { class: `small muted`, style: `margin:8px 0 4px`, children: `Geänderte Regeln` }),
+      B(`div`, {
+        class: `list`,
+        children: n.map((e) =>
+          B(
+            `div`,
+            {
+              class: `item`,
+              style: `display:block`,
+              children: [
+                B(`div`, {
+                  class: `row`,
+                  children: [
+                    B(`b`, { class: `grow`, children: e.name }),
+                    B(`span`, {
+                      class: `chip`,
+                      style: t.opt[e.key] ? `color:var(--ok)` : `color:var(--bad)`,
+                      children: t.opt[e.key] ? `wird eingeschaltet` : `wird ausgeschaltet`,
+                    }),
+                  ],
+                }),
+                B(`div`, { class: `small muted`, style: `margin-top:4px`, children: e.text }),
+              ],
+            },
+            e.key,
+          ),
+        ),
+      }),
+      B(`div`, { class: `small muted`, style: `margin:12px 0 4px`, children: `Auswirkungen auf deinen Helden` }),
+      r.length
+        ? B(`table`, {
+            class: `werte`,
+            children: B(`tbody`, {
+              children: r.map(([e, t, n]) =>
+                B(`tr`, { children: [B(`td`, { children: e }), B(`td`, { class: `n`, children: [t, ` → `, B(`b`, { children: n })] })] }, e),
+              ),
+            }),
+          })
+        : B(`div`, {
+            class: `small`,
+            children: `Deine Werte bleiben gleich. Es ändern sich nur Proben, Anzeigen und Knöpfe, die zu diesen Regeln gehören.`,
+          }),
+    ],
+  });
+}
+function RegelnAbgleich() {
+  let e = tf.value,
+    t = regelnDerParty(),
+    n = e?.rolle === `spieler` && e.heldId ? I.value.find((t) => t.id === e.heldId) : null,
+    [r, i] = j(``);
+  if (!t || !n) return null;
+  let a = regelDiff(n, t),
+    o = `${e.code}:${t.t}`;
+  if (!a.length || n.regelnGesehen === o || r === o) return null;
+  let s = (r) => {
+    (br(n.id, (e) => (r && regelAnwenden(e, t), (e.regelnGesehen = o), r ? `Regeln der Party übernommen (${a.length})` : `Regeln der Party abgelehnt`)),
+      i(o));
+  };
+  return B(V, {
+    open: !0,
+    onClose: () => i(o),
+    children: [
+      B(`h3`, { children: `Neue Regeln vom Meister` }),
+      B(`div`, {
+        class: `small`,
+        children: [
+          `Die Party „${nf.value?.info?.name ?? e.code}“ spielt mit anderen Regeln als dein Held `,
+          B(`b`, { children: n.name || `Unbenannt` }),
+          `. Prüfe die Änderungen und bestätige sie – erst dann passe ich deinen Helden an.`,
+        ],
+      }),
+      B(RegelVergleich, { h: n, r: t }),
+      B(`div`, {
+        class: `row`,
+        style: `margin-top:16px;gap:10px`,
+        children: [
+          B(`button`, { class: `btn ton grow`, onClick: () => s(!1), children: `Ablehnen` }),
+          B(`button`, { class: `btn grow`, onClick: () => s(!0), children: `Übernehmen` }),
+        ],
+      }),
+      B(`div`, { class: `small muted`, style: `margin-top:8px`, children: `„Später“: einfach schließen. Unter Einstellungen → Party kannst du jederzeit vergleichen.` }),
+    ],
+  });
+}
+function PartyRegeln() {
+  let e = tf.value,
+    t = regelnDerParty(),
+    [n, r] = j(null),
+    [i, a] = j(!1),
+    o = Cf.value;
+  if (!e) return null;
+  let s = e.heldId ? I.value.find((t) => t.id === e.heldId) : null,
+    c = t && s ? regelDiff(s, t) : [],
+    l = async () => {
+      try {
+        (await af.value.setzen(e.code, `regeln`, { opt: n, t: Date.now(), von: e.name || `Meister` }), r(null), yr(`Regeln der Party gespeichert – die Spieler werden gefragt.`, !1));
+      } catch (e) {
+        yr(Tf(e), !1);
+      }
+    },
+    u = () => r(t ? { ...Object.fromEntries(an.map((e) => [e.key, Wp(e)])), ...t.opt } : Object.fromEntries(an.map((e) => [e.key, Wp(e)])));
+  return B(`div`, {
+    class: `card`,
+    children: [
+      B(`b`, { children: `Regeln der Party` }),
+      B(`div`, {
+        class: `small muted`,
+        style: `margin:2px 0 8px`,
+        children: t
+          ? `Vom Meister festgelegt am ${wf(t.t)} · ${an.filter((e) => t.opt[e.key] !== !1).length} von ${an.length} optionalen Regeln an.`
+          : o
+            ? `Noch keine Vorgabe. Legst du die Regeln fest, werden sie neuen Helden bei der Erschaffung angeboten und bestehenden Helden zur Bestätigung vorgelegt.`
+            : `Der Meister hat noch keine Regeln vorgegeben.`,
+      }),
+      o && B(`button`, { class: `btn ton block`, onClick: u, children: t ? `Regeln ändern …` : `Regeln festlegen …` }),
+      !o && t && s && (c.length
+        ? B(`button`, { class: `btn ton block`, onClick: () => a(!0), children: `${c.length} Abweichung${c.length === 1 ? `` : `en`} bei ${s.name || `deinem Helden`} – ansehen` })
+        : B(`div`, { class: `small`, style: `color:var(--ok)`, children: `Dein Held nutzt genau diese Regeln.` })),
+      B(V, {
+        open: !!n,
+        onClose: () => r(null),
+        voll: !0,
+        children: n && B(E, {
+          children: [
+            B(`h3`, { children: `Regeln der Party festlegen` }),
+            B(`div`, { class: `small muted`, children: `Die Spieler sehen die Änderungen und müssen sie für ihren Helden bestätigen.` }),
+            Up.map(([e, t]) =>
+              B(`div`, {
+                children: [
+                  B(`div`, { class: `small muted`, style: `margin:14px 0 4px;font-weight:700`, children: e }),
+                  B(`div`, {
+                    class: `list`,
+                    children: an.filter((e) => t.includes(e.key)).map((e) =>
+                      B(`label`, {
+                        class: `item`,
+                        children: [
+                          B(`span`, { class: `grow`, children: e.name }),
+                          B(W, { checked: n[e.key] !== !1, onChange: (t) => r((n) => ({ ...n, [e.key]: t })), label: e.name }),
+                        ],
+                      }, e.key),
+                    ),
+                  }),
+                ],
+              }, e),
+            ),
+            B(`div`, {
+              class: `row`,
+              style: `margin-top:16px;gap:10px`,
+              children: [
+                B(`button`, { class: `btn ton grow`, onClick: () => r(Object.fromEntries(an.map((e) => [e.key, Wp(e)]))), children: `Standard` }),
+                B(`button`, { class: `btn grow`, onClick: l, children: `Speichern` }),
+              ],
+            }),
+          ],
+        }),
+      }),
+      B(V, {
+        open: i && !!t && !!s,
+        onClose: () => a(!1),
+        children: i && t && s && B(E, {
+          children: [
+            B(`h3`, { children: `Regeln der Party vergleichen` }),
+            B(RegelVergleich, { h: s, r: t }),
+            B(`div`, {
+              class: `row`,
+              style: `margin-top:16px;gap:10px`,
+              children: [
+                B(`button`, { class: `btn ton grow`, onClick: () => a(!1), children: `Schließen` }),
+                B(`button`, {
+                  class: `btn grow`,
+                  onClick: () => (br(s.id, (e) => (regelAnwenden(e, t), (e.regelnGesehen = `${tf.value.code}:${t.t}`), `Regeln der Party übernommen (${c.length})`)), a(!1)),
+                  children: `Übernehmen`,
+                }),
+              ],
+            }),
+          ],
+        }),
+      }),
+    ],
+  });
+}
 function Vf() {
-  return tf.value ? B(Bf, {}) : B(Mf, {});
+  return tf.value ? B(E, { children: [B(PartyRegeln, {}), B(Bf, {})] }) : B(Mf, {});
 }
 function Hf() {
   let e = tf.value;
@@ -33061,7 +33298,7 @@ function Cp() {
 var wp = [
     [
       `Menü ☰`,
-      `Oben links öffnet sich das Hauptmenü mit allen Bereichen: Spiel, Erschaffung, Inventar, Party, Konto, Druckbogen, Hilfe und Einstellungen. Die Zurück-Taste schließt es wieder.`,
+      `Oben links öffnet sich das Hauptmenü mit allen Bereichen: Spiel, Erschaffung, Inventar, Party, Konto, Druck, Hilfe und Einstellungen. Die Zurück-Taste schließt es wieder.`,
     ],
     [
       `Spieltisch`,
@@ -33309,7 +33546,7 @@ function Rp() {
 var zp = M(Rp());
 // --- 1.16: untere Leiste frei sortier- und ausblendbar ---
 var LEISTE_KEY = `dsa41.leiste`,
-  LEISTE_ALLE = [`tisch`, `spiel`, `kampf`, `tal`, `magie`, `held`, `notiz`, `inv`, `zus`, `vn`, `sf`, `party`, `prot`],
+  LEISTE_ALLE = [`tisch`, `spiel`, `kampf`, `tal`, `magie`, `held`, `notiz`, `inv`, `zus`, `vn`, `sf`, `einst`],
   LEISTE_NAME = {
     tisch: `Status`,
     spiel: `Spieltisch`,
@@ -33322,8 +33559,7 @@ var LEISTE_KEY = `dsa41.leiste`,
     zus: `Zustände & Reise`,
     vn: `Vor- und Nachteile`,
     sf: `Sonderfertigkeiten`,
-    party: `Party`,
-    prot: `Protokoll`,
+    einst: `Einstellungen`,
   };
 function leisteLaden() {
   try {
@@ -34174,7 +34410,7 @@ var Jp = M(Df ? `party` : null),
       ((Xp = !0), (Jp.value = null), window.scrollTo(0, 0));
   }));
 var Zp = {
-    druck: `Druckbogen`,
+    druck: `Druck`,
     ers: `Erschaffung`,
     inv: `Inventar & Geld`,
     zus: `Zustände & Reise`,
@@ -34193,14 +34429,16 @@ var Zp = {
     sf: `Dein Held`,
     inv: `Dein Held`,
     zus: `Dein Held`,
-    prot: `Dein Held`,
-    party: `Gruppe & Daten`,
-    helden: `Gruppe & Daten`,
-    druck: `Gruppe & Daten`,
+    party: `Einstellungen`,
+    helden: `Einstellungen`,
+    druck: `Einstellungen`,
+    ers: `Einstellungen`,
+    prot: `Einstellungen`,
+    hilfe: `Einstellungen`,
     ansicht: `Einstellungen`,
     opt: `Einstellungen`,
     konto: `Einstellungen`,
-    hilfe: `Hilfe`,
+
   };
 function $p() {
   let e = Jp.value;
@@ -34258,13 +34496,6 @@ function em() {
     [
       `Dein Held`,
       [
-        [
-          `ers`,
-          `Erschaffung`,
-          e.ers.fertig
-            ? `abgeschlossen – bei Bedarf wieder öffnen`
-            : `Schritt ${r.nr} von ${r.von}: ${r.titel}`,
-        ],
         [`vn`, `Vor- und Nachteile`, `${Object.keys(e.vn).length} gewählt`],
         [`sf`, `Sonderfertigkeiten`, `${Object.keys(e.sf).length} erworben`],
         [
@@ -34277,23 +34508,39 @@ function em() {
           `Zustände & Reise`,
           `Erholung, Versorgung, Wetter, Gefahren · ${e.verw.zustaende.filter((e) => e.aktiv).length} aktiv`,
         ],
-        [`prot`, `Protokoll`, `${e.protokoll.length} Einträge`],
       ],
     ],
     [
-      `Gruppe & Daten`,
+      `Helden & Party`,
       [
         [`party`, `Party`, Hf()],
         [
           `helden`,
-          `Helden verwalten`,
-          `${I.value.length} Held(en) · ${wr.value ? `zuletzt gesichert ${new Date(wr.value).toLocaleDateString(`de-DE`)}` : `Sicherung, Import, Löschen`}`,
+          `Helden verwalten & neuer Held`,
+          `${I.value.length} Held(en) · ${wr.value ? `zuletzt gesichert ${new Date(wr.value).toLocaleDateString(`de-DE`)}` : `Neuer Held, Sicherung, Import, Löschen`}`,
         ],
-        [`druck`, `Druckbogen`, `drucken oder als PDF speichern`],
+        [
+          `ers`,
+          `Erschaffung`,
+          e.ers.fertig
+            ? `abgeschlossen – bei Bedarf wieder öffnen`
+            : `Schritt ${r.nr} von ${r.von}: ${r.titel}`,
+        ],
       ],
     ],
     [
-      `Einstellungen`,
+      `Druck & Protokoll`,
+      [
+        [`druck`, `Druck`, `drucken oder als PDF speichern`],
+        [`prot`, `Protokoll`, `${e.protokoll.length} Einträge`],
+      ],
+    ],
+    [
+      `Regeln`,
+      [[`opt`, `Optionale Regeln`, `${i} von ${an.length} eingeschaltet`]],
+    ],
+    [
+      `App`,
       [
         [
           `ansicht`,
@@ -34305,7 +34552,6 @@ function em() {
                 ? `vereinfacht nach der Erschaffung`
                 : `alle Bereiche sichtbar`),
         ],
-        [`opt`, `Optionale Regeln`, `${i} von ${an.length} eingeschaltet`],
         [`konto`, `Konto & Online-Speicher`, Cp()],
       ],
     ],
@@ -34322,6 +34568,55 @@ function em() {
   ]
     .map(([e, t]) => [e, t.filter(([e]) => !n.includes(e))])
     .filter(([, e]) => e.length > 0);
+}
+function Einstellungen() {
+  let e = em().filter(([e]) => e !== `Dein Held`),
+    t = hf.value.length,
+    n = L.value;
+  return B(E, {
+    children: [
+      B(`h2`, { style: `margin:4px 0 8px;font-size:22px`, children: `Einstellungen` }),
+      e.map(([e, r]) =>
+        B(
+          Vr,
+          {
+            id: `einst.` + e,
+            titel: e,
+            info: r.map((e) => e[1]).join(` · `),
+            children: B(`div`, {
+              class: `list`,
+              children: r.map(([e, r, i]) =>
+                B(
+                  `button`,
+                  {
+                    class: `item einst-item`,
+                    onClick: () => {
+                      ((Jp.value = e), window.scrollTo(0, 0));
+                    },
+                    children: [
+                      B(`span`, { class: `einst-ico`, children: rm[e] ?? K.pfeil }),
+                      B(`div`, {
+                        class: `grow`,
+                        children: [
+                          B(`div`, { children: r }),
+                          i && B(`div`, { class: `small muted`, children: i }),
+                        ],
+                      }),
+                      e === `party` && t > 0 && B(`span`, { class: `sb-badge`, children: t }),
+                      e === `ers` && !n.ers.fertig && B(`span`, { class: `sb-badge`, children: `!` }),
+                      B(`span`, { class: `muted`, children: `›` }),
+                    ],
+                  },
+                  e,
+                ),
+              ),
+            }),
+          },
+          e,
+        ),
+      ),
+    ],
+  });
 }
 function LeisteEinstellen() {
   let e = leiste.value,
@@ -34618,7 +34913,7 @@ function im({
               e,
             ),
           ),
-          c.map(([e, t]) =>
+          c.filter(([e]) => e === `Dein Held`).map(([e, t]) =>
             B(
               `div`,
               {
@@ -34649,6 +34944,16 @@ function im({
               e,
             ),
           ),
+          B(`div`, { class: `sb-gruppe`, children: `Einstellungen` }),
+          B(`button`, {
+            class: `sb-item` + (r === `einst` && !i ? ` on` : ``),
+            onClick: () => u(() => a(`einst`)),
+            children: [
+              K.regler,
+              B(`span`, { class: `grow`, children: `Party, Druck, Regeln, Konto …` }),
+              l > 0 && B(`span`, { class: `sb-badge`, children: l }),
+            ],
+          }),
           B(`div`, { class: `sb-gruppe`, children: `Darstellung` }),
           B(`label`, {
             class: `sb-item`,
@@ -35085,7 +35390,7 @@ function Dm({ onWeiter: e }) {
           }),
         ],
       }),
-      B(`button`, { class: `btn`, onClick: e, children: `Weiter erschaffen` }),
+      B(`button`, { class: `btn`, onClick: e, children: `Weiter` }),
     ],
   });
 }
@@ -35124,6 +35429,7 @@ function Om() {
       magie: [`magie`, u ? `Liturgien` : `Magie`, u ? K.sonne : K.stern],
       held: [`held`, `Charakter`, K.held],
       notiz: [`notiz`, `Notizen`, K.notiz],
+      einst: [`einst`, `Einstellungen`, K.regler],
     },
     m = leiste.value
       .map((e) => _haupt[e.k])
@@ -35231,6 +35537,7 @@ function Om() {
                   h === `magie` && B(Cl, {}),
                   h === `notiz` && B(lm, {}),
                   h === `spiel` && B(Spieltisch, {}),
+                  h === `einst` && B(Einstellungen, {}),
                 ],
               }),
         ],
@@ -35306,6 +35613,7 @@ function Om() {
         ),
       }),
       B(Eo, {}),
+      B(RegelnAbgleich, {}),
       B(yo, {}),
       B(hc, {}),
       B(po, {}),
