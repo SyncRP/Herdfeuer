@@ -18198,7 +18198,17 @@ function EigenschaftsTasten() {
     ),
   });
 }
-function EnergieKarte() {
+var TRANK_ICON = jsx(`svg`, {
+  class: `i`,
+  viewBox: `0 0 24 24`,
+  children: [
+    jsx(`path`, { d: `M9.5 3h5M10.5 3v5.2L6.2 15a5 5 0 0 0 4.3 7h3a5 5 0 0 0 4.3-7l-4.3-6.8V3` }),
+    jsx(`path`, { d: `M7.6 15h8.8`, opacity: `.6` }),
+    jsx(`circle`, { cx: `10.5`, cy: `18`, r: `.9` }),
+    jsx(`circle`, { cx: `13.7`, cy: `16.8`, r: `.6` }),
+  ],
+});
+function EnergieKarte({ trank: _trank } = {}) {
   let e = heldWerte.value,
     [t, n] = useState(null),
     [r, i] = useState(1),
@@ -18236,6 +18246,11 @@ function EnergieKarte() {
         class: `energie`,
         children: a.map((e) =>
           jsx(
+            `div`,
+            {
+              class: `en-feld`,
+              children: [
+          jsx(
             `button`,
             {
               class: `en`,
@@ -18267,6 +18282,18 @@ function EnergieKarte() {
                     },
                   }),
                 }),
+              ],
+            },
+          ),
+          _trank &&
+            (e.k === `lep` || (e.k === `asp` ) || (e.k === `kap` && !a.some((e) => e.k === `asp`))) &&
+            jsx(`button`, {
+              class: `trank trank-` + e.k,
+              "aria-label": e.k === `lep` ? `Erholung und Heilung` : `${e.n}-Regeneration`,
+              title: e.k === `lep` ? `Erholung & Heilung` : `Regeneration`,
+              onClick: _trank,
+              children: TRANK_ICON,
+            }),
               ],
             },
             e.k,
@@ -18881,7 +18908,7 @@ function IcFigur() {
     ],
   });
 }
-function HudZustand({ kopf: e = !0 }) {
+function HudZustand({ kopf: e = !0, onErholung: _erhOeffnen }) {
   let t = aktHeld.value,
     n = heldWerte.value,
     r = n.zustand.split(` · `),
@@ -18943,7 +18970,7 @@ function HudZustand({ kopf: e = !0 }) {
             }),
           jsx(`div`, {
             class: `hud-rechts`,
-            children: jsx(EnergieKarte, {}),
+            children: jsx(EnergieKarte, { trank: () => _erhOeffnen?.() }),
           }),
         ],
       }),
@@ -19276,54 +19303,9 @@ function StatusSeite() {
   return jsx(`div`, {
     class: `hud-seite`,
     children: [
-      jsx(HudZustand, {}),
+      jsx(HudZustand, { onErholung: () => t(!0) }),
       jsx(HudWerte, {}),
       jsx(HudProben, {}),
-      jsx(`div`, {
-        class: `card hud-block`,
-        children: [
-          jsx(`div`, {
-            class: `hud-titel`,
-            children: `Erholung`,
-          }),
-          jsx(`div`, {
-            class: `hud-tasten zwei`,
-            children: [
-              jsx(`button`, {
-                class: `hud-taste breit`,
-                onClick: () => t(!0),
-                children: [
-                  jsx(`span`, {
-                    class: `k`,
-                    children: `Nachtruhe · Rast · Heilung`,
-                  }),
-                  jsx(`b`, {
-                    children: `Erholung`,
-                  }),
-                ],
-              }),
-              (r.aspMax > 0 || r.kapMax > 0) &&
-                jsx(`button`, {
-                  class: `hud-taste breit`,
-                  onClick: () => t(!0),
-                  children: [
-                    jsx(`span`, {
-                      class: `k`,
-                      children: [
-                        r.aspMax > 0 ? `AsP` : ``,
-                        r.aspMax > 0 && r.kapMax > 0 ? ` / ` : ``,
-                        r.kapMax > 0 ? `KaP` : ``,
-                      ],
-                    }),
-                    jsx(`b`, {
-                      children: `Regeneration`,
-                    }),
-                  ],
-                }),
-            ],
-          }),
-        ],
-      }),
       jsx(ErholungSheet, {
         open: e,
         onClose: () => t(!1),
