@@ -1622,6 +1622,10 @@ function jt() {
 function Mt() {
   wt.push(this) === 1 && (l.requestAnimationFrame || At)(jt);
 }
+// 1.29: Professionsliste nach Wege der Helden bereinigt (Namen, Fehleinträge, Hauptprofession)
+var PROF_FIX = {"AI'Anfa": "Al'Anfa", "AI'Anfaner Ritus": "Al'Anfaner Ritus", "Akademie zu Ehren Anshag von Glo denhofs zu Arivor": "Akademie zu Ehren Anshag von Glodenhofs zu Arivor", "Almadanischer Caballero aus Dom Tal fans Schule": "Almadanischer Caballero aus Dom Talfans Schule", "Bergungs-, Schwamm- oder Korallen taucher": "Bergungs-, Schwamm- oder Korallentaucher", "Brenoch-DCm": "Brenoch-Dûn", "Chamib al'Chimie der Drachenei-Akade mie zu Khunchom": "Chamib al'Chimie der Drachenei-Akademie zu Khunchom", "G üldenländischer R itus": "Güldenländischer Ritus", "Geheime Priester auf Schwarz-Maras kan": "Geheime Priester auf Schwarz-Maraskan", "Gladiator aus AI'Anfa": "Gladiator aus Al'Anfa", "H üter der Esse": "Hüter der Esse", "Halle des vollendeten Kampfes zu Be thana": "Halle des vollendeten Kampfes zu Bethana", "M hanadistanischer Ritus": "Mhanadistanischer Ritus", "Magier der Sulman AI-Nassori": "Magier der Sulman Al-Nassori", "Maraskanischer Schwertgeselle im Bus kur-Stil": "Maraskanischer Schwertgeselle im Buskur-Stil", "Prediger vom Bund des Wahren Glau bens": "Prediger vom Bund des Wahren Glaubens", "Schule des Drachenkampfes zu Xor losch": "Schule des Drachenkampfes zu Xorlosch", "Zwergischer Stafetten läufer": "Zwergischer Stafettenläufer", "Novadischer Wüstenkrieger – Achmad'sunni": "Achmad'sunni", "Entdecker – Kartograph": "Kartograph", "Gladiator – Fasarer Gladiator": "Fasarer Gladiator", "Gladiator – Schaukämpfer": "Schaukämpfer", "Khunchomer – Rashdul": "Rashduler Säbelfechter", "Zahlenmystiker – Handwerker": "Zahlenmystiker (Handwerker)", "Zauberweber – Beschützer": "Beschützer", "Stammeskriegerin – Mögliche Kanutepeku": "Kanutepeku", "Khunchomer": "Khunchomer Säbelfechter", "Gaukler-Tänzer(in)": "Gaukler-Tänzer", "Leichte Reiterei – Artillerist": "Artillerist (Söldner)", "Leichte Reiterei – Berittener Schütze": "Berittener Schütze (Söldner)", "Leichte Reiterei – Leibwächter": "Leibwächter (Söldner)", "Leichte Reiterei – Sappeur": "Sappeur (Söldner)", "Leichte Reiterei – Schlachtreiter": "Schlachtreiter (Söldner)", "Leichte Reiterei – Schütze": "Schütze (Söldner)", "Leichte Reiterei – Seesöldner": "Seesöldner (Söldner)", "Leichte Reiterei – Sklaven-Aufseher": "Sklaven-Aufseher (Söldner)", "Soldat – Artilleristin": "Artilleristin (Soldat)", "Soldat – Aufgesessene Schützin": "Aufgesessene Schützin (Soldat)", "Soldat – Berittene Schützin": "Berittene Schützin (Soldat)", "Soldat – Leichte Reiterei": "Leichte Reiterei (Soldat)", "Soldat – Leichtes Fußvolk": "Leichtes Fußvolk (Soldat)", "Soldat – Sappeurin": "Sappeurin (Soldat)", "Soldat – Schützin": "Schützin (Soldat)", "Soldat – Schwere Reiterei": "Schwere Reiterei (Soldat)", "Soldat – Schweres Fußvolk": "Schweres Fußvolk (Soldat)", "Soldat – Seeartilleristin": "Seeartilleristin (Soldat)", "Soldat – Seesoldatin": "Seesoldatin (Soldat)", "Soldat – Streitwagenlenkerin": "Streitwagenlenkerin (Soldat)", "Soldat – Thinskari": "Thinskari (Soldat)", "Söldnerin – Leichtes Fußvolk": "Leichtes Fußvolk (Söldner)", "Söldnerin – Schweres Fußvolk": "Schweres Fußvolk (Söldner)"},
+  PROF_WEG = new Set(["Besonderer Besitz", "Quecksilbers zu Festum", "Stammes krieger", "Zwerg mit seiner Resistenz gegen minemlische Gifte"]),
+  PROF_GRUPPE = {"Al'Anfa": "Fähnrich", "Albenhus": "Fähnrich", "Festum": "Fähnrich", "Gareth, Oberfels": "Fähnrich", "Honingen": "Fähnrich", "Ragath": "Fähnrich", "Kavallerie-Fähnrich": "Fähnrich", "Stabsfähnrich": "Fähnrich", "Fähnrich zur See": "Fähnrich", "Akademiegardist": "Gardist", "Stadtgardist": "Gardist", "Dorfbüttel": "Gardist", "Straßenwächter": "Gardist", "Schließer": "Gardist", "Gladiator aus Al'Anfa": "Gladiator", "Fasarer Gladiator": "Gladiator", "Schaukämpfer": "Gladiator", "Standard-Krieger": "Krieger", "Akademie zu Ehren Anshag von Glodenhofs zu Arivor": "Krieger", "Schule des Drachenkampfes zu Xorlosch": "Krieger", "Birkholter Krieger": "Krieger", "Methumiser Krieger": "Krieger", "Neethaner Kriegerin": "Krieger", "Festumer Krieger der Kavalliersschule": "Krieger", "Krieger aus Baliho": "Krieger", "Krieger aus Elenvina": "Krieger", "Krieger aus Eslamsgrund": "Krieger", "Krieger aus Gareth": "Krieger", "Krieger aus Havena": "Krieger", "Krieger aus Hylailos": "Krieger", "Krieger aus Mengbilla": "Krieger", "Krieger aus Neersand": "Krieger", "Krieger aus Prem": "Krieger", "Krieger aus Punin": "Krieger", "Krieger aus Rommilys": "Krieger", "Krieger aus Thorwal": "Krieger", "Krieger aus Vinsalt": "Krieger", "Krieger aus Winhall": "Krieger", "Adersin": "Schwertgeselle", "Fedorino": "Schwertgeselle", "Schwertgeselle nach al-Halan": "Schwertgeselle", "Schwertgesellin nach Uinin": "Schwertgeselle", "Balayan nach Ishannah al'Kira": "Schwertgeselle", "Balayan nach Marwan Sahib": "Schwertgeselle", "Almadanischer Caballero aus Dom Talfans Schule": "Schwertgeselle", "Maraskanischer Schwertgeselle im Buskur-Stil": "Schwertgeselle", "Khunchomer Säbelfechter": "Schwertgeselle", "Rashduler Säbelfechter": "Schwertgeselle", "Schwertgeselle": "Schwertgeselle", "Artilleristin (Soldat)": "Soldat", "Aufgesessene Schützin (Soldat)": "Soldat", "Berittene Schützin (Soldat)": "Soldat", "Leichte Reiterei (Soldat)": "Soldat", "Leichtes Fußvolk (Soldat)": "Soldat", "Sappeurin (Soldat)": "Soldat", "Schützin (Soldat)": "Soldat", "Schwere Reiterei (Soldat)": "Soldat", "Schweres Fußvolk (Soldat)": "Soldat", "Seeartilleristin (Soldat)": "Soldat", "Seesoldatin (Soldat)": "Soldat", "Streitwagenlenkerin (Soldat)": "Soldat", "Thinskari (Soldat)": "Soldat", "Leichte Reiterei": "Soldat", "Artillerist (Söldner)": "Söldner", "Berittener Schütze (Söldner)": "Söldner", "Leibwächter (Söldner)": "Söldner", "Sappeur (Söldner)": "Söldner", "Schlachtreiter (Söldner)": "Söldner", "Schütze (Söldner)": "Söldner", "Seesöldner (Söldner)": "Söldner", "Sklaven-Aufseher (Söldner)": "Söldner", "Leichtes Fußvolk (Söldner)": "Söldner", "Schweres Fußvolk (Söldner)": "Söldner", "Stammeskrieger": "Stammeskrieger", "Stammeskriegerin": "Stammeskrieger", "Stammeskriegerin der Fjarninger": "Stammeskrieger", "Kanutepeku": "Stammeskrieger", "Ferkina-Krieger": "Stammeskrieger", "Goblin-Stammeskrieger": "Stammeskrieger", "Orkischer Stammeskrieger": "Stammeskrieger", "Brobim-Stammeskrieger": "Stammeskrieger", "Achaz-Stammeskrieger": "Stammeskrieger", "Novadischer Wüstenkrieger": "Stammeskrieger", "Achmad'sunni": "Stammeskrieger", "Botenreiter": "Botenreiter", "Beilunker Reiter": "Botenreiter", "Blaue Pfeile": "Botenreiter", "Silberne Falken": "Botenreiter", "Botenläufer": "Botenreiter", "Zwergischer Stafettenläufer": "Botenreiter", "Entdecker": "Entdecker", "Kartograph": "Entdecker", "Fernhändler": "Fernhändler", "Kauffahrer": "Fernhändler", "Fischer": "Fischer", "Bergungs-, Schwamm- oder Korallentaucher": "Fischer", "Harpunier": "Fischer", "Perlenfischer": "Fischer", "Seefischer": "Fischer", "Unterwasserjäger": "Fischer", "Hirte": "Hirte", "Kleintierzüchter": "Hirte", "Nivesischer Karenhirte": "Hirte", "Schäfer": "Hirte", "Wasserbüffelhirte": "Hirte", "Jäger": "Jäger", "Stammesjäger": "Jäger", "Wildhüter": "Jäger", "Karawanenführer": "Karawanenführer", "Salzgänger": "Karawanenführer", "Goldsucher oder Prospektor": "Prospektor", "Kräutersammler": "Prospektor", "Sammler": "Prospektor", "Fährmann": "Schiffer", "Flößer": "Schiffer", "Flusspirat": "Schiffer", "Flussschiffer": "Schiffer", "Lotse": "Schiffer", "Matrose": "Seefahrer", "Navigator": "Seefahrer", "Pirat": "Seefahrer", "Walfänger": "Seefahrer", "Robbenjäger": "Seefahrer", "Schmuggler": "Schmuggler", "Zöllner": "Schmuggler", "Bandit": "Straßenräuber", "Kutschenräuber": "Straßenräuber", "Wegelagerer": "Straßenräuber", "Thalusischer Wegelagerer": "Straßenräuber", "Freischärler": "Straßenräuber", "Viehdieb": "Straßenräuber", "Barde": "Barde", "Erzähler": "Barde", "Skalde": "Barde", "Einbrecher": "Einbrecher", "Grabräuber": "Einbrecher", "Gaukler": "Gaukler", "Akrobat": "Gaukler", "Dompteur": "Gaukler", "Possenreißer": "Gaukler", "Schauspieler": "Gaukler", "Schlangenbeschwörer": "Gaukler", "Musikus": "Gaukler", "Vagant": "Gaukler", "Gaukler-Tänzer": "Gaukler", "Fahrender Händler": "Händler", "Geldwechsler": "Händler", "Großhändler": "Händler", "Hausierer": "Händler", "Hehler": "Händler", "Krämer": "Händler", "Tauschhändler": "Händler", "Bildhauer": "Hofkünstler", "Maler": "Hofkünstler", "Kalligraph": "Hofkünstler", "Darsteller": "Hofkünstler", "Hofmusicus": "Hofkünstler", "Tanzlehrer": "Hofkünstler", "Pamphletist": "Schriftsteller", "Geheimagent": "Spitzel", "Informant": "Spitzel", "Nanduriat": "Spitzel", "Streuner": "Streuner", "Hochstapler": "Streuner", "Schieber": "Streuner", "Spieler": "Streuner", "Zuhälter": "Streuner", "Taugenichts": "Taugenichts", "Stutzer": "Taugenichts", "Dilettant": "Taugenichts", "Erntehelfer": "Bauer", "Freibauer": "Bauer", "Gärtner": "Bauer", "Gutsherr": "Bauer", "Feldsklave": "Bauer", "Pflanzer": "Bauer", "Viehzüchter": "Bauer", "Winzer": "Bauer", "Müller": "Bauer", "Leibeigener": "Bauer", "Knecht": "Bauer", "Bergmann": "Bergmann", "Pilzzüchter": "Bergmann", "Schachtfeger": "Bergmann", "Hausdiener": "Domestik", "Haussklave": "Domestik", "Kutscher": "Domestik", "Leibdiener": "Domestik", "Erzieher der Achaz": "Domestik", "Hausknecht": "Domestik", "Apothekarius": "Edelhandwerker", "Drucker": "Edelhandwerker", "Mechanikus": "Edelhandwerker", "Schiffbauer": "Edelhandwerker", "Tresorbauer": "Edelhandwerker", "Uhrmacher": "Edelhandwerker", "Baumeister": "Edelhandwerker", "Anatom": "Gelehrter", "Historiker": "Gelehrter", "Mathematicus": "Gelehrter", "Medicus": "Gelehrter", "Mawdli": "Gelehrter", "Rechtsgelehrter": "Gelehrter", "Sprachenkundler": "Gelehrter", "Sternkundiger": "Gelehrter", "Philosoph": "Gelehrter", "Völkerkundler": "Gelehrter", "Zahlenmystiker": "Gelehrter", "Archaische Handwerker der Ferkinas": "Handwerker", "Hüttenkundiger": "Handwerker", "Zahlenmystiker (Handwerker)": "Handwerker", "Rattenfänger": "Rattenfänger", "Kammerjäger": "Rattenfänger", "Krokodillero": "Rattenfänger", "Schreiber": "Schreiber", "Amtsschreiberin": "Schreiber", "Kontoristin": "Schreiber", "Kopistin": "Schreiber", "Sesh'shemet": "Schreiber", "Bauhelfer": "Tagelöhner", "Schauerleute": "Tagelöhner", "Holzfäller": "Tagelöhner", "Köhler": "Tagelöhner", "Lastenträger": "Tagelöhner", "Palmschneider": "Tagelöhner", "Tierbändiger": "Tierbändiger", "Falkner": "Tierbändiger", "Hundeführer": "Tierbändiger", "Zureiter": "Tierbändiger", "Wundarzt": "Wundarzt", "Feldscher": "Wundarzt", "Hebamme": "Wundarzt", "Brutpfleger der Achaz": "Wundarzt", "Unterhändler": "Zauberweber", "Alchimistin": "Alchimist", "Alchimist aus Unau": "Alchimist", "Zwergischer Alchimist": "Alchimist", "Magiebegabte Alchimistin": "Alchimist", "Halle des Quecksilbers zu Festum": "Alchimist", "Chamib al'Chimie der Drachenei-Akademie zu Khunchom": "Alchimist", "Gilde der Alchimisten zu Mengbilla": "Alchimist", "Bund des Roten Salamanders": "Alchimist", "Arithmetik bzw. Geometrie": "Alchimist", "Astronomie": "Alchimist", "Musiklehre": "Alchimist", "Gifte": "Alchimist", "Breitgefächerte Bildung": "Alchimist", "Bär": "Durro-Dûn (Tierkrieger)", "Feuermolch": "Durro-Dûn (Tierkrieger)", "Fischotter": "Durro-Dûn (Tierkrieger)", "Gebirgsbock": "Durro-Dûn (Tierkrieger)", "Rabe": "Durro-Dûn (Tierkrieger)", "Schneeeule": "Durro-Dûn (Tierkrieger)", "Wildschwein": "Durro-Dûn (Tierkrieger)", "Vielfraß": "Durro-Dûn (Tierkrieger)", "Wolf": "Durro-Dûn (Tierkrieger)", "Auelfischer Kämpfer": "Elfischer Kämpfer", "Firnelfischer Kämpfer": "Elfischer Kämpfer", "Steppenelfischer Kämpfer": "Elfischer Kämpfer", "Waldelfischer Kämpfer": "Elfischer Kämpfer", "Zauberweber": "Zauberweber", "Beschützer": "Zauberweber", "Bewahrer": "Zauberweber", "Former": "Zauberweber", "Wanderer": "Wildnisläufer", "Brobim-Geode": "Geode", "Diener Sumus": "Geode", "Herr der Erde": "Geode", "Eiselementarist": "Druide", "Eiselementarist (2)": "Druide", "Erzelementarist": "Druide", "Erzelementarist (2)": "Druide", "Feuerelementarist": "Druide", "Feuerelementarist (2)": "Druide", "Humuselementarist": "Druide", "Humuselementarist (2)": "Druide", "Luftelementarist": "Druide", "Luftelementarist (2)": "Druide", "Wasserelementarist": "Druide", "Wasserelementarist (2)": "Druide", "Schöne der Nacht": "Hexe", "Schwarze Witwe": "Hexe", "Schwester der Fahrenden Gemeinschaft": "Hexe", "Schwester des Wissens": "Hexe", "Seherin von Heute und Morgen": "Hexe", "Tochter der Erde": "Hexe", "Verschwiegene Schwester": "Hexe", "Hofscharlatanin": "Scharlatan", "Jahrmarktszauberin": "Scharlatan", "Magische Quacksalberin": "Scharlatan", "Scharlatanische Seherin": "Scharlatan", "Theaterzauberin": "Scharlatan", "Trickbetrügerin": "Scharlatan", "Schelmin": "Schelm", "Hofnärrin": "Schelm", "Klabauterlehrling": "Schelm", "Possenreißerin": "Schelm", "Schöpferin": "Schelm", "Visionärin": "Schelm", "Aranischer Majuna": "Zaubertänzer", "Majuna": "Zaubertänzer", "Hazaqi": "Zaubertänzer", "Zahorische(r) Hazaqi": "Zaubertänzer", "Novadische Sharisad": "Zaubertänzer", "Novadische Sharisad (2)": "Zaubertänzer", "Tulamidische Sharisad": "Zaubertänzer", "Tulamidische Sharisad (2)": "Zaubertänzer", "Akademie der Erscheinungen zu Grangor": "Magier", "Akademie der Geistreisen zu Belhanka": "Magier", "Akademie der Verformungen zu Lowangen": "Magier", "Akademie Schwert und Stab zu Gareth": "Magier", "Anatomische Akademie zu Vinsalt": "Magier", "Bannakademie Fasar": "Magier", "Bannakademie Ysilia": "Magier", "Drachenei-Akademie zu Khunchom": "Magier", "Dunkle Halle der Geister zu Brabak": "Magier", "Halle der Antimagie zu Kuslik": "Magier", "Halle der Macht zu Lowangen": "Magier", "Halle der Metamorphosen zu Kuslik": "Magier", "Halle des Lebens zu Norburg": "Magier", "Halle des vollendeten Kampfes zu Bethana": "Magier", "Halle des Windes zu Olport": "Magier", "Informations-Institut Rommilys": "Magier", "Kampfseminar Andergast": "Magier", "Schule der Austreibung zu Perricum": "Magier", "Schule der Beherrschung zu Neersand": "Magier", "Schule der Hellsicht zu Thorwal": "Magier", "Schule der Schmerzen zu Elburum": "Magier", "Schule der variablen Form zu Mirham": "Magier", "Schule des direkten Weges zu Gerasim": "Magier", "Schule des Seienden Scheins zu Zorgan": "Magier", "Schule des Wandelbaren zu Tuzak": "Magier", "Schüler der Sevastana Gevendar": "Magier", "Schüler des Rafim Bey": "Magier", "Schülerin der Magistra Kiranya von Kutaki": "Magier", "Zauberschule des Kalifen zu Mherwed": "Magier", "Gareth": "Magier", "Methumis": "Magier", "Nostria": "Magier", "Salamandersteinen": "Magier", "Sinoda": "Magier", "Dämonischer Zweig": "Magier", "Elementarer Zweig": "Magier", "Leibmagier-Zweig": "Magier", "Seekriegs-Zweig": "Magier", "Heilungszweig": "Magier", "Verständigungszweig": "Magier", "Herrschaft zu Elenvina": "Magier", "Magier der Sulman Al-Nassori": "Magier", "Magischer Berater": "Magier", "Magischer Leibwächter": "Magier", "Brenoch-Dûn": "Schamane", "Darna": "Schamane", "Dschungelstämme": "Schamane", "Miniwatu": "Schamane", "Tocamuyac": "Schamane", "Verlorene Stämme": "Schamane", "Waldinsel-Utulus": "Schamane", "Mammut-Seher": "Schamane", "Nuranshär": "Schamane", "Shochzul": "Schamane", "Skuldrun": "Schamane", "Tairach-Priester": "Schamane", "Gravesh-Priester": "Schamane", "Geweihter Gravesh-Priester": "Schamane", "Rikai-Priester": "Schamane", "Schamane der Achaz": "Schamane", "Zauberschmied": "Schamane", "Heiler": "Schamane", "Beni Uchakäni": "Rastullah-Hadjinim", "Tarisharim": "Rastullah-Hadjinim", "Geweihter des Praios": "Geweihter des Praios", "Geweihte Mitglieder": "Geweihter des Praios", "Nicht geweihte Mitglieder": "Geweihter des Praios", "Geweihte der Rondra": "Geweihte der Rondra", "Rondrageweihte Amazone": "Geweihte der Rondra", "Noviziat an der Küste": "Geweihter des Efferd", "Noviziat im Binnenland": "Geweihter des Efferd", "Noviziat am Rand der Khöm": "Geweihter des Efferd", "Geweihte der Travia": "Geweihte der Travia", "Al'Anfaner Ritus": "Geweihter des Boron", "Puniner Ritus": "Geweihter des Boron", "Diener Bishdariels": "Geweihter des Boron", "Diener Golgaris": "Geweihter des Boron", "Etilianer": "Geweihter des Boron", "Marbide": "Geweihter des Boron", "Geweihtes Mitglied": "Geweihter des Boron", "Nicht geweihtes Mitglied": "Geweihter des Boron", "Rabengarde zu Land": "Geweihter des Boron", "Rabengarde zur See": "Geweihter des Boron", "Draconiterin, Profaner Zweig": "Geweihte der Hesinde", "Freidenker": "Geweihte der Hesinde", "Pastori": "Geweihte der Hesinde", "Satori": "Geweihte der Hesinde", "Hüter der Jagd": "Geweihter des Firun", "Waldläufer": "Geweihter des Firun", "Geweihte der Ifirn": "Geweihte der Ifirn", "Geweihte der Tsa": "Geweihte der Tsa", "Freiheitskämpferin": "Geweihte der Tsa", "Geweihter des Phex": "Geweihter des Phex", "Phexgeweihter Betrüger": "Geweihter des Phex", "Phexgeweihter Beutelschneider": "Geweihter des Phex", "Noviziat auf dem Land": "Geweihte der Peraine", "Noviziat in einem städtischen Tempel": "Geweihte der Peraine", "Beitritt bei der Bruderschaft des Lodernden Feuers": "Geweihter des Ingerimm", "Ingra-Kult des Nordens": "Geweihter des Ingerimm", "Traditioneller Kult": "Geweihter des Ingerimm", "Geweihte der Rahja": "Geweihte der Rahja", "Güldenländischer Ritus": "Geweihte der Rahja", "Mhanadistanischer Ritus": "Geweihte der Rahja", "Tempel des Nordens": "Geweihte der Rahja", "Säbeltänzerin": "Geweihte der Rahja", "Rahja-Kavalier": "Geweihte der Rahja", "Geweihter des Swafnir": "Geweihter des Swafnir", "Hirte der Walwütigen": "Geweihter des Swafnir", "Hüter der Esse": "Geweihter des Angrosch", "Hüter der Tradition": "Geweihter des Angrosch", "Hüter der Wacht": "Geweihter des Angrosch", "Geweihter des Nandus": "Geweihter des Nandus", "Marktschreiber": "Geweihter des Nandus", "Rechtshelfer": "Geweihter des Nandus", "Volkslehrer": "Geweihter des Nandus", "Geweihte des Aves": "Geweihte des Aves", "Geheime Priester auf Schwarz-Maraskan": "Rur-und-Gror-Priester", "Tempelpriester von Rur und Gror": "Rur-und-Gror-Priester", "Wanderpriester von Rur und Gror": "Rur-und-Gror-Priester", "Priester der H'Szint": "Achaz-Priester", "Priester der Zsahh": "Achaz-Priester"};
 var Nt = JSON.parse(
     `[{"name":"Athletik","gruppe":"Körper","probe":["GE","KO","KK"],"spalte":"D","be":"x2","basis":true},{"name":"Klettern","gruppe":"Körper","probe":["MU","GE","KK"],"spalte":"D","be":"x2","basis":true},{"name":"Körperbeherrschung","gruppe":"Körper","probe":["MU","IN","GE"],"spalte":"D","be":"x2","basis":true},{"name":"Schleichen","gruppe":"Körper","probe":["MU","IN","GE"],"spalte":"D","be":"0","basis":true},{"name":"Schwimmen","gruppe":"Körper","probe":["GE","KO","KK"],"spalte":"D","be":"x2","basis":true},{"name":"Selbstbeherrschung","gruppe":"Körper","probe":["MU","KO","KK"],"spalte":"D","be":"-","basis":true},{"name":"Sich Verstecken","gruppe":"Körper","probe":["MU","IN","GE"],"spalte":"D","be":"-2","basis":true},{"name":"Singen","gruppe":"Körper","probe":["IN","CH","CH"],"spalte":"D","be":"-3","basis":true},{"name":"Sinnenschärfe","gruppe":"Körper","probe":["KL","IN","IN"],"spalte":"D","be":"-","basis":true},{"name":"Tanzen","gruppe":"Körper","probe":["CH","GE","GE"],"spalte":"D","be":"x2","basis":true},{"name":"Zechen","gruppe":"Körper","probe":["IN","KO","KK"],"spalte":"D","be":"-","basis":true},{"name":"Akrobatik","gruppe":"Körper","probe":["MU","GE","KK"],"spalte":"D","be":"x2","basis":false},{"name":"Fliegen","gruppe":"Körper","probe":["MU","IN","GE"],"spalte":"D","be":"0","basis":false},{"name":"Gaukeleien","gruppe":"Körper","probe":["MU","CH","FF"],"spalte":"D","be":"x2","basis":false},{"name":"Reiten","gruppe":"Körper","probe":["CH","GE","KK"],"spalte":"D","be":"-2","basis":false},{"name":"Skifahren","gruppe":"Körper","probe":["GE","GE","KO"],"spalte":"D","be":"-2","basis":false},{"name":"Stimmen Imitieren","gruppe":"Körper","probe":["KL","IN","IN"],"spalte":"D","be":"-4","basis":false},{"name":"Taschendiebstahl","gruppe":"Körper","probe":["MU","IN","FF"],"spalte":"D","be":"x2","basis":false},{"name":"Menschenkenntnis","gruppe":"Gesellschaft","probe":["KL","IN","CH"],"spalte":"B","be":"-","basis":true},{"name":"Überreden","gruppe":"Gesellschaft","probe":["MU","IN","CH"],"spalte":"B","be":"-","basis":true},{"name":"Betören","gruppe":"Gesellschaft","probe":["IN","CH","CH"],"spalte":"B","be":"-2","basis":false},{"name":"Etikette","gruppe":"Gesellschaft","probe":["KL","IN","CH"],"spalte":"B","be":"-2","basis":false},{"name":"Gassenwissen","gruppe":"Gesellschaft","probe":["KL","IN","CH"],"spalte":"B","be":"-4","basis":false},{"name":"Lehren","gruppe":"Gesellschaft","probe":["KL","IN","CH"],"spalte":"B","be":"-","basis":false},{"name":"Schauspielerei","gruppe":"Gesellschaft","probe":["KL","MU","CH"],"spalte":"B","be":"-","basis":false},{"name":"Schriftlicher Ausdruck","gruppe":"Gesellschaft","probe":["KL","IN","IN"],"spalte":"B","be":"-","basis":false},{"name":"Sich Verkleiden","gruppe":"Gesellschaft","probe":["MU","CH","GE"],"spalte":"B","be":"-","basis":false},{"name":"Überzeugen","gruppe":"Gesellschaft","probe":["KL","IN","CH"],"spalte":"B","be":"-","basis":false},{"name":"Fährtensuchen","gruppe":"Natur","probe":["KL","IN","KO"],"spalte":"B","be":"-","basis":true},{"name":"Orientierung","gruppe":"Natur","probe":["KL","IN","IN"],"spalte":"B","be":"-","basis":true},{"name":"Wildnisleben","gruppe":"Natur","probe":["IN","GE","KO"],"spalte":"B","be":"-","basis":true},{"name":"Fallenstellen","gruppe":"Natur","probe":["KL","FF","KK"],"spalte":"B","be":"-","basis":false},{"name":"Fesseln/Entfesseln","gruppe":"Natur","probe":["FF","GE","KK"],"spalte":"B","be":"0","basis":false},{"name":"Wettervorhersage","gruppe":"Natur","probe":["KL","IN","IN"],"spalte":"B","be":"-","basis":false},{"name":"Götter/Kulte","gruppe":"Wissen","probe":["KL","KL","IN"],"spalte":"B","be":"-","basis":true},{"name":"Rechnen","gruppe":"Wissen","probe":["KL","KL","IN"],"spalte":"B","be":"-","basis":true},{"name":"Sagen/Legenden","gruppe":"Wissen","probe":["KL","CH","IN"],"spalte":"B","be":"-","basis":true},{"name":"Anatomie","gruppe":"Wissen","probe":["MU","KL","FF"],"spalte":"B","be":"-","basis":false},{"name":"Baukunst","gruppe":"Wissen","probe":["KL","KL","FF"],"spalte":"B","be":"-","basis":false},{"name":"Brett-/Kartenspiel","gruppe":"Wissen","probe":["KL","KL","IN"],"spalte":"B","be":"-","basis":false},{"name":"Geographie","gruppe":"Wissen","probe":["KL","KL","IN"],"spalte":"B","be":"-","basis":false},{"name":"Geschichtswissen","gruppe":"Wissen","probe":["KL","KL","CH"],"spalte":"B","be":"-","basis":false},{"name":"Gesteinskunde","gruppe":"Wissen","probe":["KL","IN","FF"],"spalte":"B","be":"-","basis":false},{"name":"Heraldik","gruppe":"Wissen","probe":["KL","KL","FF"],"spalte":"B","be":"-","basis":false},{"name":"Hüttenkunde","gruppe":"Wissen","probe":["KL","IN","KO"],"spalte":"B","be":"-","basis":false},{"name":"Kriegskunst","gruppe":"Wissen","probe":["MU","KL","CH"],"spalte":"B","be":"-","basis":false},{"name":"Kryptographie","gruppe":"Wissen","probe":["KL","KL","IN"],"spalte":"B","be":"-","basis":false},{"name":"Magiekunde","gruppe":"Wissen","probe":["KL","KL","IN"],"spalte":"B","be":"-","basis":false},{"name":"Mechanik","gruppe":"Wissen","probe":["KL","KL","FF"],"spalte":"B","be":"-","basis":false},{"name":"Pflanzenkunde","gruppe":"Wissen","probe":["KL","IN","FF"],"spalte":"B","be":"-","basis":false},{"name":"Philosophie","gruppe":"Wissen","probe":["KL","KL","IN"],"spalte":"B","be":"-","basis":false},{"name":"Rechtskunde","gruppe":"Wissen","probe":["KL","KL","IN"],"spalte":"B","be":"-","basis":false},{"name":"Schätzen","gruppe":"Wissen","probe":["KL","IN","IN"],"spalte":"B","be":"-","basis":false},{"name":"Sprachenkunde","gruppe":"Wissen","probe":["KL","KL","IN"],"spalte":"B","be":"-","basis":false},{"name":"Staatskunst","gruppe":"Wissen","probe":["KL","IN","CH"],"spalte":"B","be":"-","basis":false},{"name":"Sternenkunde","gruppe":"Wissen","probe":["KL","KL","IN"],"spalte":"B","be":"-","basis":false},{"name":"Tierkunde","gruppe":"Wissen","probe":["MU","KL","IN"],"spalte":"B","be":"-","basis":false},{"name":"Heilkunde Wunden","gruppe":"Handwerk","probe":["KL","CH","FF"],"spalte":"B","be":"-","basis":true},{"name":"Holzbearbeitung","gruppe":"Handwerk","probe":["KL","FF","KK"],"spalte":"B","be":"-","basis":true},{"name":"Kochen","gruppe":"Handwerk","probe":["KL","IN","FF"],"spalte":"B","be":"-","basis":true},{"name":"Lederarbeiten","gruppe":"Handwerk","probe":["KL","FF","FF"],"spalte":"B","be":"-","basis":true},{"name":"Malen/Zeichnen","gruppe":"Handwerk","probe":["KL","IN","FF"],"spalte":"B","be":"-","basis":true},{"name":"Schneidern","gruppe":"Handwerk","probe":["KL","FF","FF"],"spalte":"B","be":"-","basis":true},{"name":"Abrichten","gruppe":"Handwerk","probe":["MU","IN","CH"],"spalte":"B","be":"-","basis":false},{"name":"Ackerbau","gruppe":"Handwerk","probe":["IN","FF","KO"],"spalte":"B","be":"-","basis":false},{"name":"Alchimie","gruppe":"Handwerk","probe":["MU","KL","FF"],"spalte":"B","be":"-","basis":false},{"name":"Bergbau","gruppe":"Handwerk","probe":["IN","KO","KK"],"spalte":"B","be":"-","basis":false},{"name":"Bogenbau","gruppe":"Handwerk","probe":["KL","IN","FF"],"spalte":"B","be":"-","basis":false},{"name":"Boote Fahren","gruppe":"Handwerk","probe":["GE","KO","KK"],"spalte":"B","be":"-","basis":false},{"name":"Brauer","gruppe":"Handwerk","probe":["KL","FF","KK"],"spalte":"B","be":"-","basis":false},{"name":"Drucker","gruppe":"Handwerk","probe":["KL","FF","KK"],"spalte":"B","be":"-","basis":false},{"name":"Fahrzeuge Lenken","gruppe":"Handwerk","probe":["IN","CH","FF"],"spalte":"B","be":"-","basis":false},{"name":"Falschspiel","gruppe":"Handwerk","probe":["MU","CH","FF"],"spalte":"B","be":"-","basis":false},{"name":"Feinmechanik","gruppe":"Handwerk","probe":["KL","FF","FF"],"spalte":"B","be":"-","basis":false},{"name":"Feuersteinbearbeitung","gruppe":"Handwerk","probe":["KL","FF","FF"],"spalte":"B","be":"-","basis":false},{"name":"Fischen/Angeln","gruppe":"Handwerk","probe":["CH","FF","KL"],"spalte":"B","be":"-","basis":false},{"name":"Fleischer","gruppe":"Handwerk","probe":["KL","FF","KK"],"spalte":"B","be":"-","basis":false},{"name":"Gerber/Kürschner","gruppe":"Handwerk","probe":["KL","FF","KO"],"spalte":"B","be":"-","basis":false},{"name":"Glaskunst","gruppe":"Handwerk","probe":["FF","FF","KO"],"spalte":"B","be":"-","basis":false},{"name":"Grobschmied","gruppe":"Handwerk","probe":["FF","KO","KK"],"spalte":"B","be":"-","basis":false},{"name":"Handel","gruppe":"Handwerk","probe":["KL","IN","CH"],"spalte":"B","be":"-","basis":false},{"name":"Hauswirtschaft","gruppe":"Handwerk","probe":["IN","CH","FF"],"spalte":"B","be":"-","basis":false},{"name":"Heilkunde Gift","gruppe":"Handwerk","probe":["MU","KL","IN"],"spalte":"B","be":"-","basis":false},{"name":"Heilkunde Krankheiten","gruppe":"Handwerk","probe":["MU","KL","CH"],"spalte":"B","be":"-","basis":false},{"name":"Heilkunde Seele","gruppe":"Handwerk","probe":["IN","CH","CH"],"spalte":"B","be":"-","basis":false},{"name":"Instrumentenbauer","gruppe":"Handwerk","probe":["KL","IN","FF"],"spalte":"B","be":"-","basis":false},{"name":"Kartographie","gruppe":"Handwerk","probe":["KL","KL","FF"],"spalte":"B","be":"-","basis":false},{"name":"Kristallzucht","gruppe":"Handwerk","probe":["KL","IN","FF"],"spalte":"B","be":"-","basis":false},{"name":"Maurer","gruppe":"Handwerk","probe":["GE","FF","KK"],"spalte":"B","be":"-","basis":false},{"name":"Metallguss","gruppe":"Handwerk","probe":["KL","FF","KK"],"spalte":"B","be":"-","basis":false},{"name":"Musizieren","gruppe":"Handwerk","probe":["IN","CH","FF"],"spalte":"B","be":"-","basis":false},{"name":"Schlösser Knacken","gruppe":"Handwerk","probe":["IN","FF","FF"],"spalte":"B","be":"-","basis":false},{"name":"Schnaps Brennen","gruppe":"Handwerk","probe":["KL","IN","FF"],"spalte":"B","be":"-","basis":false},{"name":"Seefahrt","gruppe":"Handwerk","probe":["FF","GE","KK"],"spalte":"B","be":"-","basis":false},{"name":"Seiler","gruppe":"Handwerk","probe":["FF","FF","KK"],"spalte":"B","be":"-","basis":false},{"name":"Steinmetz","gruppe":"Handwerk","probe":["FF","FF","KK"],"spalte":"B","be":"-","basis":false},{"name":"Steinschneider/Juwelier","gruppe":"Handwerk","probe":["IN","FF","FF"],"spalte":"B","be":"-","basis":false},{"name":"Stellmacher","gruppe":"Handwerk","probe":["KL","FF","KK"],"spalte":"B","be":"-","basis":false},{"name":"Stoffe Färben","gruppe":"Handwerk","probe":["KL","FF","KK"],"spalte":"B","be":"-","basis":false},{"name":"Tätowieren","gruppe":"Handwerk","probe":["IN","FF","FF"],"spalte":"B","be":"-","basis":false},{"name":"Töpfern","gruppe":"Handwerk","probe":["KL","FF","FF"],"spalte":"B","be":"-","basis":false},{"name":"Viehzucht","gruppe":"Handwerk","probe":["KL","IN","KK"],"spalte":"B","be":"-","basis":false},{"name":"Webkunst","gruppe":"Handwerk","probe":["FF","FF","KK"],"spalte":"B","be":"-","basis":false},{"name":"Winzer","gruppe":"Handwerk","probe":["KL","FF","KK"],"spalte":"B","be":"-","basis":false},{"name":"Zimmermann","gruppe":"Handwerk","probe":["KL","FF","KK"],"spalte":"B","be":"-","basis":false},{"name":"Empathie","gruppe":"Gabe","probe":["MU","IN","IN"],"spalte":"F","be":"-","basis":false},{"name":"Gefahreninstinkt","gruppe":"Gabe","probe":["KL","IN","IN"],"spalte":"F","be":"-","basis":false},{"name":"Geräuschhexerei","gruppe":"Gabe","probe":["IN","CH","KO"],"spalte":"F","be":"-","basis":false},{"name":"Kräfteschub","gruppe":"Gabe","probe":["MU","IN","KO"],"spalte":"F","be":"0","basis":false},{"name":"Magiegespür","gruppe":"Gabe","probe":["MU","IN","IN"],"spalte":"F","be":"-","basis":false},{"name":"Prophezeihen","gruppe":"Gabe","probe":["IN","IN","CH"],"spalte":"F","be":"-","basis":false},{"name":"Talentschub","gruppe":"Gabe","probe":["CH","CH","CH"],"spalte":"F","be":"-","basis":false},{"name":"Tierempathie","gruppe":"Gabe","probe":["MU","IN","CH"],"spalte":"F","be":"-","basis":false},{"name":"Zwergennase","gruppe":"Gabe","probe":["IN","IN","FF"],"spalte":"F","be":"-","basis":false},{"name":"Sprachen kennen: Adorunu","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Alaani","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Albernaigh","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Altgüldenländisch","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Amuurak","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Angram","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Asdharia","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Atak","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Aureliani","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Bosparano","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Charypto","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Drachisch","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Feensprache","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Ferkina","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Fjarningsch","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Füchsisch","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Garethi","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Goblinisch","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Grolmisch","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Hjaldingsch","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Isdira","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Kemi","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Koboldisch","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Mahrisch","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Mohisch","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Molochisch","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Nachtalbisch","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Neckergesang","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Nujuka","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Ologhaijan","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Oloarkh","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Rabensprache","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Rissoal","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Rogolan","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Rssahh","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Ruuz","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Ta-Haya","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Thorwalsch","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Trollisch","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Tulamidya","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Ur-Tulamidya","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Waldschratisch","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Wudu","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Yetan","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Z'Lit","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Zelemja","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Zhayad","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Zhulchammaqra","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Zyklopäisch","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Sprachen kennen: Zyklopisch","gruppe":"Sprachen","probe":["KL","IN","CH"],"spalte":"A","be":"-","basis":false},{"name":"Lesen/Schreiben: Altes Alaani","gruppe":"Schriften","probe":["KL","KL","FF"],"spalte":"A","be":"-","basis":false},{"name":"Lesen/Schreiben: Altes Kemi","gruppe":"Schriften","probe":["KL","KL","FF"],"spalte":"A","be":"-","basis":false},{"name":"Lesen/Schreiben: Amulashtra","gruppe":"Schriften","probe":["KL","KL","FF"],"spalte":"A","be":"-","basis":false},{"name":"Lesen/Schreiben: Angram","gruppe":"Schriften","probe":["KL","KL","FF"],"spalte":"A","be":"-","basis":false},{"name":"Lesen/Schreiben: Arkanil","gruppe":"Schriften","probe":["KL","KL","FF"],"spalte":"A","be":"-","basis":false},{"name":"Lesen/Schreiben: Asdharia","gruppe":"Schriften","probe":["KL","KL","FF"],"spalte":"A","be":"-","basis":false},{"name":"Lesen/Schreiben: Chrmk","gruppe":"Schriften","probe":["KL","KL","FF"],"spalte":"A","be":"-","basis":false},{"name":"Lesen/Schreiben: Chuchas","gruppe":"Schriften","probe":["KL","KL","FF"],"spalte":"A","be":"-","basis":false},{"name":"Lesen/Schreiben: Drakhard-Zinken","gruppe":"Schriften","probe":["KL","KL","FF"],"spalte":"A","be":"-","basis":false},{"name":"Lesen/Schreiben: Drakned-Glyphen","gruppe":"Schriften","probe":["KL","KL","FF"],"spalte":"A","be":"-","basis":false},{"name":"Lesen/Schreiben: Geheiligte Glyphen von Unau","gruppe":"Schriften","probe":["KL","KL","FF"],"spalte":"A","be":"-","basis":false},{"name":"Lesen/Schreiben: Gimaril-Glyphen","gruppe":"Schriften","probe":["KL","KL","FF"],"spalte":"A","be":"-","basis":false},{"name":"Lesen/Schreiben: Gjalskisch","gruppe":"Schriften","probe":["KL","KL","FF"],"spalte":"A","be":"-","basis":false},{"name":"Lesen/Schreiben: Hjaldingsche Runen","gruppe":"Schriften","probe":["KL","KL","FF"],"spalte":"A","be":"-","basis":false},{"name":"Lesen/Schreiben: Imperiale Zeichen","gruppe":"Schriften","probe":["KL","KL","FF"],"spalte":"A","be":"-","basis":false},{"name":"Lesen/Schreiben: Isdira","gruppe":"Schriften","probe":["KL","KL","FF"],"spalte":"A","be":"-","basis":false},{"name":"Lesen/Schreiben: Kusliker Zeichen","gruppe":"Schriften","probe":["KL","KL","FF"],"spalte":"A","be":"-","basis":false},{"name":"Lesen/Schreiben: Mahrische Glyphen","gruppe":"Schriften","probe":["KL","KL","FF"],"spalte":"A","be":"-","basis":false},{"name":"Lesen/Schreiben: Nanduria","gruppe":"Schriften","probe":["KL","KL","FF"],"spalte":"A","be":"-","basis":false},{"name":"Lesen/Schreiben: Rogolan","gruppe":"Schriften","probe":["KL","KL","FF"],"spalte":"A","be":"-","basis":false},{"name":"Lesen/Schreiben: Trollische Raumbilderschrift","gruppe":"Schriften","probe":["KL","KL","FF"],"spalte":"A","be":"-","basis":false},{"name":"Lesen/Schreiben: Tulamidya","gruppe":"Schriften","probe":["KL","KL","FF"],"spalte":"A","be":"-","basis":false},{"name":"Lesen/Schreiben: Ur-Tulamidya","gruppe":"Schriften","probe":["KL","KL","FF"],"spalte":"A","be":"-","basis":false},{"name":"Lesen/Schreiben: Zhayad","gruppe":"Schriften","probe":["KL","KL","FF"],"spalte":"A","be":"-","basis":false}]`,
   ),
@@ -3572,7 +3576,7 @@ var Nt = JSON.parse(
   $t = Rt,
   en = zt,
   tn = Bt,
-  nn = Vt,
+  nn = Vt.filter((e) => !PROF_WEG.has(e.name)).map((e) => ((e = { ...e, name: PROF_FIX[e.name] ?? e.name }), (e.gruppe = PROF_GRUPPE[e.name] ?? e.name), e)).sort((e, t) => e.gruppe.localeCompare(t.gruppe, `de`) || (e.gruppe === e.name ? -1 : t.gruppe === t.name ? 1 : e.name.localeCompare(t.name, `de`))),
   rn = Ht,
   OPT_REGELN = Ut,
   on = Wt,
@@ -3585,7 +3589,7 @@ var Nt = JSON.parse(
   sfDaten = cn($t),
   rassenDaten = cn(en),
   hn = cn(tn),
-  professionDaten = cn(nn),
+  professionDaten = ((e) => { for (let [t, n] of Object.entries(PROF_FIX)) e.has(n) && !e.has(t) && e.set(t, e.get(n)); return e; })(cn(nn)),
   _n = cn(Yt),
   vn = cn(on),
   ZONEN = [
@@ -4989,7 +4993,7 @@ function Lr({
     [s, c] = useState(``),
     l = Ve(() => {
       let e = s.trim().toLowerCase();
-      return e ? n.filter((t) => t.name.toLowerCase().includes(e)) : n;
+      return e ? n.filter((t) => t.name.toLowerCase().includes(e) || (t.gruppe ?? ``).toLowerCase().includes(e)) : n;
     }, [s, n]);
   return jsx(Fragment, {
     children: [
@@ -5047,11 +5051,13 @@ function Lr({
                   children: i,
                 }),
               }),
-              l.slice(0, 300).map((e) =>
+              l.slice(0, 600).map((e, _i, _a) => [
+                e.gruppe && (_i === 0 || _a[_i - 1].gruppe !== e.gruppe) && _a.filter((t) => t.gruppe === e.gruppe).length > 1 &&
+                  jsx(`div`, { class: `liste-gruppe`, children: e.gruppe }, `g-` + e.gruppe),
                 jsx(
                   `button`,
                   {
-                    class: `item` + (e.farbe ? ` farbe-` + e.farbe : ``),
+                    class: `item` + (e.farbe ? ` farbe-` + e.farbe : ``) + (e.gruppe && e.gruppe !== e.name && _a.filter((t) => t.gruppe === e.gruppe).length > 1 ? ` eingerueckt` : ``),
                     onClick: () => {
                       (r(e.name), sheetSchliessen());
                     },
@@ -5078,7 +5084,7 @@ function Lr({
                   },
                   e.name,
                 ),
-              ),
+              ]),
               Rr(s) &&
                 !l.length &&
                 jsx(`div`, {
@@ -20843,6 +20849,7 @@ function il() {
             label: `Profession`,
             value: e.profession,
             optionen: nn.map((e) => ({
+              gruppe: e.gruppe,
               name: e.name,
               info: [`${e.gp} GP`, e.typ, e.voraussetzung]
                 .filter(Boolean)
@@ -32360,6 +32367,7 @@ function hu({ art: e }) {
         label: `Profession`,
         value: t.profession,
         optionen: nn.map((e) => ({
+          gruppe: e.gruppe,
           name: e.name,
           info: [
             `${e.gp} GP`,
@@ -32665,6 +32673,70 @@ function _u() {
     ],
   });
 }
+// 1.29: Paket-Vorschläge der Profession aus Wege der Helden (Texterkennung, bitte prüfen)
+var wdhPakete = signal(null),
+  wdhLaden = null;
+function wdhPaketeLaden() {
+  return (
+    wdhLaden ||
+      (wdhLaden = fetch(`daten/wdh-pakete-1.json`)
+        .then((e) => (e.ok ? e.json() : {}))
+        .then((e) => (wdhPakete.value = e))
+        .catch(() => ((wdhLaden = null), (wdhPakete.value = {})))),
+    wdhPakete.value
+  );
+}
+function wdhVorschlag(e) {
+  let t = wdhPakete.value;
+  return t ? (t[e] ?? t[PROF_FIX[e]] ?? null) : null;
+}
+function wdhZeilenUebernehmen(e, t) {
+  let n = e.ers.pakete.filter((e) => e.quelle !== `Profession` || e.gebucht);
+  for (let [e, r, i, a] of t.z)
+    n.push({ id: Kn(), quelle: `Profession`, art: e, name: r, wert: i, gebucht: !1, ...(a ? { alt: a } : {}) });
+  ((e.ers.pakete = n), (e.ers.wdhProf = e.profession));
+}
+function WdhPaketKarte() {
+  let e = aktHeld.value;
+  useEffect(() => {
+    wdhPaketeLaden();
+  }, []);
+  let t = wdhVorschlag(e.profession);
+  if (
+    (useEffect(() => {
+      t &&
+        e.ers.wdhProf !== e.profession &&
+        !e.ers.pakete.some((e) => e.quelle === `Profession` && e.gebucht) &&
+        heldAendern((e) => wdhZeilenUebernehmen(e, t), { art: `Erschaffung`, text: `Paket-Vorschlag ${e.profession} (${t.q})` });
+    }, [e.profession, !!t]),
+    !e.profession)
+  )
+    return null;
+  return jsx(`div`, {
+    class: `card`,
+    style: `background:var(--surface2);box-shadow:none`,
+    children: !wdhPakete.value
+      ? jsx(`div`, { class: `small muted`, children: `Lade Vorschlag aus Wege der Helden …` })
+      : !t
+        ? jsx(`div`, { class: `small muted`, children: [`Für „`, e.profession, `“ gibt es noch keinen Vorschlag – Paketzeilen bitte von Hand eintragen.`] })
+        : [
+            jsx(`div`, { children: [jsx(`b`, { children: `Profession vorausgewählt` }), ` · `, t.q] }),
+            jsx(`div`, {
+              class: `small muted`,
+              style: `margin-top:4px`,
+              children: `Aus Wege der Helden per Texterkennung übernommen. Bitte mit dem Buch vergleichen, bevor du buchst. Zeilen mit „oder“ antippen und Talent wählen.`,
+            }),
+            t.h && jsx(`div`, { class: `small`, style: `color:var(--warn);margin-top:4px`, children: t.h }),
+            t.sf && jsx(`div`, { class: `small`, style: `margin-top:6px`, children: [`Sonderfertigkeiten laut Buch: `, t.sf] }),
+            jsx(`button`, {
+              class: `btn ton block`,
+              style: `margin-top:10px`,
+              onClick: () => heldAendern((e) => wdhZeilenUebernehmen(e, t), { art: `Erschaffung`, text: `Paket-Vorschlag neu geladen` }),
+              children: `Vorschlag neu laden (ungebuchte Profession-Zeilen ersetzen)`,
+            }),
+          ],
+  });
+}
 function vu() {
   let e = aktHeld.value,
     [t, n] = useState(``),
@@ -32677,6 +32749,7 @@ function vu() {
       jsx(fu, {
         children: `Ein Paket sind die Talente, Zauber und Sonderfertigkeiten, die Rasse, Kultur und Profession laut Wege der Helden mitbringen (z. B. Krieger: Schwerter +6). Zeilen eintragen, dann „Paket buchen“.`,
       }),
+      jsx(WdhPaketKarte, {}),
       jsx(`div`, {
         class: `list`,
         children: [
@@ -32700,6 +32773,7 @@ function vu() {
                           e.art,
                           ` · `,
                           e.quelle,
+                          e.alt ? ` · oder: ${e.alt.filter((t) => t !== e.name).join(`, `)}` : ``,
                           e.gebucht ? ` · gebucht` : ``,
                         ],
                       }),
@@ -32774,6 +32848,18 @@ function vu() {
               jsx(`h3`, {
                 children: `Paketzeile`,
               }),
+              a.alt &&
+                jsx(Fragment, {
+                  children: [
+                    jsx(`label`, { class: `fl`, children: `Wahl laut Buch („oder“)` }),
+                    jsx(`div`, {
+                      class: `chips`,
+                      children: a.alt.map((e) =>
+                        jsx(`button`, { class: `chip` + (a.name === e ? ` on` : ``), onClick: () => o((t) => { t.name = e; }), children: e }, e),
+                      ),
+                    }),
+                  ],
+                }),
               jsx(`label`, {
                 class: `fl`,
                 children: `Art`,
@@ -32873,7 +32959,13 @@ function vu() {
 }
 function yu() {
   let e = aktHeld.value,
-    [t, n] = useState(``),
+    _wv = (wdhPaketeLaden(), wdhVorschlag(e.profession)),
+    [t, n] = useState(() => _wv?.a ?? ``),
+    _vg = useRef(!1);
+  useEffect(() => {
+    _wv?.a && !_vg.current && !t && ((_vg.current = !0), n(_wv.a));
+  }, [_wv?.a]);
+  let _dummy = 0,
     [r, i] = useState(``);
   return jsx(Fragment, {
     children: [
@@ -32888,6 +32980,7 @@ function yu() {
         class: `fl`,
         children: `Startausrüstung aus Wege der Helden (mit Komma oder Semikolon getrennt)`,
       }),
+      _wv?.a && jsx(`div`, { class: `small muted`, style: `margin-bottom:4px`, children: [`Vorausgefüllt aus `, _wv.q, ` – bitte prüfen und Waffen/Rüstung unten bei „Kampf“ aus dem Arsenal wählen.`] }),
       jsx(`textarea`, {
         class: `f`,
         rows: 3,
@@ -32921,7 +33014,67 @@ function yu() {
           class: `hinweis`,
           children: r,
         }),
+      jsx(StartWaffen, { text: t }),
       jsx(_c, {}),
+    ],
+  });
+}
+function arsenalTreffer(e) {
+  let t = ` ` + String(e ?? ``).toLowerCase().replace(/[^a-zäöüß ]/g, ` `) + ` `,
+    n = (e) => e.toLowerCase().replace(/\(.*?\)|-\)/g, ``).replace(/[^a-zäöüß ]/g, ` `).trim(),
+    r = [];
+  for (let [i, a] of [[`nk`, El.nk], [`fk`, El.fk], [`ruestung`, El.ruestungen]])
+    for (let o of a ?? []) {
+      let a = n(o.name);
+      a.length > 3 && t.includes(` ` + a + ` `) && !r.some((e) => e.name === o.name) && r.push({ art: i, name: o.name, d: o });
+    }
+  return r;
+}
+function StartWaffen({ text: e }) {
+  let t = aktHeld.value,
+    n = arsenalTreffer(e);
+  if (!n.length) return null;
+  let r = (e) =>
+    e.art === `ruestung`
+      ? t.kampf.ruestung.some((t) => t.name === e.name)
+      : t.kampf[e.art].some((t) => t.name === e.name);
+  return jsx(`div`, {
+    class: `card`,
+    style: `background:var(--surface2);box-shadow:none;margin-top:10px`,
+    children: [
+      jsx(`b`, { children: `Waffen und Rüstung aus der Startausrüstung` }),
+      jsx(`div`, { class: `small muted`, style: `margin:2px 0 8px`, children: `Im Text erkannt – antippen trägt sie mit den Arsenal-Werten auf der Seite „Kampf“ ein.` }),
+      jsx(`div`, {
+        class: `chips`,
+        children: n.map((e) =>
+          jsx(
+            `button`,
+            {
+              class: `chip` + (r(e) ? ` on` : ``),
+              disabled: r(e),
+              onClick: () =>
+                heldAendern(
+                  (t) => {
+                    let n = Fn();
+                    if (e.art === `nk`) {
+                      let r = { ...$l(), id: n };
+                      (Pl(r, e.d, () => !1), t.kampf.nk.push(r), t.kampf.waffe || (t.kampf.waffe = n));
+                    } else if (e.art === `fk`) {
+                      let r = { ...eu(), id: n };
+                      (Fl(r, e.d, () => !1), t.kampf.fk.push(r));
+                    } else {
+                      let r = { ...tu(), id: n };
+                      (Rl(r, e.d), t.kampf.ruestung.push(r));
+                    }
+                  },
+                  { art: `Ausrüstung`, text: `${e.name} aus dem Arsenal (Startausrüstung)` },
+                ),
+              children: [r(e) ? `✓ ` : `+ `, e.name],
+            },
+            e.name,
+          ),
+        ),
+      }),
     ],
   });
 }

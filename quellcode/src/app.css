@@ -1687,3 +1687,5 @@ h2.sec { margin: 18px 2px 8px; }
 .tal-zeile.farbe-gut{box-shadow:inset 3px 0 0 var(--ok)}
 .tal-zeile.farbe-schlecht .tal-name{color:color-mix(in srgb,var(--bad) 80%,var(--text))}
 .tal-zeile.farbe-schlecht{box-shadow:inset 3px 0 0 var(--bad)}
+.liste-gruppe{padding:10px 14px 4px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);background:var(--surface2,transparent);border-top:1px solid var(--line)}
+.item.eingerueckt{padding-left:28px}
