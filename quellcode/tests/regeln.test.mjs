@@ -57,7 +57,7 @@ test('Basiswerte nach DSA 4.1 (Mittelländer, alle Eigenschaften 13)', async () 
   assert.equal(w.atBasis, 8, 'AT = (MU+GE+KK)/5');
   assert.equal(w.paBasis, 8, 'PA = (IN+GE+KK)/5');
   assert.equal(w.fkBasis, 8, 'FK = (IN+FF+KK)/5');
-  assert.equal(w.ws, 6.5, 'WS = KO/2');
+  assert.equal(w.ws, 7, 'WS = KO/2 gerundet (WdS S. 58: KO 13 → 7)');
 });
 
 test('Kopfwunde senkt MU, KL und IN für Proben um 2', async () => {
@@ -146,4 +146,16 @@ test('Erschaffung: Steigern bucht Talent-AP, Abschluss füllt Energien, Speziali
     return [s.kosten > 0, s.frei === frei0 - s.kosten, fertig.energie.lep, fertig.energie.aup, H.spezKosten('B', 0), H.spezKosten('B', 1), H.spezKosten('D', 0)];
   }, h);
   assert.deepEqual(r, [true, true, null, null, 40, 80, 80]);
+});
+
+test('WdS S. 58/63/109: Wundschwelle gerundet, GS durch Wunden, Finte-Grenzen', async () => {
+  const h = await held(`h.opt.Wunden = true; h.opt.Zonen = true;`);
+  const r = await page.evaluate((h) => {
+    const H = __herdfeuer;
+    const w = (tp) => H.schadenNehmen(h, { tp, rsAbziehen: false, zone: 7, tpA: false }, () => 0.5).wunden;
+    const bein = structuredClone(h); bein.wunden = [0,0,0,0,0,1,0,0];
+    const gs0 = H.berechneWerte(h).gs, gs1 = H.berechneWerte(bein).gs;
+    return [w(7), w(8), w(13), w(14), w(20), w(21), gs0 - gs1];
+  }, h);
+  assert.deepEqual(r, [0, 1, 1, 2, 2, 3, 1]);
 });

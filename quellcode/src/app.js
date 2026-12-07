@@ -4215,7 +4215,7 @@ function berechneWerte(e) {
     _ = {
       atpa: u + d + 2 * (m + h) + 2 * g + 2 * f,
       schild: u + d + 2 * (m + h) + 2 * g + 2 * p,
-      fk: 2 * g,
+      fk: 2 * g + 2 * (f + p),
       ini: 2 * l + d + 2 * (m + h) + 2 * g,
       ge: 2 * (m + h + g),
       geist: 2 * l,
@@ -4288,7 +4288,7 @@ function berechneWerte(e) {
     D = runden((a.IN + a.GE + a.KK) / 5) + e.mods.pa,
     ie = runden((a.IN + a.FF + a.KK) / 5) + e.mods.fk,
     ae =
-      a.KO / 2 +
+      runden(a.KO / 2) +
       vnWirkung(e, `EISERN`) +
       vnWirkung(e, `GLAS`) +
       e.mods.ws -
@@ -4404,7 +4404,8 @@ function berechneWerte(e) {
       paBasis: D,
       fkBasis: ie,
       ws: ae,
-      gs: oe,
+      gs: Math.max(1, oe - (g + d + m + h) - Se),
+      gsGrund: oe,
       wunden: c.reduce((e, t) => e + t, 0),
       wm: _,
       beEff: pe,
@@ -6552,6 +6553,14 @@ function hi(e, t, n, r, i, a, o) {
       throw new q(
         `Eine Finte ist nur mit einer BE von höchstens 4 möglich (WdS S. 63).`,
       );
+    if (r === 1 || r === 3) {
+      let _t = a.waffe?.talent ?? ``;
+      if ([`Kettenwaffen`, `Peitsche`, `Zweihandflegel`, `Zweihand-Hiebwaffen`].includes(_t))
+        throw new q(`Mit ${_t} ist keine Finte möglich (WdS S. 63).`);
+      let _w = e.kampf.talente[_t]?.taw;
+      if (_w != null && c > _w)
+        throw new q(`Die Ansage einer Finte darf nicht höher sein als der TaW ${_t} (${_w}) (WdS S. 63).`);
+    }
     switch (r) {
       case 1:
       case 3:
@@ -7424,9 +7433,9 @@ function yi(e, t, n = Math.random) {
   if (regelAn(e, `Wunden`)) {
     let e = r.eig.KO,
       t = r.ws,
-      n = t - e / 2,
+      n = t - runden(e / 2),
       a = e + n,
-      o = 1.5 * e + n,
+      o = runden(1.5 * e) + n,
       l = (e) => String(e).replace(`.`, `,`);
     (i.z(
       `Wundschwellen (1 / 2 / 3 Wunden bei SP über)`,
@@ -44610,6 +44619,7 @@ var Rm = document.getElementById(`app`);
     trankAusName,
     wuerfelFormel,
     spezKosten,
+    schadenNehmen: yi,
     erschaffungAbschliessen: oc,
     steigerPlan: (h, art, name) => { const w = berechneWerte(h), p = Po(h, w, art, name), o = { stufen: 1, verschiebung: p.vorschlag, seEinsatz: 0, lern: 0, lehren: 10 }, m = Fo(h, w, p, o); Io(h, p, m, o); return { kosten: m.kosten, frei: qs(h, berechneWerte(h)) }; },
   });
