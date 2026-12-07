@@ -202,3 +202,20 @@ test('1.34 WdZ/LC/WdG: Regeneration, Repräsentation, Zauberdaten, Mirakelprobe'
   }, h);
   assert.deepEqual(r, [true, true, true, 2, 13, true, 'Zauber Attributo (KL/CH/KK)', 'MU/KL/KOD', true]);
 });
+
+test('1.35 Nachträgliche Magiebegabung und Spätweihe', async () => {
+  const h = await held(`h.ers.fertig = true; h.ap.gesamt = 3000; h.ap.ausgegeben = 0; h.magiebegabt = false; h.geweiht = false;`);
+  const r = await page.evaluate((h) => {
+    const H = __herdfeuer;
+    const vor = H.berechneWerte(h);
+    const m = H.spaetBegabung(h, { art: 'magie', typ: 'Halbzauberer', modus: 'meister', grund: 'Splitter' });
+    const w = H.berechneWerte(m.h);
+    const v = H.spaetBegabung(h, { art: 'magie', typ: 'Vollzauberer', modus: 'ap' });
+    const s = H.spaetBegabung(m.h, { art: 'weihe', typ: 'alveranisch', modus: 'ap', gottheit: 'Rondra' });
+    const ws = H.berechneWerte(s.h);
+    let f = ''; try { H.spaetBegabung(s.h, { art: 'weihe', typ: 'alveranisch', modus: 'ap', gottheit: 'Praios' }); } catch (e) { f = e.message; }
+    return [vor.aspMax, w.aspMax, w.mr - vor.mr, m.kosten, v.kosten, s.kosten, ws.kapMax, s.h.liturgiekenntnis.taw, ws.mr - vor.mr, /bereits geweiht/.test(f)];
+  }, h);
+  // (13+13+13)/2 = 19,5 → 20; +6 = 26
+  assert.deepEqual(r, [0, 26, 1, 0, 1000, 1500, 24, 3, 2, true]);
+});

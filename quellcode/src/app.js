@@ -4296,7 +4296,8 @@ function berechneWerte(e) {
       ? (r?.kap ?? 0) +
         e.zukauf.kap +
         e.mods.kap +
-        (e.karma?.queste ?? 0) -
+        (e.karma?.queste ?? 0) +
+        (e.karma?.spaet ?? 0) -
         (e.karma?.permVerl ?? 0)
       : 0,
     ne =
@@ -5271,6 +5272,164 @@ function Br(e, t) {
   } catch {
     return t;
   }
+}
+
+// --- 1.35: Nachträgliche Magiebegabung / Spätweihe (WdH S. 257f., WdS S. 169, WdG S. 238) ---
+var SPAET_MAGIE = {
+    Viertelzauberer: { asp: -6, mr: 0, gp: 5, text: `(MU+IN+CH)/2 − 6 AsP; keine regulären Zaubersprüche, nur Übernatürliche Begabungen und bestimmte SF` },
+    Halbzauberer: { asp: 6, mr: 1, gp: 10, text: `(MU+IN+CH)/2 + 6 AsP, MR +1` },
+    Vollzauberer: { asp: 12, mr: 2, gp: 20, text: `(MU+IN+CH)/2 + 12 AsP, MR +2` },
+  },
+  SPAET_WEIHE = {
+    alveranisch: { sf: `Spätweihe (alveranische Gottheit)`, kap: 24, ap: [1000, 1500, 2000], text: `24 KaP, Liturgiekenntnis 3` },
+    "nicht-alveranisch": { sf: `Spätweihe (nicht-alveranische Gottheit)`, kap: 12, ap: [700, 1000, 1500], text: `12 KaP, Liturgiekenntnis 3` },
+  };
+function spaetKosten(e, o) {
+  if (o.art === `magie`) return o.modus === `ap` ? 50 * SPAET_MAGIE[o.typ].gp : 0;
+  let t = SPAET_WEIHE[o.typ];
+  if (o.modus !== `ap`) return 0;
+  return t.ap[e.vn.Vollzauberer ? 2 : e.vn.Halbzauberer ? 1 : 0];
+}
+function spaetBegabung(e, o) {
+  let t = structuredClone(e),
+    w = berechneWerte(t),
+    k = spaetKosten(t, o),
+    txt;
+  if (!t.ers.fertig) throw Error(`Der Assistent ist für Helden nach der Erschaffung gedacht.`);
+  if (k > w.apFrei) throw Error(`Nicht genug freie AP: nötig ${k}, frei ${w.apFrei}.`);
+  if (o.art === `magie`) {
+    let d = SPAET_MAGIE[o.typ];
+    if (!d) throw Error(`Bitte die Art der Begabung wählen.`);
+    if (Object.keys(t.vn).some((e) => /zauberer/i.test(e)))
+      throw Error(`Der Held hat bereits einen Zauberer-Vorteil.`);
+    ((t.vn[o.typ] = {}),
+      (t.magiebegabt = !0),
+      (t.mods.mr = (t.mods.mr ?? 0) + d.mr),
+      (t.energie.asp = null));
+    let n = berechneWerte(t).aspMax;
+    txt = `Nachträgliche Magiebegabung: ${o.typ} (${d.text}) → ${n} AsP${o.grund ? ` – Anlass: ${o.grund}` : ``}${k ? ` – ${k} AP gebucht` : ` – Meisterentscheid, keine AP`}`;
+  } else {
+    let d = SPAET_WEIHE[o.typ];
+    if (!d) throw Error(`Bitte die Art der Weihe wählen.`);
+    if (!(o.gottheit || ``).trim()) throw Error(`Bitte die Gottheit angeben.`);
+    if (t.geweiht || (t.karma?.spaet ?? 0) > 0) throw Error(`Der Held ist bereits geweiht.`);
+    ((t.sf[d.sf] = {}),
+      (t.vn.Geweiht = t.vn.Geweiht ?? {}),
+      (t.geweiht = !0),
+      (t.karma.spaet = d.kap),
+      (t.mods.mr = (t.mods.mr ?? 0) + 1),
+      (t.liturgiekenntnis.gottheit = o.gottheit.trim()),
+      (t.liturgiekenntnis.taw = Math.max(3, t.liturgiekenntnis.taw ?? 0)),
+      (t.energie.kap = null));
+    txt = `Spätweihe (${o.gottheit.trim()}, ${o.typ}): ${d.text}, MR +1${o.grund ? ` – Anlass: ${o.grund}` : ``}${k ? ` – ${k} AP gebucht` : ` – Meisterentscheid, keine AP`}`;
+  }
+  return ((t.ap.ausgegeben += k), { h: t, text: txt, kosten: k });
+}
+function SpaetKnopf() {
+  let [o, setO] = useState(!1),
+    h = aktHeld.value;
+  if (!h?.ers?.fertig) return null;
+  return jsx(`div`, {
+    class: `card`,
+    style: `margin-top:10px`,
+    children: [
+      jsx(`button`, {
+        class: `btn txt`,
+        style: `padding-left:0`,
+        onClick: () => setO(!0),
+        children: `Nachträgliche Magiebegabung / Spätweihe …`,
+      }),
+      jsx(`div`, {
+        class: `small muted`,
+        children: `Für Helden, die erst im Spiel – durch Ereignisse oder eine Weihe – Zauberkräfte bzw. Karmaenergie erhalten.`,
+      }),
+      o && jsx(SpaetSheet, { open: !0, onClose: () => setO(!1) }),
+    ],
+  });
+}
+function SpaetSheet({ open: e, onClose: n }) {
+  let h = aktHeld.value,
+    [art, setArt] = useState(`magie`),
+    [typ, setTyp] = useState(`Halbzauberer`),
+    [modus, setModus] = useState(`meister`),
+    [gott, setGott] = useState(``),
+    [grund, setGrund] = useState(``),
+    [fehler, setFehler] = useState(``);
+  if (!e || !h) return null;
+  let o = { art, typ, modus, gottheit: gott, grund },
+    k = 0;
+  try {
+    k = spaetKosten(h, o);
+  } catch {}
+  return jsx(Sheet, {
+    open: !0,
+    onClose: n,
+    children: [
+      jsx(`h3`, { children: `Nachträgliche Magiebegabung / Spätweihe` }),
+      jsx(`div`, {
+        class: `hinweis`,
+        style: `margin-top:8px`,
+        children: `Wofür ist das? Für Helden, die erst im Spiel – durch ein Abenteuer, einen Pakt, ein Erweckungserlebnis oder die Weihe durch eine Kirche – magische Kräfte oder Karmaenergie erhalten. In DSA 4.1 gibt es keine zweite Profession: Der Assistent trägt Vorteil bzw. Sonderfertigkeit ein, setzt AsP/KaP-Grundwert, MR und Liturgiekenntnis nach Regelwerk und vermerkt das Ereignis im Protokoll. Nur mit Zustimmung des Meisters verwenden (WdS S. 169, WdH S. 257f., WdG S. 238).`,
+      }),
+      jsx(`label`, { class: `fl`, children: `Was erhält der Held?` }),
+      jsx(G, {
+        value: art,
+        options: [[`magie`, `Magiebegabung`], [`weihe`, `Spätweihe`]],
+        onChange: (e) => (setArt(e), setTyp(e === `magie` ? `Halbzauberer` : `alveranisch`), setModus(e === `magie` ? `meister` : `ap`), setFehler(``)),
+      }),
+      jsx(`label`, { class: `fl`, children: art === `magie` ? `Art der Begabung` : `Gottheit ist` }),
+      jsx(`div`, {
+        class: `chips`,
+        children: Object.keys(art === `magie` ? SPAET_MAGIE : SPAET_WEIHE).map((e) =>
+          jsx(`button`, { class: `chip` + (typ === e ? ` on` : ``), onClick: () => setTyp(e), children: e }, e),
+        ),
+      }),
+      jsx(`div`, {
+        class: `small muted`,
+        style: `margin-top:4px`,
+        children: (art === `magie` ? SPAET_MAGIE : SPAET_WEIHE)[typ]?.text,
+      }),
+      art === `weihe` &&
+        jsx(Fragment, {
+          children: [
+            jsx(`label`, { class: `fl`, children: `Gottheit` }),
+            jsx(`input`, { class: `f`, value: gott, placeholder: `z. B. Rondra`, onInput: (e) => setGott(e.target.value) }),
+          ],
+        }),
+      jsx(`label`, { class: `fl`, children: `Anlass (für das Protokoll)` }),
+      jsx(`input`, { class: `f`, value: grund, placeholder: `z. B. Berührung mit dem Splitter`, onInput: (e) => setGrund(e.target.value) }),
+      jsx(`label`, { class: `fl`, children: `Kosten` }),
+      jsx(G, {
+        value: modus,
+        options: art === `magie`
+          ? [[`meister`, `Meisterentscheid (0 AP)`], [`ap`, `50 × GP in AP`]]
+          : [[`ap`, `SF-Kosten (WdG)`], [`meister`, `Meisterentscheid (0 AP)`]],
+        onChange: setModus,
+      }),
+      jsx(`div`, {
+        class: `small muted`,
+        style: `margin-top:4px`,
+        children: art === `magie`
+          ? `Laut WdS S. 169 entsteht eine Begabung durch Ereignisse im Spiel als Meisterentscheid ohne AP. Ein Kauf für 50 × GP ist für Zauberer-Vorteile im Buch nicht vorgesehen – nur als Hausregel.`
+          : `Spätweihe kostet laut WdG S. 238 AP als Sonderfertigkeit (mehr für Halb-/Vollzauberer).`,
+      }),
+      jsx(`div`, { style: `margin-top:8px`, children: [`AP-Kosten: `, jsx(`b`, { children: k }), ` · frei: ${berechneWerte(h).apFrei}`] }),
+      fehler && jsx(`div`, { class: `warn`, style: `margin-top:8px`, children: fehler }),
+      jsx(`button`, {
+        class: `btn block`,
+        style: `margin-top:14px`,
+        onClick: () => {
+          try {
+            let e = spaetBegabung(h, o);
+            (heldAendern((t) => Object.assign(t, e.h), { art: art === `magie` ? `Magiebegabung` : `Spätweihe`, text: e.text }), n());
+          } catch (e) {
+            setFehler(e.message);
+          }
+        },
+        children: art === `magie` ? `Magiebegabung eintragen` : `Spätweihe eintragen`,
+      }),
+    ],
+  });
 }
 function Klappkarte({
   id: e,
@@ -20926,6 +21085,7 @@ function il() {
                 ],
               }),
             }),
+            jsx(SpaetKnopf, {}),
           ],
         }),
       _rt === `eig` && jsx(Fragment, { children: [jsx($c, {}), jsx(el, {})] }),
@@ -44879,6 +45039,7 @@ var Rm = document.getElementById(`app`);
     probe3W20,
     zauber: (n) => zauberDaten.get(n),
     steigerInfo: (h, art, name) => Po(h, berechneWerte(h), art, name),
+    spaetBegabung,
     steigerPlan: (h, art, name) => { const w = berechneWerte(h), p = Po(h, w, art, name), o = { stufen: 1, verschiebung: p.vorschlag, seEinsatz: 0, lern: 0, lehren: 10 }, m = Fo(h, w, p, o); Io(h, p, m, o); return { kosten: m.kosten, frei: qs(h, berechneWerte(h)) }; },
   });
 export { o as t };
