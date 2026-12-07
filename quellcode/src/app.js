@@ -4982,7 +4982,9 @@ function Lr({
   optionen: n,
   onChange: r,
   leerText: i = `– keine –`,
+  farbInfo: _fi,
 }) {
+  let _gew = n.find((e) => e.name === t);
   let [a, o] = useState(!1),
     [s, c] = useState(``),
     l = Ve(() => {
@@ -5017,6 +5019,8 @@ function Lr({
           }),
         ],
       }),
+      _gew?.farbe === `schlecht` &&
+        jsx(`div`, { class: `small farbe-hinweis schlecht`, children: _gew.farbText || `Laut Regelwerk nicht vorgesehen – nur mit Zustimmung des Meisters.` }),
       jsx(Sheet, {
         open: a,
         onClose: () => o(!1),
@@ -5025,6 +5029,7 @@ function Lr({
           jsx(`h3`, {
             children: e,
           }),
+          _fi && jsx(FarbLegende, { text: _fi }),
           jsx(Suchfeld, {
             value: s,
             onInput: c,
@@ -5046,7 +5051,7 @@ function Lr({
                 jsx(
                   `button`,
                   {
-                    class: `item`,
+                    class: `item` + (e.farbe ? ` farbe-` + e.farbe : ``),
                     onClick: () => {
                       (r(e.name), sheetSchliessen());
                     },
@@ -5084,6 +5089,54 @@ function Lr({
           }),
         ],
       }),
+    ],
+  });
+}
+// Rasse → Kultur nach Wege der Helden S. 25–38 (u = übliche, m = mögliche; alles andere unpassend)
+var MS_ = `Mittelländische Städte`,
+  ML_ = `Mittelländische Landbevölkerung`,
+  AN_ = `Andergast und Nostria`,
+  SV_ = `Svellttal und Nordlande`,
+  TS_ = `Tulamidische Stadtstaaten`,
+  RASSE_KULTUR = {
+    Mittelländer: { u: [MS_, ML_, AN_, `Bornland`, SV_, `Almada`, `Zyklopeninseln`, `Maraskan`, `Südaventurien`, `Bukanier`], m: [`Aranien`, TS_, `Thorwal`, `Mhanadistan`, `Amazonenburg`] },
+    Tulamiden: { u: [`Aranien`, `Mhanadistan`, TS_, `Novadis (Männer)`, `Novadis (Frauen)`, `Ferkina`, `Zahori`, `Maraskan`, `Südaventurien`, `Bukanier`], m: [MS_, `Almada`, `Amazonenburg`] },
+    Thorwaler: { u: [`Thorwal`, `Fjarninger`, `Gjalskerland`], m: [MS_, ML_, AN_, `Bornland`, SV_, `Südaventurien`, TS_, `Bukanier`] },
+    Nivesen: { u: [`Nivesenstämme`, `Nuanaä-Lie`], m: [MS_, ML_, `Bornland`, SV_, `Thorwal`, `Gjalskerland`, `Fjarninger`, `Norbardensippe`] },
+    Norbarden: { u: [`Norbardensippe`], m: [MS_, ML_, `Bornland`, `Thorwal`, SV_, `Nivesenstämme`, `Gjalskerland`] },
+    Trollzacker: { u: [`Trollzacken`], m: [`Ferkina`, ML_, `Aranien`] },
+    Rochshaz: { u: [`Trollzacken`], m: [] },
+    Waldmenschen: { u: [`Dschungelstämme`, `Verlorene Stämme`, `Miniwatu`, `Darna`, `Südaventurien`, `Bukanier`], m: [`Tocamuyac`, `Aranien`, TS_] },
+    Tocamuyac: { u: [`Tocamuyac`], m: [`Dschungelstämme`, `Miniwatu`, `Waldinsel-Utulu`, `Südaventurien`, `Bukanier`, `Aranien`, TS_, MS_] },
+    Utulus: { u: [`Waldinsel-Utulu`, `Dschungelstämme`, `Verlorene Stämme`, `Südaventurien`, `Bukanier`], m: [`Aranien`, `Tocamuyac`, TS_] },
+    Auelfen: { u: [`Auelfische Sippe`, `Steppenelfische Sippe`, `Elfische Siedlung`], m: [`Waldelfische Sippe`, AN_, `Bornland`, MS_, ML_, `Norbardensippe`, SV_, `Almada`] },
+    Waldelfen: { u: [`Waldelfische Sippe`], m: [`Auelfische Sippe`, `Steppenelfische Sippe`, `Elfische Siedlung`, MS_, ML_, `Norbardensippe`, SV_] },
+    Firnelfen: { u: [`Firnelfische Sippe`], m: [`Auelfische Sippe`, `Steppenelfische Sippe`, `Elfische Siedlung`, `Fjarninger`, `Gjalskerland`, `Nivesenstämme`, `Norbardensippe`, `Thorwal`] },
+    Halbelfen: { u: [`Elfische Siedlung`, MS_, ML_, AN_, `Almada`, SV_, `Nivesenstämme`, `Norbardensippe`], m: [`Auelfische Sippe`, `Waldelfische Sippe`, `Firnelfische Sippe`, `Aranien`, `Thorwal`, `Bornland`, `Fjarninger`, `Gjalskerland`] },
+    "Zwerge (Erz-/Hügelzwerge)": { u: [`Erzzwerge`, `Hügelzwerge`], m: [`Ambosszwerge`, `Brillantzwerge`, MS_, ML_, `Thorwal`, AN_, TS_, SV_] },
+    Brillantzwerge: { u: [`Brillantzwerge`], m: [`Ambosszwerge`, `Erzzwerge`, `Hügelzwerge`, MS_, ML_, TS_] },
+    Ambosszwerge: { u: [`Ambosszwerge`], m: [`Erzzwerge`, `Brillantzwerge`, `Hügelzwerge`, MS_, ML_, `Thorwal`, AN_, TS_, SV_] },
+    "Wilde Zwerge": { u: [`Brobim`], m: [] },
+    Orks: { u: [`Orkland-Orks`, `Yurach`, `Svellttal-Besatzer`], m: [AN_, MS_, `Südaventurien`, SV_, `Thorwal`] },
+    Orkfrauen: { u: [`Orkland-Orks`, `Yurach`, `Svellttal-Besatzer`], m: [AN_, MS_, `Südaventurien`, SV_, `Thorwal`] },
+    Halborks: { u: [`Yurach`], m: [`Svellttal-Besatzer`, SV_, AN_, MS_, `Gjalskerland`] },
+    Goblins: { u: [`Goblinstamm`, `Goblinbande`, `Festumer Ghetto`, MS_], m: [SV_, ML_, AN_, `Orkland-Orks`, `Yurach`] },
+    Goblinfrauen: { u: [`Goblinstamm`, `Goblinbande`, `Festumer Ghetto`, MS_], m: [SV_, ML_, AN_, `Orkland-Orks`, `Yurach`] },
+    Achaz: { u: [`Stammes-Achaz`, `Archaische Achaz`], m: [`Südaventurien`, `Maraskan`] },
+    "Maraskan-Achaz": { u: [`Stammes-Achaz`, `Archaische Achaz`], m: [`Südaventurien`, `Maraskan`] },
+  };
+function kulturFarbe(e, t) {
+  let n = RASSE_KULTUR[e];
+  return !n ? `` : n.u.includes(t) ? `gut` : n.m.includes(t) ? `` : `schlecht`;
+}
+function FarbLegende({ text: e }) {
+  return jsx(`div`, {
+    class: `farb-legende small`,
+    children: [
+      jsx(`span`, { class: `punkt gut` }), `passend`,
+      jsx(`span`, { class: `punkt neutral` }), `möglich`,
+      jsx(`span`, { class: `punkt schlecht` }), `unpassend`,
+      e && jsx(`div`, { class: `muted`, style: `flex-basis:100%;margin-top:2px`, children: e }),
     ],
   });
 }
@@ -20775,10 +20828,12 @@ function il() {
           jsx(Lr, {
             label: `Kultur`,
             value: e.kultur,
-            optionen: tn.map((e) => ({
+            farbInfo: e.rasse ? `Grün: übliche Kultur für ${e.rasse}, ohne Farbe: möglich, rot: nicht vorgesehen (Wege der Helden S. 25–38).` : ``,
+            optionen: ((r) => tn.map((e) => ({
               name: e.name,
               info: `${e.gp} GP`,
-            })),
+              farbe: kulturFarbe(r, e.name),
+            })))(e.rasse),
             onChange: (e) =>
               heldAendern((t) => {
                 t.kultur = e;
@@ -23721,11 +23776,13 @@ function Sl() {
                   class: `tal-liste`,
                   children: r.map((n) => {
                     let r = e.talente[n.name],
-                      i = effektiveBE(n.be, t.beEff);
+                      i = effektiveBE(n.be, t.beEff),
+                      _f = No(e, `tal`, n.name);
                     return jsx(
                       `div`,
                       {
-                        class: `tal-zeile` + (r ? `` : ` off`),
+                        class: `tal-zeile` + (r ? `` : ` off`) + (_f.unf ? ` farbe-schlecht` : _f.beg || r?.pk > 0 ? ` farbe-gut` : ``),
+                        title: _f.unf ? `Unfähigkeit` : _f.beg ? `Begabung` : r?.pk > 0 ? `aus Rasse, Kultur oder Profession` : void 0,
                         children: [
                           jsx(`button`, {
                             class: `tal-wurf`,
@@ -32248,9 +32305,14 @@ function hu({ art: e }) {
         jsx(Lr, {
           label: `Kultur`,
           value: t.kultur,
+          farbInfo: t.rasse
+            ? `Grün: übliche Kultur der Rasse ${t.rasse}. Ohne Farbe: möglich, mit dem Meister absprechen. Rot: laut Wege der Helden (S. 25–38) nicht vorgesehen.`
+            : `Erst eine Rasse wählen, dann zeigen die Farben, welche Kulturen passen.`,
           optionen: tn.map((e) => ({
             name: e.name,
-            info: `${e.gp} GP`,
+            info: `${e.gp} GP` + (kulturFarbe(t.rasse, e.name) === `gut` ? ` · üblich` : kulturFarbe(t.rasse, e.name) === `schlecht` ? ` · unpassend` : t.rasse && RASSE_KULTUR[t.rasse] ? ` · möglich` : ``),
+            farbe: kulturFarbe(t.rasse, e.name),
+            farbText: `${e.name} ist für ${t.rasse} laut Wege der Helden nicht vorgesehen – nur mit Zustimmung des Meisters.`,
           })),
           onChange: (e) =>
             heldAendern((t) => {
@@ -32287,7 +32349,7 @@ function hu({ art: e }) {
             ],
           }),
         jsx(fu, {
-          children: `Nicht jede Kultur passt zu jeder Rasse – bitte nach Wege der Helden prüfen.`,
+          children: [jsx(FarbLegende, {}), `In der Auswahl sind die Kulturen nach der gewählten Rasse eingefärbt: grün = üblich, ohne Farbe = möglich (mit dem Meister absprechen), rot = nicht vorgesehen (Wege der Helden S. 25–38).`],
         }),
       ],
     });
@@ -33352,6 +33414,7 @@ function ErschaffungSeite({ fertig: e }) {
                     `).`,
                   ],
                 }),
+                jsx(FarbLegende, { text: `Grün: Begabung oder von Rasse, Kultur bzw. Profession mitgebracht. Rot: Unfähigkeit – bei der Erschaffung nicht steigerbar. Ohne Farbe: frei wählbar.` }),
                 jsx(Sl, {}),
                 jsx(Ql, {}),
               ],

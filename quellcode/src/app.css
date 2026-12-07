@@ -1673,3 +1673,17 @@ h2.sec { margin: 18px 2px 8px; }
 .wurf-eintrag.ok .wurf-art,.wurf-eintrag.krit .wurf-art{color:var(--ok)}
 .wurf-eintrag.bad .wurf-art,.wurf-eintrag.patzer .wurf-art{color:var(--bad)}
 .wurf-eintrag .schritte{padding:0 10px 8px}
+.item.farbe-gut{box-shadow:inset 4px 0 0 var(--ok);background:color-mix(in srgb,var(--ok) 9%,transparent)}
+.item.farbe-gut .t{color:color-mix(in srgb,var(--ok) 75%,var(--text))}
+.item.farbe-schlecht{box-shadow:inset 4px 0 0 var(--bad);background:color-mix(in srgb,var(--bad) 8%,transparent)}
+.item.farbe-schlecht .t{color:color-mix(in srgb,var(--bad) 80%,var(--text))}
+.farb-legende{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:2px 0 10px;color:var(--muted)}
+.farb-legende .punkt{width:10px;height:10px;border-radius:50%;display:inline-block;margin-left:4px}
+.punkt.gut{background:var(--ok)}.punkt.schlecht{background:var(--bad)}.punkt.neutral{background:var(--line);border:1px solid var(--muted)}
+.farbe-hinweis.schlecht{color:var(--bad);margin-top:4px}
+.chip.farbe-gut{border-color:var(--ok);color:color-mix(in srgb,var(--ok) 75%,var(--text))}
+.chip.farbe-schlecht{border-color:var(--bad);color:color-mix(in srgb,var(--bad) 80%,var(--text))}
+.tal-zeile.farbe-gut .tal-name{color:color-mix(in srgb,var(--ok) 75%,var(--text))}
+.tal-zeile.farbe-gut{box-shadow:inset 3px 0 0 var(--ok)}
+.tal-zeile.farbe-schlecht .tal-name{color:color-mix(in srgb,var(--bad) 80%,var(--text))}
+.tal-zeile.farbe-schlecht{box-shadow:inset 3px 0 0 var(--bad)}
