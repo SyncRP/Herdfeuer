@@ -238,3 +238,11 @@ test('1.37 Geteilte Bilder: Sichtbarkeit nach Empfängern; Efferd/Rondra-Bilder'
   });
   assert.deepEqual(r, ['ba', 'cba', 'geweiht_rondra', 'geweiht_efferd']);
 });
+
+test('1.37.1 Party-Daten von Firebase ohne leere Listen werden ergänzt', async () => {
+  const r = await page.evaluate(() => {
+    const d = __herdfeuer.partyNorm({ mitglieder: { a: { held: 'X' } }, belohnungen: { a: { b1: { ap: 5 } } }, bilder: { x: { daten: 'd' } } });
+    return [d.mitglieder.a.zustaende.length, d.belohnungen.a.b1.items.length, d.bilder.x.an];
+  });
+  assert.deepEqual(r, [0, 0, null]);
+});

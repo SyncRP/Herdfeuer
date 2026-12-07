@@ -37343,7 +37343,7 @@ function nd(e, t) {
       0,
       (e.verw.geld[n] || 0) + Math.trunc(t.geld[n] || 0),
     );
-  for (let n of t.items) {
+  for (let n of t.items ?? []) {
     let r = n.name.trim();
     if (!r) continue;
     let i = e.verw.inventar.find(
@@ -37361,7 +37361,7 @@ function nd(e, t) {
           notiz: `Belohnung (${t.von})`,
         });
   }
-  for (let r of t.se) {
+  for (let r of t.se ?? []) {
     let t = r.name.trim();
     if (t) {
       if (r.art === `Eigenschaft`) {
@@ -38732,7 +38732,7 @@ function cf() {
     ? (sf = partyServer.value.verbinden(
         e.code,
         (e) => {
-          partyDaten.value = e;
+          partyDaten.value = partyNorm(e);
         },
         (e, t) => {
           rf.value = {
@@ -38867,6 +38867,19 @@ async function _f(e) {
 }
 var vf = ``,
   yf;
+// 1.37.1: Firebase speichert leere Listen/Objekte nicht – beim Empfang ergänzen
+function partyNorm(e) {
+  if (!e || typeof e !== `object`) return e;
+  for (let t of Object.values(e.mitglieder ?? {}))
+    t && ((t.zustaende ??= []), (t.geld ??= {}), (t.wunden ??= 0));
+  for (let t of Object.values(e.belohnungen ?? {}))
+    for (let n of Object.values(t ?? {}))
+      n && typeof n === `object` && ((n.items ??= []), (n.se ??= []), (n.geld ??= {}));
+  for (let t of Object.values(e.bilder ?? {})) t && (t.an ??= null);
+  for (let t of Object.values(e.verlauf ?? {}))
+    t && typeof t === `object` && ((t.items ??= []), (t.se ??= []), (t.geld ??= {}));
+  return e;
+}
 function partyEigenenHeldSenden() {
   let e = partySitzung.value;
   if (!e || e.rolle !== `spieler` || !e.heldId) return;
@@ -39350,7 +39363,7 @@ function PartyMitglied({ id: e, m: t, eigen: n, wahl: r, onWahl: i }) {
           }),
         ],
       }),
-      (t.wunden > 0 || t.zustand || t.zustaende.length > 0) &&
+      (t.wunden > 0 || t.zustand || (t.zustaende ?? []).length > 0) &&
         jsx(`div`, {
           class: `chips`,
           style: `margin-top:8px`,
@@ -39366,7 +39379,7 @@ function PartyMitglied({ id: e, m: t, eigen: n, wahl: r, onWahl: i }) {
                 class: `chip`,
                 children: t.zustand,
               }),
-            t.zustaende.map((e) =>
+            (t.zustaende ?? []).map((e) =>
               jsx(
                 `span`,
                 {
@@ -40281,15 +40294,21 @@ async function bildTeilen(daten, titel, an) {
   if (!e || e.rolle !== `meister`) throw Error(`Nur der Meister kann Bilder teilen.`);
   if (!daten) throw Error(`Bitte zuerst ein Bild wählen.`);
   let id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  return (
+  try {
     await partyServer.value.setzen(e.code, `bilder/${id}`, {
       t: Date.now(),
       titel: (titel || ``).trim(),
       an: an && an.length ? an : null,
       daten,
-    }),
-    id
-  );
+    });
+  } catch (t) {
+    if (/401|Berechtigung/.test(String(t?.message)))
+      throw Error(
+        `Der Server erlaubt das Teilen von Bildern noch nicht. Bitte die Firebase-Regeln erneuern: Einstellungen → Konto & Online-Speicher → Server einrichten → „Regeln kopieren“ und in Firebase unter Realtime Database → Regeln einfügen und veröffentlichen (neu seit 1.37: Bereich „bilder“).`,
+      );
+    throw t;
+  }
+  return id;
 }
 async function bildBeenden(id) {
   let e = partySitzung.value;
@@ -40993,7 +41012,7 @@ function PartyRegeln() {
         jsx(`div`, {
           class: `small`,
           style: `margin:0 0 10px;padding:8px 10px;border-radius:10px;background:var(--accent-soft)`,
-          children: `Neu seit Version 1.21: strengere Server-Regeln – nur du als Meister darfst Regeln und Belohnungen schreiben, jeder Spieler nur seinen eigenen Helden. Kopiere die Regeln einmal neu: Einstellungen → Konto & Online-Speicher → Server einrichten → Regeln kopieren, und füge sie in Firebase unter Realtime Database → Regeln ein.`,
+          children: `Server-Regeln aktualisieren (zuletzt geändert in Version 1.37: geteilte Bilder) – nur du als Meister darfst Regeln, Belohnungen und Bilder schreiben, jeder Spieler nur seinen eigenen Helden. Kopiere die Regeln einmal neu: Einstellungen → Konto & Online-Speicher → Server einrichten → Regeln kopieren, und füge sie in Firebase unter Realtime Database → Regeln ein.`,
         }),
       o &&
         jsx(`button`, {
@@ -41018,7 +41037,7 @@ function PartyRegeln() {
       jsx(Sheet, {
         open: !!n,
         onClose: () => r(null),
-        voll: !0,
+        voll: !1,
         children:
           n &&
           jsx(Fragment, {
@@ -45298,6 +45317,7 @@ var Rm = document.getElementById(`app`);
     steigerInfo: (h, art, name) => Po(h, berechneWerte(h), art, name),
     spaetBegabung,
     sichtbareBilder,
+    partyNorm,
     steigerPlan: (h, art, name) => { const w = berechneWerte(h), p = Po(h, w, art, name), o = { stufen: 1, verschiebung: p.vorschlag, seEinsatz: 0, lern: 0, lehren: 10 }, m = Fo(h, w, p, o); Io(h, p, m, o); return { kosten: m.kosten, frei: qs(h, berechneWerte(h)) }; },
   });
 export { o as t };
