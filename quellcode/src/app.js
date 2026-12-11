@@ -3600,7 +3600,7 @@ var Nt = JSON.parse(
     `Schildarm`,
     `Linkes Bein`,
     `Rechtes Bein`,
-    `Allgemein`,
+    `Ohne Trefferzone`,
   ],
   ZONEN_INFO = [
     `je Wunde: MU, KL, IN, INI-Basis −2; sofort INI −2W6 | 3.: +2W6 SP, bewusstlos`,
@@ -19321,7 +19321,7 @@ function WundenKarte() {
                           },
                           onClick: () => r(n),
                           "aria-label": `${t}: ${e.wunden[n]} Wunden`,
-                          children: n === 7 ? [jsx(`span`, { children: `Allgemein` }), e.wunden[n] > 0 && jsx(`b`, { children: e.wunden[n] })] : e.wunden[n] || ``,
+                          children: n === 7 ? [jsx(`span`, { children: `Ohne Trefferzone` }), e.wunden[n] > 0 && jsx(`b`, { children: e.wunden[n] })] : e.wunden[n] || ``,
                         },
                         n,
                       );
@@ -19713,7 +19713,7 @@ function IcFigur() {
                     },
                     onClick: () => r(n),
                     "aria-label": `${t}: ${e.wunden[n]} Wunden`,
-                    children: n === 7 ? [jsx(`span`, { children: `Allgemein` }), e.wunden[n] > 0 && jsx(`b`, { children: e.wunden[n] })] : e.wunden[n] || ``,
+                    children: n === 7 ? [jsx(`span`, { children: `Ohne Trefferzone` }), e.wunden[n] > 0 && jsx(`b`, { children: e.wunden[n] })] : e.wunden[n] || ``,
                   },
                   n,
                 );
@@ -38803,6 +38803,7 @@ function partyFuerHeld(id) {
 }
 var _letzterHeldParty = null;
 function partyHeldFolgen() {
+  if (appModus.value === `meister`) return;
   let h = aktHeld.value?.id ?? null;
   if (h === _letzterHeldParty) return;
   _letzterHeldParty = h;
@@ -39059,7 +39060,8 @@ function PartyBeitreten() {
     [a, o] = useState(``),
     [s, c] = useState(``),
     [l, u] = useState(Df),
-    [d, f] = useState(`spieler`),
+    _mm = appModus.value === `meister`,
+    [d, f] = useState(_mm ? `meister` : `spieler`),
     [p, m] = useState(e?.id ?? ``),
     [h, g] = useState(``),
     [_, v] = useState(!1),
@@ -39097,7 +39099,7 @@ function PartyBeitreten() {
             jsx(`button`, {
               class: `btn ton`,
               onClick: () => {
-                offeneSicht.value = `konto`;
+                _mm ? (meisterSicht.value = `konto`) : (offeneSicht.value = `konto`);
               },
               children: `Konto`,
             }),
@@ -39137,11 +39139,11 @@ function PartyBeitreten() {
         class: `card`,
         children: [
           jsx(`h2`, {
-            children: `Party beitreten`,
+            children: _mm ? `Bestehende Party öffnen` : `Party beitreten`,
           }),
           jsx(`p`, {
             class: `small muted`,
-            children: `Am einfachsten: den QR-Code des Meisters scannen – Server und Code werden automatisch übernommen.`,
+            children: _mm ? `Du leitest schon eine Party, z. B. auf einem anderen Gerät? Code eingeben oder QR-Code scannen.` : `Am einfachsten: den QR-Code des Meisters scannen – Server und Code werden automatisch übernommen.`,
           }),
           jsx(`label`, {
             class: `fl`,
@@ -39169,14 +39171,7 @@ function PartyBeitreten() {
           jsx(`div`, {
             style: `height:10px`,
           }),
-          jsx(G, {
-            value: d,
-            options: [
-              [`spieler`, `als Spieler`],
-              [`meister`, `als Meister`],
-            ],
-            onChange: f,
-          }),
+
           d === `spieler` &&
             jsx(Fragment, {
               children: [
@@ -39210,15 +39205,24 @@ function PartyBeitreten() {
             disabled: _ || !Xu(l) || (d === `spieler` && !p),
             onClick: () =>
               y(() => partyBeitreten(l, d, d === `spieler` ? p : void 0)),
-            children: `Beitreten`,
+            children: _mm ? `Als Meister öffnen` : `Beitreten`,
           }),
         ],
       }),
+      !_mm &&
+        jsx(`button`, {
+          class: `btn ton block`,
+          style: `margin-bottom:12px`,
+          onClick: () => modusSetzen(`meister`),
+          children: `Du leitest die Runde? Als Meister wechseln`,
+        }),
+      _mm &&
       jsx(`div`, {
         class: `card`,
+        style: `order:-1`,
         children: [
           jsx(`h2`, {
-            children: `Neue Party gründen (Meister)`,
+            children: `Neue Party gründen`,
           }),
           firebaseKonfig.value
             ? jsx(`div`, {
@@ -46646,6 +46650,11 @@ function Schublade({
               children: [SICHT_ICONS[e], jsx(`span`, { class: `grow`, children: t }), e === `party` && _bel > 0 && jsx(`span`, { class: `sb-badge`, children: _bel })],
             }, e),
           ),
+          jsx(`button`, {
+            class: `sb-item`,
+            onClick: () => u(() => modusSetzen(`meister`)),
+            children: [Icon.flamme, jsx(`span`, { class: `grow`, children: [`Als Meister leiten`, jsx(`span`, { class: `small muted`, style: `display:block`, children: `Spieltisch ohne eigenen Helden` })] })],
+          }),
           jsx(`div`, {
             class: `sb-gruppe`,
             children: `Darstellung`,
@@ -46724,16 +46733,18 @@ function NotizBuch({ h: e }) {
   let r = useRef(null),
     i = useRef(null),
     sel = useRef(null),
+    letzt = useRef(null),
     _id = useRef(e.id),
     [farbe, setFarbe] = useState(null),
     start = () => e.notizenHtml ?? notizTextZuHtml(e.notizen || ``),
     s = () => {
       (clearTimeout(i.current), (i.current = null));
       let el = r.current;
-      if (!el) return;
-      let html = notizBereinigen(el.innerHTML),
-        txt = notizHtmlZuText(el),
-        t = alleHelden.value.find((e) => e.id === _id.current);
+      if (el) letzt.current = [notizBereinigen(el.innerHTML), notizHtmlZuText(el)];
+      if (!letzt.current) return;
+      let [html, txt] = letzt.current;
+      if (e.__meister) return meisterNotizSetzen(html, txt);
+      let t = alleHelden.value.find((e) => e.id === _id.current);
       if (!t || ((t.notizenHtml ?? ``) === html && (t.notizen || ``) === txt)) return;
       let n = structuredClone(t);
       ((n.notizenHtml = html),
@@ -46743,7 +46754,10 @@ function NotizBuch({ h: e }) {
         heldenSpeichern());
     },
     spaeter = () => {
-      (clearTimeout(i.current), (i.current = setTimeout(s, 700)));
+      let el = r.current;
+      (el && (letzt.current = [notizBereinigen(el.innerHTML), notizHtmlZuText(el)]),
+        clearTimeout(i.current),
+        (i.current = setTimeout(s, 700)));
     },
     merken = () => {
       let w = window.getSelection();
@@ -47314,6 +47328,325 @@ function Dm({ onWeiter: e }) {
     ],
   });
 }
+// --- 1.43: App-Modus (Spieler / Meister), Meister-Notizen, neue Startseite ---
+var appModus = signal(
+    (() => {
+      try {
+        return localStorage.getItem(`dsa41.modus`) || ``;
+      } catch {
+        return ``;
+      }
+    })(),
+  ),
+  meisterNotiz = signal(
+    (() => {
+      try {
+        return JSON.parse(localStorage.getItem(`dsa41.meisternotizen`) || `{}`);
+      } catch {
+        return {};
+      }
+    })(),
+  ),
+  meisterSicht = signal(`helden`),
+  meisterMenue = signal(!1);
+function meisterNotizSetzen(html, txt) {
+  meisterNotiz.value = { notizenHtml: html, notizen: txt, t: Date.now() };
+  try {
+    localStorage.setItem(`dsa41.meisternotizen`, JSON.stringify(meisterNotiz.value));
+  } catch {}
+}
+function modusSetzen(m) {
+  appModus.value = m;
+  try {
+    localStorage.setItem(`dsa41.modus`, m);
+  } catch {}
+  offeneSicht.value = null;
+  if (m === `meister`) {
+    let p = partyListe.value.find((e) => e.rolle === `meister`) ?? null;
+    lfAktiv(p);
+    meisterSicht.value = p ? `helden` : `party`;
+  } else {
+    _letzterHeldParty = void 0;
+    setTimeout(partyHeldFolgen, 0);
+  }
+  window.scrollTo(0, 0);
+}
+function Wurzel() {
+  return appModus.value === `meister` ? jsx(MeisterApp, {}) : jsx(HauptApp, {});
+}
+function StartAnmeldung() {
+  let [konto, setKonto] = useState(!1),
+    [laeuft, setLaeuft] = useState(!1),
+    a = anmeldung.value,
+    google = async () => {
+      if (!firebaseKonfig.value) return setKonto(!0);
+      setLaeuft(!0);
+      try {
+        (await Ld(), zeigeMeldung(`Angemeldet – deine Helden werden geladen`, !1));
+      } catch (t) {
+        zeigeMeldung(t?.message || String(t), !1);
+      }
+      setLaeuft(!1);
+    };
+  return jsx(`div`, {
+    class: `start-anmeldung`,
+    children: [
+      a && !a.anonym
+        ? jsx(`div`, { class: `small`, children: [`Angemeldet als `, jsx(`b`, { children: a.name || a.email }), ` – Helden und Partys werden mit dem Konto abgeglichen.`] })
+        : jsx(Fragment, {
+            children: [
+              jsx(`div`, { class: `start-trenner`, children: jsx(`span`, { children: `Schon ein Konto? Anmelden und Helden laden` }) }),
+              jsx(`button`, {
+                class: `btn ton block start-login`,
+                disabled: laeuft,
+                onClick: google,
+                children: [
+                  jsx(`svg`, {
+                    viewBox: `0 0 24 24`,
+                    width: 20,
+                    height: 20,
+                    "aria-hidden": `true`,
+                    children: [
+                      jsx(`path`, { fill: `#4285F4`, d: `M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.7v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z` }),
+                      jsx(`path`, { fill: `#34A853`, d: `M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.4 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z` }),
+                      jsx(`path`, { fill: `#FBBC05`, d: `M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6h-4a12 12 0 0 0 0 10.8z` }),
+                      jsx(`path`, { fill: `#EA4335`, d: `M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z` }),
+                    ],
+                  }),
+                  laeuft ? `Anmeldung läuft …` : `Mit Google anmelden`,
+                ],
+              }),
+              jsx(`button`, { class: `btn ton block start-login`, onClick: () => setKonto(!0), children: [jsx(`span`, { "aria-hidden": `true`, style: `font-size:18px`, children: `✉` }), `Mit E-Mail anmelden`] }),
+              !firebaseKonfig.value &&
+                jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `Für die Anmeldung braucht die App einen Online-Speicher (Firebase). Den richtet einmal jemand aus der Runde ein – am einfachsten den QR-Code des Meisters scannen.` }),
+            ],
+          }),
+      jsx(Sheet, {
+        open: konto,
+        onClose: () => setKonto(!1),
+        children:
+          konto &&
+          jsx(`div`, {
+            style: `text-align:left`,
+            children: [jsx(`h3`, { children: `Anmelden` }), jsx(KontoSeite, {})],
+          }),
+      }),
+    ],
+  });
+}
+function StartSeite() {
+  return jsx(`div`, {
+    class: `start`,
+    children: [
+      jsx(`img`, { src: `icon.svg`, alt: ``, width: `76`, height: `76`, class: `start-logo` }),
+      jsx(`h1`, { class: `start-titel`, children: `Herdfeuer` }),
+      jsx(`p`, { class: `start-sub`, children: `Heldenbogen und Spieltisch für Das Schwarze Auge 4.1` }),
+      Df &&
+        jsx(`div`, { class: `start-einladung`, children: [`Du wurdest zur Party `, jsx(`b`, { children: Df }), ` eingeladen. Lege deinen Helden an – danach trittst du der Party bei.`] }),
+      jsx(`div`, { class: `start-frage`, children: `Wie spielst du heute?` }),
+      jsx(`button`, {
+        class: `start-wahl`,
+        onClick: () => (modusSetzen(`spieler`), heldStarten()),
+        children: [
+          jsx(`span`, { class: `start-ico`, children: Icon.held }),
+          jsx(`span`, {
+            class: `grow`,
+            children: [
+              jsx(`b`, { children: `Als Spieler` }),
+              jsx(`span`, { children: `Helden erschaffen oder einlesen, würfeln mit Rechenweg, Kampf, Magie – und einer Party beitreten.` }),
+            ],
+          }),
+          jsx(`span`, { class: `start-pfeil`, children: `›` }),
+        ],
+      }),
+      jsx(`button`, {
+        class: `start-wahl`,
+        onClick: () => modusSetzen(`meister`),
+        children: [
+          jsx(`span`, { class: `start-ico`, children: Icon.flamme }),
+          jsx(`span`, {
+            class: `grow`,
+            children: [
+              jsx(`b`, { children: `Als Meister` }),
+              jsx(`span`, { children: `Party gründen, Kampf leiten, Karten und Bilder teilen, NSC würfeln – ohne eigenen Helden.` }),
+            ],
+          }),
+          jsx(`span`, { class: `start-pfeil`, children: `›` }),
+        ],
+      }),
+      jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: `Du kannst später jederzeit im Menü „Mehr“ umschalten.` }),
+      jsx(StartAnmeldung, {}),
+      jsx(StartWahl, {}),
+    ],
+  });
+}
+function MeisterNotizSheet() {
+  return jsx(Sheet, {
+    open: notizOffen.value,
+    onClose: () => (notizOffen.value = !1),
+    voll: !0,
+    children: notizOffen.value && jsx(`div`, { class: `sheet-scroll`, children: jsx(NotizBuch, { h: { id: `meister`, __meister: !0, ...meisterNotiz.value } }, `meister`) }),
+  });
+}
+function MeisterHelden() {
+  let s = partySitzung.value,
+    d = partyDaten.value,
+    m = d?.mitglieder ?? {},
+    ids = Object.keys(m).sort((a, b) => (m[a].held || ``).localeCompare(m[b].held || ``));
+  if (!s) return jsx(MeisterOhneParty, {});
+  return jsx(Fragment, {
+    children: [
+      jsx(`div`, {
+        class: `row`,
+        style: `margin:4px 0 8px`,
+        children: [
+          jsx(`h2`, { class: `grow`, style: `margin:0;font-size:22px`, children: `Helden der Party` }),
+          jsx(`span`, { class: `small muted`, children: [ids.length, ` `, ids.length === 1 ? `Held` : `Helden`] }),
+        ],
+      }),
+      ids.length
+        ? jsx(Fragment, { children: [jsx(TischHud, { mitglieder: m, eigeneId: null }), ...ids.map((k) => jsx(SpielKarte, { m: m[k], eigen: !1, platz: 0 }, k))] })
+        : jsx(`div`, {
+            class: `card leer`,
+            children: [
+              `Noch keine Helden in der Party. Lade deine Spieler über Code oder QR-Code ein.`,
+              jsx(`div`, { children: jsx(`button`, { class: `btn`, style: `margin-top:12px`, onClick: () => (meisterSicht.value = `party`), children: `Spieler einladen` }) }),
+            ],
+          }),
+    ],
+  });
+}
+function MeisterOhneParty() {
+  return jsx(`div`, {
+    class: `card leer`,
+    style: `padding:28px 16px`,
+    children: [
+      jsx(`div`, { style: `font-size:16px;color:var(--text);margin-bottom:6px;font-weight:700`, children: `Noch keine Party` }),
+      `Gründe eine Party für deine Runde. Die Spieler treten mit Code oder QR-Code bei – dann siehst du hier ihre Helden.`,
+      jsx(`div`, { children: jsx(`button`, { class: `btn`, style: `margin-top:14px`, onClick: () => (meisterSicht.value = `party`), children: `Party gründen oder öffnen` }) }),
+    ],
+  });
+}
+function MeisterApp() {
+  let s = partySitzung.value,
+    d = partyDaten.value,
+    sicht = meisterSicht.value,
+    bel = 0,
+    setze = (v) => ((meisterSicht.value = v), (meisterMenue.value = !1), window.scrollTo(0, 0)),
+    reiter = [
+      [`helden`, `Helden`, Icon.gruppe],
+      [`tisch`, `Spieltisch`, Icon.flamme],
+    ],
+    neben = { party: `Party`, konto: `Konto & Online-Speicher`, hilfe: `Hilfe & Begriffe`, fehler: `Fehlerprotokoll` };
+  return jsx(Fragment, {
+    children: [
+      jsx(`header`, {
+        class: `topbar`,
+        children: [
+          jsx(`span`, { class: `meister-logo`, children: jsx(`img`, { src: `icon.svg`, alt: ``, width: 36, height: 36 }) }),
+          jsx(`button`, {
+            class: `held-btn`,
+            onClick: () => setze(`party`),
+            "aria-label": `Party wählen`,
+            children: [
+              jsx(`h1`, { children: [`Meister `, jsx(`span`, { class: `muted`, style: `font-size:14px`, children: `▾` })] }),
+              jsx(`span`, { class: `sub`, children: s ? d?.info?.name || `Party ${s.code}` : `keine Party geöffnet` }),
+            ],
+          }),
+          jsx(`div`, {
+            class: `kopf-knoepfe`,
+            children: jsx(`button`, { class: `icon-btn`, "aria-label": `Meister-Notizen`, onClick: () => (notizOffen.value = !0), children: [Icon.notiz, jsx(`span`, { class: `kopf-lbl`, children: `Notizen` })] }),
+          }),
+        ],
+      }),
+      jsx(`main`, {
+        children: [
+          neben[sicht] &&
+            jsx(Fragment, {
+              children: [
+                jsx(`button`, { class: `btn txt`, style: `padding-left:0`, onClick: () => setze(s ? `helden` : `helden`), children: `‹ Zurück` }),
+                jsx(`h2`, { style: `margin:4px 4px 12px;font-size:22px`, children: neben[sicht] }),
+              ],
+            }),
+          sicht === `helden` && jsx(MeisterHelden, {}),
+          sicht === `tisch` && (s ? jsx(Spieltisch, {}) : jsx(MeisterOhneParty, {})),
+          sicht === `party` && jsx(`div`, { class: `meister-spalte`, children: jsx(PartySeite, {}) }),
+          sicht === `konto` && jsx(KontoSeite, {}),
+          sicht === `hilfe` && jsx(HilfeSeite, {}),
+          sicht === `fehler` && jsx(FehlerSeite, {}),
+        ],
+      }),
+      jsx(`nav`, {
+        class: `bottom`,
+        "aria-label": `Meister-Bereiche`,
+        children: [
+          ...reiter.map(([k, l, ic]) =>
+            jsx(`button`, { class: sicht === k ? `on` : ``, "aria-current": sicht === k ? `page` : void 0, onClick: () => setze(k), children: [jsx(`span`, { class: `ic`, children: ic }), l] }, k),
+          ),
+          jsx(`button`, { class: meisterMenue.value ? `on` : ``, onClick: () => (meisterMenue.value = !0), "aria-label": `Mehr`, children: [jsx(`span`, { class: `ic`, children: Icon.burger }), `Mehr`] }, `mehr`),
+        ],
+      }),
+      meisterMenue.value &&
+        jsx(Fragment, {
+          children: [
+            jsx(`div`, { class: `scrim`, onClick: () => (meisterMenue.value = !1) }),
+            jsx(`nav`, {
+              class: `schublade`,
+              "aria-label": `Meister-Menü`,
+              children: [
+                jsx(`div`, {
+                  class: `sb-kopf`,
+                  children: [
+                    jsx(`img`, { src: `icon.svg`, alt: ``, width: `40`, height: `40` }),
+                    jsx(`div`, { class: `grow`, children: [jsx(`div`, { class: `sb-app`, children: `Herdfeuer` }), jsx(`div`, { class: `small muted`, children: `Meister-Modus` })] }),
+                    jsx(`button`, { class: `icon-btn`, "aria-label": `Menü schließen`, onClick: () => (meisterMenue.value = !1), children: Icon.schliessen }),
+                  ],
+                }),
+                jsx(`div`, { class: `sb-gruppe`, children: `Runde` }),
+                [[`party`, s ? `Party: ${d?.info?.name || s.code}` : `Party gründen oder öffnen`, SICHT_ICONS.party]].map(([k, l, ic]) =>
+                  jsx(`button`, { class: `sb-item` + (sicht === k ? ` on` : ``), onClick: () => setze(k), children: [ic, jsx(`span`, { class: `grow`, children: l })] }, k),
+                ),
+                jsx(`div`, { class: `sb-gruppe`, children: `Konto & Hilfe` }),
+                [[`konto`, `Konto & Online-Speicher`, SICHT_ICONS.konto], [`hilfe`, `Hilfe & Begriffe`, SICHT_ICONS.hilfe], [`fehler`, `Fehlerprotokoll`, SICHT_ICONS.fehler]].map(([k, l, ic]) =>
+                  jsx(`button`, { class: `sb-item` + (sicht === k ? ` on` : ``), onClick: () => setze(k), children: [ic, jsx(`span`, { class: `grow`, children: l })] }, k),
+                ),
+                jsx(`div`, { class: `sb-gruppe`, children: `Modus` }),
+                jsx(`button`, {
+                  class: `sb-item`,
+                  onClick: () => ((meisterMenue.value = !1), modusSetzen(`spieler`)),
+                  children: [Icon.held, jsx(`span`, { class: `grow`, children: [`Als Spieler spielen`, jsx(`span`, { class: `small muted`, style: `display:block`, children: alleHelden.value.length ? `zu deinen Helden wechseln` : `Helden anlegen` })] })],
+                }),
+                jsx(`div`, { class: `sb-gruppe`, children: `Darstellung` }),
+                jsx(`label`, {
+                  class: `sb-item`,
+                  children: [Icon.mond, jsx(`span`, { class: `grow`, children: `Dunkles Design` }), jsx(SchalterFeld, { checked: istDunkel.value, onChange: (e) => farbschemaSetzen(e ? `dunkel` : `hell`), label: `Dunkles Design` })],
+                }),
+                jsx(`div`, { class: `small muted`, style: `padding:16px 20px calc(20px + env(safe-area-inset-bottom))`, children: [`Herdfeuer · App-Version `, __APP_VERSION__] }),
+              ],
+            }),
+          ],
+        }),
+      jsx(MeisterNotizSheet, {}),
+      jsx(BildBubble, {}),
+      meldungAktuell.value && jsx(MeldungZeile, {}),
+    ],
+  });
+}
+function MeldungZeile() {
+  let m = meldungAktuell.value;
+  return m
+    ? jsx(`div`, {
+        class: `meldung`,
+        role: `status`,
+        children: [
+          jsx(`span`, { children: m.text }),
+          m.undo && jsx(`button`, { onClick: xr, children: `Rückgängig` }),
+          jsx(`button`, { "aria-label": `schließen`, onClick: () => (meldungAktuell.value = null), children: `✕` }),
+        ],
+      }, m.id)
+    : null;
+}
+
 function HauptApp() {
   let [e, t] = useState(!1),
     n = aktHeld.value,
@@ -47329,7 +47662,7 @@ function HauptApp() {
     }, [aktiverReiter.value, offeneSicht.value]),
     !n)
   )
-    return jsx(Em, {});
+    return jsx(StartSeite, {});
   let c = heldWerte.value,
     l = ausgeblendeteBereiche(n, c).includes(`magie`),
     u =
@@ -47813,7 +48146,7 @@ var Rm = document.getElementById(`app`);
 ((Rm.textContent = ``),
   Ce(
     jsx(Fragment, {
-      children: [jsx(HauptApp, {}), jsx(Lm, {})],
+      children: [jsx(Wurzel, {}), jsx(Lm, {})],
     }),
     Rm,
   ),

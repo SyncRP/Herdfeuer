@@ -27,7 +27,7 @@ before(async () => {
   const fehler = [];
   page.on('pageerror', (e) => fehler.push(String(e)));
   await page.goto(`http://localhost:${port}/?test`);
-  await page.getByText('Held anlegen').click();
+  await page.getByText('Als Spieler').click();
   await page.getByText('Neu erschaffen (Assistent)').click();
   await page.waitForTimeout(500);
   assert.deepEqual(fehler, []);

@@ -1883,3 +1883,25 @@ main.im-assistent .ers-nav { bottom: env(safe-area-inset-bottom); }
 .fl { font-size: 13.5px; }
 .modwahl-chips { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 8px; }
 .modwahl-chips .chip { padding: 8px 0; text-align: center; font-weight: 700; }
+/* 1.43: Startseite */
+.start { max-width: 440px; margin: 0 auto; padding: 9vh 4px 40px; text-align: center; }
+.start-logo { display: block; margin: 0 auto 10px; filter: drop-shadow(0 6px 18px color-mix(in srgb, var(--accent) 35%, transparent)); }
+.start-titel { font-size: 34px; margin: 0; letter-spacing: -.01em; }
+.start-sub { color: var(--muted); margin: 4px 0 22px; }
+.start-einladung { background: var(--accent-soft); border-radius: 12px; padding: 10px 14px; margin-bottom: 16px; text-align: left; }
+.start-frage { font-weight: 700; font-size: 17px; margin: 0 0 10px; text-align: left; }
+.start-wahl { display: flex; align-items: center; gap: 14px; width: 100%; margin-bottom: 10px; padding: 16px; border-radius: 16px; border: 1.5px solid color-mix(in srgb, var(--accent) 40%, var(--line)); background: var(--surface); color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+.start-wahl:active { background: var(--accent-soft); }
+.start-wahl b { display: block; font-size: 17px; margin-bottom: 3px; }
+.start-wahl .grow span { display: block; font-size: 13.5px; color: var(--muted); line-height: 1.4; }
+.start-ico { flex: none; width: 48px; height: 48px; border-radius: 14px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; }
+.start-ico .i { width: 26px; height: 26px; }
+.start-pfeil { font-size: 24px; color: var(--muted); }
+.start-anmeldung { margin-top: 26px; display: grid; gap: 8px; }
+.start-trenner { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; margin-bottom: 4px; }
+.start-trenner::before, .start-trenner::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.start-login { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.meister-logo { width: 36px; height: 36px; display: grid; place-items: center; }
+.zone-pkt.zone-allg span { white-space: nowrap; }
+.meister-spalte { display: flex; flex-direction: column; } .meister-spalte > * { margin-bottom: 12px; }
+.start { padding: 8vh 18px 40px; } .start-sub { font-size: 15px; } .start-titel { font-size: 32px; }
