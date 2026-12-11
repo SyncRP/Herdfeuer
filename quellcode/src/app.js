@@ -40633,7 +40633,12 @@ async function karteSchreiben(pfad, wert) {
   }
 }
 function karteBeenden() {
-  return Promise.all([karteSchreiben(`karte`, null), karteSchreiben(`kartemarker`, null), karteSchreiben(`kartepings`, null)]);
+  return Promise.all([karteSchreiben(`karte`, null), karteKinderLoeschen(`kartemarker`), karteKinderLoeschen(`kartepings`)]);
+}
+// 1.41.1: Die Regeln erlauben nur Schreiben je Eintrag – deshalb einzeln löschen
+function karteKinderLoeschen(pfad) {
+  let d = partyDaten.value?.[pfad] ?? {};
+  return Promise.all(Object.keys(d).map((id) => karteSchreiben(`${pfad}/${id}`, null)));
 }
 function KarteNeu() {
   let [titel, setTitel] = useState(``),
@@ -41097,7 +41102,7 @@ function KarteEinstellungen({ k }) {
         style: `gap:8px;margin-top:10px`,
         children: [
           jsx(`button`, { class: `btn ton grow`, onClick: () => setze(`felder`, null), children: `Gelände leeren` }),
-          jsx(`button`, { class: `btn ton grow`, onClick: () => karteSchreiben(`kartemarker`, null), children: `Alle Marker entfernen` }),
+          jsx(`button`, { class: `btn ton grow`, onClick: () => karteKinderLoeschen(`kartemarker`), children: `Alle Marker entfernen` }),
         ],
       }),
       jsx(`button`, { class: `btn ton block`, style: `margin-top:8px;color:var(--bad)`, onClick: () => karteBeenden(), children: `Karte beenden (für alle)` }),
