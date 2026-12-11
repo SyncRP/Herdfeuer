@@ -21117,6 +21117,7 @@ function il() {
               }),
             }),
             jsx(SpaetKnopf, {}),
+            jsx(`button`, { class: `btn ton block held-loeschen-knopf`, onClick: () => (heldLoeschenId.value = aktHeld.value?.id), children: `Diesen Helden löschen` }),
           ],
         }),
       _rt === `eig` && jsx(Fragment, { children: [jsx($c, {}), jsx(el, {})] }),
@@ -46141,7 +46142,7 @@ function Einstellungen() {
   // 1.42: eine Ebene; Party und Helden stehen im Menü „Mehr“
   let alle = Object.fromEntries(menueGruppen().filter(([e]) => e !== `Dein Held`).flatMap(([, r]) => r).map((x) => [x[0], x])),
     e = [
-      [`Held`, [`ers`, `druck`, `prot`]],
+      [`Held`, [`helden`, `ers`, `druck`, `prot`]],
       [`Regeln & Ansicht`, [`opt`, `ansicht`]],
       [`Konto & Hilfe`, [`konto`, `hilfe`, `fehler`]],
     ]
@@ -46155,7 +46156,7 @@ function Einstellungen() {
         style: `margin:4px 0 8px;font-size:22px`,
         children: `Einstellungen`,
       }),
-      jsx(`div`, { class: `small muted`, style: `margin:0 4px 6px`, children: `Party und Helden verwalten findest du im Menü „Mehr“.` }),
+      jsx(`div`, { class: `small muted`, style: `margin:0 4px 6px`, children: `Die Party findest du im Menü „Mehr“ und am Spieltisch.` }),
       e.map(([e, r]) =>
         jsx(
           `section`,
@@ -47647,6 +47648,26 @@ function MeldungZeile() {
     : null;
 }
 
+var heldLoeschenId = signal(null);
+function HeldLoeschenDialog() {
+  let id = heldLoeschenId.value,
+    h = id ? alleHelden.value.find((e) => e.id === id) : null;
+  return jsx(Sheet, {
+    open: !!h,
+    onClose: () => (heldLoeschenId.value = null),
+    children: h && [
+      jsx(`h3`, { children: `Held löschen?` }),
+      jsx(`p`, { children: [`„`, h.name || `Unbenannt`, `“ wird von diesem Gerät gelöscht. Das lässt sich nicht rückgängig machen – vorher unter „Helden verwalten“ sichern, wenn du ihn behalten willst.`] }),
+      jsx(`div`, {
+        class: `row`,
+        children: [
+          jsx(`button`, { class: `btn ton grow`, onClick: sheetSchliessen, children: `Abbrechen` }),
+          jsx(`button`, { class: `btn grow`, style: `background:var(--bad);color:#fff`, onClick: () => (hr(h.id), sheetSchliessen()), children: `Löschen` }),
+        ],
+      }),
+    ],
+  });
+}
 function HauptApp() {
   let [e, t] = useState(!1),
     n = aktHeld.value,
@@ -47910,6 +47931,7 @@ function HauptApp() {
         ],
       }),
       jsx(NotizKnopf, {}),
+      jsx(HeldLoeschenDialog, {}),
       jsx(Eo, {}),
       jsx(RegelnAbgleich, {}),
       jsx(yo, {}),
@@ -47952,10 +47974,11 @@ function HauptApp() {
             class: `list`,
             style: `margin-top:10px`,
             children: alleHelden.value.map((e) =>
+              jsx(`div`, { class: `held-wahl-zeile`, children: [
               jsx(
                 `button`,
                 {
-                  class: `item`,
+                  class: `item grow`,
                   onClick: () => {
                     (pr(e.id), sheetSchliessen());
                   },
@@ -47981,8 +48004,9 @@ function HauptApp() {
                       }),
                   ],
                 },
-                e.id,
               ),
+              jsx(`button`, { class: `icon-btn held-weg`, "aria-label": `${e.name || `Held`} löschen`, title: `Held löschen`, onClick: () => (sheetSchliessen(), setTimeout(() => (heldLoeschenId.value = e.id), 60)), children: `🗑` }),
+              ] }, e.id),
             ),
           }),
           jsx(`button`, {

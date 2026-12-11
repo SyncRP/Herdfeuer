@@ -1905,3 +1905,8 @@ main.im-assistent .ers-nav { bottom: env(safe-area-inset-bottom); }
 .zone-pkt.zone-allg span { white-space: nowrap; }
 .meister-spalte { display: flex; flex-direction: column; } .meister-spalte > * { margin-bottom: 12px; }
 .start { padding: 8vh 18px 40px; } .start-sub { font-size: 15px; } .start-titel { font-size: 32px; }
+/* 1.43.1: Held löschen */
+.held-wahl-zeile { display: flex; align-items: center; gap: 6px; }
+.held-wahl-zeile .item { min-width: 0; }
+.held-weg { font-size: 17px; background: transparent; }
+.held-loeschen-knopf { margin-top: 18px; color: var(--bad); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--bad) 55%, var(--line)); background: transparent; }
