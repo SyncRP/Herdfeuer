@@ -40500,7 +40500,7 @@ function Spieltisch() {
               ),
             }),
             tab === `kampf` && jsx(KampfKarte, { mitglieder: i, eigeneId: e.heldId }),
-            tab === `meister` && jsx(Fragment, { children: [jsx(MeisterKarte, { mitglieder: t?.mitglieder ?? {} }), jsx(NscKarte, {})] }),
+            tab === `meister` && jsx(Fragment, { children: [jsx(MeisterKarte, { mitglieder: t?.mitglieder ?? {} }), jsx(BelohnungVerlauf, { zu: !1 }), jsx(NscKarte, {})] }),
             tab === `schirm` && jsx(Meisterschirm, {}),
             tab === `karte` && jsx(Hexkarte, { mitglieder: t?.mitglieder ?? {} }),
             tab === `wuerfe` && jsx(WuerfeKarte, {}),
@@ -40509,6 +40509,7 @@ function Spieltisch() {
                 children: [
                   a.length === 0 && jsx(`div`, { class: `card leer`, children: `Noch keine Helden in der Party.` }),
                   s.map((t) => jsx(SpielKarte, { m: i[t], eigen: t === e.heldId, platz: o.includes(t) ? o.indexOf(t) + 1 : 0 }, t)),
+                  jsx(BelohnungVerlauf, {}),
                 ],
               }),
           ],
@@ -42893,13 +42894,7 @@ function PartyVerbunden() {
             m: n[t],
             eigen: t === e.heldId,
             wahl: i[t] !== !1,
-            onWahl: istMeister.value
-              ? (e) =>
-                  a((n) => ({
-                    ...n,
-                    [t]: e,
-                  }))
-              : void 0,
+            onWahl: void 0,
           },
           t,
         ),
@@ -42923,65 +42918,7 @@ function PartyVerbunden() {
           }),
         }),
       istMeister.value &&
-        r.length > 0 &&
-        jsx(`button`, {
-          class: `btn block`,
-          style: `margin-top:6px`,
-          disabled: !f.length,
-          onClick: () => s(!0),
-          children: [`Belohnung verteilen (`, f.length, `)`],
-        }),
-      istMeister.value &&
-        jsx(BilderMeister, {
-          ids: r,
-          wahl: f,
-          mitglieder: n,
-          offen: bildOffen,
-          setOffen: setBildOffen,
-        }),
-      h.length > 0 &&
-        jsx(Fragment, {
-          children: [
-            jsx(`h2`, {
-              class: `sec`,
-              style: `margin:18px 4px 6px`,
-              children: `Verlauf der Belohnungen`,
-            }),
-            jsx(`div`, {
-              class: `list`,
-              children: h.map(([e, t]) =>
-                jsx(
-                  `div`,
-                  {
-                    class: `item`,
-                    children: jsx(`div`, {
-                      class: `grow`,
-                      children: [
-                        jsx(`div`, {
-                          class: `t`,
-                          children: [t.anName, `: `, t.text],
-                        }),
-                        jsx(`div`, {
-                          class: `s`,
-                          children: [
-                            zeitKurz(t.t),
-                            ` · `,
-                            t.angenommen === void 0
-                              ? `offen`
-                              : t.angenommen > 0
-                                ? `angenommen`
-                                : `abgelehnt`,
-                          ],
-                        }),
-                      ],
-                    }),
-                  },
-                  e,
-                ),
-              ),
-            }),
-          ],
-        }),
+        jsx(`div`, { class: `small muted`, style: `margin:10px 4px`, children: `Belohnungen verteilen, Bilder teilen und den Verlauf der Belohnungen findest du am Spieltisch unter „Meister“.` }),
       jsx(`button`, {
         class: `btn txt block`,
         style: `margin-top:16px;color:var(--bad)`,
@@ -47369,7 +47306,7 @@ function modusSetzen(m) {
   if (m === `meister`) {
     let p = partyListe.value.find((e) => e.rolle === `meister`) ?? null;
     lfAktiv(p);
-    meisterSicht.value = p ? `helden` : `party`;
+    meisterSicht.value = p ? `helden` : `setup`;
   } else {
     _letzterHeldParty = void 0;
     setTimeout(partyHeldFolgen, 0);
@@ -47399,9 +47336,11 @@ function Hintergrund({ start }) {
     class: `hintergrund` + (start ? ` start-bg` : ``),
     "aria-hidden": `true`,
     children: [
-      ruhig
-        ? jsx(`img`, { src: `hintergrund/kamin.webp`, alt: `` })
-        : jsx(`video`, { src: `hintergrund/kamin.mp4`, poster: `hintergrund/kamin.webp`, autoplay: !0, muted: !0, loop: !0, playsinline: !0, "disablepictureinpicture": !0 }),
+      ...[`hg-fuell`, `hg-bild`].map((k) =>
+        ruhig
+          ? jsx(`img`, { class: k, src: `hintergrund/kamin.webp`, alt: `` }, k)
+          : jsx(`video`, { class: k, src: `hintergrund/kamin.mp4`, poster: `hintergrund/kamin.webp`, autoplay: !0, muted: !0, loop: !0, playsinline: !0, "disablepictureinpicture": !0 }, k),
+      ),
       jsx(`div`, { class: `hintergrund-schleier` }),
     ],
   });
@@ -47559,10 +47498,172 @@ function MeisterOhneParty() {
     children: [
       jsx(`div`, { style: `font-size:16px;color:var(--text);margin-bottom:6px;font-weight:700`, children: `Noch keine Party` }),
       `Gründe eine Party für deine Runde. Die Spieler treten mit Code oder QR-Code bei – dann siehst du hier ihre Helden.`,
-      jsx(`div`, { children: jsx(`button`, { class: `btn`, style: `margin-top:14px`, onClick: () => (meisterSicht.value = `party`), children: `Party gründen oder öffnen` }) }),
+      jsx(`div`, { children: jsx(`button`, { class: `btn`, style: `margin-top:14px`, onClick: () => (meisterSicht.value = `setup`), children: `Einrichtung starten` }) }),
+      jsx(`div`, { children: jsx(`button`, { class: `btn txt`, style: `margin-top:4px`, onClick: () => (meisterSicht.value = `party`), children: `Ich habe schon eine Party (Code eingeben)` }) }),
     ],
   });
 }
+// --- 1.45: Einrichtungs-Assistent (Server → Anmeldung → Party → Einladen → Regeln) ---
+function BelohnungVerlauf({ zu = !0 }) {
+  let h = Object.entries(partyDaten.value?.verlauf ?? {})
+    .sort((a, b) => (b[1]?.t || 0) - (a[1]?.t || 0))
+    .slice(0, 30);
+  if (!h.length) return null;
+  return jsx(Klappkarte, {
+    id: `tisch.verlauf`,
+    titel: `Verlauf der Belohnungen`,
+    start: !zu,
+    info: `${h.length} Einträge`,
+    children: jsx(`div`, {
+      class: `list`,
+      children: h.map(([k, t]) =>
+        jsx(`div`, {
+          class: `item`,
+          children: jsx(`div`, {
+            class: `grow`,
+            children: [
+              jsx(`div`, { class: `t`, children: [t.anName, `: `, t.text] }),
+              jsx(`div`, { class: `s`, children: [zeitKurz(t.t), ` · `, t.angenommen === void 0 ? `offen` : t.angenommen > 0 ? `angenommen` : `abgelehnt`] }),
+            ],
+          }),
+        }, k),
+      ),
+    }),
+  });
+}
+var EINRICHT_SCHRITTE = [`Online-Speicher`, `Anmelden`, `Party gründen`, `Spieler einladen`, `Fertig`];
+function EinrichtungsAssistent({ onFertig }) {
+  let s = partySitzung.value,
+    d = partyDaten.value,
+    a = anmeldung.value,
+    k = firebaseKonfig.value,
+    start = !k ? 0 : !a || a.anonym ? 1 : !s ? 2 : 3,
+    [nr, setNr] = useState(start),
+    [server, setServer] = useState(!1),
+    [name, setName] = useState(``),
+    [mname, setMname] = useState(a?.name || ``),
+    [laeuft, setLaeuft] = useState(!1),
+    [fehler, setFehler] = useState(``),
+    [kopiert, setKopiert] = useState(!1),
+    weiter = () => (setFehler(``), setNr(Math.min(EINRICHT_SCHRITTE.length - 1, nr + 1))),
+    erledigt = [!!k, !!a && !a.anonym, !!s, !!s && Object.keys(d?.mitglieder ?? {}).length > 0, !1],
+    link = s ? Af(s.code) : ``,
+    schritt = (inhalt, knoepfe) =>
+      jsx(`div`, { class: `card einricht-karte`, children: [...inhalt, jsx(`div`, { class: `row`, style: `gap:8px;margin-top:16px`, children: knoepfe })] });
+  return jsx(Fragment, {
+    children: [
+      jsx(`h2`, { style: `margin:4px 4px 4px;font-size:22px`, children: `Einrichtung für den Meister` }),
+      jsx(`div`, { class: `small muted`, style: `margin:0 4px 12px`, children: `In fünf Schritten zur eigenen Party. Du kannst Schritte überspringen und später hierher zurückkommen (Menü „Mehr“ → Einrichtungs-Assistent).` }),
+      jsx(`ol`, {
+        class: `einricht-schritte`,
+        children: EINRICHT_SCHRITTE.map((t, i) =>
+          jsx(`li`, { children: jsx(`button`, { class: (i === nr ? `an` : ``) + (erledigt[i] ? ` ok` : ``), onClick: () => setNr(i), "aria-current": i === nr ? `step` : void 0, children: [jsx(`span`, { children: erledigt[i] ? `✓` : i + 1 }), t] }) }, t),
+        ),
+      }),
+      nr === 0 &&
+        schritt(
+          [
+            jsx(`b`, { children: `1. Online-Speicher einrichten` }),
+            jsx(`p`, { class: `small`, children: `Damit deine Spieler mit ihren eigenen Handys mitspielen, braucht die Runde einen kostenlosen Online-Speicher (Google Firebase). Das machst du einmalig, ca. 10 Minuten – der Assistent erklärt jeden Klick.` }),
+            k
+              ? jsx(`div`, { class: `einricht-ok`, children: [`✓ Eingerichtet: Projekt `, jsx(`b`, { children: k.projectId })] })
+              : jsx(`div`, { class: `hinweis`, children: `Noch kein Online-Speicher eingetragen. Ohne ihn funktioniert die Party nur auf diesem Gerät (zum Ausprobieren reicht das).` }),
+            jsx($d, { open: server, onClose: () => setServer(!1), onFertig: () => (setServer(!1), weiter()) }),
+          ],
+          [
+            jsx(`button`, { class: `btn ton grow`, onClick: weiter, children: k ? `Weiter` : `Erst mal ohne` }),
+            jsx(`button`, { class: `btn grow`, onClick: () => setServer(!0), children: k ? `Prüfen / ändern` : `Einrichten starten` }),
+          ],
+        ),
+      nr === 1 &&
+        schritt(
+          [
+            jsx(`b`, { children: `2. Anmelden (empfohlen)` }),
+            jsx(`p`, { class: `small`, children: `Mit Anmeldung öffnest du deine Party auch auf einem anderen Gerät wieder und deine Daten sind gesichert. Ohne Anmeldung funktioniert die Party trotzdem – dann nur von diesem Gerät aus.` }),
+            !k
+              ? jsx(`div`, { class: `hinweis`, children: `Anmelden geht erst mit eingerichtetem Online-Speicher (Schritt 1).` })
+              : a && !a.anonym
+                ? jsx(`div`, { class: `einricht-ok`, children: [`✓ Angemeldet als `, jsx(`b`, { children: a.name || a.email })] })
+                : jsx(StartAnmeldung, {}),
+          ],
+          [jsx(`button`, { class: `btn ton grow`, onClick: () => setNr(0), children: `Zurück` }), jsx(`button`, { class: `btn grow`, onClick: weiter, children: a && !a.anonym ? `Weiter` : `Überspringen` })],
+        ),
+      nr === 2 &&
+        schritt(
+          s
+            ? [
+                jsx(`b`, { children: `3. Party gründen` }),
+                jsx(`div`, { class: `einricht-ok`, children: [`✓ Party „`, d?.info?.name || s.code, `“ ist geöffnet – Code `, jsx(`b`, { style: `letter-spacing:.12em`, children: s.code })] }),
+                jsx(`p`, { class: `small muted`, children: `Für eine weitere Party öffne im Menü „Mehr“ die Party-Seite.` }),
+              ]
+            : [
+                jsx(`b`, { children: `3. Party gründen` }),
+                jsx(`p`, { class: `small`, children: `Gib deiner Runde einen Namen. Die Spieler sehen ihn beim Beitreten.` }),
+                jsx(`label`, { class: `fl`, children: `Name der Gruppe` }),
+                jsx(`input`, { class: `f`, value: name, placeholder: `z. B. Die Borbarad-Runde`, onInput: (e) => setName(e.target.value) }),
+                jsx(`label`, { class: `fl`, children: `Dein Name als Meister` }),
+                jsx(`input`, { class: `f`, value: mname, placeholder: `Meister`, onInput: (e) => setMname(e.target.value) }),
+                !k && jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: `Ohne Online-Speicher wird die Party nur auf diesem Gerät angelegt.` }),
+                fehler && jsx(`div`, { class: `warn`, style: `margin-top:8px`, children: fehler }),
+              ],
+          [
+            jsx(`button`, { class: `btn ton grow`, onClick: () => setNr(1), children: `Zurück` }),
+            s
+              ? jsx(`button`, { class: `btn grow`, onClick: weiter, children: `Weiter` })
+              : jsx(`button`, {
+                  class: `btn grow`,
+                  disabled: laeuft,
+                  onClick: async () => {
+                    (setLaeuft(!0), setFehler(``));
+                    try {
+                      (await partyGruenden(name, mname), weiter());
+                    } catch (t) {
+                      setFehler(fehlerText(t));
+                    }
+                    setLaeuft(!1);
+                  },
+                  children: laeuft ? `Wird gegründet …` : `Party gründen`,
+                }),
+          ],
+        ),
+      nr === 3 &&
+        schritt(
+          s
+            ? [
+                jsx(`b`, { children: `4. Spieler einladen` }),
+                jsx(`p`, { class: `small`, children: `Die Spieler scannen den QR-Code mit der Handykamera oder in der App unter Party → „QR scannen“. Server und Code werden automatisch übernommen. Alternativ den Link verschicken oder den Code nennen.` }),
+                jsx(Cd, { text: link }),
+                jsx(`div`, { class: `einricht-code`, children: s.code }),
+                jsx(`button`, {
+                  class: `btn ton block`,
+                  onClick: async () => {
+                    try {
+                      navigator.share ? await navigator.share({ title: `DSA-Party`, text: `Tritt unserer Party bei: Code ${s.code}`, url: link }) : (await navigator.clipboard.writeText(link), setKopiert(!0), setTimeout(() => setKopiert(!1), 2e3));
+                    } catch {}
+                  },
+                  children: kopiert ? `Link kopiert` : `Einladungslink teilen`,
+                }),
+                jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: `In der Party: ${Object.keys(d?.mitglieder ?? {}).length} Helden` }),
+              ]
+            : [jsx(`b`, { children: `4. Spieler einladen` }), jsx(`div`, { class: `hinweis`, children: `Gründe zuerst eine Party (Schritt 3).` })],
+          [jsx(`button`, { class: `btn ton grow`, onClick: () => setNr(2), children: `Zurück` }), jsx(`button`, { class: `btn grow`, onClick: weiter, children: `Weiter` })],
+        ),
+      nr === 4 &&
+        schritt(
+          [
+            jsx(`b`, { children: `5. Fertig – los geht's` }),
+            jsx(`p`, { class: `small`, children: `Sobald die Spieler beigetreten sind, siehst du ihre Helden unter „Helden“. Am Spieltisch leitest du den Kampf, teilst Bilder und Karten, verteilst Belohnungen und schlägst im Meisterschirm nach.` }),
+            jsx(`p`, { class: `small`, children: `Tipp: Unter Party → „Regeln festlegen“ gibst du vor, mit welchen Optionalregeln eure Runde spielt. Neue Helden bekommen sie dann automatisch angeboten.` }),
+          ],
+          [
+            jsx(`button`, { class: `btn ton grow`, onClick: () => onFertig(`party`), children: `Regeln festlegen` }),
+            jsx(`button`, { class: `btn grow`, onClick: () => onFertig(`tisch`), children: `Zum Spieltisch` }),
+          ],
+        ),
+    ],
+  });
+}
+
 function MeisterApp() {
   let s = partySitzung.value,
     d = partyDaten.value,
@@ -47573,7 +47674,7 @@ function MeisterApp() {
       [`helden`, `Helden`, Icon.gruppe],
       [`tisch`, `Spieltisch`, Icon.flamme],
     ],
-    neben = { party: `Party`, konto: `Konto & Online-Speicher`, hilfe: `Hilfe & Begriffe`, fehler: `Fehlerprotokoll` };
+    neben = { party: `Party`, konto: `Konto & Online-Speicher`, hilfe: `Hilfe & Begriffe`, fehler: `Fehlerprotokoll`, setup: ` ` };
   return jsx(Fragment, {
     children: [
       jsx(`header`, {
@@ -47601,13 +47702,14 @@ function MeisterApp() {
             jsx(Fragment, {
               children: [
                 jsx(`button`, { class: `btn txt`, style: `padding-left:0`, onClick: () => setze(s ? `helden` : `helden`), children: `‹ Zurück` }),
-                jsx(`h2`, { style: `margin:4px 4px 12px;font-size:22px`, children: neben[sicht] }),
+                sicht !== `setup` && jsx(`h2`, { style: `margin:4px 4px 12px;font-size:22px`, children: neben[sicht] }),
               ],
             }),
           sicht === `helden` && jsx(MeisterHelden, {}),
           sicht === `tisch` && (s ? jsx(Spieltisch, {}) : jsx(MeisterOhneParty, {})),
           sicht === `party` && jsx(`div`, { class: `meister-spalte`, children: jsx(PartySeite, {}) }),
           sicht === `konto` && jsx(KontoSeite, {}),
+          sicht === `setup` && jsx(EinrichtungsAssistent, { onFertig: (z) => setze(z) }),
           sicht === `hilfe` && jsx(HilfeSeite, {}),
           sicht === `fehler` && jsx(FehlerSeite, {}),
         ],
@@ -47642,6 +47744,7 @@ function MeisterApp() {
                 [[`party`, s ? `Party: ${d?.info?.name || s.code}` : `Party gründen oder öffnen`, SICHT_ICONS.party]].map(([k, l, ic]) =>
                   jsx(`button`, { class: `sb-item` + (sicht === k ? ` on` : ``), onClick: () => setze(k), children: [ic, jsx(`span`, { class: `grow`, children: l })] }, k),
                 ),
+                jsx(`button`, { class: `sb-item` + (sicht === `setup` ? ` on` : ``), onClick: () => setze(`setup`), children: [Icon.regler, jsx(`span`, { class: `grow`, children: [`Einrichtungs-Assistent`, jsx(`span`, { class: `small muted`, style: `display:block`, children: `Online-Speicher, Party, Spieler einladen` })] })] }),
                 jsx(`div`, { class: `sb-gruppe`, children: `Konto & Hilfe` }),
                 [[`konto`, `Konto & Online-Speicher`, SICHT_ICONS.konto], [`hilfe`, `Hilfe & Begriffe`, SICHT_ICONS.hilfe], [`fehler`, `Fehlerprotokoll`, SICHT_ICONS.fehler]].map(([k, l, ic]) =>
                   jsx(`button`, { class: `sb-item` + (sicht === k ? ` on` : ``), onClick: () => setze(k), children: [ic, jsx(`span`, { class: `grow`, children: l })] }, k),

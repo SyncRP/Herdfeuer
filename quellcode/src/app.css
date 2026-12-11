@@ -1914,7 +1914,7 @@ main.im-assistent .ers-nav { bottom: env(safe-area-inset-bottom); }
 html { background: var(--bg); }
 body { background: transparent; }
 .hintergrund { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: #0d0a08; }
-.hintergrund video, .hintergrund img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.hintergrund video, .hintergrund img { display: block; }
 .hintergrund-schleier { position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 84%, transparent); }
 .hintergrund.start-bg .hintergrund-schleier { background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 25%, transparent) 0%, color-mix(in srgb, var(--bg) 55%, transparent) 45%, color-mix(in srgb, var(--bg) 88%, transparent) 100%); }
 .topbar { background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
@@ -1926,3 +1926,18 @@ body { background: transparent; }
 
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .hintergrund.start-bg .hintergrund-schleier { background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 55%, transparent) 0%, color-mix(in srgb, var(--bg) 78%, transparent) 50%, color-mix(in srgb, var(--bg) 94%, transparent) 100%); } }
 :root[data-theme="light"] .hintergrund.start-bg .hintergrund-schleier { background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 55%, transparent) 0%, color-mix(in srgb, var(--bg) 78%, transparent) 50%, color-mix(in srgb, var(--bg) 94%, transparent) 100%); }
+/* 1.45: Hintergrund ganz sichtbar (contain) mit unscharfer Füllung */
+.hintergrund .hg-fuell { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(28px) brightness(.7); }
+.hintergrund .hg-bild { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.held-btn:focus { outline: none; }
+.held-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
+/* 1.45: Einrichtungs-Assistent */
+.einricht-schritte { list-style: none; display: flex; gap: 6px; padding: 0; margin: 0 0 12px; overflow-x: auto; scrollbar-width: none; }
+.einricht-schritte button { display: flex; align-items: center; gap: 6px; white-space: nowrap; border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 999px; padding: 6px 12px 6px 6px; font: inherit; font-size: 13px; cursor: pointer; }
+.einricht-schritte button span { width: 22px; height: 22px; border-radius: 50%; background: var(--surface2); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.einricht-schritte button.an { color: var(--text); border-color: var(--accent); }
+.einricht-schritte button.an span { background: var(--accent); color: var(--accent-c); }
+.einricht-schritte button.ok span { background: var(--ok); color: #fff; }
+.einricht-ok { margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--ok) 15%, transparent); }
+.einricht-code { text-align: center; font-size: 26px; font-weight: 700; letter-spacing: .2em; margin: 10px 0; }
+.einricht-karte p { line-height: 1.5; }
