@@ -46675,6 +46675,10 @@ function Schublade({
               }),
             ],
           }),
+          jsx(`label`, {
+            class: `sb-item`,
+            children: [Icon.flamme, jsx(`span`, { class: `grow`, children: `Kamin im Hintergrund` }), jsx(SchalterFeld, { checked: hintergrundAn.value, onChange: hintergrundSetzen, label: `Kamin im Hintergrund` })],
+          }),
           jsx(`div`, {
             class: `small muted`,
             style: `padding:16px 20px calc(20px + env(safe-area-inset-bottom))`,
@@ -47372,8 +47376,39 @@ function modusSetzen(m) {
   }
   window.scrollTo(0, 0);
 }
+// 1.44: Kamin-Hintergrund (Video, bei „Bewegung reduzieren“ als Standbild)
+var hintergrundAn = signal(
+    (() => {
+      try {
+        return localStorage.getItem(`dsa41.hintergrund`) !== `aus`;
+      } catch {
+        return !0;
+      }
+    })(),
+  ),
+  hintergrundSetzen = (v) => {
+    hintergrundAn.value = v;
+    try {
+      localStorage.setItem(`dsa41.hintergrund`, v ? `an` : `aus`);
+    } catch {}
+  };
+function Hintergrund({ start }) {
+  if (!hintergrundAn.value) return null;
+  let ruhig = typeof matchMedia == `function` && matchMedia(`(prefers-reduced-motion: reduce)`).matches;
+  return jsx(`div`, {
+    class: `hintergrund` + (start ? ` start-bg` : ``),
+    "aria-hidden": `true`,
+    children: [
+      ruhig
+        ? jsx(`img`, { src: `hintergrund/kamin.webp`, alt: `` })
+        : jsx(`video`, { src: `hintergrund/kamin.mp4`, poster: `hintergrund/kamin.webp`, autoplay: !0, muted: !0, loop: !0, playsinline: !0, "disablepictureinpicture": !0 }),
+      jsx(`div`, { class: `hintergrund-schleier` }),
+    ],
+  });
+}
 function Wurzel() {
-  return appModus.value === `meister` ? jsx(MeisterApp, {}) : jsx(HauptApp, {});
+  let start = appModus.value !== `meister` && !aktHeld.value;
+  return jsx(Fragment, { children: [jsx(Hintergrund, { start }), appModus.value === `meister` ? jsx(MeisterApp, {}) : jsx(HauptApp, {})] });
 }
 function StartAnmeldung() {
   let [konto, setKonto] = useState(!1),
@@ -47437,7 +47472,7 @@ function StartAnmeldung() {
 }
 function StartSeite() {
   return jsx(`div`, {
-    class: `start`,
+    class: `startseite`,
     children: [
       jsx(`img`, { src: `icon.svg`, alt: ``, width: `76`, height: `76`, class: `start-logo` }),
       jsx(`h1`, { class: `start-titel`, children: `Herdfeuer` }),
@@ -47621,6 +47656,10 @@ function MeisterApp() {
                 jsx(`label`, {
                   class: `sb-item`,
                   children: [Icon.mond, jsx(`span`, { class: `grow`, children: `Dunkles Design` }), jsx(SchalterFeld, { checked: istDunkel.value, onChange: (e) => farbschemaSetzen(e ? `dunkel` : `hell`), label: `Dunkles Design` })],
+                }),
+                jsx(`label`, {
+                  class: `sb-item`,
+                  children: [Icon.flamme, jsx(`span`, { class: `grow`, children: `Kamin im Hintergrund` }), jsx(SchalterFeld, { checked: hintergrundAn.value, onChange: hintergrundSetzen, label: `Kamin im Hintergrund` })],
                 }),
                 jsx(`div`, { class: `small muted`, style: `padding:16px 20px calc(20px + env(safe-area-inset-bottom))`, children: [`Herdfeuer · App-Version `, __APP_VERSION__] }),
               ],

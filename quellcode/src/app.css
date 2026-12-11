@@ -1884,7 +1884,7 @@ main.im-assistent .ers-nav { bottom: env(safe-area-inset-bottom); }
 .modwahl-chips { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 8px; }
 .modwahl-chips .chip { padding: 8px 0; text-align: center; font-weight: 700; }
 /* 1.43: Startseite */
-.start { max-width: 440px; margin: 0 auto; padding: 9vh 4px 40px; text-align: center; }
+.startseite { max-width: 440px; margin: 0 auto; padding: 9vh 4px 40px; text-align: center; }
 .start-logo { display: block; margin: 0 auto 10px; filter: drop-shadow(0 6px 18px color-mix(in srgb, var(--accent) 35%, transparent)); }
 .start-titel { font-size: 34px; margin: 0; letter-spacing: -.01em; }
 .start-sub { color: var(--muted); margin: 4px 0 22px; }
@@ -1904,9 +1904,25 @@ main.im-assistent .ers-nav { bottom: env(safe-area-inset-bottom); }
 .meister-logo { width: 36px; height: 36px; display: grid; place-items: center; }
 .zone-pkt.zone-allg span { white-space: nowrap; }
 .meister-spalte { display: flex; flex-direction: column; } .meister-spalte > * { margin-bottom: 12px; }
-.start { padding: 8vh 18px 40px; } .start-sub { font-size: 15px; } .start-titel { font-size: 32px; }
+.startseite { padding: 8vh 18px 40px; } .start-sub { font-size: 15px; } .start-titel { font-size: 32px; }
 /* 1.43.1: Held löschen */
 .held-wahl-zeile { display: flex; align-items: center; gap: 6px; }
 .held-wahl-zeile .item { min-width: 0; }
 .held-weg { font-size: 17px; background: transparent; }
 .held-loeschen-knopf { margin-top: 18px; color: var(--bad); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--bad) 55%, var(--line)); background: transparent; }
+/* 1.44: Kamin-Hintergrund */
+html { background: var(--bg); }
+body { background: transparent; }
+.hintergrund { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: #0d0a08; }
+.hintergrund video, .hintergrund img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.hintergrund-schleier { position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 84%, transparent); }
+.hintergrund.start-bg .hintergrund-schleier { background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 25%, transparent) 0%, color-mix(in srgb, var(--bg) 55%, transparent) 45%, color-mix(in srgb, var(--bg) 88%, transparent) 100%); }
+.topbar { background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.ers-nav { background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); }
+.start-titel, .start-sub, .start-frage { text-shadow: 0 1px 12px color-mix(in srgb, var(--bg) 80%, transparent); }
+.start-wahl { background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(6px); }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .hintergrund-schleier { background: color-mix(in srgb, var(--bg) 90%, transparent); } }
+:root[data-theme="light"] .hintergrund-schleier { background: color-mix(in srgb, var(--bg) 90%, transparent); }
+
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .hintergrund.start-bg .hintergrund-schleier { background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 55%, transparent) 0%, color-mix(in srgb, var(--bg) 78%, transparent) 50%, color-mix(in srgb, var(--bg) 94%, transparent) 100%); } }
+:root[data-theme="light"] .hintergrund.start-bg .hintergrund-schleier { background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 55%, transparent) 0%, color-mix(in srgb, var(--bg) 78%, transparent) 50%, color-mix(in srgb, var(--bg) 94%, transparent) 100%); }
