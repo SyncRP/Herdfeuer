@@ -283,3 +283,14 @@ test('1.40 Import: Text, Helden-XML, Anlegen', async () => {
   });
   assert.deepEqual(r, [16, 7, 9, true, 'Rona', 15, 6, 14, 7, true]);
 });
+
+test('1.41 Hexkarte, Notizen, Portraits', async () => {
+  const r = await page.evaluate(() => {
+    const H = __herdfeuer;
+    const rund = [[0, 0], [3, 2], [4, 5], [7, 1]].every(([c, r]) => { const [x, y] = H.hexMitte(c, r); const [c2, r2] = H.hexAusPunkt(x + 0.3, y - 0.2); return c2 === c && r2 === r; });
+    const clean = H.notizBereinigen('<div onclick="x()"><span style="color:red;position:fixed">A</span><script>bad()</script><img src=x onerror=y>B</div>');
+    return [H.hexAbstand([0, 0], [3, 0]), H.hexAbstand([0, 0], [0, 2]), H.hexAbstand([2, 3], [2, 3]), H.hexAbstand([1, 1], [2, 2]), rund, clean, H.notizTextZuHtml('a<b\n\nc'),
+      H.heldKlasse({ profession: 'Geweihte der Ifirn' }), H.heldKlasse({ profession: 'Geweihter des Boron' })];
+  });
+  assert.deepEqual(r, [3, 2, 0, 1, true, '<div><span style="color:red">A</span>B</div>', '<div>a&lt;b</div><div><br></div><div>c</div>', 'geweiht_firun', 'geweiht_boron']);
+});

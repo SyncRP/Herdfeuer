@@ -1764,3 +1764,68 @@ h2.sec { margin: 18px 2px 8px; }
 .zone-pkt.zone-allg, .hud-figur .zone-pkt.zone-allg { left: 6px; top: auto; bottom: 6px; transform: none; width: auto !important; height: 30px !important; padding: 0 4px 0 10px; border-radius: 15px; display: flex; align-items: center; gap: 6px; font-size: 12px !important; opacity: .9; }
 .zone-pkt.zone-allg b { min-width: 20px; height: 20px; border-radius: 10px; background: #0003; display: grid; place-items: center; }
 .sheet-scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+/* 1.41: „Allgemein“ unter dem Bild statt auf dem Bild */
+.hud-figur, .koerper .figur { overflow: visible; margin-bottom: 40px; background: transparent; }
+.hud-figur img, .koerper .figur img { border-radius: 12px; background: #08080f; }
+.zone-pkt.zone-allg, .hud-figur .zone-pkt.zone-allg { left: 0; right: 0; top: calc(100% + 6px); bottom: auto; transform: none; width: auto !important; height: 30px !important; justify-content: center; opacity: 1; }
+/* 1.41: Notiz-Formatierung */
+.notiz-leiste { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; align-items: center; }
+.nz-knopf { min-width: 38px; height: 36px; border-radius: 10px; border: 1px solid var(--border, #8884); background: var(--surface2); color: var(--text); font-size: 15px; display: grid; place-items: center; padding: 0 8px; }
+.nz-knopf.breit { padding: 0 12px; font-size: 14px; }
+.nz-knopf.an { outline: 2px solid var(--accent); }
+.notiz-mark-ico { background: #fff176; color: #222; padding: 0 4px; border-radius: 3px; font-weight: 700; }
+.notiz-farb-ico { font-weight: 800; border-bottom: 4px solid #c62828; line-height: 1.1; }
+.notiz-schrift { height: 36px; border-radius: 10px; border: 1px solid var(--border, #8884); background: var(--surface2); color: var(--text); padding: 0 8px; font-size: 14px; max-width: 130px; }
+.notiz-palette { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; padding: 8px; border-radius: 12px; background: var(--surface2); }
+.notiz-farbe { width: 32px; height: 32px; border-radius: 50%; border: 2px solid #fff9; box-shadow: 0 0 0 1px #0004; }
+.notiz-farbe.keine { background: repeating-linear-gradient(45deg, #ddd 0 4px, #fff 4px 8px) !important; }
+div.notizbuch-blatt { min-height: 60vh; overflow: visible; white-space: pre-wrap; word-break: break-word; }
+div.notizbuch-blatt:empty::before { content: attr(data-leer); color: #8a93a3; }
+.notizbuch-blatt [style*="background-color"] { color: #1b1d23; border-radius: 3px; }
+/* 1.41: Markierungen auf geteilten Bildern */
+.bild-mal { position: relative; display: inline-block; width: 100%; max-width: none; }
+.bild-mal .bild-gross { width: 100%; max-width: none; max-height: none; display: block; }
+.bild-marken { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.bild-marken.malen { pointer-events: auto; touch-action: none; cursor: crosshair; outline: 2px dashed #ffea0099; outline-offset: -2px; }
+.marken-leiste { margin-top: 8px; display: grid; gap: 8px; }
+.marken-wer { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.marken-name { display: inline-flex; align-items: center; gap: 5px; }
+.marken-name i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 1px solid #fff8; }
+.marken-an { outline: 2px solid var(--accent); }
+.marken-stift { display: grid; gap: 8px; padding: 10px; border-radius: 12px; background: var(--surface2); }
+.marken-farbe { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #fff8; box-shadow: 0 0 0 1px #0005; }
+.marken-farbe.an { box-shadow: 0 0 0 3px var(--accent); }
+.marken-regler { display: grid; grid-template-columns: 76px 1fr 46px; align-items: center; gap: 8px; font-size: 13px; }
+.marken-regler input { width: 100%; }
+.marken-probe { width: 120px; height: 24px; background: repeating-conic-gradient(#8884 0 25%, transparent 0 50%) 0 0 / 12px 12px; border-radius: 6px; }
+.bild-rahmen { overflow: auto; } .bild-zoom { flex: 0 1 auto; min-height: 120px; }
+/* 1.41: Hexkarte */
+.hex-modi { display: flex; gap: 6px; overflow-x: auto; margin: 10px 0 6px; padding-bottom: 2px; scrollbar-width: none; }
+.hex-modus { flex: none; height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid var(--border, #8884); background: var(--surface2); color: var(--text); font-size: 14px; white-space: nowrap; }
+.hex-modus.an { background: var(--accent); color: #fff; border-color: transparent; }
+.hex-palette { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; align-items: center; }
+.hex-gel { height: 32px; padding: 0 10px; border-radius: 8px; border: 2px solid transparent; color: #fff; font-size: 13px; text-shadow: 0 1px 2px #000a; }
+.hex-gel.leer { background: repeating-linear-gradient(45deg, #ccc 0 5px, #eee 5px 10px); color: #333; text-shadow: none; }
+.hex-gel.an { border-color: var(--text); box-shadow: 0 0 0 2px var(--accent); }
+.hex-buehne { position: relative; border-radius: 12px; overflow: hidden; background: #15171c; }
+.hex-svg { display: block; width: 100%; height: 58vh; touch-action: none; user-select: none; -webkit-user-select: none; }
+.hex-grund { fill: #1f232b; }
+.hex-raster { fill: none; stroke: #ffffff59; stroke-width: 0.05; }
+.hex-token { pointer-events: none; }
+.hex-token text { font-family: system-ui, sans-serif; }
+.hex-token.an circle { filter: drop-shadow(0 0 0.25px #fff); }
+.hex-mass polygon { fill: #ffea0040; stroke: #ffea00; stroke-width: 0.1; }
+.hex-mass line { stroke: #ffea00; stroke-width: 0.12; stroke-dasharray: 0.3 0.2; }
+.hex-ping circle { fill: none; stroke-width: 0.25; transform-box: fill-box; transform-origin: center; animation: hexPing 1.4s ease-out infinite; }
+.hex-ping circle.zwei { animation-delay: .7s; }
+@keyframes hexPing { from { transform: scale(.3); opacity: 1; } to { transform: scale(2.4); opacity: 0; } }
+.hex-hinweis { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); background: #000c; color: #fff; padding: 6px 12px; border-radius: 14px; font-size: 14px; pointer-events: none; }
+.hex-legende { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px; }
+.hex-einst { margin-top: 8px; display: grid; gap: 6px; }
+.hex-voll { position: fixed; inset: 0; z-index: 65; margin: 0; border-radius: 0; overflow: auto; padding-top: calc(10px + env(safe-area-inset-top)); }
+.hex-voll .hex-svg { height: calc(100vh - 210px); }
+.hex-modi { flex-wrap: wrap; overflow: visible; }
+.hex-svg { height: 52vh; }
+.hex-zoom { position: absolute; right: 8px; bottom: 8px; display: grid; gap: 6px; }
+.hex-zoom button { width: 40px; height: 40px; border-radius: 12px; border: 0; background: #000a; color: #fff; font-size: 20px; backdrop-filter: blur(3px); }
+.hex-svg { height: 48vh; }

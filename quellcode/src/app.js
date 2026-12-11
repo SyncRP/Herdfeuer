@@ -18765,6 +18765,15 @@ var GOETTER = [
     `geweiht_praios`,
     `geweiht_efferd`,
     `geweiht_rondra`,
+    `geweiht_travia`,
+    `geweiht_boron`,
+    `geweiht_hesinde`,
+    `geweiht_firun`,
+    `geweiht_tsa`,
+    `geweiht_phex`,
+    `geweiht_peraine`,
+    `geweiht_ingerimm`,
+    `geweiht_rahja`,
     `barbar`,
     `daemonen`,
     `paladin`,
@@ -18796,6 +18805,7 @@ function heldKlasse(e, t) {
   if (pt === `geweiht` || r(/geweiht|priester/)) {
     let t = (e.liturgiekenntnis?.gottheit || ``) + ` ` + (e.profession || ``);
     /angrosch/i.test(t) && (t += ` Ingerimm`);
+    /ifirn/i.test(t) && (t += ` Firun`);
     let n = GOETTER.find((e) => new RegExp(e, `i`).test(t));
     return n ? `geweiht_` + n.toLowerCase() : `priester`;
   }
@@ -18886,6 +18896,26 @@ function figurSchluessel(e, t) {
   return ZONEN_KOORD[`${_b}_${_g}`] ? `${_b}_${_g}` : `handwerker_${_g}`;
 }
 var ZONEN_KOORD = {
+    krieger_m: [0.45, 0.16, 0.47, 0.3, 0.47, 0.42, 0.24, 0.38, 0.78, 0.45, 0.6, 0.8, 0.38, 0.8, 0.5, 0.965],
+    geweiht_travia_w: [0.5, 0.18, 0.5, 0.3, 0.5, 0.42, 0.3, 0.42, 0.65, 0.36, 0.56, 0.82, 0.44, 0.82, 0.5, 0.965],
+    geweiht_boron_m: [0.5, 0.16, 0.5, 0.3, 0.5, 0.42, 0.3, 0.4, 0.7, 0.42, 0.56, 0.82, 0.44, 0.82, 0.5, 0.965],
+    geweiht_boron_w: [0.5, 0.17, 0.5, 0.3, 0.5, 0.42, 0.33, 0.42, 0.66, 0.4, 0.56, 0.84, 0.44, 0.84, 0.5, 0.965],
+    geweiht_travia_m: [0.5, 0.13, 0.5, 0.28, 0.5, 0.42, 0.3, 0.38, 0.66, 0.36, 0.56, 0.84, 0.44, 0.84, 0.5, 0.965],
+    krieger_w: [0.48, 0.16, 0.48, 0.3, 0.48, 0.42, 0.3, 0.42, 0.72, 0.38, 0.58, 0.8, 0.38, 0.8, 0.5, 0.965],
+    geweiht_rahja_m: [0.48, 0.16, 0.49, 0.3, 0.49, 0.42, 0.3, 0.4, 0.7, 0.36, 0.56, 0.84, 0.44, 0.84, 0.5, 0.965],
+    geweiht_ingerimm_w: [0.5, 0.16, 0.5, 0.3, 0.5, 0.42, 0.28, 0.42, 0.72, 0.42, 0.58, 0.84, 0.42, 0.84, 0.5, 0.965],
+    geweiht_ingerimm_m: [0.5, 0.14, 0.5, 0.28, 0.5, 0.42, 0.28, 0.4, 0.72, 0.4, 0.58, 0.84, 0.42, 0.84, 0.5, 0.965],
+    geweiht_peraine_w: [0.5, 0.17, 0.5, 0.3, 0.5, 0.42, 0.32, 0.4, 0.68, 0.44, 0.56, 0.84, 0.44, 0.84, 0.5, 0.965],
+    geweiht_peraine_m: [0.48, 0.14, 0.48, 0.28, 0.48, 0.42, 0.3, 0.38, 0.68, 0.38, 0.56, 0.84, 0.44, 0.84, 0.5, 0.965],
+    geweiht_rahja_w: [0.5, 0.15, 0.5, 0.3, 0.5, 0.42, 0.32, 0.4, 0.7, 0.34, 0.55, 0.84, 0.45, 0.84, 0.5, 0.965],
+    geweiht_hesinde_m: [0.5, 0.15, 0.5, 0.3, 0.5, 0.42, 0.3, 0.38, 0.7, 0.38, 0.56, 0.84, 0.44, 0.84, 0.5, 0.965],
+    geweiht_firun_w: [0.48, 0.16, 0.48, 0.3, 0.48, 0.42, 0.3, 0.4, 0.7, 0.42, 0.56, 0.82, 0.42, 0.82, 0.5, 0.965],
+    geweiht_firun_m: [0.5, 0.16, 0.5, 0.3, 0.5, 0.42, 0.3, 0.38, 0.7, 0.4, 0.56, 0.82, 0.44, 0.82, 0.5, 0.965],
+    geweiht_hesinde_w: [0.5, 0.17, 0.5, 0.3, 0.5, 0.42, 0.3, 0.4, 0.7, 0.42, 0.56, 0.84, 0.44, 0.84, 0.5, 0.965],
+    geweiht_tsa_w: [0.48, 0.16, 0.48, 0.3, 0.48, 0.42, 0.3, 0.4, 0.7, 0.36, 0.55, 0.84, 0.44, 0.84, 0.5, 0.965],
+    geweiht_phex_m: [0.5, 0.16, 0.5, 0.3, 0.5, 0.42, 0.32, 0.4, 0.68, 0.42, 0.56, 0.82, 0.44, 0.82, 0.5, 0.965],
+    geweiht_phex_w: [0.5, 0.16, 0.5, 0.3, 0.5, 0.42, 0.32, 0.42, 0.68, 0.4, 0.56, 0.84, 0.44, 0.84, 0.5, 0.965],
+    geweiht_tsa_m: [0.48, 0.14, 0.48, 0.28, 0.48, 0.42, 0.3, 0.38, 0.7, 0.36, 0.56, 0.84, 0.44, 0.84, 0.5, 0.965],
     geweiht_efferd_w: [0.5, 0.21, 0.52, 0.35, 0.52, 0.47, 0.36, 0.56, 0.8, 0.4, 0.58, 0.86, 0.42, 0.86, 0.5, 0.965],
     geweiht_efferd_m: [0.53, 0.2, 0.52, 0.33, 0.52, 0.46, 0.3, 0.52, 0.76, 0.42, 0.58, 0.86, 0.42, 0.86, 0.5, 0.965],
     geweiht_rondra_w: [0.5, 0.17, 0.5, 0.33, 0.5, 0.47, 0.27, 0.45, 0.73, 0.43, 0.58, 0.8, 0.42, 0.8, 0.5, 0.965],
@@ -18953,14 +18983,6 @@ var ZONEN_KOORD = {
     streuner_m: [
       0.5, 0.19, 0.5, 0.35, 0.5, 0.48, 0.29, 0.47, 0.74, 0.44, 0.57, 0.86, 0.43,
       0.86, 0.5, 0.965,
-    ],
-    krieger_m: [
-      0.5, 0.13, 0.5, 0.33, 0.5, 0.47, 0.2, 0.4, 0.8, 0.4, 0.62, 0.84, 0.38,
-      0.76, 0.5, 0.965,
-    ],
-    krieger_w: [
-      0.5, 0.11, 0.5, 0.33, 0.5, 0.46, 0.2, 0.4, 0.8, 0.4, 0.62, 0.84, 0.38,
-      0.76, 0.5, 0.965,
     ],
     magier_m: [
       0.5, 0.15, 0.5, 0.33, 0.5, 0.47, 0.2, 0.44, 0.82, 0.33, 0.6, 0.86, 0.4,
@@ -38413,6 +38435,10 @@ function $d({ open: e, onClose: t, onFertig: n }) {
       "bilder": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } },
       "kampf": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "dran": { ".write": "auth != null && data.exists() && root.child('parties').child($code).child('mitglieder').child(data.val()).child('uid').val() === auth.uid" }, "kr": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child(root.child('parties').child($code).child('kampf/dran').val() + '').child('uid').val() === auth.uid" } },
       "aktionen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
+      "bildmarken": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$id": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid" } } },
+      "karte": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
+      "kartemarker": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
+      "kartepings": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
       "anfragen": { "$a": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "antworten": { "$id": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid" } } } }
     } },
     "verdeckt": { "$code": { ".read": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$w": { ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid)" } } },
@@ -38438,6 +38464,10 @@ function $d({ open: e, onClose: t, onFertig: n }) {
       "bilder": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } },
       "kampf": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "dran": { ".write": "auth != null && data.exists() && root.child('parties').child($code).child('mitglieder').child(data.val()).child('uid').val() === auth.uid" }, "kr": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child(root.child('parties').child($code).child('kampf/dran').val() + '').child('uid').val() === auth.uid" } },
       "aktionen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
+      "bildmarken": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$id": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid" } } },
+      "karte": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
+      "kartemarker": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
+      "kartepings": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
       "anfragen": { "$a": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "antworten": { "$id": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid" } } } }
     } },
     "verdeckt": { "$code": { ".read": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$w": { ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid)" } } },
@@ -40463,6 +40493,7 @@ function Spieltisch() {
         let k = t?.kampf,
           tabs = [
             [`kampf`, k?.aktiv ? `Kampf ⚔` : `Kampf`],
+            ...(istMeister.value || t?.karte?.aktiv ? [[`karte`, t?.karte?.aktiv ? `Karte ⬢` : `Karte`]] : []),
             [`gruppe`, `Gruppe`],
             ...(istMeister.value ? [[`meister`, `Meister`], [`schirm`, `Schirm`]] : []),
             [`wuerfe`, `Würfe`],
@@ -40480,6 +40511,7 @@ function Spieltisch() {
             tab === `kampf` && jsx(KampfKarte, { mitglieder: i, eigeneId: e.heldId }),
             tab === `meister` && jsx(Fragment, { children: [jsx(MeisterKarte, { mitglieder: t?.mitglieder ?? {} }), jsx(NscKarte, {})] }),
             tab === `schirm` && jsx(Meisterschirm, {}),
+            tab === `karte` && jsx(Hexkarte, { mitglieder: t?.mitglieder ?? {} }),
             tab === `wuerfe` && jsx(WuerfeKarte, {}),
             tab === `gruppe` &&
               jsx(Fragment, {
@@ -40494,6 +40526,585 @@ function Spieltisch() {
     ],
   });
 }
+// --- 1.41: Hexkarte – 1 Feld = 1 Schritt ---
+var HEX_GELAENDE = [
+    [`leer`, `Leer`, null],
+    [`gras`, `Wiese`, `#7cb342`],
+    [`wald`, `Wald`, `#2e7d32`],
+    [`wasser`, `Wasser`, `#1e88e5`],
+    [`sumpf`, `Sumpf`, `#5d6b3a`],
+    [`sand`, `Sand`, `#e0c27a`],
+    [`fels`, `Fels`, `#8d8d8d`],
+    [`wand`, `Wand`, `#2b2b2b`],
+    [`boden`, `Boden`, `#b0906a`],
+    [`weg`, `Weg`, `#d4b483`],
+    [`feuer`, `Feuer`, `#e64a19`],
+  ],
+  HEX_FARBE = Object.fromEntries(HEX_GELAENDE.map(([k, , f]) => [k, f])),
+  HEX_S3 = Math.sqrt(3),
+  HEX_SPIELER = [`#ffb300`, `#00b8d4`, `#ab47bc`, `#66bb6a`, `#ec407a`, `#8d6e63`, `#5c6bc0`, `#26a69a`],
+  HEX_STIFT = [`#ffffff`, `#000000`, `#ff1744`, `#ffea00`, `#2979ff`, `#00e676`, `#8d6e63`],
+  karteModus = signal(``);
+function hexMitte(c, r) {
+  return [HEX_S3 * (c + 0.5 * (r & 1)), 1.5 * r];
+}
+function hexEcken(c, r, k = 1) {
+  let [x, y] = hexMitte(c, r);
+  return [0, 1, 2, 3, 4, 5].map((i) => {
+    let a = (Math.PI / 180) * (60 * i - 30);
+    return [x + k * Math.cos(a), y + k * Math.sin(a)];
+  });
+}
+function hexAusPunkt(x, y) {
+  let q = (HEX_S3 / 3) * x - y / 3,
+    z = (2 / 3) * y,
+    yy = -q - z,
+    rx = Math.round(q),
+    ry = Math.round(yy),
+    rz = Math.round(z),
+    dx = Math.abs(rx - q),
+    dy = Math.abs(ry - yy),
+    dz = Math.abs(rz - z);
+  dx > dy && dx > dz ? (rx = -ry - rz) : dy > dz ? (ry = -rx - rz) : (rz = -rx - ry);
+  return [rx + (rz - (rz & 1)) / 2, rz];
+}
+function hexAbstand(a, b) {
+  let w = ([c, r]) => {
+      let x = c - (r - (r & 1)) / 2;
+      return [x, -x - r, r];
+    },
+    p = w(a),
+    q = w(b);
+  return Math.max(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1]), Math.abs(p[2] - q[2]));
+}
+var _hexRasterCache = {};
+function hexRaster(sp, ze) {
+  let key = sp + `x` + ze;
+  if (_hexRasterCache[key]) return _hexRasterCache[key];
+  let t = [];
+  for (let r = 0; r < ze; r++)
+    for (let c = 0; c < sp; c++) {
+      let e = hexEcken(c, r);
+      t.push(`M${e.map(([x, y]) => `${x.toFixed(3)} ${y.toFixed(3)}`).join(`L`)}Z`);
+    }
+  return (_hexRasterCache = { [key]: t.join(``) })[key];
+}
+function hexStartAnsicht(welt, m) {
+  let b = Math.min(welt.b + 1, 13 * HEX_S3),
+    h = b * 1.25,
+    [cx, cy] = m ? hexMitte(m.c, m.r) : [welt.x + welt.b / 2, welt.y + welt.h / 2],
+    lim = (v, a, l, L) => (L <= l ? a + (L - l) / 2 : Math.min(Math.max(v, a), a + L - l)),
+    x = lim(cx - b / 2, welt.x - 0.5, b, welt.b + 1),
+    y = lim(cy - h / 2, welt.y - 0.5, h, welt.h + 1);
+  return { x, y, b, h };
+}
+function hexWelt(k) {
+  let sp = k?.spalten || 20,
+    ze = k?.zeilen || 15;
+  return { x: -HEX_S3 / 2, y: -1, b: HEX_S3 * (sp + 0.5), h: 1.5 * (ze - 1) + 2 };
+}
+function hexFarbeFuer(id, ids) {
+  let i = ids.indexOf(id);
+  return HEX_SPIELER[(i < 0 ? 0 : i) % HEX_SPIELER.length];
+}
+function hexKuerzel(n) {
+  return (
+    (n || `?`)
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0])
+      .join(``)
+      .toUpperCase() || `?`
+  );
+}
+async function karteSchreiben(pfad, wert) {
+  let s = partySitzung.value;
+  if (!s) return;
+  try {
+    await partyServer.value.setzen(s.code, pfad, wert);
+  } catch (t) {
+    zeigeMeldung(
+      /401|Berechtigung/.test(String(t?.message))
+        ? `Die Karte ist auf dem Server noch nicht erlaubt. Der Meister muss die Firebase-Regeln erneuern (neu seit 1.41: „karte“, „kartemarker“, „kartepings“).`
+        : t.message,
+      !1,
+    );
+  }
+}
+function karteBeenden() {
+  return Promise.all([karteSchreiben(`karte`, null), karteSchreiben(`kartemarker`, null), karteSchreiben(`kartepings`, null)]);
+}
+function KarteNeu() {
+  let [titel, setTitel] = useState(``),
+    [sp, setSp] = useState(24),
+    [ze, setZe] = useState(18),
+    [bild, setBild] = useState(``),
+    [fehler, setFehler] = useState(``),
+    anlegen = async () => {
+      let k = { aktiv: !0, t: Date.now(), titel: titel.trim(), spalten: sp, zeilen: ze };
+      if (bild) {
+        let ratio = await new Promise((ok) => {
+          let i = new Image();
+          ((i.onload = () => ok(i.naturalHeight / i.naturalWidth || 0.75)), (i.onerror = () => ok(0.75)), (i.src = bild));
+        });
+        let w = hexWelt(k);
+        ((k.bild = { daten: bild, x: w.x, y: w.y, b: w.b, o: 1 }),
+          (k.zeilen = Math.max(4, Math.ceil((w.b * ratio - 0.5) / 1.5) + 1)));
+      }
+      (await karteSchreiben(`karte`, k), (karteModus.value = bild ? `bewegen` : `felder`));
+    };
+  return jsx(`div`, {
+    class: `card`,
+    children: [
+      jsx(`b`, { children: `Hexkarte erstellen` }),
+      jsx(`div`, {
+        class: `small muted`,
+        children: `Ein Feld entspricht 1 Schritt. Zeichne die Karte selbst (Gelände je Feld und freihand) oder lade eine fertige Karte hoch – das Raster liegt darüber. Alle in der Party sehen die Karte und setzen ihre Marker selbst.`,
+      }),
+      jsx(`label`, { class: `fl`, children: `Name (optional)` }),
+      jsx(`input`, { class: `f`, value: titel, placeholder: `z. B. Lichtung am Bach`, onInput: (e) => setTitel(e.target.value) }),
+      jsx(`div`, {
+        class: `row`,
+        style: `gap:10px`,
+        children: [
+          jsx(`div`, { class: `grow`, children: [jsx(`label`, { class: `fl`, children: `Breite (Felder)` }), jsx(Zaehler, { value: sp, onChange: setSp, min: 6, max: 60 })] }),
+          jsx(`div`, { class: `grow`, children: [jsx(`label`, { class: `fl`, children: bild ? `Höhe: passt sich an` : `Höhe (Felder)` }), !bild && jsx(Zaehler, { value: ze, onChange: setZe, min: 4, max: 60 })] }),
+        ],
+      }),
+      jsx(`label`, {
+        class: `btn ton block`,
+        style: `margin-top:12px;text-align:center;display:block`,
+        children: [
+          bild ? `Anderes Kartenbild wählen` : `Bestehende Karte hochladen (optional)`,
+          jsx(`input`, {
+            type: `file`,
+            accept: `image/*`,
+            style: `display:none`,
+            onChange: async (e) => {
+              let f = e.target.files?.[0];
+              if (!f) return;
+              setFehler(``);
+              try {
+                setBild(await bildVerkleinern(f));
+              } catch (t) {
+                setFehler(t.message);
+              }
+            },
+          }),
+        ],
+      }),
+      bild && jsx(`img`, { src: bild, alt: ``, class: `bild-vorschau` }),
+      bild && jsx(`button`, { class: `btn ton block`, style: `margin-top:6px`, onClick: () => setBild(``), children: `Ohne Bild` }),
+      fehler && jsx(`div`, { class: `warn`, style: `margin-top:8px`, children: fehler }),
+      jsx(`button`, { class: `btn block`, style: `margin-top:14px`, onClick: anlegen, children: `Karte erstellen und teilen` }),
+    ],
+  });
+}
+function Hexkarte({ mitglieder }) {
+  let s = partySitzung.value,
+    d = partyDaten.value,
+    k = d?.karte,
+    meister = s?.rolle === `meister`;
+  if (!k?.aktiv) return meister ? jsx(KarteNeu, {}) : jsx(`div`, { class: `card leer`, children: `Der Meister hat noch keine Karte geteilt.` });
+  return jsx(HexkarteAnsicht, { k, d, s, meister, mitglieder });
+}
+function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
+  let welt = hexWelt(k),
+    svg = useRef(null),
+    [view, setView] = useState(null),
+    [voll, setVoll] = useState(!1),
+    [gel, setGel] = useState(`wald`),
+    [stift, setStift] = useState({ f: `#ffffff`, d: 0.15 }),
+    [wahl, setWahl] = useState(null),
+    [mass, setMass] = useState(null),
+    [hinweis, setHinweis] = useState(null),
+    [live, setLive] = useState(null),
+    [einst, setEinst] = useState(!1),
+    [, tick] = useState(0),
+    zeiger = useRef(new Map()),
+    geste = useRef(null),
+    modus = karteModus.value || (meister ? `bewegen` : `marker`),
+    ids = Object.keys(mitglieder ?? {}).sort(),
+    marker = d?.kartemarker ?? {},
+    gegner = k.gegner ?? {},
+    pings = d?.kartepings ?? {},
+    felder = k.felder ?? {},
+    ganz = { x: welt.x - 0.5, y: welt.y - 0.5, b: welt.b + 1, h: welt.h + 1 },
+    v = view ?? hexStartAnsicht(welt, s.heldId ? (d?.kartemarker ?? {})[s.heldId] : null),
+    jetzt = Date.now(),
+    aktivePings = Object.entries(pings).filter(([, p]) => p && jetzt - p.t < 6000),
+    raster = hexRaster(k.spalten || 20, k.zeilen || 15),
+    imRaster = ([c, r]) => c >= 0 && r >= 0 && c < (k.spalten || 20) && r < (k.zeilen || 15),
+    welt2 = (ev) => {
+      let el = svg.current,
+        m = el.getScreenCTM();
+      if (!m) return [0, 0];
+      let p = el.createSVGPoint();
+      ((p.x = ev.clientX), (p.y = ev.clientY));
+      let q = p.matrixTransform(m.inverse());
+      return [q.x, q.y];
+    },
+    zoomen = (f, um) => {
+      let c = um ?? [v.x + v.b / 2, v.y + v.h / 2],
+        nb = Math.min(welt.b * 3, Math.max(4, v.b / f)),
+        g = nb / v.b;
+      setView({ x: c[0] - (c[0] - v.x) * g, y: c[1] - (c[1] - v.y) * g, b: nb, h: v.h * g });
+    },
+    tokenBei = (cr) => {
+      for (let [id, m] of Object.entries(marker)) if (m && m.c === cr[0] && m.r === cr[1]) return { art: `spieler`, id };
+      for (let [id, g] of Object.entries(gegner)) if (g && g.c === cr[0] && g.r === cr[1]) return { art: `gegner`, id };
+      return null;
+    },
+    zeigen = (txt) => (setHinweis({ txt, t: Date.now() }), setTimeout(() => setHinweis((h) => (h && Date.now() - h.t >= 2900 ? null : h)), 3000)),
+    bewegeSpieler = (id, cr) => {
+      let alt = marker[id],
+        dist = alt ? hexAbstand([alt.c, alt.r], cr) : null;
+      (karteSchreiben(`kartemarker/${id}`, { c: cr[0], r: cr[1], t: Date.now() }),
+        dist !== null && zeigen(`${mitglieder?.[id]?.held || `Marker`}: ${dist} Schritt`));
+    },
+    tippen = (pt) => {
+      let cr = hexAusPunkt(pt[0], pt[1]);
+      if (modus === `ping`) return imRaster(cr) && karteSchreiben(`kartepings/${meister ? `meister` : s.heldId}`, { c: cr[0], r: cr[1], t: Date.now() });
+      if (modus === `messen`) {
+        if (!mass || mass.b) return setMass({ a: cr });
+        return (setMass({ ...mass, b: cr }), zeigen(`Abstand: ${hexAbstand(mass.a, cr)} Schritt`));
+      }
+      if (!imRaster(cr)) return;
+      if (modus === `marker` && !meister && s.heldId) return bewegeSpieler(s.heldId, cr);
+      if (modus === `figuren` && meister) {
+        let t = tokenBei(cr);
+        if (wahl && !(t && t.id === wahl.id)) {
+          if (wahl.art === `spieler`) bewegeSpieler(wahl.id, cr);
+          else {
+            let g = gegner[wahl.id];
+            (karteSchreiben(`karte/gegner/${wahl.id}`, { ...g, c: cr[0], r: cr[1] }), g && zeigen(`${g.name}: ${hexAbstand([g.c, g.r], cr)} Schritt`));
+          }
+          return setWahl(null);
+        }
+        if (t) return setWahl(wahl && wahl.id === t.id ? null : t);
+        let n = Object.keys(gegner).length + 1,
+          id = `g` + Date.now().toString(36);
+        karteSchreiben(`karte/gegner/${id}`, { name: `Gegner ${n}`, c: cr[0], r: cr[1] });
+      }
+    },
+    malen = (pt, start) => {
+      if (modus === `felder`) {
+        let cr = hexAusPunkt(pt[0], pt[1]);
+        if (!imRaster(cr)) return;
+        let key = `${cr[0]},${cr[1]}`;
+        if (geste.current?.letztes === key) return;
+        geste.current && (geste.current.letztes = key);
+        let neu = gel === `leer` ? null : gel;
+        (felder[key] ?? null) !== neu && karteSchreiben(`karte/felder/${key}`, neu);
+      } else if (modus === `freihand`) {
+        let g = geste.current;
+        if (!g) return;
+        start ? (g.punkte = [pt]) : Math.hypot(pt[0] - g.punkte[g.punkte.length - 1][0], pt[1] - g.punkte[g.punkte.length - 1][1]) > 0.08 && g.punkte.push(pt);
+        setLive([...g.punkte]);
+      }
+    },
+    malModus = meister && (modus === `felder` || modus === `freihand`);
+  useEffect(() => {
+    if (!aktivePings.length) return;
+    let t = setInterval(() => tick((n) => n + 1), 500);
+    return () => clearInterval(t);
+  }, [aktivePings.length, aktivePings.map(([, p]) => p.t).join()]);
+  let runter = (ev) => {
+      (ev.currentTarget.setPointerCapture?.(ev.pointerId), zeiger.current.set(ev.pointerId, [ev.clientX, ev.clientY]));
+      if (zeiger.current.size === 2) {
+        let [a, b] = [...zeiger.current.values()];
+        geste.current = { art: `pinch`, d: Math.hypot(a[0] - b[0], a[1] - b[1]), v: { ...v }, mitte: welt2({ clientX: (a[0] + b[0]) / 2, clientY: (a[1] + b[1]) / 2 }) };
+        return setLive(null);
+      }
+      let pt = welt2(ev);
+      geste.current = { art: malModus ? `malen` : `zug`, sx: ev.clientX, sy: ev.clientY, v: { ...v }, pt, bewegt: !1 };
+      malModus && malen(pt, !0);
+    },
+    zug = (ev) => {
+      if (!zeiger.current.has(ev.pointerId)) return;
+      zeiger.current.set(ev.pointerId, [ev.clientX, ev.clientY]);
+      let g = geste.current;
+      if (!g) return;
+      if (g.art === `pinch` && zeiger.current.size === 2) {
+        let [a, b] = [...zeiger.current.values()],
+          dd = Math.hypot(a[0] - b[0], a[1] - b[1]),
+          f = dd / g.d,
+          nb = Math.min(welt.b * 3, Math.max(4, g.v.b / f)),
+          q = nb / g.v.b;
+        return setView({ x: g.mitte[0] - (g.mitte[0] - g.v.x) * q, y: g.mitte[1] - (g.mitte[1] - g.v.y) * q, b: nb, h: g.v.h * q });
+      }
+      if (g.art === `malen`) return malen(welt2(ev));
+      if (g.art === `zug`) {
+        let dx = ev.clientX - g.sx,
+          dy = ev.clientY - g.sy;
+        if (!g.bewegt && Math.hypot(dx, dy) < 8) return;
+        g.bewegt = !0;
+        let el = svg.current.getBoundingClientRect(),
+          sk = Math.max(g.v.b / el.width, g.v.h / el.height);
+        setView({ ...g.v, x: g.v.x - dx * sk, y: g.v.y - dy * sk });
+      }
+    },
+    hoch = (ev) => {
+      zeiger.current.delete(ev.pointerId);
+      let g = geste.current;
+      if (zeiger.current.size > 0) return;
+      geste.current = null;
+      if (!g) return;
+      if (g.art === `zug` && !g.bewegt && modus !== `bewegen`) tippen(g.pt);
+      if (g.art === `malen` && modus === `freihand` && g.punkte?.length) {
+        let p = g.punkte.length === 1 ? [g.punkte[0], [g.punkte[0][0] + 0.02, g.punkte[0][1]]] : g.punkte;
+        (karteSchreiben(`karte/striche/s${Date.now().toString(36)}`, { f: stift.f, d: stift.d, t: Date.now(), p: p.slice(0, 800).map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(` `) }),
+          setLive(null));
+      }
+    },
+    knopf = (m, l, t) =>
+      jsx(`button`, { class: `hex-modus` + (modus === m ? ` an` : ``), title: t || l, onClick: () => ((karteModus.value = m), setWahl(null), m !== `messen` && setMass(null)), children: l }, m),
+    eigen = s.heldId ? marker[s.heldId] : null,
+    striche = Object.entries(k.striche ?? {}).sort((a, b) => (a[1].t || 0) - (b[1].t || 0)),
+    token = (key, cr, farbe, txt, titel, an, gegnerArt) => {
+      let [x, y] = hexMitte(cr[0], cr[1]);
+      return jsx(`g`, {
+        class: `hex-token` + (an ? ` an` : ``),
+        children: [
+          jsx(`title`, { children: titel }),
+          jsx(`circle`, { cx: x, cy: y, r: 0.72, fill: farbe, stroke: an ? `#fff` : gegnerArt ? `#3b0000` : `#0009`, "stroke-width": an ? 0.16 : 0.08 }),
+          jsx(`text`, { x, y: y + 0.24, "text-anchor": `middle`, "font-size": 0.66, "font-weight": 700, fill: gegnerArt ? `#fff` : `#111`, children: txt }),
+        ],
+      }, key);
+    };
+  return jsx(`div`, {
+    class: `card hex-karte` + (voll ? ` hex-voll` : ``),
+    children: [
+      jsx(`div`, {
+        class: `row`,
+        style: `align-items:center;gap:6px`,
+        children: [
+          jsx(`div`, {
+            class: `grow`,
+            style: `min-width:0`,
+            children: [
+              jsx(`b`, { children: k.titel || `Karte` }),
+              jsx(`div`, { class: `small muted`, children: `${k.spalten}×${k.zeilen} Felder · 1 Feld = 1 Schritt` }),
+            ],
+          }),
+          jsx(`button`, { class: `btn ton zoom-knopf`, "aria-label": voll ? `Vollbild beenden` : `Vollbild`, onClick: () => setVoll(!voll), children: voll ? `✕` : `⛶` }),
+        ],
+      }),
+      jsx(`div`, {
+        class: `hex-modi`,
+        children: meister
+          ? [knopf(`bewegen`, `✋ Schieben`), knopf(`figuren`, `♟ Figuren`), knopf(`felder`, `⬢ Gelände`), knopf(`freihand`, `✏️ Zeichnen`), knopf(`ping`, `📍 Ping`), knopf(`messen`, `📏 Messen`)]
+          : [knopf(`marker`, `♟ Marker`, `Tippe ein Feld, um deinen Marker dorthin zu setzen`), knopf(`ping`, `📍 Ping`), knopf(`messen`, `📏 Messen`), knopf(`bewegen`, `✋ Schieben`)],
+      }),
+      meister &&
+        modus === `felder` &&
+        jsx(`div`, {
+          class: `hex-palette`,
+          children: HEX_GELAENDE.map(([key, n, f]) =>
+            jsx(`button`, { class: `hex-gel` + (gel === key ? ` an` : ``) + (f ? `` : ` leer`), style: f ? { background: f } : {}, onClick: () => setGel(key), children: n }, key),
+          ),
+        }),
+      meister &&
+        modus === `freihand` &&
+        jsx(`div`, {
+          class: `hex-palette`,
+          children: [
+            ...HEX_STIFT.map((f) => jsx(`button`, { class: `marken-farbe` + (stift.f === f ? ` an` : ``), style: { background: f }, "aria-label": `Farbe ${f}`, onClick: () => setStift({ ...stift, f }) }, f)),
+            jsx(`label`, {
+              class: `marken-regler`,
+              style: `grid-column:1/-1;width:100%`,
+              children: [
+                jsx(`span`, { children: `Dicke` }),
+                jsx(`input`, { type: `range`, min: 0.05, max: 1, step: 0.05, value: stift.d, onInput: (e) => setStift({ ...stift, d: +e.target.value }) }),
+                jsx(`b`, { children: Math.round(stift.d * 20) }),
+              ],
+            }),
+            striche.length > 0 && jsx(`button`, { class: `btn ton`, onClick: () => karteSchreiben(`karte/striche/${striche[striche.length - 1][0]}`, null), children: `↶ Letzten Strich` }),
+            striche.length > 0 && jsx(`button`, { class: `btn ton`, onClick: () => karteSchreiben(`karte/striche`, null), children: `Alle Striche löschen` }),
+          ],
+        }),
+      meister &&
+        modus === `figuren` &&
+        jsx(`div`, {
+          class: `small muted`,
+          style: `margin:6px 2px`,
+          children: wahl
+            ? `${wahl.art === `spieler` ? mitglieder?.[wahl.id]?.held : gegner[wahl.id]?.name} gewählt – tippe das Zielfeld.`
+            : `Leeres Feld antippen: neuer Gegner. Figur antippen: auswählen, dann Zielfeld tippen.`,
+        }),
+      !meister &&
+        modus === `marker` &&
+        jsx(`div`, { class: `small muted`, style: `margin:6px 2px`, children: eigen ? `Tippe ein Feld, um deinen Marker zu verschieben.` : `Tippe ein Feld, um deinen Marker zu setzen.` }),
+      modus === `messen` && jsx(`div`, { class: `small muted`, style: `margin:6px 2px`, children: `Zwei Felder antippen: zeigt den Abstand in Schritt.` }),
+      jsx(`div`, {
+        class: `hex-buehne`,
+        children: [
+          jsx(`svg`, {
+            ref: svg,
+            class: `hex-svg`,
+            viewBox: `${v.x} ${v.y} ${v.b} ${v.h}`,
+            preserveAspectRatio: `xMidYMid meet`,
+            onPointerDown: runter,
+            onPointerMove: zug,
+            onPointerUp: hoch,
+            onPointerCancel: hoch,
+            onWheel: (e) => (e.preventDefault(), zoomen(e.deltaY < 0 ? 1.15 : 1 / 1.15, welt2(e))),
+            children: [
+              jsx(`rect`, { x: welt.x, y: welt.y, width: welt.b, height: welt.h, class: `hex-grund` }),
+              k.bild?.daten && jsx(`image`, { href: k.bild.daten, x: k.bild.x, y: k.bild.y, width: k.bild.b, opacity: k.bild.o ?? 1, preserveAspectRatio: `xMinYMin meet` }),
+              jsx(`g`, {
+                children: Object.entries(felder).map(([key, g]) => {
+                  let [c, r] = key.split(`,`).map(Number);
+                  return HEX_FARBE[g] ? jsx(`polygon`, { points: hexEcken(c, r, 1.01).map((p) => p.join(`,`)).join(` `), fill: HEX_FARBE[g], opacity: k.bild ? 0.6 : 0.92 }, key) : null;
+                }),
+              }),
+              jsx(`path`, { d: raster, class: `hex-raster` }),
+              ...striche.map(([key, st]) =>
+                jsx(`polyline`, { points: (st.p || ``).replace(/ /g, ` `), fill: `none`, stroke: st.f, "stroke-width": st.d, "stroke-linecap": `round`, "stroke-linejoin": `round` }, key),
+              ),
+              live && jsx(`polyline`, { points: live.map((p) => p.join(`,`)).join(` `), fill: `none`, stroke: stift.f, "stroke-width": stift.d, "stroke-linecap": `round`, "stroke-linejoin": `round` }),
+              mass?.a &&
+                jsx(`g`, {
+                  class: `hex-mass`,
+                  children: [
+                    jsx(`polygon`, { points: hexEcken(mass.a[0], mass.a[1], 0.9).map((p) => p.join(`,`)).join(` `) }),
+                    mass.b && jsx(`polygon`, { points: hexEcken(mass.b[0], mass.b[1], 0.9).map((p) => p.join(`,`)).join(` `) }),
+                    mass.b && jsx(`line`, { x1: hexMitte(...mass.a)[0], y1: hexMitte(...mass.a)[1], x2: hexMitte(...mass.b)[0], y2: hexMitte(...mass.b)[1] }),
+                  ],
+                }),
+              ...Object.entries(gegner).map(([id, g]) => g && token(`g` + id, [g.c, g.r], `#c62828`, hexKuerzel(g.name).slice(0, 2), g.name, wahl?.id === id, !0)),
+              ...Object.entries(marker).map(
+                ([id, m]) => m && token(`m` + id, [m.c, m.r], hexFarbeFuer(id, ids), hexKuerzel(mitglieder?.[id]?.held), mitglieder?.[id]?.held || `?`, wahl?.id === id || (!meister && id === s.heldId && modus === `marker`)),
+              ),
+              ...aktivePings.map(([id, p]) => {
+                let [x, y] = hexMitte(p.c, p.r),
+                  f = id === `meister` ? `#ff1744` : hexFarbeFuer(id, ids);
+                return jsx(`g`, { class: `hex-ping`, children: [jsx(`circle`, { cx: x, cy: y, r: 1, stroke: f }), jsx(`circle`, { cx: x, cy: y, r: 1, stroke: f, class: `zwei` })] }, `p` + id + p.t);
+              }),
+            ],
+          }),
+          hinweis && jsx(`div`, { class: `hex-hinweis`, children: hinweis.txt }),
+          jsx(`div`, {
+            class: `hex-zoom`,
+            children: [
+              jsx(`button`, { "aria-label": `vergrößern`, onClick: () => zoomen(1.4), children: `+` }),
+              jsx(`button`, { "aria-label": `verkleinern`, onClick: () => zoomen(1 / 1.4), children: `−` }),
+              jsx(`button`, { "aria-label": `ganze Karte`, title: `ganze Karte`, onClick: () => setView(ganz), children: `⤢` }),
+              eigen && jsx(`button`, { "aria-label": `zu meinem Marker`, title: `zu meinem Marker`, onClick: () => setView(hexStartAnsicht(welt, eigen)), children: `◎` }),
+            ],
+          }),
+        ],
+      }),
+      jsx(`div`, {
+        class: `hex-legende small`,
+        children: [
+          ...ids.map((id) =>
+            jsx(`span`, { class: `marken-name`, children: [jsx(`i`, { style: { background: hexFarbeFuer(id, ids) } }), mitglieder[id]?.held || `?`, marker[id] ? `` : ` (kein Marker)`] }, id),
+          ),
+          ...Object.entries(gegner).map(([id, g]) =>
+            g && jsx(`span`, { class: `marken-name`, children: [jsx(`i`, { style: { background: `#c62828` } }), g.name] }, id),
+          ),
+        ],
+      }),
+      meister &&
+        wahl &&
+        jsx(`div`, {
+          class: `row`,
+          style: `gap:6px;margin-top:8px`,
+          children:
+            wahl.art === `gegner`
+              ? [
+                  jsx(`input`, {
+                    class: `f grow`,
+                    value: gegner[wahl.id]?.name || ``,
+                    "aria-label": `Name des Gegners`,
+                    onChange: (e) => karteSchreiben(`karte/gegner/${wahl.id}/name`, e.target.value || `Gegner`),
+                  }),
+                  jsx(`button`, { class: `btn ton`, onClick: () => (karteSchreiben(`karte/gegner/${wahl.id}`, null), setWahl(null)), children: `Entfernen` }),
+                ]
+              : [jsx(`button`, { class: `btn ton grow`, onClick: () => (karteSchreiben(`kartemarker/${wahl.id}`, null), setWahl(null)), children: `Marker vom Feld nehmen` })],
+        }),
+      meister &&
+        jsx(`button`, { class: `btn ton block`, style: `margin-top:10px`, onClick: () => setEinst(!einst), children: einst ? `Karteneinstellungen schließen` : `Karteneinstellungen` }),
+      meister && einst && jsx(KarteEinstellungen, { k }),
+    ],
+  });
+}
+function KarteEinstellungen({ k }) {
+  let w = hexWelt(k),
+    b = k.bild,
+    setze = (p, v) => karteSchreiben(`karte/${p}`, v);
+  return jsx(`div`, {
+    class: `hex-einst`,
+    children: [
+      jsx(`label`, { class: `fl`, children: `Name` }),
+      jsx(`input`, { class: `f`, value: k.titel || ``, onChange: (e) => setze(`titel`, e.target.value) }),
+      jsx(`div`, {
+        class: `row`,
+        style: `gap:10px`,
+        children: [
+          jsx(`div`, { class: `grow`, children: [jsx(`label`, { class: `fl`, children: `Breite` }), jsx(Zaehler, { value: k.spalten, onChange: (v) => setze(`spalten`, v), min: 6, max: 60 })] }),
+          jsx(`div`, { class: `grow`, children: [jsx(`label`, { class: `fl`, children: `Höhe` }), jsx(Zaehler, { value: k.zeilen, onChange: (v) => setze(`zeilen`, v), min: 4, max: 60 })] }),
+        ],
+      }),
+      b &&
+        jsx(Fragment, {
+          children: [
+            jsx(`div`, { class: `small muted`, style: `margin-top:10px`, children: `Kartenbild am Raster ausrichten:` }),
+            [
+              [`Größe`, `b`, w.b * 0.3, w.b * 3, w.b / 200],
+              [`Links/Rechts`, `x`, w.x - w.b, w.x + w.b, w.b / 400],
+              [`Hoch/Runter`, `y`, w.y - w.h, w.y + w.h, w.h / 400],
+              [`Deckkraft`, `o`, 0.2, 1, 0.05],
+            ].map(([n, key, min, max, step]) =>
+              jsx(`label`, {
+                class: `marken-regler`,
+                children: [
+                  jsx(`span`, { children: n }),
+                  jsx(`input`, { type: `range`, min, max, step, value: b[key] ?? 1, onChange: (e) => setze(`bild/${key}`, +e.target.value) }),
+                  jsx(`b`, { children: key === `o` ? `${Math.round((b.o ?? 1) * 100)} %` : `` }),
+                ],
+              }, key),
+            ),
+            jsx(`button`, { class: `btn ton block`, style: `margin-top:6px`, onClick: () => setze(`bild`, null), children: `Kartenbild entfernen` }),
+          ],
+        }),
+      !b &&
+        jsx(`label`, {
+          class: `btn ton block`,
+          style: `margin-top:10px;text-align:center;display:block`,
+          children: [
+            `Kartenbild hinzufügen`,
+            jsx(`input`, {
+              type: `file`,
+              accept: `image/*`,
+              style: `display:none`,
+              onChange: async (e) => {
+                let f = e.target.files?.[0];
+                if (!f) return;
+                try {
+                  setze(`bild`, { daten: await bildVerkleinern(f), x: w.x, y: w.y, b: w.b, o: 1 });
+                } catch (t) {
+                  zeigeMeldung(t.message, !1);
+                }
+              },
+            }),
+          ],
+        }),
+      jsx(`div`, {
+        class: `row`,
+        style: `gap:8px;margin-top:10px`,
+        children: [
+          jsx(`button`, { class: `btn ton grow`, onClick: () => setze(`felder`, null), children: `Gelände leeren` }),
+          jsx(`button`, { class: `btn ton grow`, onClick: () => karteSchreiben(`kartemarker`, null), children: `Alle Marker entfernen` }),
+        ],
+      }),
+      jsx(`button`, { class: `btn ton block`, style: `margin-top:8px;color:var(--bad)`, onClick: () => karteBeenden(), children: `Karte beenden (für alle)` }),
+    ],
+  });
+}
+
 // --- 1.39: Meisterschirm – Tabellen zum Nachschlagen (Werte nach WdS/WdZ/WdG, eigene Kurztexte) ---
 var SCHIRM = [
   [`Zauberei`, `Zauberprobe: Modifikatoren`, [
@@ -41692,7 +42303,7 @@ async function bildTeilen(daten, titel, an) {
 }
 async function bildBeenden(id) {
   let e = partySitzung.value;
-  e && (await partyServer.value.setzen(e.code, `bilder/${id}`, null));
+  e && (await partyServer.value.setzen(e.code, `bilder/${id}`, null), await partyServer.value.setzen(e.code, `bildmarken/${id}`, null).catch(() => {}));
 }
 function sichtbareBilder(d, s) {
   if (!d || !s) return [];
@@ -41705,11 +42316,13 @@ function BilderMeister({ ids, wahl, mitglieder, offen, setOffen, ohneKnopf = !1 
     [titel, setTitel] = useState(``),
     [fehler, setFehler] = useState(``),
     [laeuft, setLaeuft] = useState(!1),
+    [ansehen, setAnsehen] = useState(null),
     aktiv = sichtbareBilder(partyDaten.value, partySitzung.value),
     alle = wahl.length === ids.length,
     namen = (an) => (an ? an.map((e) => mitglieder[e]?.held || `?`).join(`, `) : `alle Spieler`);
   return jsx(Fragment, {
     children: [
+      ansehen && jsx(BildMeisterAnsicht, { id: ansehen, onClose: () => setAnsehen(null) }),
       !ohneKnopf && jsx(`button`, {
         class: `btn ton block`,
         style: `margin-top:6px`,
@@ -41739,8 +42352,13 @@ function BilderMeister({ ids, wahl, mitglieder, offen, setOffen, ohneKnopf = !1 
                       }),
                       jsx(`button`, {
                         class: `btn ton`,
+                        onClick: () => setAnsehen(id),
+                        children: Object.keys(markenVon(partyDaten.value, id)).length ? `Ansehen ✏️` : `Ansehen`,
+                      }),
+                      jsx(`button`, {
+                        class: `btn ton`,
                         onClick: () => bildBeenden(id).catch((e) => zeigeMeldung(e.message, !1)),
-                        children: `Teilen beenden`,
+                        children: `Beenden`,
                       }),
                     ],
                   },
@@ -41828,11 +42446,246 @@ function BilderSpieltisch() {
 }
 var bildZu = signal(!1),
   bildGesehen = signal(``);
+// 1.41: Markierungen der Spieler auf geteilten Bildern
+var MARK_FARBEN = [`#ff1744`, `#ffea00`, `#00e676`, `#2979ff`, `#d500f9`, `#ff9100`, `#ffffff`, `#000000`],
+  markStift = signal(
+    (() => {
+      try {
+        return { f: `#ff1744`, d: 4, a: 0.7, ...JSON.parse(localStorage.getItem(`dsa41.markstift`) || `{}`) };
+      } catch {
+        return { f: `#ff1744`, d: 4, a: 0.7 };
+      }
+    })(),
+  ),
+  markStiftSetzen = (o) => {
+    markStift.value = { ...markStift.value, ...o };
+    try {
+      localStorage.setItem(`dsa41.markstift`, JSON.stringify(markStift.value));
+    } catch {}
+  };
+function markenVon(d, id) {
+  return d?.bildmarken?.[id] ?? {};
+}
+async function markeSpeichern(bildId, strich) {
+  let s = partySitzung.value;
+  if (!s?.heldId) return;
+  let sid = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  try {
+    await partyServer.value.setzen(s.code, `bildmarken/${bildId}/${s.heldId}/${sid}`, strich);
+  } catch (t) {
+    zeigeMeldung(
+      /401|Berechtigung/.test(String(t?.message))
+        ? `Markieren ist auf dem Server noch nicht erlaubt. Der Meister muss die Firebase-Regeln erneuern (neu seit 1.41: „bildmarken“).`
+        : t.message,
+      !1,
+    );
+  }
+}
+function markenPunkte(p, h) {
+  return (p || ``)
+    .split(` `)
+    .filter(Boolean)
+    .map((xy) => {
+      let [x, y] = xy.split(`,`).map(Number);
+      return `${(x * 1000).toFixed(1)},${(y * h).toFixed(1)}`;
+    })
+    .join(` `);
+}
+function BildMitMarken({ id, b, zoom, malen }) {
+  let s = partySitzung.value,
+    d = partyDaten.value,
+    marken = markenVon(d, id),
+    [h, setH] = useState(750),
+    [live, setLive] = useState(null),
+    akt = useRef(null),
+    st = markStift.value,
+    pos = (ev) => {
+      let r = ev.currentTarget.getBoundingClientRect();
+      return [Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height))];
+    },
+    linie = (k, strich, plain) =>
+      jsx(`polyline`, {
+        points: plain ? strich.p : markenPunkte(strich.p, h),
+        fill: `none`,
+        stroke: strich.f,
+        "stroke-opacity": strich.a,
+        "stroke-width": strich.d * 2,
+        "stroke-linecap": `round`,
+        "stroke-linejoin": `round`,
+      }, k);
+  return jsx(`div`, {
+    class: `bild-mal`,
+    style: zoom > 1 ? `width:${zoom * 100}%` : `width:min(100%, ${(56000 / h).toFixed(1)}vh);display:block;margin:0 auto`,
+    children: [
+      jsx(`img`, {
+        src: b.daten,
+        alt: b.titel || `Bild vom Meister`,
+        class: `bild-gross`,
+        onLoad: (e) => e.target.naturalWidth && setH(Math.round((1000 * e.target.naturalHeight) / e.target.naturalWidth)),
+      }),
+      jsx(`svg`, {
+        class: `bild-marken` + (malen ? ` malen` : ``),
+        viewBox: `0 0 1000 ${h}`,
+        preserveAspectRatio: `none`,
+        onPointerDown: (ev) => {
+          if (!malen) return;
+          (ev.preventDefault(), ev.currentTarget.setPointerCapture?.(ev.pointerId));
+          let [x, y] = pos(ev);
+          ((akt.current = [[x, y]]), setLive([[x, y]]));
+        },
+        onPointerMove: (ev) => {
+          if (!malen || !akt.current) return;
+          let [x, y] = pos(ev),
+            l = akt.current[akt.current.length - 1];
+          Math.hypot(x - l[0], y - l[1]) > 0.003 && (akt.current.push([x, y]), setLive([...akt.current]));
+        },
+        onPointerUp: () => {
+          let pk = akt.current;
+          if (((akt.current = null), setLive(null), !pk)) return;
+          pk.length === 1 && pk.push([pk[0][0] + 0.001, pk[0][1]]);
+          markeSpeichern(id, {
+            f: st.f,
+            d: st.d,
+            a: st.a,
+            t: Date.now(),
+            p: pk.slice(0, 600).map(([x, y]) => `${x.toFixed(4)},${y.toFixed(4)}`).join(` `),
+          });
+        },
+        children: [
+          ...Object.entries(marken).flatMap(([wer, striche]) =>
+            Object.entries(striche ?? {}).map(([k, strich]) => strich?.p && linie(wer + k, strich)),
+          ),
+          live && linie(`live`, { ...st, p: live.map(([x, y]) => `${x * 1000},${y * h}`).join(` `) }, !0),
+        ],
+      }),
+    ],
+  });
+}
+function MarkenLeiste({ id, malen, setMalen, meister }) {
+  let s = partySitzung.value,
+    d = partyDaten.value,
+    marken = markenVon(d, id),
+    meine = s?.heldId ? marken[s.heldId] ?? {} : {},
+    st = markStift.value,
+    wer = Object.entries(marken).filter(([, v]) => v && Object.keys(v).length),
+    name = (k) => d?.mitglieder?.[k]?.held || `?`,
+    letzte = (v) => Object.values(v).sort((a, b) => (b.t || 0) - (a.t || 0))[0]?.f,
+    weg = (pfad) => partyServer.value.setzen(s.code, pfad, null).catch((e) => zeigeMeldung(e.message, !1));
+  return jsx(`div`, {
+    class: `marken-leiste`,
+    children: [
+      wer.length > 0 &&
+        jsx(`div`, {
+          class: `marken-wer small`,
+          children: wer.map(([k, v]) => jsx(`span`, { class: `marken-name`, children: [jsx(`i`, { style: { background: letzte(v) } }), name(k), ` (${Object.keys(v).length})`] }, k)),
+        }),
+      !meister &&
+        jsx(`div`, {
+          class: `row`,
+          style: `gap:6px;flex-wrap:wrap;align-items:center`,
+          children: [
+            jsx(`button`, {
+              class: `btn ton` + (malen ? ` marken-an` : ``),
+              onClick: () => setMalen(!malen),
+              children: malen ? `✏️ Markieren: an` : `✏️ Markieren`,
+            }),
+            Object.keys(meine).length > 0 &&
+              jsx(`button`, {
+                class: `btn ton`,
+                title: `Letzte eigene Markierung entfernen`,
+                onClick: () => {
+                  let k = Object.entries(meine).sort((a, b) => (b[1].t || 0) - (a[1].t || 0))[0]?.[0];
+                  k && weg(`bildmarken/${id}/${s.heldId}/${k}`);
+                },
+                children: `↶ Zurück`,
+              }),
+            Object.keys(meine).length > 0 &&
+              jsx(`button`, { class: `btn ton`, onClick: () => weg(`bildmarken/${id}/${s.heldId}`), children: `Meine löschen` }),
+          ],
+        }),
+      !meister &&
+        malen &&
+        jsx(`div`, {
+          class: `marken-stift`,
+          children: [
+            jsx(`div`, {
+              class: `row`,
+              style: `gap:6px;flex-wrap:wrap`,
+              children: MARK_FARBEN.map((f) =>
+                jsx(`button`, {
+                  class: `marken-farbe` + (st.f === f ? ` an` : ``),
+                  style: { background: f },
+                  "aria-label": `Farbe ${f}`,
+                  onClick: () => markStiftSetzen({ f }),
+                }, f),
+              ),
+            }),
+            jsx(`label`, {
+              class: `marken-regler`,
+              children: [
+                jsx(`span`, { children: `Dicke` }),
+                jsx(`input`, { type: `range`, min: 1, max: 20, value: st.d, "aria-label": `Dicke`, onInput: (e) => markStiftSetzen({ d: +e.target.value }) }),
+                jsx(`b`, { children: st.d }),
+              ],
+            }),
+            jsx(`label`, {
+              class: `marken-regler`,
+              children: [
+                jsx(`span`, { children: `Deckkraft` }),
+                jsx(`input`, { type: `range`, min: 10, max: 100, step: 5, value: Math.round(st.a * 100), "aria-label": `Deckkraft`, onInput: (e) => markStiftSetzen({ a: +e.target.value / 100 }) }),
+                jsx(`b`, { children: `${Math.round(st.a * 100)} %` }),
+              ],
+            }),
+            jsx(`svg`, {
+              class: `marken-probe`,
+              viewBox: `0 0 120 24`,
+              children: jsx(`line`, { x1: 10, y1: 12, x2: 110, y2: 12, stroke: st.f, "stroke-opacity": st.a, "stroke-width": Math.max(1, st.d * 0.8), "stroke-linecap": `round` }),
+            }),
+          ],
+        }),
+      meister &&
+        wer.length > 0 &&
+        jsx(`button`, { class: `btn ton`, style: `margin-top:6px`, onClick: () => weg(`bildmarken/${id}`), children: `Alle Markierungen löschen` }),
+    ],
+  });
+}
+function BildMeisterAnsicht({ id, onClose }) {
+  let liste = sichtbareBilder(partyDaten.value, partySitzung.value),
+    eintrag = liste.find(([k]) => k === id),
+    [zoom, setZoom] = useState(1);
+  if (!eintrag) return null;
+  let b = eintrag[1];
+  return jsx(`div`, {
+    class: `bild-ansicht`,
+    role: `dialog`,
+    "aria-label": `Geteiltes Bild`,
+    onClick: (e) => e.target === e.currentTarget && onClose(),
+    children: jsx(`div`, {
+      class: `bild-rahmen`,
+      children: [
+        jsx(`div`, {
+          class: `row`,
+          style: `align-items:center;gap:8px`,
+          children: [
+            jsx(`b`, { class: `grow`, children: b.titel || `Bild` }),
+            jsx(`button`, { class: `btn ton zoom-knopf`, "aria-label": `verkleinern`, onClick: () => setZoom(Math.max(1, zoom / 1.5)), children: `−` }),
+            jsx(`button`, { class: `btn ton zoom-knopf`, "aria-label": `vergrößern`, onClick: () => setZoom(Math.min(5, zoom * 1.5)), children: `+` }),
+            jsx(`button`, { class: `btn ton zoom-knopf`, "aria-label": `Bild schließen`, onClick: onClose, children: `✕` }),
+          ],
+        }),
+        jsx(`div`, { class: `bild-zoom`, onDblClick: () => setZoom(zoom > 1 ? 1 : 2.5), children: jsx(BildMitMarken, { id, b, zoom, malen: !1 }) }),
+        jsx(MarkenLeiste, { id, meister: !0 }),
+      ],
+    }),
+  });
+}
+
 function BildBubble() {
   let s = partySitzung.value,
     liste = s && s.rolle !== `meister` ? sichtbareBilder(partyDaten.value, s) : [],
     [nr, setNr] = useState(0),
     [zoom, setZoom] = useState(1),
+    [malen, setMalen] = useState(!1),
     pinch = useRef(null);
   if (!liste.length) return null;
   let i = Math.min(nr, liste.length - 1),
@@ -41880,7 +42733,7 @@ function BildBubble() {
         jsx(`div`, {
           class: `bild-zoom`,
           onWheel: (e) => (e.preventDefault(), setZoom(Math.min(5, Math.max(1, zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15))))),
-          onDblClick: () => setZoom(zoom > 1 ? 1 : 2.5),
+          onDblClick: () => !malen && setZoom(zoom > 1 ? 1 : 2.5),
           onTouchStart: (e) => {
             e.touches.length === 2 && (pinch.current = { d: Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY), z: zoom });
           },
@@ -41892,8 +42745,9 @@ function BildBubble() {
             }
           },
           onTouchEnd: () => (pinch.current = null),
-          children: jsx(`img`, { src: b.daten, alt: b.titel || `Bild vom Meister`, class: `bild-gross`, style: zoom > 1 ? `width:${zoom * 100}%;max-width:none;max-height:none` : `` }),
+          children: jsx(BildMitMarken, { id, b, zoom, malen }),
         }),
+        jsx(MarkenLeiste, { id, malen, setMalen }),
         liste.length > 1 &&
           jsx(`div`, {
             class: `row`,
@@ -41903,7 +42757,7 @@ function BildBubble() {
               jsx(`button`, { class: `btn ton grow`, disabled: i >= liste.length - 1, onClick: () => setNr(i + 1), children: `Älter ›` }),
             ],
           }),
-        jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `Zoomen: + / −, Doppeltippen oder mit zwei Fingern. Bleibt verfügbar, bis der Meister das Teilen beendet.` }),
+        jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `Zoomen: + / −, Doppeltippen oder mit zwei Fingern. Mit „Markieren“ zeichnest du auf dem Bild – alle in der Gruppe und der Meister sehen es. Bleibt verfügbar, bis der Meister das Teilen beendet.` }),
       ],
     }),
   });
@@ -43069,6 +43923,10 @@ function yp() {
       "bilder": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } },
       "kampf": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "dran": { ".write": "auth != null && data.exists() && root.child('parties').child($code).child('mitglieder').child(data.val()).child('uid').val() === auth.uid" }, "kr": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child(root.child('parties').child($code).child('kampf/dran').val() + '').child('uid').val() === auth.uid" } },
       "aktionen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
+      "bildmarken": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$id": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid" } } },
+      "karte": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
+      "kartemarker": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
+      "kartepings": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
       "anfragen": { "$a": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "antworten": { "$id": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid" } } } }
     } },
     "verdeckt": { "$code": { ".read": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$w": { ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid)" } } },
@@ -43094,6 +43952,10 @@ function yp() {
       "bilder": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } },
       "kampf": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "dran": { ".write": "auth != null && data.exists() && root.child('parties').child($code).child('mitglieder').child(data.val()).child('uid').val() === auth.uid" }, "kr": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child(root.child('parties').child($code).child('kampf/dran').val() + '').child('uid').val() === auth.uid" } },
       "aktionen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
+      "bildmarken": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$id": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid" } } },
+      "karte": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
+      "kartemarker": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
+      "kartepings": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
       "anfragen": { "$a": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "antworten": { "$id": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid" } } } }
     } },
     "verdeckt": { "$code": { ".read": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$w": { ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid)" } } },
@@ -45817,106 +46679,248 @@ function NotizSeite() {
     : null;
 }
 function NotizBuch({ h: e }) {
-  let [t, n] = useState(e.notizen || ``),
-    r = useRef(null),
+  // 1.41: Notizen mit Formatierung (Datum, Markieren, Schriftfarbe, Schriftart)
+  let r = useRef(null),
     i = useRef(null),
-    a = useRef(``),
-    o = () => {
-      let e = r.current;
-      e &&
-        ((e.style.height = `auto`),
-        (e.style.height =
-          Math.max(e.scrollHeight, window.innerHeight * 0.6) + `px`));
-    },
+    sel = useRef(null),
     _id = useRef(e.id),
-    s = (e) => {
+    [farbe, setFarbe] = useState(null),
+    start = () => e.notizenHtml ?? notizTextZuHtml(e.notizen || ``),
+    s = () => {
       (clearTimeout(i.current), (i.current = null));
-      let t = alleHelden.value.find((e) => e.id === _id.current);
-      if (!t || (t.notizen || ``) === e) return;
+      let el = r.current;
+      if (!el) return;
+      let html = notizBereinigen(el.innerHTML),
+        txt = notizHtmlZuText(el),
+        t = alleHelden.value.find((e) => e.id === _id.current);
+      if (!t || ((t.notizenHtml ?? ``) === html && (t.notizen || ``) === txt)) return;
       let n = structuredClone(t);
-      ((n.notizen = e),
-        a.current && e.includes(a.current) && (n.notizDatum = om()),
+      ((n.notizenHtml = html),
+        (n.notizen = txt),
         (n.geaendert = Math.max(Date.now(), t.geaendert + 1)),
-        (alleHelden.value = alleHelden.value.map((e) =>
-          e.id === n.id ? n : e,
-        )),
+        (alleHelden.value = alleHelden.value.map((e) => (e.id === n.id ? n : e))),
         heldenSpeichern());
+    },
+    spaeter = () => {
+      (clearTimeout(i.current), (i.current = setTimeout(s, 700)));
+    },
+    merken = () => {
+      let w = window.getSelection();
+      w && w.rangeCount && r.current?.contains(w.anchorNode) && (sel.current = w.getRangeAt(0).cloneRange());
+    },
+    zurueck = () => {
+      let el = r.current;
+      if (!el) return;
+      el.focus({ preventScroll: !0 });
+      let w = window.getSelection();
+      if (sel.current) (w.removeAllRanges(), w.addRange(sel.current));
+      else {
+        let g = document.createRange();
+        (g.selectNodeContents(el), g.collapse(!1), w.removeAllRanges(), w.addRange(g));
+      }
+    },
+    befehl = (c, v) => {
+      zurueck();
+      try {
+        document.execCommand(`styleWithCSS`, !1, !0);
+      } catch {}
+      (document.execCommand(c, !1, v), merken(), spaeter());
+    },
+    datum = () => {
+      zurueck();
+      let k = notizKopf(om()),
+        w = window.getSelection(),
+        el = r.current,
+        leer = !el.textContent.trim();
+      document.execCommand(
+        `insertHTML`,
+        !1,
+        (leer ? `` : `<div><br></div>`) + `<div><b>${k}</b></div><div><br></div>`,
+      );
+      (merken(), spaeter());
     };
   (useEffect(() => {
-    e.notizbuch?.length &&
-      !e.notizbuchUebernommen &&
-      heldAendern((e) => notizMigrieren(e));
+    e.notizbuch?.length && !e.notizbuchUebernommen && heldAendern((e) => notizMigrieren(e));
   }, []),
     useEffect(() => {
-      i.current || n(e.notizen || ``);
-    }, [e.notizen]),
-    useEffect(o, [t]),
-    useEffect(
-      () => () => {
-        i.current && (clearTimeout(i.current), s(r.current?.value ?? ``));
-      },
-      [],
-    ));
-  let c = () => {
-      if (e.notizDatum === om() || a.current) return;
-      let i = notizKopf(om()),
-        s = t.replace(/\s+$/, ``),
-        c = (s ? s + `\n\n` : ``) + i + `\n`;
-      ((a.current = i), n(c));
-      requestAnimationFrame(() => {
-        let e = r.current;
-        e && ((e.value = c), e.setSelectionRange(c.length, c.length), o());
-      });
-    },
-    l = () => {
-      let e = r.current?.value ?? t;
-      if (a.current && e.replace(/\s+$/, ``).endsWith(a.current)) {
-        let t = e.replace(/\s+$/, ``);
-        ((e = t.slice(0, t.length - a.current.length).replace(/\s+$/, ``)),
-          n(e),
-          (a.current = ``));
-      }
-      (i.current && clearTimeout(i.current), (i.current = null), s(e));
-    };
+      let el = r.current;
+      el && !i.current && (document.activeElement !== el || !el.dataset.bereit) && ((el.innerHTML = start()), (el.dataset.bereit = `1`));
+    }, [e.notizenHtml, e.notizen]),
+    useEffect(() => {
+      let f = () => merken();
+      return (
+        document.addEventListener(`selectionchange`, f),
+        () => {
+          (document.removeEventListener(`selectionchange`, f), i.current && s());
+        }
+      );
+    }, []));
+  let halt = (ev) => ev.preventDefault(),
+    knopf = (inhalt, titel, fn, extra) =>
+      jsx(`button`, {
+        type: `button`,
+        class: `nz-knopf` + (extra ? ` ` + extra : ``),
+        title: titel,
+        "aria-label": titel,
+        onMouseDown: halt,
+        onClick: fn,
+        children: inhalt,
+      }),
+    palette = farbe === `mark` ? NOTIZ_MARKER : NOTIZ_FARBEN;
   return jsx(Fragment, {
     children: [
       jsx(`div`, {
         class: `row`,
         style: `margin:4px 0 8px`,
         children: [
-          jsx(`h2`, {
-            class: `grow`,
-            style: `margin:0;font-size:22px`,
-            children: `Notizen`,
-          }),
-          jsx(`span`, {
-            class: `small muted`,
-            children: `wird automatisch gespeichert`,
-          }),
+          jsx(`h2`, { class: `grow`, style: `margin:0;font-size:22px`, children: `Notizen` }),
+          jsx(`span`, { class: `small muted`, children: `wird automatisch gespeichert` }),
         ],
       }),
       jsx(`div`, {
+        class: `notiz-leiste`,
+        role: `toolbar`,
+        "aria-label": `Formatierung`,
+        children: [
+          knopf(`📅 Heute`, `Heutiges Datum einfügen`, datum, `breit`),
+          knopf(jsx(`b`, { children: `F` }), `Fett`, () => befehl(`bold`)),
+          knopf(jsx(`i`, { children: `K` }), `Kursiv`, () => befehl(`italic`)),
+          knopf(
+            jsx(`span`, { class: `notiz-mark-ico`, children: `ab` }),
+            `Text markieren`,
+            () => setFarbe(farbe === `mark` ? null : `mark`),
+            farbe === `mark` ? `an` : ``,
+          ),
+          knopf(
+            jsx(`span`, { class: `notiz-farb-ico`, children: `A` }),
+            `Schriftfarbe`,
+            () => setFarbe(farbe === `text` ? null : `text`),
+            farbe === `text` ? `an` : ``,
+          ),
+          jsx(`select`, {
+            class: `notiz-schrift`,
+            "aria-label": `Schriftart`,
+            value: ``,
+            onPointerDown: merken,
+            onChange: (ev) => {
+              let v = ev.target.value;
+              ((ev.target.value = ``), v && befehl(`fontName`, v));
+            },
+            children: [
+              jsx(`option`, { value: ``, children: `Schrift …` }),
+              ...NOTIZ_SCHRIFTEN.map(([n, f]) => jsx(`option`, { value: f, style: { fontFamily: f }, children: n })),
+            ],
+          }),
+          knopf(`⌫`, `Formatierung entfernen`, () => befehl(`removeFormat`)),
+        ],
+      }),
+      farbe &&
+        jsx(`div`, {
+          class: `notiz-palette`,
+          children: palette.map(([n, c]) =>
+            jsx(`button`, {
+              type: `button`,
+              class: `notiz-farbe` + (c ? `` : ` keine`),
+              style: { background: c || `transparent` },
+              title: n,
+              "aria-label": n,
+              onMouseDown: halt,
+              onClick: () => {
+                farbe === `mark`
+                  ? befehl(`hiliteColor`, c || `transparent`)
+                  : befehl(`foreColor`, c || `inherit`);
+                setFarbe(null);
+              },
+            }),
+          ),
+        }),
+      jsx(`div`, {
         class: `notizbuch`,
-        children: jsx(`textarea`, {
+        children: jsx(`div`, {
           ref: r,
           class: `notizbuch-blatt`,
-          value: t,
+          contentEditable: !0,
           spellcheck: !0,
-          placeholder: `Einfach lostippen … Wer, wo, was ist passiert? Jeder neue Tag bekommt automatisch eine Datumszeile.`,
+          role: `textbox`,
+          "aria-multiline": `true`,
+          "data-leer": `Einfach lostippen … Wer, wo, was ist passiert? Mit „📅 Heute“ setzt du eine Datumszeile.`,
           "aria-label": `Notizbuch`,
-          onFocus: c,
-          onBlur: l,
-          onInput: (e) => {
-            let t = e.target.value;
-            (n(t),
-              clearTimeout(i.current),
-              (i.current = setTimeout(() => s(t), 700)));
-          },
+          onInput: spaeter,
+          onBlur: s,
+          onKeyUp: merken,
+          onMouseUp: merken,
+          onTouchEnd: merken,
         }),
       }),
     ],
   });
 }
+var NOTIZ_FARBEN = [
+    [`Standard`, ``],
+    [`Rot`, `#c62828`],
+    [`Orange`, `#e65100`],
+    [`Gold`, `#b8860b`],
+    [`Grün`, `#2e7d32`],
+    [`Blau`, `#1565c0`],
+    [`Lila`, `#6a1b9a`],
+    [`Grau`, `#757575`],
+  ],
+  NOTIZ_MARKER = [
+    [`Keine Markierung`, ``],
+    [`Gelb`, `#fff176`],
+    [`Grün`, `#a5d6a7`],
+    [`Blau`, `#90caf9`],
+    [`Rosa`, `#f8bbd0`],
+    [`Orange`, `#ffcc80`],
+  ],
+  NOTIZ_SCHRIFTEN = [
+    [`Handschrift`, `"Segoe Print", "Bradley Hand", "Comic Neue", cursive`],
+    [`Klar`, `Roboto, system-ui, sans-serif`],
+    [`Buch`, `Georgia, "Noto Serif", serif`],
+    [`Schreibmaschine`, `"Courier New", "Roboto Mono", monospace`],
+    [`Schnörkel`, `"Dancing Script", "Brush Script MT", cursive`],
+  ];
+function notizEsc(t) {
+  return t.replace(/&/g, `&amp;`).replace(/</g, `&lt;`).replace(/>/g, `&gt;`);
+}
+function notizTextZuHtml(t) {
+  return t ? t.split(`\n`).map((z) => `<div>${z ? notizEsc(z) : `<br>`}</div>`).join(``) : ``;
+}
+function notizHtmlZuText(el) {
+  let t = (el.innerText ?? el.textContent ?? ``).replace(/ /g, ` `);
+  return t.replace(/\n{3,}/g, `\n\n`).replace(/\s+$/, ``);
+}
+var NOTIZ_TAGS = new Set([`B`, `STRONG`, `I`, `EM`, `U`, `BR`, `DIV`, `P`, `SPAN`, `FONT`, `MARK`]);
+function notizBereinigen(html) {
+  let d = new DOMParser().parseFromString(`<body>${html}</body>`, `text/html`),
+    gehe = (n) => {
+      [...n.childNodes].forEach((k) => {
+        if (k.nodeType === 3) return;
+        if (k.nodeType !== 1 || !NOTIZ_TAGS.has(k.tagName)) {
+          if (k.nodeType === 1 && ![`SCRIPT`, `STYLE`, `IFRAME`, `OBJECT`].includes(k.tagName)) {
+            (gehe(k), k.replaceWith(...k.childNodes));
+          } else k.remove();
+          return;
+        }
+        let st = k.style,
+          neu = [];
+        st &&
+          [`color`, `background-color`, `font-family`, `font-weight`, `font-style`].forEach((p) => {
+            let v = st.getPropertyValue(p);
+            v && !/url|expression|javascript/i.test(v) && neu.push(`${p}:${v}`);
+          });
+        let farbe = k.tagName === `FONT` ? k.getAttribute(`color`) : null,
+          face = k.tagName === `FONT` ? k.getAttribute(`face`) : null;
+        [...k.attributes].forEach((a) => k.removeAttribute(a.name));
+        (farbe && /^[#a-z0-9(), .]+$/i.test(farbe) && neu.push(`color:${farbe}`),
+          face && !/[<>]/.test(face) && neu.push(`font-family:${face}`),
+          neu.length && k.setAttribute(`style`, neu.join(`;`)),
+          gehe(k));
+      });
+    };
+  return (gehe(d.body), d.body.innerHTML);
+}
+
 var um = `dsa41.wuerfe`,
   dm = `dsa41.wurfleiste`,
   fm = 20;
@@ -46774,6 +47778,12 @@ var Rm = document.getElementById(`app`);
 // Test-Schnittstelle (nur mit ?test in der Adresse)
 /[?&]test\b/.test(location.search) &&
   (globalThis.__herdfeuer = {
+    hexAbstand,
+    hexAusPunkt,
+    hexMitte,
+    notizBereinigen,
+    notizTextZuHtml,
+    heldKlasse,
     berechneWerte,
     talentProbe,
     eigenschaftsProbe,
