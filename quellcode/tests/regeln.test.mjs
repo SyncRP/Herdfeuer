@@ -246,3 +246,16 @@ test('1.37.1 Party-Daten von Firebase ohne leere Listen werden ergänzt', async 
   });
   assert.deepEqual(r, [0, 0, null]);
 });
+
+test('1.38 Meister: Zugreihenfolge, Gegnertreffer, angeforderte Probe, Werte', async () => {
+  const h = await held(`h.talente['Sinnenschärfe'] = { taw: 7 };`);
+  const r = await page.evaluate((h) => {
+    const H = __herdfeuer;
+    const reihe = H.kampfReihe({ a: { held: 'Alrik', ini: 12 }, b: { held: 'Bo', ini: null } }, { gegner: { g1: { name: 'Ork', ini: 14, lepMax: 30 }, g2: { name: 'Tot', ini: 20, aus: true } } }).map((e) => e.name).join(',');
+    const t = H.gegnerTreffer({ lepMax: 30, rs: 2, ws: 6 }, 15);
+    const p = H.anfrageWuerfeln(h, { art: 'Talent', name: 'Sinnenschärfe', mod: 0 }, () => 0);
+    const d = H.heldDetails(h);
+    return [reihe, t.lep, t.wunden, p.ok, d.talente.some((e) => /Sinnenschärfe 7/.test(e))];
+  }, h);
+  assert.deepEqual(r, ['Ork,Alrik', 17, 2, true, true]);
+});

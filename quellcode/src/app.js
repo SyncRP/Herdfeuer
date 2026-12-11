@@ -37286,6 +37286,7 @@ function partyStatus(e, t) {
     zonen: regelAn(e, `Zonen`),
     ini: typeof e.kampf?.kr?.ini === `number` ? e.kampf.kr.ini : null,
     klasse: heldKlasse(e, t),
+    ...(e.verw?.partyWerte ? { details: heldDetails(e) } : {}),
     ...(e.bildMini
       ? {
           bild: e.bildMini,
@@ -38411,7 +38412,10 @@ function $d({ open: e, onClose: t, onFertig: n }) {
       "belohnungen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
       "verlauf": { "$v": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (data.exists() && root.child('parties').child($code).child('mitglieder').child(data.child('an').val()).child('uid').val() === auth.uid))" } },
       "wuerfe": { "$w": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))" } },
-      "bilder": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } }
+      "bilder": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } },
+      "kampf": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
+      "aktionen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
+      "anfragen": { "$a": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "antworten": { "$id": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid" } } } }
     } },
     "verdeckt": { "$code": { ".read": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$w": { ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid)" } } },
     "users": { "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null && auth.uid === $uid" } }
@@ -38433,7 +38437,10 @@ function $d({ open: e, onClose: t, onFertig: n }) {
       "belohnungen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
       "verlauf": { "$v": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (data.exists() && root.child('parties').child($code).child('mitglieder').child(data.child('an').val()).child('uid').val() === auth.uid))" } },
       "wuerfe": { "$w": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))" } },
-      "bilder": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } }
+      "bilder": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } },
+      "kampf": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
+      "aktionen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
+      "anfragen": { "$a": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "antworten": { "$id": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid" } } } }
     } },
     "verdeckt": { "$code": { ".read": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$w": { ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid)" } } },
     "users": { "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null && auth.uid === $uid" } }
@@ -38876,6 +38883,8 @@ function partyNorm(e) {
     for (let n of Object.values(t ?? {}))
       n && typeof n === `object` && ((n.items ??= []), (n.se ??= []), (n.geld ??= {}));
   for (let t of Object.values(e.bilder ?? {})) t && (t.an ??= null);
+  for (let t of Object.values(e.anfragen ?? {})) t && ((t.an ??= null), (t.antworten ??= {}));
+  for (let t of Object.values(e.mitglieder ?? {})) if (t?.details) for (let k of [`talente`, `kampf`, `zauber`, `liturgien`, `sf`, `vn`, `inventar`, `waffen`]) t.details[k] ??= [];
   for (let t of Object.values(e.verlauf ?? {}))
     t && typeof t === `object` && ((t.items ??= []), (t.se ??= []), (t.geld ??= {}));
   return e;
@@ -39431,7 +39440,20 @@ function SpielMeta(e) {
   ].filter(Boolean);
   return t;
 }
-function SpielKarte({ m: e, eigen: t, platz: n }) {
+function SpielKarte(p) {
+  let [w, setW] = useState(null),
+    m = p.m;
+  return jsx(Fragment, {
+    children: [
+      jsx(SpielKarteBasis, p),
+      istMeister.value &&
+        m?.details &&
+        jsx(`button`, { class: `btn txt`, style: `margin:-6px 0 8px 4px`, onClick: () => setW(m), children: `Werte von ${m.held} ansehen ›` }),
+      jsx(WerteSheet, { m: w, onClose: () => setW(null) }),
+    ],
+  });
+}
+function SpielKarteBasis({ m: e, eigen: t, platz: n }) {
   let r = Date.now() - e.t > 6e5,
     i = (e.wundenZonen ?? []).map((e, t) => [t, e]).filter(([, e]) => e > 0),
     a = (e.zustand || ``).split(` · `)[0];
@@ -39718,6 +39740,582 @@ function WuerfeKarte() {
     ],
   });
 }
+// --- 1.38: Meister-Werkzeuge (Kampf, Gegner, Schaden/Zustände, Proben, Werte) ---
+var GEGNER_VORLAGEN_KEY = `dsa41.gegnervorlagen`;
+function gegnerVorlagen() {
+  try {
+    return JSON.parse(localStorage.getItem(GEGNER_VORLAGEN_KEY) || `[]`);
+  } catch {
+    return [];
+  }
+}
+function gegnerVorlageSpeichern(g) {
+  let l = gegnerVorlagen().filter((e) => e.name !== g.name);
+  l.unshift({ name: g.name, lepMax: g.lepMax, at: g.at, pa: g.pa, rs: g.rs, ws: g.ws, iniBasis: g.iniBasis, tp: g.tp, notiz: g.notiz });
+  localStorage.setItem(GEGNER_VORLAGEN_KEY, JSON.stringify(l.slice(0, 30)));
+}
+function gegnerWunden(sp, ws) {
+  return !ws || sp <= ws ? 0 : sp >= 3 * ws ? 3 : sp >= 2 * ws ? 2 : 1;
+}
+function gegnerTreffer(g, tp, rsAbziehen = !0) {
+  let sp = Math.max(0, tp - (rsAbziehen ? g.rs || 0 : 0)),
+    w = gegnerWunden(sp, g.ws || 0),
+    lep = (g.lep ?? g.lepMax) - sp;
+  return { ...g, lep, wunden: (g.wunden || 0) + w, aus: lep <= 0 || g.aus, _sp: sp, _w: w };
+}
+// Zugreihenfolge aus Helden (INI aus dem Heldenbogen) und Gegnern
+function kampfReihe(mitglieder, kampf) {
+  let r = [];
+  for (let [id, m] of Object.entries(mitglieder ?? {}))
+    typeof m?.ini == `number` && r.push({ id, art: `held`, name: m.held, ini: m.ini, m });
+  for (let [id, g] of Object.entries(kampf?.gegner ?? {}))
+    g && typeof g.ini == `number` && !g.aus && r.push({ id, art: `gegner`, name: g.name, ini: g.ini, g });
+  return r.sort((a, b) => b.ini - a.ini || (a.art === b.art ? 0 : a.art === `held` ? -1 : 1) || a.name.localeCompare(b.name));
+}
+async function kampfSetzen(pfad, wert) {
+  let e = partySitzung.value;
+  if (!e || e.rolle !== `meister`) throw Error(`Nur der Meister.`);
+  try {
+    await partyServer.value.setzen(e.code, pfad, wert);
+  } catch (t) {
+    if (/401|Berechtigung/.test(String(t?.message)))
+      throw Error(`Der Server erlaubt das noch nicht – bitte die Firebase-Regeln erneuern (Einstellungen → Konto & Online-Speicher → Server einrichten → Regeln kopieren; neu seit 1.38).`);
+    throw t;
+  }
+}
+var mm = (e) => (t) => zeigeMeldung(t.message, !1);
+function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
+  let s = partySitzung.value,
+    meister = s?.rolle === `meister`,
+    k = partyDaten.value?.kampf ?? null,
+    reihe = kampfReihe(mit, k),
+    [neu, setNeu] = useState(null),
+    [treffer, setTreffer] = useState(null);
+  if (!meister && !k?.aktiv && !reihe.length) return null;
+  let dranIdx = Math.max(0, reihe.findIndex((e) => e.id === k?.dran)),
+    weiter = () => {
+      if (!reihe.length) return;
+      let i = reihe.findIndex((e) => e.id === k?.dran);
+      i + 1 >= reihe.length
+        ? kampfSetzen(`kampf`, { ...k, kr: (k?.kr || 1) + 1, dran: reihe[0].id }).catch(mm())
+        : kampfSetzen(`kampf/dran`, reihe[i + 1].id).catch(mm());
+    },
+    gegner = Object.entries(k?.gegner ?? {}).filter(([, g]) => g);
+  return jsx(`div`, {
+    class: `card`,
+    children: [
+      jsx(`div`, {
+        class: `row`,
+        style: `align-items:center`,
+        children: [
+          jsx(`b`, { class: `grow`, children: k?.aktiv ? `Kampf – KR ${k.kr || 1}` : `Zugreihenfolge` }),
+          meister &&
+            jsx(`button`, {
+              class: `btn ton`,
+              onClick: () =>
+                kampfSetzen(`kampf`, k?.aktiv ? { ...k, aktiv: !1 } : { ...(k ?? {}), aktiv: !0, kr: 1, dran: reihe[0]?.id ?? null }).catch(mm()),
+              children: k?.aktiv ? `Kampf beenden` : `Kampf starten`,
+            }),
+        ],
+      }),
+      jsx(`div`, {
+        class: `small muted`,
+        style: `margin:2px 0 8px`,
+        children: meister
+          ? `Helden erscheinen, sobald sie ihre Initiative gewürfelt haben. Gegner legst du unten an.`
+          : `Nach Initiative, höchste zuerst. Wer noch nicht gewürfelt hat, fehlt hier.`,
+      }),
+      reihe.length > 0 &&
+        jsx(`ol`, {
+          class: `zugfolge`,
+          children: reihe.map((e, i) =>
+            jsx(
+              `li`,
+              {
+                class: (e.id === eig ? `eigen` : ``) + (k?.aktiv && i === dranIdx ? ` dran` : ``) + (e.art === `gegner` ? ` gegner` : ``),
+                children: [
+                  jsx(`span`, { class: `nr`, children: k?.aktiv && i === dranIdx ? `▶` : i + 1 }),
+                  e.art === `held`
+                    ? jsx(Avatar, { bild: e.m.bild || portraitPfad(e.m.klasse, e.m.geschlecht), name: e.name, groesse: 32 })
+                    : jsx(`span`, { class: `gegner-punkt`, children: `☠` }),
+                  jsx(`span`, {
+                    class: `grow`,
+                    children: [
+                      e.name,
+                      meister && e.art === `gegner` &&
+                        jsx(`span`, { class: `small muted`, children: ` · LeP ${e.g.lep ?? e.g.lepMax}/${e.g.lepMax}${e.g.wunden ? ` · ${e.g.wunden} W.` : ``}` }),
+                    ],
+                  }),
+                  jsx(`b`, { children: [`INI `, e.ini] }),
+                ],
+              },
+              e.art + e.id,
+            ),
+          ),
+        }),
+      meister && k?.aktiv && reihe.length > 0 &&
+        jsx(`button`, { class: `btn block`, style: `margin-top:8px`, onClick: weiter, children: `Nächster ist dran ›` }),
+      meister &&
+        jsx(Fragment, {
+          children: [
+            jsx(`div`, { class: `hud-unter`, style: `margin-top:14px`, children: `Gegner & NSC` }),
+            gegner.length === 0 && jsx(`div`, { class: `small muted`, children: `Noch keine Gegner.` }),
+            gegner.map(([id, g]) =>
+              jsx(
+                `div`,
+                {
+                  class: `gegner-zeile` + (g.aus ? ` aus` : ``),
+                  children: [
+                    jsx(`div`, {
+                      class: `grow`,
+                      children: [
+                        jsx(`b`, { children: g.name }),
+                        jsx(`div`, {
+                          class: `small muted`,
+                          children: `LeP ${g.lep ?? g.lepMax}/${g.lepMax} · AT ${g.at ?? `–`} PA ${g.pa ?? `–`} · RS ${g.rs ?? 0} · WS ${g.ws ?? `–`} · INI ${g.ini ?? `–`}${g.tp ? ` · TP ${g.tp}` : ``}${g.wunden ? ` · ${g.wunden} Wunde(n)` : ``}${g.aus ? ` · außer Gefecht` : ``}`,
+                        }),
+                        g.notiz && jsx(`div`, { class: `small`, children: g.notiz }),
+                      ],
+                    }),
+                    jsx(`button`, { class: `btn ton`, onClick: () => setTreffer({ id, g, tp: 0, rs: !0 }), children: `Treffer` }),
+                    jsx(`button`, { class: `btn txt`, onClick: () => setNeu({ id, ...g }), children: `✎` }),
+                  ],
+                },
+                id,
+              ),
+            ),
+            jsx(`button`, {
+              class: `btn ton block`,
+              style: `margin-top:8px`,
+              onClick: () => setNeu({ id: null, name: ``, lepMax: 30, at: 12, pa: 8, rs: 1, ws: 6, iniBasis: 10, ini: null, tp: `1W6+4`, notiz: ``, anzahl: 1 }),
+              children: `+ Gegner / NSC`,
+            }),
+          ],
+        }),
+      jsx(Sheet, {
+        open: !!neu,
+        onClose: () => setNeu(null),
+        children: neu && jsx(GegnerForm, { g: neu, set: setNeu, k }),
+      }),
+      jsx(Sheet, {
+        open: !!treffer,
+        onClose: () => setTreffer(null),
+        children:
+          treffer &&
+          jsx(Fragment, {
+            children: [
+              jsx(`h3`, { children: `Treffer: ${treffer.g.name}` }),
+              jsx(Q, { l: `Trefferpunkte (TP)`, v: treffer.tp, set: (e) => setTreffer({ ...treffer, tp: e }), min: 0, max: 99 }),
+              jsx(Wl, { t: `RS abziehen`, s: `RS ${treffer.g.rs ?? 0}`, children: jsx(SchalterFeld, { checked: treffer.rs, onChange: (e) => setTreffer({ ...treffer, rs: e }), label: `RS abziehen` }) }),
+              (() => {
+                let r = gegnerTreffer(treffer.g, treffer.tp, treffer.rs);
+                return jsx(`div`, { class: `small`, style: `margin-top:8px`, children: `${r._sp} SP → LeP ${r.lep}/${treffer.g.lepMax}${r._w ? `, ${r._w} Wunde(n) (WS ${treffer.g.ws})` : ``}${r.lep <= 0 ? ` – außer Gefecht` : ``}` });
+              })(),
+              jsx(`button`, {
+                class: `btn block`,
+                style: `margin-top:14px`,
+                onClick: () => {
+                  let { _sp, _w, ...r } = gegnerTreffer(treffer.g, treffer.tp, treffer.rs);
+                  kampfSetzen(`kampf/gegner/${treffer.id}`, r).then(() => setTreffer(null)).catch(mm());
+                },
+                children: `Eintragen`,
+              }),
+            ],
+          }),
+      }),
+    ],
+  });
+}
+function GegnerForm({ g, set, k }) {
+  let n = (key, l, min = 0, max = 999) => jsx(Q, { l, v: g[key] ?? 0, set: (e) => set({ ...g, [key]: e }), min, max }),
+    vorl = gegnerVorlagen();
+  return jsx(Fragment, {
+    children: [
+      jsx(`h3`, { children: g.id ? `Gegner bearbeiten` : `Gegner / NSC anlegen` }),
+      !g.id && vorl.length > 0 &&
+        jsx(`div`, {
+          class: `chips`,
+          style: `margin:6px 0`,
+          children: vorl.map((v) => jsx(`button`, { class: `chip`, onClick: () => set({ ...g, ...v, ini: null }), children: v.name }, v.name)),
+        }),
+      jsx(`label`, { class: `fl`, children: `Name` }),
+      jsx(`input`, { class: `f`, value: g.name, placeholder: `z. B. Ork-Krieger`, onInput: (e) => set({ ...g, name: e.target.value }) }),
+      n(`lepMax`, `LeP (Maximum)`, 1),
+      !g.id ? null : n(`lep`, `LeP aktuell`, -99),
+      n(`at`, `AT`),
+      n(`pa`, `PA`),
+      n(`rs`, `RS`),
+      n(`ws`, `Wundschwelle`),
+      n(`iniBasis`, `INI-Basis`),
+      jsx(`div`, {
+        class: `row`,
+        style: `align-items:end;gap:8px`,
+        children: [
+          jsx(`div`, { class: `grow`, children: n(`ini`, `INI im Kampf`) }),
+          jsx(`button`, { class: `btn ton`, onClick: () => set({ ...g, ini: (g.iniBasis || 0) + Y(6) }), children: `Basis + 1W6` }),
+        ],
+      }),
+      jsx(`label`, { class: `fl`, children: `TP der Waffe` }),
+      jsx(`input`, { class: `f`, value: g.tp || ``, placeholder: `1W6+4`, onInput: (e) => set({ ...g, tp: e.target.value }) }),
+      jsx(`label`, { class: `fl`, children: `Notiz` }),
+      jsx(`input`, { class: `f`, value: g.notiz || ``, onInput: (e) => set({ ...g, notiz: e.target.value }) }),
+      !g.id && n(`anzahl`, `Anzahl (gleiche Gegner)`, 1, 20),
+      jsx(`button`, {
+        class: `btn block`,
+        style: `margin-top:14px`,
+        disabled: !g.name.trim(),
+        onClick: async () => {
+          try {
+            let { id, anzahl = 1, ...d } = g;
+            d.name = d.name.trim();
+            d.lep ??= d.lepMax;
+            if (id) await kampfSetzen(`kampf/gegner/${id}`, d);
+            else
+              for (let i = 0; i < anzahl; i++) {
+                let x = { ...d, name: anzahl > 1 ? `${d.name} ${i + 1}` : d.name };
+                typeof d.ini == `number` && anzahl > 1 && i > 0 && (x.ini = (d.iniBasis || 0) + Y(6));
+                await kampfSetzen(`kampf/gegner/${Date.now().toString(36)}${i}${Math.random().toString(36).slice(2, 5)}`, x);
+              }
+            (gegnerVorlageSpeichern(d), set(null));
+          } catch (e) {
+            zeigeMeldung(e.message, !1);
+          }
+        },
+        children: g.id ? `Speichern` : `Anlegen`,
+      }),
+      g.id &&
+        jsx(`button`, {
+          class: `btn txt block`,
+          style: `margin-top:6px;color:var(--bad)`,
+          onClick: () => kampfSetzen(`kampf/gegner/${g.id}`, null).then(() => set(null)).catch(mm()),
+          children: `Gegner entfernen`,
+        }),
+    ],
+  });
+}
+// Meister-Karte: Auswahl der Spieler + Aktionen
+function MeisterKarte({ mitglieder: mit }) {
+  let ids = Object.keys(mit ?? {}).sort((a, b) => (mit[a].held || ``).localeCompare(mit[b].held || ``)),
+    [aus, setAus] = useState({}),
+    wahl = ids.filter((e) => aus[e] !== !1),
+    [bel, setBel] = useState(!1),
+    [bild, setBild] = useState(!1),
+    [sch, setSch] = useState(!1),
+    [pro, setPro] = useState(!1),
+    anfragen = Object.entries(partyDaten.value?.anfragen ?? {}).filter(([, a]) => a).sort((a, b) => b[1].t - a[1].t);
+  return jsx(`div`, {
+    class: `card meister-karte`,
+    children: [
+      jsx(`b`, { children: `Meister` }),
+      jsx(`div`, { class: `small muted`, style: `margin:2px 0 8px`, children: ids.length ? `Spieler antippen, um sie aus- oder abzuwählen.` : `Noch keine Helden in der Party.` }),
+      ids.length > 0 &&
+        jsx(`div`, {
+          class: `chips`,
+          children: [
+            ...ids.map((id) =>
+              jsx(`button`, { class: `chip` + (aus[id] !== !1 ? ` on` : ``), onClick: () => setAus({ ...aus, [id]: aus[id] === !1 }), children: mit[id].held || `?` }, id),
+            ),
+            jsx(`button`, { class: `chip`, onClick: () => setAus(wahl.length === ids.length ? Object.fromEntries(ids.map((e) => [e, !1])) : {}), children: wahl.length === ids.length ? `keinen` : `alle` }),
+          ],
+        }),
+      jsx(`div`, {
+        class: `meister-tasten`,
+        children: [
+          [`Belohnung`, () => setBel(!0), !wahl.length],
+          [`Bild teilen`, () => setBild(!0), !1],
+          [`Schaden / Zustand`, () => setSch(!0), !wahl.length],
+          [`Probe anfordern`, () => setPro(!0), !wahl.length],
+        ].map(([t, f, d]) => jsx(`button`, { class: `btn ton`, disabled: d, onClick: f, children: t }, t)),
+      }),
+      jsx(BilderMeister, { ids, wahl, mitglieder: mit ?? {}, offen: bild, setOffen: setBild, ohneKnopf: !0 }),
+      anfragen.length > 0 &&
+        jsx(Fragment, {
+          children: [
+            jsx(`div`, { class: `hud-unter`, style: `margin-top:14px`, children: `Angeforderte Proben` }),
+            anfragen.map(([id, a]) => {
+              let an = a.an ?? ids;
+              return jsx(
+                `div`,
+                {
+                  class: `anfrage`,
+                  children: [
+                    jsx(`div`, {
+                      class: `row`,
+                      style: `align-items:center`,
+                      children: [
+                        jsx(`b`, { class: `grow`, children: `${a.name}${a.mod ? ` ${mitVorzeichen(a.mod)}` : ``}` }),
+                        jsx(`button`, { class: `btn txt`, onClick: () => kampfSetzen(`anfragen/${id}`, null).catch(mm()), children: `beenden` }),
+                      ],
+                    }),
+                    an.map((h) => {
+                      let r = a.antworten?.[h];
+                      return jsx(
+                        `div`,
+                        {
+                          class: `small` + (r ? (r.ok ? ` gut-text` : ` warn-text`) : ` muted`),
+                          children: `${mit[h]?.held ?? `?`}: ${r ? r.text : `wartet …`}`,
+                        },
+                        h,
+                      );
+                    }),
+                  ],
+                },
+                id,
+              );
+            }),
+          ],
+        }),
+      jsx(Lf, { open: bel, an: wahl, onClose: () => setBel(!1) }),
+      jsx(Sheet, { open: sch, onClose: () => setSch(!1), children: sch && jsx(SchadenSenden, { an: wahl, mit, fertig: () => setSch(!1) }) }),
+      jsx(Sheet, { open: pro, onClose: () => setPro(!1), children: pro && jsx(ProbeAnfordern, { an: wahl, alle: wahl.length === ids.length, mit, fertig: () => setPro(!1) }) }),
+    ],
+  });
+}
+function SchadenSenden({ an, mit, fertig }) {
+  let [art, setArt] = useState(`schaden`),
+    [tp, setTp] = useState(0),
+    [tpA, setTpA] = useState(!1),
+    [rs, setRs] = useState(!0),
+    [zone, setZone] = useState(-1),
+    [name, setName] = useState(``),
+    [zart, setZart] = useState(`Sonstiges`),
+    [wirk, setWirk] = useState(``),
+    [text, setText] = useState(``);
+  return jsx(Fragment, {
+    children: [
+      jsx(`h3`, { children: `Schaden / Zustand senden` }),
+      jsx(`div`, { class: `small muted`, children: `An: ${an.map((e) => mit[e]?.held ?? `?`).join(`, `)}. Die Spieler sehen die Nachricht und übernehmen sie in ihren Helden.` }),
+      jsx(G, { value: art, options: [[`schaden`, `Schaden`], [`zustand`, `Zustand`]], onChange: setArt }),
+      art === `schaden`
+        ? jsx(Fragment, {
+            children: [
+              jsx(Q, { l: `Trefferpunkte`, v: tp, set: setTp, min: 0, max: 99 }),
+              jsx(Wl, { t: `Ausdauerschaden (TP(A))`, s: `statt LeP`, children: jsx(SchalterFeld, { checked: tpA, onChange: setTpA, label: `TP(A)` }) }),
+              jsx(Wl, { t: `Rüstung abziehen`, s: `RS des Helden`, children: jsx(SchalterFeld, { checked: rs, onChange: setRs, label: `RS` }) }),
+              jsx(`label`, { class: `fl`, children: `Trefferzone` }),
+              jsx(`select`, {
+                class: `f`,
+                value: zone,
+                onChange: (e) => setZone(Number(e.target.value)),
+                children: [jsx(`option`, { value: -1, children: `zufällig / Spieler wählt` }), ...ZONEN.map((z, i) => jsx(`option`, { value: i, children: z }, i))],
+              }),
+            ],
+          })
+        : jsx(Fragment, {
+            children: [
+              jsx(`label`, { class: `fl`, children: `Name` }),
+              jsx(`input`, { class: `f`, value: name, placeholder: `z. B. Wundfieber, Hiebwunde vergiftet`, onInput: (e) => setName(e.target.value) }),
+              jsx(`label`, { class: `fl`, children: `Art` }),
+              jsx(`select`, { class: `f`, value: zart, onChange: (e) => setZart(e.target.value), children: Bn.map((e) => jsx(`option`, { value: e, children: e }, e)) }),
+              jsx(`label`, { class: `fl`, children: `Wirkung` }),
+              jsx(`input`, { class: `f`, value: wirk, placeholder: `z. B. KO −2, 1W6 SP pro Tag`, onInput: (e) => setWirk(e.target.value) }),
+            ],
+          }),
+      jsx(`label`, { class: `fl`, children: `Hinweis (optional)` }),
+      jsx(`input`, { class: `f`, value: text, placeholder: `z. B. Pfeil aus dem Hinterhalt`, onInput: (e) => setText(e.target.value) }),
+      jsx(`button`, {
+        class: `btn block`,
+        style: `margin-top:14px`,
+        disabled: art === `schaden` ? tp <= 0 : !name.trim(),
+        onClick: async () => {
+          try {
+            let id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+              d = art === `schaden` ? { art, tp, tpA, rs, zone, text, t: Date.now() } : { art, name: name.trim(), zart, wirkung: wirk, text, t: Date.now() };
+            for (let h of an) await kampfSetzen(`aktionen/${h}/${id}`, d);
+            (zeigeMeldung(`Gesendet an ${an.length} Held(en)`, !1), fertig());
+          } catch (e) {
+            zeigeMeldung(e.message, !1);
+          }
+        },
+        children: `Senden`,
+      }),
+    ],
+  });
+}
+function ProbeAnfordern({ an, alle, mit, fertig }) {
+  let [art, setArt] = useState(`Talent`),
+    [name, setName] = useState(``),
+    [mod, setMod] = useState(0),
+    liste = If(art).map((e) => e.name);
+  return jsx(Fragment, {
+    children: [
+      jsx(`h3`, { children: `Probe anfordern` }),
+      jsx(`div`, { class: `small muted`, children: `An: ${alle ? `alle Spieler` : an.map((e) => mit[e]?.held ?? `?`).join(`, `)}. Die Spieler würfeln per Knopfdruck, das Ergebnis siehst du hier und unter „Letzte Würfe“.` }),
+      jsx(G, { value: art, options: [[`Eigenschaft`, `Eigenschaft`], [`Talent`, `Talent`], [`Zauber`, `Zauber`]], onChange: (e) => (setArt(e), setName(``)) }),
+      jsx(`label`, { class: `fl`, children: art }),
+      jsx(`input`, { class: `f`, list: `probe-liste`, value: name, placeholder: art === `Eigenschaft` ? `z. B. MU` : art === `Talent` ? `z. B. Sinnenschärfe` : `z. B. Odem Arcanum`, onInput: (e) => setName(e.target.value) }),
+      jsx(`datalist`, { id: `probe-liste`, children: liste.map((e) => jsx(`option`, { value: e }, e)) }),
+      jsx(Q, { l: `Erschwernis (+) / Erleichterung (−)`, v: mod, set: setMod, min: -20, max: 30 }),
+      jsx(`button`, {
+        class: `btn block`,
+        style: `margin-top:14px`,
+        disabled: !liste.includes(name),
+        onClick: async () => {
+          try {
+            let id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+            (await kampfSetzen(`anfragen/${id}`, { art, name, mod, an: alle ? null : an, t: Date.now() }), fertig());
+          } catch (e) {
+            zeigeMeldung(e.message, !1);
+          }
+        },
+        children: `Anfordern`,
+      }),
+    ],
+  });
+}
+// Spieler: Nachrichten des Meisters (Schaden, Zustände, Proben)
+function anfrageWuerfeln(h, a, rnd = Math.random) {
+  let w = berechneWerte(h),
+    r;
+  if (a.art === `Eigenschaft`) r = eigenschaftsProbe(h, w, a.name, { mod: a.mod }, rnd);
+  else if (a.art === `Zauber`) {
+    if (!h.zauber?.[a.name]) throw Error(`${a.name} ist nicht aktiviert.`);
+    r = va(h, w, a.name, { mod: a.mod }, rnd);
+  } else {
+    if (!h.talente?.[a.name]) throw Error(`Talent ${a.name} ist nicht aktiviert.`);
+    r = talentProbe(h, w, a.name, { mod: a.mod }, rnd);
+  }
+  return r;
+}
+function MeisterPost() {
+  let s = partySitzung.value,
+    d = partyDaten.value,
+    h = aktHeld.value;
+  if (!s || s.rolle === `meister` || !s.heldId || !d) return null;
+  let akt = Object.entries(d.aktionen?.[s.heldId] ?? {}).filter(([, a]) => a),
+    anf = Object.entries(d.anfragen ?? {}).filter(([, a]) => a && (!a.an || a.an.includes(s.heldId)) && !a.antworten?.[s.heldId]);
+  if (!akt.length && !anf.length) return null;
+  let richtig = h?.id === s.heldId,
+    weg = (id) => partyServer.value.setzen(s.code, `aktionen/${s.heldId}/${id}`, null).catch(() => {});
+  return jsx(`div`, {
+    class: `card meister-post`,
+    children: [
+      jsx(`b`, { children: `Vom Meister` }),
+      !richtig && jsx(`div`, { class: `small warn-text`, children: `Wechsle zu deinem Party-Helden, um das zu übernehmen.` }),
+      akt.map(([id, a]) =>
+        jsx(
+          `div`,
+          {
+            class: `post-zeile`,
+            children: [
+              jsx(`div`, {
+                class: `grow`,
+                children: [
+                  jsx(`div`, {
+                    children:
+                      a.art === `schaden`
+                        ? `Treffer: ${a.tp} ${a.tpA ? `TP(A)` : `TP`}${a.zone >= 0 ? ` · ${ZONEN[a.zone]}` : ``}${a.rs ? `` : ` · ohne RS`}`
+                        : `Zustand: ${a.name}${a.wirkung ? ` (${a.wirkung})` : ``}`,
+                  }),
+                  a.text && jsx(`div`, { class: `small muted`, children: a.text }),
+                ],
+              }),
+              jsx(`button`, {
+                class: `btn`,
+                disabled: !richtig,
+                onClick: () => {
+                  try {
+                    if (a.art === `schaden`) {
+                      let t = yi(h, { tp: a.tp, tpA: !!a.tpA, zone: a.zone >= 0 ? a.zone : regelAn(h, `Zonen`) ? null : 7, rsAbziehen: !!a.rs, ignorieren: !1 }),
+                        n = [];
+                      (heldAendern((e) => { n = t.aenderung(e); }, { art: `Schaden`, text: `Vom Meister: ${t.text}` }), (letzterWurf.value = t));
+                    } else
+                      heldAendern(
+                        (e) => {
+                          e.verw.zustaende.push({ id: Kn(), name: a.name, art: a.zart || `Sonstiges`, wirkung: a.wirkung || ``, stufe: ``, beginn: ``, dauer: null, rest: null, aktiv: !0, notiz: a.text || `vom Meister` });
+                        },
+                        { art: `Zustand`, text: `Vom Meister: ${a.name}` },
+                      );
+                    weg(id);
+                  } catch (e) {
+                    zeigeMeldung(e.message, !1);
+                  }
+                },
+                children: `Übernehmen`,
+              }),
+              jsx(`button`, { class: `btn txt`, onClick: () => weg(id), children: `✕` }),
+            ],
+          },
+          id,
+        ),
+      ),
+      anf.map(([id, a]) =>
+        jsx(
+          `div`,
+          {
+            class: `post-zeile`,
+            children: [
+              jsx(`div`, { class: `grow`, children: `Probe: ${a.name}${a.mod ? ` ${mitVorzeichen(a.mod)}` : ``}` }),
+              jsx(`button`, {
+                class: `btn`,
+                disabled: !richtig,
+                onClick: () => {
+                  let r;
+                  try {
+                    ((r = anfrageWuerfeln(h, a)), ul(r, `Probe`));
+                  } catch (e) {
+                    r = { ok: !1, text: e.message };
+                  }
+                  partyServer.value
+                    .setzen(s.code, `anfragen/${id}/antworten/${s.heldId}`, { ok: !!r.ok, text: String(r.text).slice(0, 160), punkte: r.punkte ?? null, t: Date.now() })
+                    .catch((e) => zeigeMeldung(e.message, !1));
+                },
+                children: `Würfeln`,
+              }),
+            ],
+          },
+          id,
+        ),
+      ),
+    ],
+  });
+}
+// Werte für den Meister (nur mit Freigabe)
+function heldDetails(e) {
+  return {
+    talente: Object.entries(e.talente ?? {}).filter(([, t]) => t && t.taw !== null && t.taw !== void 0).map(([n, t]) => `${n} ${t.taw}${t.spez ? ` (${t.spez})` : ``}`),
+    kampf: Object.entries(e.kampf?.talente ?? {}).map(([n, t]) => `${n} ${t.taw}`),
+    zauber: Object.entries(e.zauber ?? {}).map(([n, t]) => `${n} ${t.zfw}`),
+    liturgien: Object.keys(e.liturgien ?? {}),
+    sf: Object.keys(e.sf ?? {}),
+    vn: Object.keys(e.vn ?? {}),
+    eig: Object.fromEntries(EIGENSCHAFTEN.map((t) => [t, (e.eig?.[t]?.start ?? 0) + (e.eig?.[t]?.gest ?? 0)])),
+    inventar: (e.verw?.inventar ?? []).map((t) => `${t.anzahl > 1 ? t.anzahl + `× ` : ``}${t.name}`),
+    waffen: [...(e.kampf?.nk ?? []), ...(e.kampf?.fk ?? [])].map((t) => t.name).filter(Boolean),
+  };
+}
+function WerteSheet({ m, onClose }) {
+  let d = m?.details,
+    teil = (t, l) => l?.length > 0 && jsx(Fragment, { children: [jsx(`div`, { class: `hud-unter`, children: t }), jsx(`div`, { class: `small`, children: l.join(` · `) })] });
+  return jsx(Sheet, {
+    open: !!m,
+    onClose,
+    children:
+      m &&
+      jsx(Fragment, {
+        children: [
+          jsx(`h3`, { children: `Werte: ${m.held}` }),
+          jsx(`div`, { class: `small muted`, children: `Vom Spieler freigegeben, nur zum Ansehen.` }),
+          d &&
+            jsx(Fragment, {
+              children: [
+                jsx(`div`, { class: `hud-unter`, children: `Eigenschaften` }),
+                jsx(`div`, { class: `small`, children: Object.entries(d.eig ?? {}).map(([k, v]) => `${k} ${v}`).join(` · `) }),
+                teil(`Vor- und Nachteile`, d.vn),
+                teil(`Sonderfertigkeiten`, d.sf),
+                teil(`Kampftalente`, d.kampf),
+                teil(`Waffen`, d.waffen),
+                teil(`Talente`, d.talente),
+                teil(`Zauber`, d.zauber),
+                teil(`Liturgien`, d.liturgien),
+                teil(`Inventar`, d.inventar),
+              ],
+            }),
+        ],
+      }),
+  });
+}
+
 function Spieltisch() {
   let e = partySitzung.value,
     t = partyDaten.value,
@@ -39788,53 +40386,8 @@ function Spieltisch() {
           }),
         ],
       }),
-      o.length > 0 &&
-        jsx(`div`, {
-          class: `card`,
-          children: [
-            jsx(`b`, {
-              children: `Zugreihenfolge im Kampf`,
-            }),
-            jsx(`div`, {
-              class: `small muted`,
-              style: `margin:2px 0 8px`,
-              children: `Nach Initiative, höchste zuerst. Wer noch nicht gewürfelt hat, fehlt hier.`,
-            }),
-            jsx(`ol`, {
-              class: `zugfolge`,
-              children: o.map((t, r) =>
-                jsx(
-                  `li`,
-                  {
-                    class: t === e.heldId ? `eigen` : ``,
-                    children: [
-                      jsx(`span`, {
-                        class: `nr`,
-                        children: r + 1,
-                      }),
-                      jsx(Avatar, {
-                        bild:
-                          i[t].bild ||
-                          portraitPfad(i[t].klasse, i[t].geschlecht),
-                        name: i[t].held,
-                        groesse: 32,
-                      }),
-                      jsx(`span`, {
-                        class: `grow`,
-                        children: i[t].held,
-                      }),
-                      jsx(`b`, {
-                        children: [`INI `, i[t].ini],
-                      }),
-                    ],
-                  },
-                  t,
-                ),
-              ),
-            }),
-          ],
-        }),
-      istMeister.value && jsx(BilderSpieltisch, {}),
+      istMeister.value && jsx(MeisterKarte, { mitglieder: t?.mitglieder ?? {} }),
+      jsx(KampfKarte, { mitglieder: i, eigeneId: e.heldId }),
       jsx(WuerfeKarte, {}),
       a.length === 0 &&
         jsx(`div`, {
@@ -40320,7 +40873,7 @@ function sichtbareBilder(d, s) {
     .filter(([, b]) => b && b.daten && (s.rolle === `meister` || !b.an || b.an.includes(s.heldId)))
     .sort((a, b) => b[1].t - a[1].t);
 }
-function BilderMeister({ ids, wahl, mitglieder, offen, setOffen }) {
+function BilderMeister({ ids, wahl, mitglieder, offen, setOffen, ohneKnopf = !1 }) {
   let [daten, setDaten] = useState(``),
     [titel, setTitel] = useState(``),
     [fehler, setFehler] = useState(``),
@@ -40330,7 +40883,7 @@ function BilderMeister({ ids, wahl, mitglieder, offen, setOffen }) {
     namen = (an) => (an ? an.map((e) => mitglieder[e]?.held || `?`).join(`, `) : `alle Spieler`);
   return jsx(Fragment, {
     children: [
-      jsx(`button`, {
+      !ohneKnopf && jsx(`button`, {
         class: `btn ton block`,
         style: `margin-top:6px`,
         onClick: () => (setFehler(``), setOffen(!0)),
@@ -40637,6 +41190,24 @@ function PartyVerbunden() {
           t,
         ),
       ),
+      !istMeister.value &&
+        g &&
+        jsx(`div`, {
+          class: `card`,
+          children: jsx(Wl, {
+            t: `Meister darf meine Werte sehen`,
+            s: `Eigenschaften, Talente, Zauber, SF, Vor-/Nachteile und Inventar – nur lesend.`,
+            children: jsx(SchalterFeld, {
+              checked: !!g.verw?.partyWerte,
+              label: `Werte freigeben`,
+              onChange: (e) =>
+                br(g.id, (t) => {
+                  t.verw.partyWerte = e;
+                  return e ? `Werte für den Meister freigegeben` : `Freigabe der Werte beendet`;
+                }) && partyEigenenHeldSenden(),
+            }),
+          }),
+        }),
       istMeister.value &&
         r.length > 0 &&
         jsx(`button`, {
@@ -41012,7 +41583,7 @@ function PartyRegeln() {
         jsx(`div`, {
           class: `small`,
           style: `margin:0 0 10px;padding:8px 10px;border-radius:10px;background:var(--accent-soft)`,
-          children: `Server-Regeln aktualisieren (zuletzt geändert in Version 1.37: geteilte Bilder) – nur du als Meister darfst Regeln, Belohnungen und Bilder schreiben, jeder Spieler nur seinen eigenen Helden. Kopiere die Regeln einmal neu: Einstellungen → Konto & Online-Speicher → Server einrichten → Regeln kopieren, und füge sie in Firebase unter Realtime Database → Regeln ein.`,
+          children: `Server-Regeln aktualisieren (zuletzt geändert in Version 1.38: Kampf, Gegner, Meister-Nachrichten und Proben) – nur du als Meister darfst Regeln, Belohnungen und Bilder schreiben, jeder Spieler nur seinen eigenen Helden. Kopiere die Regeln einmal neu: Einstellungen → Konto & Online-Speicher → Server einrichten → Regeln kopieren, und füge sie in Firebase unter Realtime Database → Regeln ein.`,
         }),
       o &&
         jsx(`button`, {
@@ -41588,7 +42159,10 @@ function yp() {
       "belohnungen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
       "verlauf": { "$v": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (data.exists() && root.child('parties').child($code).child('mitglieder').child(data.child('an').val()).child('uid').val() === auth.uid))" } },
       "wuerfe": { "$w": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))" } },
-      "bilder": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } }
+      "bilder": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } },
+      "kampf": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
+      "aktionen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
+      "anfragen": { "$a": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "antworten": { "$id": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid" } } } }
     } },
     "verdeckt": { "$code": { ".read": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$w": { ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid)" } } },
     "users": { "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null && auth.uid === $uid" } }
@@ -41610,7 +42184,10 @@ function yp() {
       "belohnungen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
       "verlauf": { "$v": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (data.exists() && root.child('parties').child($code).child('mitglieder').child(data.child('an').val()).child('uid').val() === auth.uid))" } },
       "wuerfe": { "$w": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))" } },
-      "bilder": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } }
+      "bilder": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } },
+      "kampf": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
+      "aktionen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
+      "anfragen": { "$a": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "antworten": { "$id": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid" } } } }
     } },
     "verdeckt": { "$code": { ".read": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$w": { ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid)" } } },
     "users": { "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null && auth.uid === $uid" } }
@@ -44926,6 +45503,7 @@ function HauptApp() {
             },
           }),
           jsx(BildBubble, {}),
+          jsx(MeisterPost, {}),
           !n.ers.fertig &&
             offeneSicht.value !== `ers` &&
             !istMeister.value &&
@@ -45318,6 +45896,10 @@ var Rm = document.getElementById(`app`);
     spaetBegabung,
     sichtbareBilder,
     partyNorm,
+    kampfReihe,
+    gegnerTreffer,
+    anfrageWuerfeln,
+    heldDetails,
     steigerPlan: (h, art, name) => { const w = berechneWerte(h), p = Po(h, w, art, name), o = { stufen: 1, verschiebung: p.vorschlag, seEinsatz: 0, lern: 0, lehren: 10 }, m = Fo(h, w, p, o); Io(h, p, m, o); return { kosten: m.kosten, frei: qs(h, berechneWerte(h)) }; },
   });
 export { o as t };
