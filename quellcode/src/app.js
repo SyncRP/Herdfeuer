@@ -37883,7 +37883,41 @@ var Id = async () => {
     m: kd,
   };
 };
+// 1.45.5: Fehlermeldungen je Anmeldeart
+function anmeldeFehler(art, f) {
+  let c = f?.code ?? ``;
+  if (c === `auth/operation-not-allowed` || c === `auth/admin-restricted-operation`)
+    return Error(
+      art === `google`
+        ? `Die Anmeldung mit Google ist in Firebase noch nicht eingeschaltet. So geht's: Firebase-Konsole → dein Projekt → Authentication → Anmeldemethode → „Google“ → Aktivieren, Support-E-Mail auswählen → Speichern. Danach hier erneut versuchen.`
+        : `Die Anmeldung mit E-Mail und Passwort ist in Firebase noch nicht eingeschaltet. So geht's: Firebase-Konsole → dein Projekt → Authentication → Anmeldemethode → „E-Mail/Passwort“ → Aktivieren → Speichern.`,
+    );
+  if (c === `auth/unauthorized-domain`)
+    return Error(`Diese Web-Adresse (${location.hostname}) ist in Firebase nicht freigegeben. Firebase-Konsole → Authentication → Einstellungen → Autorisierte Domains → „Domain hinzufügen“ → ${location.hostname} eintragen.`);
+  return f;
+}
 async function Ld() {
+  try {
+    await LdRoh();
+  } catch (f) {
+    throw anmeldeFehler(`google`, f);
+  }
+}
+async function Rd(e, t) {
+  try {
+    await RdRoh(e, t);
+  } catch (f) {
+    throw anmeldeFehler(`email`, f);
+  }
+}
+async function zd(e, t, n) {
+  try {
+    await zdRoh(e, t, n);
+  } catch (f) {
+    throw anmeldeFehler(`email`, f);
+  }
+}
+async function LdRoh() {
   let { auth: e, m: t } = await Id(),
     n = new t.GoogleAuthProvider();
   n.setCustomParameters({
@@ -37907,11 +37941,11 @@ async function Ld() {
     else throw r;
   }
 }
-async function Rd(e, t) {
+async function RdRoh(e, t) {
   let { auth: n, m: r } = await Id();
   await r.signInWithEmailAndPassword(n, e.trim(), t);
 }
-async function zd(e, t, n) {
+async function zdRoh(e, t, n) {
   let { auth: r, m: i } = await Id(),
     a = r.currentUser,
     o = a?.isAnonymous
@@ -44075,11 +44109,13 @@ function bp() {
           children: [
             jsx(`label`, {
               class: `fl`,
-              children: `Name (für die Gruppe)`,
+              children: `Anzeigename`,
             }),
+            jsx(`div`, { class: `small muted`, style: `margin:-2px 0 6px`, children: `Dein Spitzname – so sehen dich die anderen in der Party (z. B. „Spieler: Tom“). Nicht der Name deines Helden.` }),
             jsx(`input`, {
               class: `f`,
               autoComplete: `nickname`,
+              placeholder: `z. B. Tom`,
               value: o,
               onInput: (e) => s(e.target.value),
             }),
