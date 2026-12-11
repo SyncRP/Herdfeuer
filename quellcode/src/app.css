@@ -1761,6 +1761,6 @@ h2.sec { margin: 18px 2px 8px; }
 .zoom-knopf { min-width: 40px; padding-left: 0; padding-right: 0; font-size: 18px; }
 
 /* 1.39: allgemeine Wunden als Pille oben links */
-.zone-pkt.zone-allg, .hud-figur .zone-pkt.zone-allg { left: 6px; top: 6px; transform: none; width: auto !important; height: 30px !important; padding: 0 4px 0 10px; border-radius: 15px; display: flex; align-items: center; gap: 6px; font-size: 12px !important; opacity: .9; }
+.zone-pkt.zone-allg, .hud-figur .zone-pkt.zone-allg { left: 6px; top: auto; bottom: 6px; transform: none; width: auto !important; height: 30px !important; padding: 0 4px 0 10px; border-radius: 15px; display: flex; align-items: center; gap: 6px; font-size: 12px !important; opacity: .9; }
 .zone-pkt.zone-allg b { min-width: 20px; height: 20px; border-radius: 10px; background: #0003; display: grid; place-items: center; }
 .sheet-scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }

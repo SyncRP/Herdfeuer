@@ -43,7 +43,7 @@ const sammle = (dir, rel = '') => {
     if (fs.statSync(p).isDirectory()) { if (!['quellcode', '.git', '.github'].includes(f)) sammle(p, r); continue; }
     if (/^(sw\.js|workbox-[^/]*\.js|\.nojekyll|LIESMICH\.md|README\.md|\.gitignore)$/.test(r)) continue;
     // Selten gebrauchte Teile lädt der Service Worker erst bei Bedarf (und speichert sie dann offline)
-    if (/^(figuren|portraits|daten)\/|^assets\/(pdf-lib|jsQR|index\.esm)/.test(r)) { bedarf += fs.statSync(p).size; continue; }
+    if (/^(figuren|portraits|daten)\/|^assets\/(pdf-lib|jsQR|index\.esm|xlsx|pdf\.|tesseract)/.test(r)) { bedarf += fs.statSync(p).size; continue; }
     vorab += fs.statSync(p).size;
     liste.push({ url: r, revision: md5(fs.readFileSync(p)) });
   }

@@ -28,6 +28,7 @@ before(async () => {
   page.on('pageerror', (e) => fehler.push(String(e)));
   await page.goto(`http://localhost:${port}/?test`);
   await page.getByText('Held anlegen').click();
+  await page.getByText('Neu erschaffen (Assistent)').click();
   await page.waitForTimeout(500);
   assert.deepEqual(fehler, []);
 });
@@ -270,4 +271,15 @@ test('1.39 Zug beenden, NSC, Meisterschirm', async () => {
     return [n1.dran, n1.kr, n2.dran, n2.kr, nsc.herkunft, nsc.geschlecht, !!nsc.name, H.SCHIRM.length > 15];
   });
   assert.deepEqual(r, ['a', 1, 'g1', 2, 'Zwerge', 'weiblich', true, true]);
+});
+
+test('1.40 Import: Text, Helden-XML, Anlegen', async () => {
+  const r = await page.evaluate(() => {
+    const H = __herdfeuer;
+    const t = H.impText('Name: Alrik\nMU 14 KL 12 IN 13 CH 11\nFF 10 GE 14 KO 15 KK 16\nKlettern 7\nSinnesschärfe 9\nEisern', 'PDF');
+    const x = H.impXml('<helden><held name="Rona"><basis><geschlecht name="weiblich"/><rasse name="Thorwaler"/></basis><eigenschaften><eigenschaft name="Mut" value="14" mod="1"/></eigenschaften><talentliste><talent name="Klettern" value="6"/></talentliste></held></helden>');
+    const h = H.heldAusImport(t);
+    return [t.eig.KK, t.tal['Klettern'], t.tal['Sinnenschärfe'], !!t.vn['Eisern'], x.name, x.eig.MU, x.tal['Klettern'], h.eig.MU.start, h.talente['Klettern'].taw, h.ers.fertig];
+  });
+  assert.deepEqual(r, [16, 7, 9, true, 'Rona', 15, 6, 14, 7, true]);
 });
