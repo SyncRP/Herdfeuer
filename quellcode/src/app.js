@@ -41341,8 +41341,8 @@ function NscKarte() {
         class: `row`,
         style: `gap:8px`,
         children: [
-          jsx(`select`, { class: `f grow`, value: her, onChange: (e) => setHer(e.target.value), children: [jsx(`option`, { value: ``, children: `Herkunft: zufällig` }), ...Object.keys(NSC_HERKUNFT).map((e) => jsx(`option`, { value: e, children: e }, e))] }),
-          jsx(`select`, { class: `f`, value: gs, onChange: (e) => setGs(e.target.value), children: [[``, `m/w zufällig`], [`m`, `männlich`], [`w`, `weiblich`]].map(([v, l]) => jsx(`option`, { value: v, children: l }, v)) }),
+          jsx(`select`, { class: `f`, style: `flex:1 1 0;min-width:0;width:auto`, "aria-label": `Herkunft`, value: her, onChange: (e) => setHer(e.target.value), children: [jsx(`option`, { value: ``, children: `Herkunft: zufällig` }), ...Object.keys(NSC_HERKUNFT).map((e) => jsx(`option`, { value: e, children: e }, e))] }),
+          jsx(`select`, { class: `f`, style: `flex:1 1 0;min-width:0;width:auto`, "aria-label": `Geschlecht`, value: gs, onChange: (e) => setGs(e.target.value), children: [[``, `m/w zufällig`], [`m`, `männlich`], [`w`, `weiblich`]].map(([v, l]) => jsx(`option`, { value: v, children: l }, v)) }),
         ],
       }),
       jsx(`button`, { class: `btn block`, style: `margin-top:8px`, onClick: () => setAkt(nscErzeugen({ herkunft: her, geschlecht: gs })), children: `🎲 NSC würfeln` }),
