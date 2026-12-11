@@ -1942,3 +1942,7 @@ body { background: transparent; }
 .einricht-code { text-align: center; font-size: 26px; font-weight: 700; letter-spacing: .2em; margin: 10px 0; }
 .einricht-karte p { line-height: 1.5; }
 .start-ki { margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--line); line-height: 1.45; }
+/* 1.45.3: Raster auf hellen und dunklen Kartenbildern sichtbar */
+.hex-raster-g { pointer-events: none; }
+.hex-raster-dunkel { fill: none; stroke: #000000a6; stroke-width: 0.1; }
+.hex-raster { fill: none; stroke: #ffffffcc; stroke-width: 0.04; }

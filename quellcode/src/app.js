@@ -40956,7 +40956,11 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
                   return HEX_FARBE[g] ? jsx(`polygon`, { points: hexEcken(c, r, 1.01).map((p) => p.join(`,`)).join(` `), fill: HEX_FARBE[g], opacity: k.bild ? 0.6 : 0.92 }, key) : null;
                 }),
               }),
-              jsx(`path`, { d: raster, class: `hex-raster` }),
+              jsx(`g`, {
+                class: `hex-raster-g`,
+                style: { opacity: k.rasterO ?? 1 },
+                children: [jsx(`path`, { d: raster, class: `hex-raster-dunkel` }), jsx(`path`, { d: raster, class: `hex-raster` })],
+              }),
               ...striche.map(([key, st]) =>
                 jsx(`polyline`, { points: (st.p || ``).replace(/ /g, ` `), fill: `none`, stroke: st.f, "stroke-width": st.d, "stroke-linecap": `round`, "stroke-linejoin": `round` }, key),
               ),
@@ -41043,6 +41047,15 @@ function KarteEinstellungen({ k }) {
         children: [
           jsx(`div`, { class: `grow`, children: [jsx(`label`, { class: `fl`, children: `Breite` }), jsx(Zaehler, { value: k.spalten, onChange: (v) => setze(`spalten`, v), min: 6, max: 60 })] }),
           jsx(`div`, { class: `grow`, children: [jsx(`label`, { class: `fl`, children: `Höhe` }), jsx(Zaehler, { value: k.zeilen, onChange: (v) => setze(`zeilen`, v), min: 4, max: 60 })] }),
+        ],
+      }),
+      jsx(`label`, {
+        class: `marken-regler`,
+        style: `margin-top:8px`,
+        children: [
+          jsx(`span`, { children: `Raster` }),
+          jsx(`input`, { type: `range`, min: 0.2, max: 1, step: 0.05, value: k.rasterO ?? 1, "aria-label": `Deckkraft des Rasters`, onChange: (e) => setze(`rasterO`, +e.target.value) }),
+          jsx(`b`, { children: `${Math.round((k.rasterO ?? 1) * 100)} %` }),
         ],
       }),
       b &&
