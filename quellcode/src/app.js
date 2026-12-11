@@ -41107,7 +41107,7 @@ function KarteEinstellungen({ k }) {
         style: `gap:8px;margin-top:10px`,
         children: [
           jsx(`button`, { class: `btn ton grow`, onClick: () => setze(`felder`, null), children: `Gelände leeren` }),
-          jsx(`button`, { class: `btn ton grow`, onClick: () => karteKinderLoeschen(`kartemarker`), children: `Alle Marker entfernen` }),
+          jsx(`button`, { class: `btn ton grow`, onClick: () => (karteKinderLoeschen(`kartemarker`), karteSchreiben(`karte/gegner`, null)), children: `Alle Marker entfernen` }),
         ],
       }),
       jsx(`button`, { class: `btn ton block`, style: `margin-top:8px;color:var(--bad)`, onClick: () => karteBeenden(), children: `Karte beenden (für alle)` }),
