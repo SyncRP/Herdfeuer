@@ -47336,7 +47336,7 @@ function Hintergrund({ start }) {
     class: `hintergrund` + (start ? ` start-bg` : ``),
     "aria-hidden": `true`,
     children: [
-      ...[`hg-fuell`, `hg-bild`].map((k) =>
+      ...[`hg-bild`].map((k) =>
         ruhig
           ? jsx(`img`, { class: k, src: `hintergrund/kamin.webp`, alt: `` }, k)
           : jsx(`video`, { class: k, src: `hintergrund/kamin.mp4`, poster: `hintergrund/kamin.webp`, autoplay: !0, muted: !0, loop: !0, playsinline: !0, "disablepictureinpicture": !0 }, k),
