@@ -3600,7 +3600,7 @@ var Nt = JSON.parse(
     `Schildarm`,
     `Linkes Bein`,
     `Rechtes Bein`,
-    `Ohne Zone`,
+    `Allgemein`,
   ],
   ZONEN_INFO = [
     `je Wunde: MU, KL, IN, INI-Basis −2; sofort INI −2W6 | 3.: +2W6 SP, bewusstlos`,
@@ -3610,7 +3610,7 @@ var Nt = JSON.parse(
     `je Wunde: AT, PA, KK, FF −2 mit diesem Arm (Schild-PA) | 3.: Arm handlungsunfähig`,
     `je Wunde: AT, PA, GE, INI-Basis −2; GS −1 | 3.: Sturz, kampfunfähig`,
     `je Wunde: AT, PA, GE, INI-Basis −2; GS −1 | 3.: Sturz, kampfunfähig`,
-    `je Wunde: AT, PA, FK, INI-Basis −2; GE −2; GS −1 (ohne Zonensystem)`,
+    `Wunden ohne bestimmte Körperzone – je Wunde: AT, PA, FK, INI-Basis −2; GE −2; GS −1`,
   ];
 function xn(e) {
   return e >= 19
@@ -19286,16 +19286,16 @@ function WundenKarte() {
                       return jsx(
                         `button`,
                         {
-                          class: `zone-pkt`,
+                          class: `zone-pkt` + (n === 7 ? ` zone-allg` : ``),
                           style: {
-                            left: `${i * 100}%`,
-                            top: `${a * 100}%`,
+                            left: n === 7 ? `` : `${i * 100}%`,
+                            top: n === 7 ? `` : `${a * 100}%`,
                             background: s(e.wunden[n]),
                             color: c(e.wunden[n]),
                           },
                           onClick: () => r(n),
                           "aria-label": `${t}: ${e.wunden[n]} Wunden`,
-                          children: e.wunden[n],
+                          children: n === 7 ? [jsx(`span`, { children: `Allgemein` }), jsx(`b`, { children: e.wunden[n] })] : e.wunden[n],
                         },
                         n,
                       );
@@ -19678,31 +19678,29 @@ function IcFigur() {
                 return jsx(
                   `button`,
                   {
-                    class: `zone-pkt`,
+                    class: `zone-pkt` + (n === 7 ? ` zone-allg` : ``),
                     style: {
-                      left: `${i * 100}%`,
-                      top: `${a * 100}%`,
+                      left: n === 7 ? `` : `${i * 100}%`,
+                      top: n === 7 ? `` : `${a * 100}%`,
                       background: o(e.wunden[n]),
                       color: s(e.wunden[n]),
                     },
                     onClick: () => r(n),
                     "aria-label": `${t}: ${e.wunden[n]} Wunden`,
-                    children: e.wunden[n],
+                    children: n === 7 ? [jsx(`span`, { children: `Allgemein` }), jsx(`b`, { children: e.wunden[n] })] : e.wunden[n],
                   },
                   n,
                 );
               })
             : jsx(`button`, {
-                class: `zone-pkt`,
+                class: `zone-pkt zone-allg`,
                 style: {
-                  left: `50%`,
-                  top: `92%`,
                   background: o(e.wunden[7]),
                   color: s(e.wunden[7]),
                 },
                 onClick: () => r(7),
                 "aria-label": `Wunden: ${e.wunden[7]}`,
-                children: e.wunden[7],
+                children: [jsx(`span`, { children: `Wunden` }), jsx(`b`, { children: e.wunden[7] })],
               }),
         ],
       }),
@@ -38413,7 +38411,7 @@ function $d({ open: e, onClose: t, onFertig: n }) {
       "verlauf": { "$v": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (data.exists() && root.child('parties').child($code).child('mitglieder').child(data.child('an').val()).child('uid').val() === auth.uid))" } },
       "wuerfe": { "$w": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))" } },
       "bilder": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } },
-      "kampf": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
+      "kampf": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "dran": { ".write": "auth != null && data.exists() && root.child('parties').child($code).child('mitglieder').child(data.val()).child('uid').val() === auth.uid" }, "kr": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child(root.child('parties').child($code).child('kampf/dran').val() + '').child('uid').val() === auth.uid" } },
       "aktionen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
       "anfragen": { "$a": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "antworten": { "$id": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid" } } } }
     } },
@@ -38438,7 +38436,7 @@ function $d({ open: e, onClose: t, onFertig: n }) {
       "verlauf": { "$v": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (data.exists() && root.child('parties').child($code).child('mitglieder').child(data.child('an').val()).child('uid').val() === auth.uid))" } },
       "wuerfe": { "$w": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))" } },
       "bilder": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } },
-      "kampf": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
+      "kampf": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "dran": { ".write": "auth != null && data.exists() && root.child('parties').child($code).child('mitglieder').child(data.val()).child('uid').val() === auth.uid" }, "kr": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child(root.child('parties').child($code).child('kampf/dran').val() + '').child('uid').val() === auth.uid" } },
       "aktionen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
       "anfragen": { "$a": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "antworten": { "$id": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid" } } } }
     } },
@@ -39784,6 +39782,41 @@ async function kampfSetzen(pfad, wert) {
   }
 }
 var mm = (e) => (t) => zeigeMeldung(t.message, !1);
+// 1.39: Zug beenden – Meister jederzeit, Spieler wenn sein Held dran ist
+function zugNaechster(mit, k) {
+  let reihe = kampfReihe(mit, k);
+  if (!reihe.length) return null;
+  let i = reihe.findIndex((e) => e.id === k?.dran);
+  return i < 0 || i + 1 >= reihe.length ? { dran: reihe[0].id, kr: (k?.kr || 1) + (i < 0 ? 0 : 1) } : { dran: reihe[i + 1].id, kr: k?.kr || 1 };
+}
+async function zugBeenden() {
+  let s = partySitzung.value,
+    d = partyDaten.value,
+    k = d?.kampf;
+  if (!s || !k?.aktiv) throw Error(`Kein laufender Kampf.`);
+  if (s.rolle !== `meister` && k.dran !== s.heldId) throw Error(`Du bist gerade nicht dran.`);
+  let n = zugNaechster(d.mitglieder, k);
+  if (!n) return;
+  try {
+    await partyServer.value.ergaenzen(s.code, `kampf`, n);
+  } catch (t) {
+    if (/401|Berechtigung/.test(String(t?.message)))
+      throw Error(`Der Server erlaubt das noch nicht – bitte die Firebase-Regeln erneuern (neu seit 1.39: Zug beenden durch Spieler).`);
+    throw t;
+  }
+}
+function ZugBanner() {
+  let s = partySitzung.value,
+    k = partyDaten.value?.kampf;
+  if (!s || s.rolle === `meister` || !k?.aktiv || k.dran !== s.heldId) return null;
+  return jsx(`div`, {
+    class: `zug-banner`,
+    children: [
+      jsx(`div`, { class: `grow`, children: [jsx(`b`, { children: `Du bist dran` }), jsx(`div`, { class: `small`, children: `Kampfrunde ${k.kr || 1} – nach deiner Aktion den Zug beenden.` })] }),
+      jsx(`button`, { class: `btn`, onClick: () => zugBeenden().catch(mm()), children: `Zug beenden` }),
+    ],
+  });
+}
 function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
   let s = partySitzung.value,
     meister = s?.rolle === `meister`,
@@ -39793,13 +39826,7 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
     [treffer, setTreffer] = useState(null);
   if (!meister && !k?.aktiv && !reihe.length) return null;
   let dranIdx = Math.max(0, reihe.findIndex((e) => e.id === k?.dran)),
-    weiter = () => {
-      if (!reihe.length) return;
-      let i = reihe.findIndex((e) => e.id === k?.dran);
-      i + 1 >= reihe.length
-        ? kampfSetzen(`kampf`, { ...k, kr: (k?.kr || 1) + 1, dran: reihe[0].id }).catch(mm())
-        : kampfSetzen(`kampf/dran`, reihe[i + 1].id).catch(mm());
-    },
+    weiter = () => zugBeenden().catch(mm()),
     gegner = Object.entries(k?.gegner ?? {}).filter(([, g]) => g);
   return jsx(`div`, {
     class: `card`,
@@ -39854,7 +39881,7 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
           ),
         }),
       meister && k?.aktiv && reihe.length > 0 &&
-        jsx(`button`, { class: `btn block`, style: `margin-top:8px`, onClick: weiter, children: `Nächster ist dran ›` }),
+        jsx(`button`, { class: `btn block`, style: `margin-top:8px`, onClick: weiter, children: reihe[dranIdx]?.art === `gegner` ? `Zug von ${reihe[dranIdx].name} beenden ›` : `Zug beenden (${reihe[dranIdx]?.name ?? `–`}) ›` }),
       meister &&
         jsx(Fragment, {
           children: [
@@ -40386,25 +40413,370 @@ function Spieltisch() {
           }),
         ],
       }),
-      istMeister.value && jsx(MeisterKarte, { mitglieder: t?.mitglieder ?? {} }),
-      jsx(KampfKarte, { mitglieder: i, eigeneId: e.heldId }),
-      jsx(WuerfeKarte, {}),
-      a.length === 0 &&
+      jsx(TischHud, { mitglieder: i, eigeneId: e.heldId }),
+      (() => {
+        let k = t?.kampf,
+          tabs = [
+            [`kampf`, k?.aktiv ? `Kampf ⚔` : `Kampf`],
+            [`gruppe`, `Gruppe`],
+            ...(istMeister.value ? [[`meister`, `Meister`], [`schirm`, `Schirm`]] : []),
+            [`wuerfe`, `Würfe`],
+          ],
+          tab = tabs.some(([x]) => x === tischReiter.value) ? tischReiter.value : k?.aktiv ? `kampf` : `gruppe`;
+        return jsx(Fragment, {
+          children: [
+            jsx(`div`, {
+              class: `tisch-reiter`,
+              role: `tablist`,
+              children: tabs.map(([x, l]) =>
+                jsx(`button`, { role: `tab`, class: tab === x ? `on` : ``, "aria-selected": tab === x, onClick: () => (tischReiter.value = x), children: l }, x),
+              ),
+            }),
+            tab === `kampf` && jsx(KampfKarte, { mitglieder: i, eigeneId: e.heldId }),
+            tab === `meister` && jsx(Fragment, { children: [jsx(MeisterKarte, { mitglieder: t?.mitglieder ?? {} }), jsx(NscKarte, {})] }),
+            tab === `schirm` && jsx(Meisterschirm, {}),
+            tab === `wuerfe` && jsx(WuerfeKarte, {}),
+            tab === `gruppe` &&
+              jsx(Fragment, {
+                children: [
+                  a.length === 0 && jsx(`div`, { class: `card leer`, children: `Noch keine Helden in der Party.` }),
+                  s.map((t) => jsx(SpielKarte, { m: i[t], eigen: t === e.heldId, platz: o.includes(t) ? o.indexOf(t) + 1 : 0 }, t)),
+                ],
+              }),
+          ],
+        });
+      })(),
+    ],
+  });
+}
+// --- 1.39: Meisterschirm – Tabellen zum Nachschlagen (Werte nach WdS/WdZ/WdG, eigene Kurztexte) ---
+var SCHIRM = [
+  [`Zauberei`, `Zauberprobe: Modifikatoren`, [
+    [`Magieresistenz des Opfers`, `+MR`], [`Niedrige LE (½ / ⅓ / ¼)`, `+3 / +6 / +9`], [`Niedrige AU (⅓ / ¼ / 0)`, `+3 / +6 / unmöglich`],
+    [`Wunden`, `+2 je Wunde`], [`Aufrechterhaltene Zauber`, `+3 je Zauber (Simultanzaubern +1)`], [`Folgeversuch (optional)`, `+3 je Versuch`],
+    [`Behinderung (optional)`, `+(BE−2)`], [`Passende Gewandung (optional)`, `−2`], [`Verbotene Pforten`, `+2`], [`Blutmagie`, `+2`],
+  ]],
+  [`Zauberei`, `AsP-Regeneration`, [
+    [`Grundwert je 6 Std. Schlaf (max. 2×/Tag)`, `1W6`], [`IN-Probe gelungen`, `+1`], [`Astrale Regeneration I/II/III`, `+1 / +2 / +3`],
+    [`Astraler Block`, `−1`], [`SF Regeneration I / II`, `+1 / +2`], [`Wetter, Lager, Ruhe`, `−8 bis +2`], [`Held erkrankt`, `nur 1 AsP`],
+    [`Meisterliche Regeneration`, `Leiteigenschaft/3 statt 1W6, +3 statt Reg. I/II`],
+  ], `IN-Probe je Stufe Astrale Regeneration −1 leichter, mit Astralem Block +1 schwerer.`],
+  [`Zauberei`, `Spontane Modifikationen`, [
+    [`Veränderte Technik`, `7 ZfP/Komp. · +3 Akt.`], [`… zentrale Komponente`, `12 ZfP/Komp. · +3 Akt.`], [`Zauberdauer halbieren`, `5 ZfP je Halbierung · −50 %`],
+    [`Zauberdauer verdoppeln (einmal)`, `Probe −3 · +100 %`], [`Erzwingen`, `−1 je 1/2/4/8/16 … AsP · +1 Akt./Punkt`], [`Kosten sparen (max. 50 %)`, `3 ZfP je −10 % · +1 Akt.`],
+    [`Freiwillig → unfreiwillig`, `5 ZfP · +MR · +1 Akt.`], [`Unfreiwillig → freiwillig`, `2 ZfP · −½ MR · +1 Akt.`], [`Mehrere Gefährten`, `3 ZfP · +1/Person · +1 Akt.`],
+    [`Mehrere Gegner`, `+höchste MR + Anzahl · +1 Akt.`], [`Reichweite/Radius +1 Stufe`, `5 ZfP · +1 Akt.`], [`Reichweite/Radius −1 Stufe`, `3 ZfP · +1 Akt.`],
+    [`Wirkungsdauer verdoppeln`, `7 ZfP · +1 Akt.`], [`Wirkungsdauer halbieren (Kosten ⅔)`, `3 ZfP · +1 Akt.`], [`(A) → feste Dauer`, `7 ZfP · +1 Akt.`],
+  ], `Nur in eigener Repräsentation (außer Matrixverständnis), höchstens Leiteigenschaft − 12 Modifikationen, ZfP-Summe ≤ ZfW. Reichweiten: Selbst – Berührung – 1 – 3 – 7 – 21 – 49 Schritt – Horizont – außer Sicht.`],
+  [`Zauberei`, `MR: Tiere`, [
+    [`Riesenamöbe, Morfu`, `18/10`], [`Würmer, Egel`, `12/6`], [`Krakenmolch`, `10/15`], [`Insekten`, `15/5`], [`Rieseninsekten`, `12–15/12`], [`Insektenstaat`, `15`],
+    [`Spinnen, Skorpione`, `8/3`], [`Riesenspinnen`, `9/8`], [`Fische`, `5`], [`Große Raubfische`, `5/8`], [`Reptilien`, `6/2–10`], [`Hasentiere`, `0`], [`Fiedertiere`, `2`],
+    [`Kleinvögel`, `3`], [`Raub-, Rabenvögel, Papageien`, `2/3`], [`Katzen`, `1`], [`Großkatzen`, `0–2/2–8`], [`Wölfe, Hunde`, `0–2`], [`Delphine`, `0/2`], [`Wale`, `0–2/4–15`],
+    [`Huftiere`, `0/2–10`], [`Amphibien`, `3`], [`Nagetiere`, `0`],
+  ], `Erster Wert gegen geistige Beeinflussung, zweiter gegen körperliche Verwandlung.`],
+  [`Zauberei`, `MR: magische Wesen`, [
+    [`Kobolde`, `variabel`], [`Grolme`, `6–12`], [`Frostwürmer`, `7–9/15`], [`Höhlendrachen`, `8–10/13`], [`Kaiserdrachen`, `12–18/21`], [`Meckerdrachen, Zwergdrachen`, `6/8`],
+    [`Perldrachen`, `8/14`], [`Purpurwürmer`, `12–20/18`], [`Riesenlindwürmer`, `10–15/21`], [`Westwinddrachen`, `8/15`], [`Feen`, `variabel`], [`Einhörner`, `12+`],
+    [`Basilisken`, `unendlich`], [`Borbaradmoskitos`, `2/10`], [`Gargyle`, `10/unendlich`], [`Ghule`, `15/10`], [`Hippogriffe`, `8/10`], [`Ikanariaschmetterlinge`, `10/7`],
+    [`Klammermoloche`, `12/10`], [`Nachtwinde`, `7/3`], [`Werwesen`, `+0/+7`],
+  ], `Gargyle: gegen Einfluss/Herrschaft MR 0, gegen Form/Hellsicht immun, sonst MR 10.`],
+  [`Zauberei`, `MR: Kulturschaffende (unerfahren)`, [
+    [`Achaz`, `3–7`], [`Affenmenschen`, `3–5`], [`Elfen`, `3–7`], [`Goblins`, `0–4`], [`Grolme`, `6–12`], [`Halbelfen`, `2–5`], [`Hummerier`, `6–10`], [`Krakonier`, `7–15`],
+    [`Mahre`, `7–12`], [`Marus`, `7–12`], [`Menschen`, `0–5`], [`Minotauren`, `3–12`], [`Necker`, `7–12`], [`Oger`, `0–4/8`], [`Orks`, `0–3`], [`Riesen`, `6–25/25`],
+    [`Risso`, `4–10`], [`Trolle`, `5–10/10`], [`Yetis`, `0–4/10`], [`Ziliten`, `5–12`], [`Zwerge`, `1–4`], [`Zyklopen`, `8–15/13`],
+  ]],
+  [`Götter`, `Liturgien: Grundlagen`, [
+    [`Kosten`, `5 KaP je Grad (Grad 0: 2 KaP)`], [`permanente KaP`, `Grad V: 1 · VI: 3 · VII: 5`], [`Mirakel`, `5 KaP`], [`Probe`, `+(Grad−1)×2`],
+    [`Ziel`, `G selbst · P 1 · PP ≤10 · PPP ≤100 · PPPP ≤1000 · Z 10 / ZZ 30 / ZZZ 100 / ZZZZ 300 Schritt Radius`],
+    [`Reichweite`, `Selbst · Berührung · Sicht · Fern`], [`Ritualdauer`, `Stoßgebet 2–20 Akt. · Gebet 5 Min. · Andacht ½ Std. · Zeremonie Stunden · Zyklus Tage`],
+    [`Wirkungsdauer-Stufen`, `augenbl. · LkP* KR · ×10 KR · SR · Std. · Tage · Wochen · Monate · Jahre · permanent`],
+  ], `Modifikatoren nach Zeit, Ort, Motivation gelten bei Mirakeln nur zur Hälfte; ebenso bei KaP-Regeneration und Karmalqueste.`],
+  [`Götter`, `Liturgien: Modifikatoren`, [
+    [`Notlage`, `−3`], [`göttlicher/kirchlicher Auftrag`, `bis −7`], [`eigensüchtig`, `bis +7`], [`unter Beherrschung`, `+12`], [`frisch konvertiert`, `+3`], [`Eidbrecher / Frevler`, `+3 / +7`],
+    [`Boden eines anderen Zwölfgottes`, `−1`], [`Kapelle/Schrein`, `−2`], [`Tempel`, `−3`], [`Heiliger Ort`, `−4`], [`unter Ungläubigen`, `+3`], [`Globule, Limbus, dämonisch`, `mind. +7`],
+    [`Monat der Gottheit`, `−1`], [`Feiertag`, `−3`], [`Namenlose Tage`, `+7`], [`Harmonie mit dem Weltgeschehen`, `−2 bis +7`], [`Ziel Eidbrecher/Frevler (Segen)`, `+2 / +5`],
+    [`aufgestuft`, `+2 je Veränderung`], [`Mitbeter bis 6 / 12 / 60 / mehr`, `−1 / −2 / −3 / −5`], [`mitbetender Geweihter (eigene Probe)`, `+3; je 3 LkP* = 1 Bonus-LkP`],
+    [`mitbetender Akoluth`, `±0; je 5 LkP* = 1 Bonus-LkP`], [`Mirakel: erwünscht / neutral / missbilligt`, `0 / +6 / +18`], [`KaP-Regen.: 1 Tag / 2 Tage / Woche / Monat`, `+12 / +8 / +4 / 0`],
+  ], `KaP-Regeneration: 4 Std. Meditation, Mirakelprobe, Erfolg bringt LkP* KaP. Experte: zusätzlich 1 KaP/Tag.`],
+  [`Talente`, `Talentproben`, [
+    [`Für Ungeübte zu schaffen`, `−7`], [`Einstiegsübung`, `−3`], [`Routine`, `±0`], [`etwas Übung nötig`, `+3`], [`ohne Übung kaum zu schaffen`, `+7`], [`auch für Könner schwer`, `+12`],
+    [`ohne Hilfsmittel unmöglich`, `+18`], [`selbst mit Hilfsmitteln kaum machbar`, `+25`], [`hochwertiges / außergewöhnliches Werkzeug`, `−3 / −7`],
+    [`Offene Probe: gelungen / gut / meisterlich / vollendet`, `0–4 / 5–9 / 10–17 / 18+ TaP*`],
+    [`Vergleichend: aktive misslungen`, `passive −7`], [`Vergleichend: aktive gelungen`, `passive +TaP*`], [`Hilfstalent`, `halbe TaP* als Erleichterung, misslungen +7`],
+    [`Sich Zeit lassen (doppelte Zeit)`, `automatisch TaW−10 TaP* (mind. 1)`], [`Ansammeln: Patzer`, `−2W6 TaP*`],
+  ], `Doppel-1 automatischer Erfolg, Doppel-20 Patzer. Höchstens TaW TaP*, 0 TaP* zählen als 1.`],
+  [`Talente`, `TaW typischer Meisterpersonen`, [
+    [`Lehrling`, `3+`], [`Geselle`, `7+`], [`Altgeselle`, `10+`], [`Meister`, `15+`], [`landesweit bekannt`, `18+`], [`kontinentweit bekannt`, `21+`],
+  ]],
+  [`Kampf`, `Glückliche Schläge und Patzer`, [
+    [`AT-Wurf 1`, `Bestätigung: gelingt → Kritischer Treffer (TP ×2), Abwehr nur mit halbem Wert`], [`PA-Wurf 1`, `Bestätigung: Glückliche Parade (freie Aktion)`],
+    [`Wurf 20`, `Bestätigung misslingt → Patzer (2W6)`], [`Kritischer Treffer`, `zusätzliche Wunde, wenn SP > WS`],
+  ]],
+  [`Kampf`, `Patzertabelle Nahkampf (2W6)`, [
+    [`2 Waffe zerstört`, `INI −4 (BF ≤ 0: verloren, BF +2; natürlich: wie 12)`], [`3–5 Sturz`, `INI −2, am Boden; Aufstehen: Position + GE-Probe +BE`], [`6–8 Stolpern`, `INI −2`],
+    [`9–10 Waffe verloren`, `INI −2, Position + GE-Probe (natürlich: Sturz)`], [`11 selbst verletzt`, `INI −3, Waffen-TP ohne KK/Ansage`], [`12 schwerer Eigentreffer`, `INI −4, doppelte TP`],
+  ], `Bei jedem Patzer gehen alle weiteren Aktionen der KR verloren.`],
+  [`Kampf`, `Patzertabelle Fernkampf (2W6)`, [
+    [`2 Waffe zerstört`, `INI −4`], [`3 Waffe beschädigt`, `INI −3, mind. 30 Akt. Reparatur (Wurfwaffe zerstört)`], [`4–10 Fehlschuss`, `INI −2, Geschoss weg, 2 Akt.`],
+    [`11–12 Kamerad getroffen`, `INI −3, TP nach Entfernung (sonst selbst)`],
+  ]],
+  [`Kampf`, `Bruchtest (2W6)`, [
+    [`≤ BF`, `Waffe/Schild des Verteidigers zerbricht`], [`> BF und < 12`, `BF +1, dann Test für den Angreifer`], [`12`, `BF unverändert, Test für den Angreifer`],
+    [`fällig bei`, `abgewehrtem Kritischen Treffer, Wuchtschlag-Varianten mit Gesamt-Ansage ≥ 10, Schildspalter, Waffe zerbrechen`],
+  ]],
+  [`Kampf`, `Wunden, LE und AU`, [
+    [`Wundschwellen`, `1 Wunde > KO/2 · 2 > KO · 3 > 1,5×KO`], [`je Wunde`, `AT, PA, FK, INI-Basis, GE −2; GS −1`], [`WS −2`, `Pfeile/Bolzen, Gezielter Stich, Todesstoß, Glasknochen`], [`WS +2`, `TP(A)-Angriffe, Eisern`],
+    [`LE < ½`, `Eig./Kampf +1, Talent/Zauber +3, GS −1`], [`LE < ⅓`, `+2 / +6, GS −2`], [`LE < ¼`, `+3 / +9, GS −3`], [`LE ≤ 5`, `kampfunfähig (außer Zäher Hund, Eisern)`],
+    [`LE ≤ 0`, `bewusstlos, Tod in 1W6×KO KR`], [`LE < −KO`, `sofortiger Tod`], [`AU < ⅓`, `+1 / +3, Erschöpfung +1`], [`AU < ¼`, `+2 / +6`], [`AU 0`, `kampfunfähig, Erschöpfung +1W6`],
+  ]],
+  [`Kampf`, `Besondere Kampfsituationen`, [
+    [`Mondlicht / Sternenlicht / Dunkelheit`, `AT/PA +3 / +5 / +8`], [`Wasser knie- / hüft- / schultertief`, `PA+2 · AT+2/PA+4 · AT+4/PA+6`], [`unter Wasser`, `AT+6/PA+6`],
+    [`beengt: lange / kurze Schwungwaffe / Stangen`, `AT+6/PA+2 · AT+2 · AT+2/PA+2`], [`falsche Hand (Linkhand / Beidh. I)`, `+9 (+6 / +3)`], [`gegen Fliegende`, `AT+2/PA+4`],
+    [`gegen Unsichtbare`, `AT+6/PA+6`], [`selbst liegend / kniend`, `+3 (kein Ausweichen) / +1`], [`gegen Liegenden / Knienden`, `AT−3/PA−5 · AT−1/PA−3`],
+    [`überrumpelt / wehrlos / unbeweglich`, `AT −5 / −8 / −10, keine PA`], [`Gegner in Überzahl`, `PA +1 je Gegner (max. +2)`], [`Freunde in Überzahl`, `AT −1; INI +1 je Kopf (max. +4)`],
+  ]],
+  [`Kampf`, `Fernkampf`, [
+    [`Zielgröße winzig / sehr klein / klein / mittel / groß / sehr groß`, `+8 / +6 / +4 / +2 / ±0 / −2`], [`kleiner als winzig`, `+2 je Klasse`],
+    [`Deckung halb / ¾ · großer / sehr großer Schild`, `1 / 2 Klassen kleiner`], [`Dämmerung / Mond / Stern`, `1 / 2 / 3 Klassen kleiner`], [`Finsternis / unsichtbar`, `4 Klassen kleiner`],
+    [`Dunst / Nebel`, `1 / 2 Klassen kleiner`], [`schnell / schnell quer / Ausweichen`, `1 / 2 / 2 Klassen kleiner`], [`unbewegt / fest montiert`, `1 / 2 Klassen größer`],
+    [`Entfernung sehr nah / nah / mittel / weit / extrem`, `−2 / ±0 / +4 / +8 / +12`], [`Steilschuss nach unten / oben`, `+2 / +4 bis +8`], [`böiger / starker Seitenwind`, `+4 / +8`],
+    [`Zielen normal / Scharf-, Meisterschütze`, `−1 je 2 Akt. / −1 je Akt. (max. −4)`], [`ins Kampfgetümmel`, `+2 / +3 je Beteiligtem`], [`Schnellschuss normal / Scharf / Meister`, `+2 / +1 / ±0`],
+    [`zweiter Schuss / Wurf je KR`, `+4 / +2`], [`vom Reittier steht / Schritt / Galopp / ohne Sattel`, `+2/+1 · +4/+2 · +8/+4 · +4/+2 (Schuss/Wurf)`],
+  ]],
+  [`Kampf`, `Berittener Kampf`, [
+    [`Niederreiten (≤5 / ≤15 / ab 16 Schritt)`, `1W6 / 2W6 / 2W6+2`], [`Turnierlanze`, `1W6+4 / 2W6+4 / 3W6+4 (A)`], [`Dschadra`, `1W6+5 / 2W6+5 / 3W6+5`], [`Kriegslanze`, `1W6+6 / 2W6+8 / 3W6+10`],
+    [`Lanzenreiten: Reiter Gestech/Ernstkampf`, `+5`], [`Reittier im Gestech (von vorn)`, `+3`], [`Ziel winzig / sehr klein / klein / mittel / groß / sehr groß`, `+12 / +9 / +6 / +4 / +2 / ±0`],
+    [`Arm oder Kopf / Rumpf / Bein`, `+8 / +6 / +10`], [`fliegend · improvisierte Lanze`, `+6 · +4`], [`Ziel bewegt sich längs / quer · bodennah`, `+2 / +4 · +2`],
+  ]],
+  [`Kampf`, `Distanzklassen`, [
+    [`Waffe 1 Klasse zu kurz`, `AT −6, PA ±0`], [`2+ Klassen zu kurz`, `AT unmöglich, PA ±0`], [`1 Klasse zu lang`, `AT −6, PA −6`], [`2+ Klassen zu lang`, `AT und PA unmöglich`],
+    [`DK um 1 / 2 verkürzen`, `AT ±0 / +8, parierbar`], [`DK um 1 / 2 vergrößern`, `AT +4 / +8, nicht parierbar`],
+  ], `Klassen: Handgemenge – Nahkampf – Stangenwaffe – Pike. Misslingt die Aktion, bleibt die DK.`],
+  [`Kampf`, `Trefferzonen`, [
+    [`Kopf`, `gezielt +4 · Fuß 19–20 · Reiter 17–20`], [`Brust`, `+6 · 15–18 · 11–16`], [`Arme (Schwert/Schild)`, `+4/+6 · 9–14 · 3–10`], [`Bauch`, `+4 · 7–8 · 1–2`], [`Beine`, `+2 · 1–6 · –`],
+  ], `Ungerade Zufallswerte: Schildarm bzw. linkes Bein.`],
+  [`Kampf`, `Zonenwunden`, [
+    [`Kopf`, `MU, KL, IN, INI-Basis −2; INI −2W6; 3. Wunde: +2W6 SP, bewusstlos 1W20 KR`], [`Brust`, `AT, PA, KO, KK −1; +1W6 SP; 3.: bewusstlos`], [`Arm`, `AT, PA, KK, FF −2 (mit dem Arm); 3.: Arm unbrauchbar`],
+    [`Bauch`, `AT, PA, KO, KK, GS, INI-Basis −1; +1W6 SP; 3.: bewusstlos`], [`Bein`, `AT, PA, GE, INI-Basis −2; GS −1; 3.: Sturz, kein Nahkampf`],
+  ], `Bewusstlos durch 3. Wunde: 1 LeP je KR, bis die Wunde versorgt ist.`],
+  [`Kampf`, `Gezielter Schuss`, [
+    [`Zweibeiner Brust / Bauch`, `+6 / +4 / +3 (normal / Scharf / Meister)`], [`Bein / Schwanz`, `+8 / +5 / +4`], [`Arm / Kopf`, `+10 / +7 / +5`], [`Hand / Fuß`, `+16 / +11 / +8`],
+    [`Auge / Herz`, `+20 / +13 / +10`], [`Vierbeiner Rumpf`, `+4 / +3 / +2`], [`Vierbeiner Bein`, `+10 / +7 / +5`], [`Vierbeiner Kopf`, `+16 / +11 / +8`],
+    [`Vierbeiner Schwanz`, `+8–16 / +5–11 / +4–8`], [`verwundbare Stelle`, `+12 / +8 / +6`], [`Sinnesorgane`, `+16 / +11 / +8 oder mehr`],
+  ]],
+];
+var schirmSuche = signal(``),
+  schirmBereich = signal(`Kampf`),
+  schirmOffen = signal(``);
+function Meisterschirm() {
+  let q = schirmSuche.value.trim().toLowerCase(),
+    bereiche = [...new Set(SCHIRM.map((e) => e[0]))],
+    liste = SCHIRM.filter(([b, t, z, h]) =>
+      q ? (t + ` ` + z.map((e) => e.join(` `)).join(` `) + ` ` + (h || ``)).toLowerCase().includes(q) : b === schirmBereich.value,
+    );
+  return jsx(`div`, {
+    class: `schirm`,
+    children: [
+      jsx(`input`, { class: `f`, type: `search`, placeholder: `Tabelle oder Wert suchen …`, value: schirmSuche.value, onInput: (e) => (schirmSuche.value = e.target.value) }),
+      !q &&
         jsx(`div`, {
-          class: `card leer`,
-          children: `Noch keine Helden in der Party.`,
+          class: `chips`,
+          style: `margin:8px 0`,
+          children: bereiche.map((b) => jsx(`button`, { class: `chip` + (schirmBereich.value === b ? ` on` : ``), onClick: () => (schirmBereich.value = b), children: b }, b)),
         }),
-      s.map((t) =>
-        jsx(
-          SpielKarte,
+      liste.length === 0 && jsx(`div`, { class: `card leer`, children: `Nichts gefunden.` }),
+      liste.map(([b, t, z, h]) => {
+        let offen = q || schirmOffen.value === t;
+        return jsx(
+          `div`,
           {
-            m: i[t],
-            eigen: t === e.heldId,
-            platz: o.includes(t) ? o.indexOf(t) + 1 : 0,
+            class: `card schirm-karte`,
+            children: [
+              jsx(`button`, { class: `schirm-kopf`, onClick: () => (schirmOffen.value = offen && !q ? `` : t), children: [jsx(`b`, { class: `grow`, children: t }), jsx(`span`, { class: `muted`, children: offen ? `▾` : `▸` })] }),
+              offen &&
+                jsx(Fragment, {
+                  children: [
+                    jsx(`table`, {
+                      class: `schirm-tab`,
+                      children: jsx(`tbody`, { children: z.map(([l, w], i) => jsx(`tr`, { children: [jsx(`td`, { children: l }), jsx(`td`, { children: w })] }, i)) }),
+                    }),
+                    h && jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: h }),
+                  ],
+                }),
+            ],
           },
           t,
-        ),
-      ),
+        );
+      }),
+      jsx(`div`, { class: `small muted`, style: `margin:6px 4px`, children: `Werte nach WdS, WdZ und WdG – Kurzfassung zum Nachschlagen.` }),
+    ],
+  });
+}
+// --- 1.39: NSC-Schnellerstellung für den Meister (keine Kampfwerte) ---
+var NSC_HERKUNFT = {
+  Mittelreich: { m: [`Alrik`, `Rondrian`, `Answin`, `Bernhelm`, `Gerion`, `Holdwin`, `Leomar`, `Ugdalf`, `Wulfhart`, `Ardo`, `Brin`, `Darian`, `Eberhelm`, `Hagen`, `Odilbert`], w: [`Alrike`, `Rondra`, `Answine`, `Gerlinde`, `Hesindiane`, `Linje`, `Mechthild`, `Praiodane`, `Travine`, `Walpurga`, `Ysilde`, `Bärwin`, `Elsbeth`, `Firunja`, `Gunde`], n: [`von Hohenfels`, `Krautmann`, `Eichinger`, `Weidenauer`, `Brückner`, `Hammerschlag`, `Fuchs`, `Steinbrecher`, `Mühlhauser`, `Gerber`], gr: [160, 190] },
+  Horasreich: { m: [`Amando`, `Cusimo`, `Daniello`, `Folnor`, `Giacomo`, `Ladislao`, `Rafaelo`, `Timor`], w: [`Amene`, `Ciliane`, `Dorella`, `Fiora`, `Gilia`, `Melisande`, `Rahjada`, `Viola`], n: [`della Pena`, `Firdayon`, `ya Strozza`, `di Silvaro`, `Ventrel`, `Bellafiore`], gr: [160, 188] },
+  Tulamidenlande: { m: [`Abdul`, `Ali`, `Dschafar`, `Fadim`, `Harun`, `Mustafa`, `Rashid`, `Yussuf`], w: [`Aischa`, `Dschelefa`, `Fatime`, `Leila`, `Mirhiban`, `Nedime`, `Shahane`, `Zulhamin`], n: [`ibn Rashid`, `saba Leila`, `al'Hakim`, `ben Aram`, `al'Sufar`, `ibn Dschafar`], gr: [158, 185] },
+  Thorwal: { m: [`Asleif`, `Beorn`, `Garhelt`, `Hjalmar`, `Jurge`, `Ragnar`, `Thorn`, `Ulfgar`], w: [`Asgard`, `Brinja`, `Eilif`, `Gudrun`, `Hilda`, `Jasna`, `Swanhild`, `Tjalva`], n: [`Hjalmarson`, `Brinjasdottir`, `Ragnarson`, `Ottaskin`, `Eriksson`, `Gudrunsdottir`], gr: [170, 200] },
+  Bornland: { m: [`Boronian`, `Gorbas`, `Jadwin`, `Koljan`, `Noitar`, `Stjepan`, `Ugo`, `Wilm`], w: [`Dragomira`, `Ilma`, `Jelena`, `Kerina`, `Nadjeschda`, `Swantje`, `Ulmja`, `Wenja`], n: [`Ilmenstein`, `Nadjescht`, `von Dragenfeld`, `Korninger`, `Pelsner`, `Rabenmund`], gr: [162, 192] },
+  Zwerge: { m: [`Angrax`, `Barox`, `Dwalin`, `Fargol`, `Grimm`, `Mortax`, `Thorgrim`, `Xorrosch`], w: [`Angrima`, `Baraschra`, `Fennja`, `Gilla`, `Murgel`, `Sindra`, `Tilda`, `Xerja`], n: [`Sohn des Barox`, `Tochter der Gilla`, `vom Eisenwald`, `aus Xorlosch`, `Hammerfaust`, `Steinbart`], gr: [128, 148] },
+  Elfen: { m: [`Fenvaril`, `Lariel`, `Niamor`, `Salarin`, `Tiralion`, `Ilariel`], w: [`Feyamiel`, `Lyriell`, `Niamh`, `Sariel`, `Tialla`, `Yaviel`], n: [`Sternenglanz`, `Silberblatt`, `Wolkenspiel`, `Nachtwind`, `Morgentau`], gr: [175, 200] },
+};
+var NSC_BERUF = [`Wirt`, `Schmied`, `Händler`, `Stadtwache`, `Bauer`, `Fischer`, `Schreiber`, `Bettler`, `Geweihter`, `Adlige`, `Söldner`, `Kräuterkundige`, `Fuhrmann`, `Bäcker`, `Gelehrter`, `Hehler`, `Bader`, `Barde`, `Jäger`, `Magd/Knecht`, `Kaufmannsgehilfe`, `Zöllner`, `Seefahrer`, `Hirte`];
+var NSC_HAAR = [`schwarz`, `dunkelbraun`, `braun`, `kastanienrot`, `rotblond`, `blond`, `strohblond`, `grau`, `weiß`, `kahl`];
+var NSC_AUGEN = [`braun`, `dunkelbraun`, `grün`, `graugrün`, `blau`, `grau`, `bernsteinfarben`];
+var NSC_STATUR = [`hager`, `schlank`, `drahtig`, `kräftig`, `stämmig`, `untersetzt`, `beleibt`, `breitschultrig`];
+var NSC_EIGENART = [`spricht sehr laut`, `nuschelt`, `kaut ständig auf etwas herum`, `misstrauisch gegenüber Fremden`, `ausgesprochen neugierig`, `abergläubisch`, `prahlt gern`, `sehr höflich`, `lacht über eigene Witze`, `vergesslich`, `hat eine auffällige Narbe`, `trägt auffälligen Schmuck`, `riecht nach Rauch`, `hinkt leicht`, `fromm, zitiert Gebete`, `geizig`, `redselig`, `wortkarg`, `nervös, schaut sich ständig um`, `freundlich, aber gierig`];
+var NSC_MOTIV = [`will schnell Geld verdienen`, `sucht einen verschwundenen Verwandten`, `hat Schulden bei den falschen Leuten`, `möchte die Stadt verlassen`, `ist in jemanden verliebt`, `fürchtet die Obrigkeit`, `hütet ein kleines Geheimnis`, `sucht Arbeit`, `will sich an jemandem rächen`, `ist zufrieden und will Ruhe`, `sammelt Gerüchte`, `braucht dringend Hilfe`];
+var ziehe = (l, r = Math.random) => l[Math.floor(r() * l.length)];
+function nscErzeugen(o = {}, r = Math.random) {
+  let her = o.herkunft && NSC_HERKUNFT[o.herkunft] ? o.herkunft : ziehe(Object.keys(NSC_HERKUNFT), r),
+    h = NSC_HERKUNFT[her],
+    g = o.geschlecht === `m` || o.geschlecht === `w` ? o.geschlecht : r() < 0.5 ? `m` : `w`,
+    alt = her === `Zwerge` ? 30 + Math.floor(r() * 220) : her === `Elfen` ? 40 + Math.floor(r() * 400) : 16 + Math.floor(r() * 55),
+    [a, b] = h.gr,
+    gr = (a + Math.floor(r() * (b - a)) - (g === `w` ? 6 : 0)) / 100;
+  return {
+    id: Date.now().toString(36) + Math.floor(r() * 1e4).toString(36),
+    name: `${ziehe(h[g], r)} ${ziehe(h.n, r)}`,
+    geschlecht: g === `m` ? `männlich` : `weiblich`,
+    herkunft: her,
+    alter: alt,
+    groesse: gr.toFixed(2).replace(`.`, `,`),
+    statur: ziehe(NSC_STATUR, r),
+    haar: alt > 60 && her !== `Elfen` && r() < 0.6 ? ziehe([`grau`, `weiß`, `kahl`], r) : ziehe(NSC_HAAR.slice(0, 7), r),
+    augen: ziehe(NSC_AUGEN, r),
+    beruf: ziehe(NSC_BERUF, r),
+    eigenart: ziehe(NSC_EIGENART, r),
+    motiv: ziehe(NSC_MOTIV, r),
+    notiz: ``,
+  };
+}
+var NSC_KEY = `dsa41.nsc`,
+  nscListe = signal(
+    (() => {
+      try {
+        return JSON.parse(localStorage.getItem(NSC_KEY) || `[]`);
+      } catch {
+        return [];
+      }
+    })(),
+  );
+function nscSpeichern(l) {
+  ((nscListe.value = l), localStorage.setItem(NSC_KEY, JSON.stringify(l)));
+}
+var NSC_FELDER = [[`name`, `Name`], [`geschlecht`, `Geschlecht`], [`herkunft`, `Herkunft`], [`alter`, `Alter`], [`groesse`, `Größe (Schritt)`], [`statur`, `Statur`], [`haar`, `Haar`], [`augen`, `Augen`], [`beruf`, `Beruf`], [`eigenart`, `Eigenart`], [`motiv`, `Motiv`], [`notiz`, `Notiz`]];
+function NscKarte() {
+  let [her, setHer] = useState(``),
+    [gs, setGs] = useState(``),
+    [akt, setAkt] = useState(null),
+    liste = nscListe.value;
+  return jsx(`div`, {
+    class: `card`,
+    children: [
+      jsx(`b`, { children: `NSC erstellen` }),
+      jsx(`div`, { class: `small muted`, style: `margin:2px 0 8px`, children: `Würfelt Name, Alter, Aussehen, Beruf, Eigenart und Motiv – ohne Kampfwerte. Bleibt auf diesem Gerät gespeichert.` }),
+      jsx(`div`, {
+        class: `row`,
+        style: `gap:8px`,
+        children: [
+          jsx(`select`, { class: `f grow`, value: her, onChange: (e) => setHer(e.target.value), children: [jsx(`option`, { value: ``, children: `Herkunft: zufällig` }), ...Object.keys(NSC_HERKUNFT).map((e) => jsx(`option`, { value: e, children: e }, e))] }),
+          jsx(`select`, { class: `f`, value: gs, onChange: (e) => setGs(e.target.value), children: [[``, `m/w zufällig`], [`m`, `männlich`], [`w`, `weiblich`]].map(([v, l]) => jsx(`option`, { value: v, children: l }, v)) }),
+        ],
+      }),
+      jsx(`button`, { class: `btn block`, style: `margin-top:8px`, onClick: () => setAkt(nscErzeugen({ herkunft: her, geschlecht: gs })), children: `🎲 NSC würfeln` }),
+      liste.length > 0 &&
+        jsx(`div`, {
+          class: `list`,
+          style: `margin-top:10px`,
+          children: liste.map((n) =>
+            jsx(`button`, { class: `item`, style: `text-align:left;width:100%`, onClick: () => setAkt({ ...n, _alt: !0 }), children: [jsx(`div`, { class: `grow`, children: [jsx(`div`, { children: n.name }), jsx(`div`, { class: `small muted`, children: `${n.beruf} · ${n.herkunft} · ${n.alter} J.` })] }), `›`] }, n.id),
+          ),
+        }),
+      jsx(Sheet, {
+        open: !!akt,
+        onClose: () => setAkt(null),
+        children:
+          akt &&
+          jsx(Fragment, {
+            children: [
+              jsx(`h3`, { children: akt.name || `NSC` }),
+              NSC_FELDER.map(([k, l]) =>
+                jsx(
+                  `div`,
+                  {
+                    children: [
+                      jsx(`label`, { class: `fl`, children: l }),
+                      jsx(`input`, { class: `f`, value: akt[k] ?? ``, onInput: (e) => setAkt({ ...akt, [k]: e.target.value }) }),
+                    ],
+                  },
+                  k,
+                ),
+              ),
+              jsx(`div`, {
+                class: `row`,
+                style: `gap:8px;margin-top:14px`,
+                children: [
+                  !akt._alt && jsx(`button`, { class: `btn ton grow`, onClick: () => setAkt(nscErzeugen({ herkunft: her, geschlecht: gs })), children: `Neu würfeln` }),
+                  akt._alt && jsx(`button`, { class: `btn ton grow`, style: `color:var(--bad)`, onClick: () => (nscSpeichern(liste.filter((e) => e.id !== akt.id)), setAkt(null)), children: `Löschen` }),
+                  jsx(`button`, {
+                    class: `btn grow`,
+                    onClick: () => {
+                      let { _alt, ...n } = akt;
+                      (nscSpeichern([n, ...liste.filter((e) => e.id !== n.id)]), setAkt(null));
+                    },
+                    children: `Speichern`,
+                  }),
+                ],
+              }),
+            ],
+          }),
+      }),
+    ],
+  });
+}
+var tischReiter = signal(``);
+// 1.39: HUD-Leiste mit Porträts (Zugreihenfolge bzw. Gruppe)
+function TischHud({ mitglieder: mit, eigeneId: eig }) {
+  let k = partyDaten.value?.kampf,
+    meister = istMeister.value,
+    reihe = k?.aktiv
+      ? kampfReihe(mit, k)
+      : Object.entries(mit ?? {})
+          .map(([id, m]) => ({ id, art: `held`, name: m.held, ini: m.ini, m }))
+          .sort((a, b) => (a.name || ``).localeCompare(b.name || ``));
+  if (!reihe.length) return null;
+  let anteil = (v, m) => (m ? Math.max(0, Math.min(1, v / m)) : 0);
+  return jsx(`div`, {
+    class: `tisch-hud`,
+    children: [
+      k?.aktiv && jsx(`div`, { class: `hud-kr`, children: [`KR`, jsx(`b`, { children: k.kr || 1 })] }),
+      ...reihe.map((e, i) => {
+        let dran = k?.aktiv && e.id === k.dran,
+          g = e.art === `gegner`,
+          lep = g ? anteil(e.g.lep ?? e.g.lepMax, e.g.lepMax) : anteil(e.m.lep, e.m.lepMax),
+          aup = g ? null : anteil(e.m.aup, e.m.aupMax);
+        return jsx(
+          `div`,
+          {
+            class: `hud-port` + (dran ? ` dran` : ``) + (g ? ` gegner` : ``) + (e.id === eig ? ` eigen` : ``) + (lep <= 0.25 ? ` kritisch` : ``),
+            title: `${e.name}${typeof e.ini == `number` ? ` · INI ${e.ini}` : ``}`,
+            children: [
+              jsx(`div`, {
+                class: `hud-bild`,
+                children: [
+                  g ? jsx(`span`, { class: `hud-skull`, children: `☠` }) : jsx(Avatar, { bild: e.m.bild || portraitPfad(e.m.klasse, e.m.geschlecht), name: e.name, groesse: 52 }),
+                  typeof e.ini == `number` && jsx(`span`, { class: `hud-ini`, children: e.ini }),
+                ],
+              }),
+              jsx(`div`, { class: `hud-pname`, children: e.name }),
+              (!g || meister) && jsx(`div`, { class: `hud-balken`, children: jsx(`i`, { style: `width:${Math.round(lep * 100)}%` }) }),
+              aup !== null && jsx(`div`, { class: `hud-balken au`, children: jsx(`i`, { style: `width:${Math.round(aup * 100)}%` }) }),
+            ],
+          },
+          e.art + e.id,
+        );
+      }),
     ],
   });
 }
@@ -41004,7 +41376,9 @@ var bildZu = signal(!1),
 function BildBubble() {
   let s = partySitzung.value,
     liste = s && s.rolle !== `meister` ? sichtbareBilder(partyDaten.value, s) : [],
-    [nr, setNr] = useState(0);
+    [nr, setNr] = useState(0),
+    [zoom, setZoom] = useState(1),
+    pinch = useRef(null);
   if (!liste.length) return null;
   let i = Math.min(nr, liste.length - 1),
     [id, b] = liste[i],
@@ -41038,14 +41412,33 @@ function BildBubble() {
                 liste.length > 1 && jsx(`div`, { class: `small muted`, children: `${i + 1} von ${liste.length}` }),
               ],
             }),
+            jsx(`button`, { class: `btn ton zoom-knopf`, "aria-label": `verkleinern`, onClick: () => setZoom(Math.max(1, zoom / 1.5)), children: `−` }),
+            jsx(`button`, { class: `btn ton zoom-knopf`, "aria-label": `vergrößern`, onClick: () => setZoom(Math.min(5, zoom * 1.5)), children: `+` }),
             jsx(`button`, {
-              class: `btn ton`,
-              onClick: () => ((bildGesehen.value = liste[0][0]), (bildZu.value = !0)),
-              children: `Verkleinern`,
+              class: `btn ton zoom-knopf`,
+              "aria-label": `Bild schließen`,
+              onClick: () => ((bildGesehen.value = liste[0][0]), (bildZu.value = !0), setZoom(1)),
+              children: `✕`,
             }),
           ],
         }),
-        jsx(`img`, { src: b.daten, alt: b.titel || `Bild vom Meister`, class: `bild-gross` }),
+        jsx(`div`, {
+          class: `bild-zoom`,
+          onWheel: (e) => (e.preventDefault(), setZoom(Math.min(5, Math.max(1, zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15))))),
+          onDblClick: () => setZoom(zoom > 1 ? 1 : 2.5),
+          onTouchStart: (e) => {
+            e.touches.length === 2 && (pinch.current = { d: Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY), z: zoom });
+          },
+          onTouchMove: (e) => {
+            if (e.touches.length === 2 && pinch.current) {
+              e.preventDefault();
+              let d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+              setZoom(Math.min(5, Math.max(1, (pinch.current.z * d) / pinch.current.d)));
+            }
+          },
+          onTouchEnd: () => (pinch.current = null),
+          children: jsx(`img`, { src: b.daten, alt: b.titel || `Bild vom Meister`, class: `bild-gross`, style: zoom > 1 ? `width:${zoom * 100}%;max-width:none;max-height:none` : `` }),
+        }),
         liste.length > 1 &&
           jsx(`div`, {
             class: `row`,
@@ -41055,7 +41448,7 @@ function BildBubble() {
               jsx(`button`, { class: `btn ton grow`, disabled: i >= liste.length - 1, onClick: () => setNr(i + 1), children: `Älter ›` }),
             ],
           }),
-        jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `Bleibt verfügbar, bis der Meister das Teilen beendet.` }),
+        jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `Zoomen: + / −, Doppeltippen oder mit zwei Fingern. Bleibt verfügbar, bis der Meister das Teilen beendet.` }),
       ],
     }),
   });
@@ -41583,7 +41976,7 @@ function PartyRegeln() {
         jsx(`div`, {
           class: `small`,
           style: `margin:0 0 10px;padding:8px 10px;border-radius:10px;background:var(--accent-soft)`,
-          children: `Server-Regeln aktualisieren (zuletzt geändert in Version 1.38: Kampf, Gegner, Meister-Nachrichten und Proben) – nur du als Meister darfst Regeln, Belohnungen und Bilder schreiben, jeder Spieler nur seinen eigenen Helden. Kopiere die Regeln einmal neu: Einstellungen → Konto & Online-Speicher → Server einrichten → Regeln kopieren, und füge sie in Firebase unter Realtime Database → Regeln ein.`,
+          children: `Server-Regeln aktualisieren (zuletzt geändert in Version 1.39: Zug beenden durch Spieler) – nur du als Meister darfst Regeln, Belohnungen und Bilder schreiben, jeder Spieler nur seinen eigenen Helden. Kopiere die Regeln einmal neu: Einstellungen → Konto & Online-Speicher → Server einrichten → Regeln kopieren, und füge sie in Firebase unter Realtime Database → Regeln ein.`,
         }),
       o &&
         jsx(`button`, {
@@ -42160,7 +42553,7 @@ function yp() {
       "verlauf": { "$v": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (data.exists() && root.child('parties').child($code).child('mitglieder').child(data.child('an').val()).child('uid').val() === auth.uid))" } },
       "wuerfe": { "$w": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))" } },
       "bilder": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } },
-      "kampf": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
+      "kampf": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "dran": { ".write": "auth != null && data.exists() && root.child('parties').child($code).child('mitglieder').child(data.val()).child('uid').val() === auth.uid" }, "kr": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child(root.child('parties').child($code).child('kampf/dran').val() + '').child('uid').val() === auth.uid" } },
       "aktionen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
       "anfragen": { "$a": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "antworten": { "$id": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid" } } } }
     } },
@@ -42185,7 +42578,7 @@ function yp() {
       "verlauf": { "$v": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (data.exists() && root.child('parties').child($code).child('mitglieder').child(data.child('an').val()).child('uid').val() === auth.uid))" } },
       "wuerfe": { "$w": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))" } },
       "bilder": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } },
-      "kampf": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
+      "kampf": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "dran": { ".write": "auth != null && data.exists() && root.child('parties').child($code).child('mitglieder').child(data.val()).child('uid').val() === auth.uid" }, "kr": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child(root.child('parties').child($code).child('kampf/dran').val() + '').child('uid').val() === auth.uid" } },
       "aktionen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
       "anfragen": { "$a": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "antworten": { "$id": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid" } } } }
     } },
@@ -44254,7 +44647,7 @@ function NotizKnopf() {
             open: notizOffen.value,
             onClose: () => (notizOffen.value = !1),
             voll: !0,
-            children: notizOffen.value && jsx(NotizSeite, {}),
+            children: notizOffen.value && jsx(`div`, { class: `sheet-scroll`, children: jsx(NotizSeite, {}) }),
           }),
         ],
       })
@@ -45504,6 +45897,7 @@ function HauptApp() {
           }),
           jsx(BildBubble, {}),
           jsx(MeisterPost, {}),
+          jsx(ZugBanner, {}),
           !n.ers.fertig &&
             offeneSicht.value !== `ers` &&
             !istMeister.value &&
@@ -45897,6 +46291,9 @@ var Rm = document.getElementById(`app`);
     sichtbareBilder,
     partyNorm,
     kampfReihe,
+    zugNaechster,
+    nscErzeugen,
+    SCHIRM,
     gegnerTreffer,
     anfrageWuerfeln,
     heldDetails,

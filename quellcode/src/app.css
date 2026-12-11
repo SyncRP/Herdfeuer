@@ -1722,3 +1722,45 @@ h2.sec { margin: 18px 2px 8px; }
 .warn-text { color: var(--warn, #d08a1a); }
 .meister-post { outline: 2px solid var(--warn); }
 .post-zeile { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+
+/* 1.39: Zug-Banner */
+.zug-banner { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 24%, var(--surface)); box-shadow: 0 2px 10px #0004; }
+
+/* 1.39: Spieltisch als HUD + Reiter */
+.tisch-hud { display: flex; gap: 10px; overflow-x: auto; padding: 8px 4px 10px; margin: 0 -4px 6px; scroll-snap-type: x proximity; scrollbar-width: none; }
+.tisch-hud::-webkit-scrollbar { display: none; }
+.hud-kr { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 44px; border-radius: 12px; background: var(--surface2); color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .08em; }
+.hud-kr b { color: var(--text); font-size: 20px; letter-spacing: 0; }
+.hud-port { flex: none; width: 66px; scroll-snap-align: start; text-align: center; opacity: .85; transition: transform .15s, opacity .15s; }
+.hud-port.dran { opacity: 1; transform: translateY(-2px); }
+.hud-bild { position: relative; width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; padding: 2px; background: var(--line); }
+.hud-port.eigen .hud-bild { background: var(--accent-soft, var(--accent)); }
+.hud-port.dran .hud-bild { background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent), 0 0 14px color-mix(in srgb, var(--accent) 60%, transparent); }
+.hud-port.gegner .hud-bild { background: var(--bad); }
+.hud-port.kritisch .hud-bild { animation: hud-krit 1.4s ease-in-out infinite; }
+@keyframes hud-krit { 50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 45%, transparent); } }
+.hud-bild .avatar, .hud-bild img { width: 52px !important; height: 52px !important; border-radius: 50%; }
+.hud-skull { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--surface2); font-size: 24px; }
+.hud-ini { position: absolute; right: -4px; bottom: -4px; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 11px; background: var(--surface); border: 2px solid var(--line); font-size: 11px; font-weight: 800; display: grid; place-items: center; }
+.hud-port.dran .hud-ini { border-color: var(--accent); }
+.hud-pname { font-size: 11px; font-weight: 700; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud-balken { height: 4px; border-radius: 2px; background: var(--surface2); margin-top: 3px; overflow: hidden; }
+.hud-balken i { display: block; height: 100%; background: var(--lep, #d23a3a); }
+.hud-balken.au i { background: var(--aup, #2e9e4f); }
+.tisch-reiter { display: flex; gap: 4px; padding: 4px; margin-bottom: 10px; border-radius: 14px; background: var(--surface2); position: sticky; top: 0; z-index: 30; }
+.tisch-reiter button { flex: 1; border: 0; border-radius: 10px; padding: 9px 4px; background: transparent; color: var(--muted); font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; }
+.tisch-reiter button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px #0003; }
+
+/* 1.39: Meisterschirm */
+.schirm-kopf { display: flex; width: 100%; align-items: center; gap: 8px; border: 0; background: none; color: inherit; font: inherit; padding: 0; text-align: left; cursor: pointer; }
+.schirm-tab { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+.schirm-tab td { padding: 6px 4px; border-top: 1px solid var(--line); vertical-align: top; }
+.schirm-tab td:last-child { text-align: right; font-weight: 700; white-space: normal; width: 45%; }
+.bild-zoom { overflow: auto; max-height: 72vh; margin-top: 10px; border-radius: 10px; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; }
+.bild-zoom .bild-gross { margin: 0 auto; }
+.zoom-knopf { min-width: 40px; padding-left: 0; padding-right: 0; font-size: 18px; }
+
+/* 1.39: allgemeine Wunden als Pille oben links */
+.zone-pkt.zone-allg, .hud-figur .zone-pkt.zone-allg { left: 6px; top: 6px; transform: none; width: auto !important; height: 30px !important; padding: 0 4px 0 10px; border-radius: 15px; display: flex; align-items: center; gap: 6px; font-size: 12px !important; opacity: .9; }
+.zone-pkt.zone-allg b { min-width: 20px; height: 20px; border-radius: 10px; background: #0003; display: grid; place-items: center; }
+.sheet-scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }

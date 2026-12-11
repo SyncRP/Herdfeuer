@@ -259,3 +259,15 @@ test('1.38 Meister: Zugreihenfolge, Gegnertreffer, angeforderte Probe, Werte', a
   }, h);
   assert.deepEqual(r, ['Ork,Alrik', 17, 2, true, true]);
 });
+
+test('1.39 Zug beenden, NSC, Meisterschirm', async () => {
+  const r = await page.evaluate(() => {
+    const H = __herdfeuer;
+    const mit = { a: { held: 'Alrik', ini: 12 } }, k = { aktiv: true, kr: 1, dran: 'g1', gegner: { g1: { name: 'Ork', ini: 14, lepMax: 20 } } };
+    const n1 = H.zugNaechster(mit, k), n2 = H.zugNaechster(mit, { ...k, dran: 'a' });
+    let i = 0; const rnd = () => ((i = (i * 9301 + 49297) % 233280) / 233280);
+    const nsc = H.nscErzeugen({ herkunft: 'Zwerge', geschlecht: 'w' }, rnd);
+    return [n1.dran, n1.kr, n2.dran, n2.kr, nsc.herkunft, nsc.geschlecht, !!nsc.name, H.SCHIRM.length > 15];
+  });
+  assert.deepEqual(r, ['a', 1, 'g1', 2, 'Zwerge', 'weiblich', true, true]);
+});
