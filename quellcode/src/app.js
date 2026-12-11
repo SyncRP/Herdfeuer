@@ -47370,7 +47370,8 @@ function StartAnmeldung() {
         ? jsx(`div`, { class: `small`, children: [`Angemeldet als `, jsx(`b`, { children: a.name || a.email }), ` – Helden und Partys werden mit dem Konto abgeglichen.`] })
         : jsx(Fragment, {
             children: [
-              jsx(`div`, { class: `start-trenner`, children: jsx(`span`, { children: `Schon ein Konto? Anmelden und Helden laden` }) }),
+              jsx(`div`, { class: `start-trenner`, children: jsx(`span`, { children: `Anmelden (freiwillig)` }) }),
+              jsx(`div`, { class: `small muted`, style: `margin:-2px 0 4px`, children: `Eine Anmeldung ist nicht nötig – alles wird auf diesem Gerät gespeichert. Mit Konto werden deine Helden zusätzlich online gesichert und lassen sich auf ein anderes Gerät übertragen.` }),
               jsx(`button`, {
                 class: `btn ton block start-login`,
                 disabled: laeuft,
@@ -47451,6 +47452,7 @@ function StartSeite() {
       }),
       jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: `Du kannst später jederzeit im Menü „Mehr“ umschalten.` }),
       jsx(StartAnmeldung, {}),
+      jsx(`div`, { class: `start-ki small muted`, children: `Diese App – Programmcode, Texte und Bilder – wurde mit KI (künstlicher Intelligenz) erstellt.` }),
       jsx(StartWahl, {}),
     ],
   });

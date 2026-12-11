@@ -1941,3 +1941,4 @@ body { background: transparent; }
 .einricht-ok { margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--ok) 15%, transparent); }
 .einricht-code { text-align: center; font-size: 26px; font-weight: 700; letter-spacing: .2em; margin: 10px 0; }
 .einricht-karte p { line-height: 1.5; }
+.start-ki { margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--line); line-height: 1.45; }
