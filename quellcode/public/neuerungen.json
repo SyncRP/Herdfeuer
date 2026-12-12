@@ -1,5 +1,12 @@
 [
   {
+    "v": "1.62.1",
+    "d": "2026-12-12",
+    "p": [
+      "Verbessert: Neuerungen erscheinen nur noch in einem Fenster – dem Update-Hinweis. Nachlesen jederzeit unter Menü → Neuigkeiten & Updates."
+    ]
+  },
+  {
     "v": "1.62.0",
     "d": "2026-12-12",
     "p": [

@@ -50728,12 +50728,19 @@ var Rm = document.getElementById(`app`);
 ((Rm.textContent = ``),
   Ce(
     jsx(Fragment, {
-      children: [jsx(Wurzel, {}), jsx(Lm, {}), jsx(NeuerungenSheet, {}), jsx(NeuigkeitenSheet, {})],
+      children: [jsx(Wurzel, {}), jsx(Lm, {}), jsx(NeuigkeitenSheet, {})],
     }),
     Rm,
   ),
   Im(),
-  neuerungenNachUpdate(),
+  // 1.62.1: kein zweites Fenster nach dem Update – die Neuerungen stehen nur im Update-Hinweis
+  // (und jederzeit unter Menü → Neuigkeiten & Updates); nur die gesehene Version merken
+  (() => {
+    try {
+      localStorage.setItem(NEU_GESEHEN, __APP_VERSION__);
+      localStorage.removeItem(NEU_VORAB);
+    } catch {}
+  })(),
   Fd(),
   Sf(),
   up());
