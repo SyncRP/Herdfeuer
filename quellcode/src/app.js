@@ -4434,6 +4434,8 @@ function berechneWerte(e) {
       gs: Math.max(1, oe - (g + d + m + h) - Se),
       gsGrund: oe,
       wunden: c.reduce((e, t) => e + t, 0),
+      wundenAktiv: c,
+      wundMali: { ..._, gs: d + m + h + g },
       wm: _,
       beEff: pe,
       beRuest: ce,
@@ -19232,7 +19234,11 @@ var ZONEN_KOORD = {
       0.78, 0.5, 0.965,
     ],
   },
-  zonenPunkt = (e, t) => [ZONEN_KOORD[e][2 * t], ZONEN_KOORD[e][2 * t + 1]],
+  // 1.58: Kopfpunkt seitlich neben das Gesicht, damit das Gesicht frei bleibt
+  zonenPunkt = (e, t) =>
+    t === 0
+      ? [Math.max(0.08, ZONEN_KOORD[e][0] - 0.2), ZONEN_KOORD[e][1]]
+      : [ZONEN_KOORD[e][2 * t], ZONEN_KOORD[e][2 * t + 1]],
   figurBild = (e) => `figuren/${e}.webp`,
   Nc = [
     {
@@ -19539,7 +19545,7 @@ function WundenKarte() {
                       return jsx(
                         `button`,
                         {
-                          class: `zone-pkt` + (n === 7 ? ` zone-allg` : ``),
+                          class: `zone-pkt` + (n === 7 ? ` zone-allg` : n === 0 ? ` zone-kopf` : ``),
                           style: {
                             left: n === 7 ? `` : `${i * 100}%`,
                             top: n === 7 ? `` : `${a * 100}%`,
@@ -19553,6 +19559,7 @@ function WundenKarte() {
                         n,
                       );
                     }),
+                  a && jsx(AlleWundenWeg, { held: e }),
                 ],
               }),
               jsx(`div`, {
@@ -19886,6 +19893,23 @@ function probeEintrag(e, t, n) {
           }
         : null;
 }
+// 1.58: alle Wundenzähler (und ignorierte Wunden) auf 0
+function AlleWundenWeg({ held: e }) {
+  let n = e.wunden.reduce((s, x) => s + x, 0);
+  return jsx(`button`, {
+    class: `zone-alle-weg`,
+    disabled: n === 0,
+    onClick: () =>
+      heldAendern(
+        (h) => {
+          ((h.wunden = [0, 0, 0, 0, 0, 0, 0, 0]),
+            h.kampf && (h.kampf.wundIgn = [0, 0, 0, 0, 0, 0, 0, 0]));
+        },
+        { art: `Wunden`, text: `Alle Wunden gelöscht (${n})` },
+      ),
+    children: `Alle Wunden löschen`,
+  });
+}
 function IcFigur() {
   let e = aktHeld.value,
     t = heldWerte.value,
@@ -19931,7 +19955,7 @@ function IcFigur() {
                 return jsx(
                   `button`,
                   {
-                    class: `zone-pkt` + (n === 7 ? ` zone-allg` : ``),
+                    class: `zone-pkt` + (n === 7 ? ` zone-allg` : n === 0 ? ` zone-kopf` : ``),
                     style: {
                       left: n === 7 ? `` : `${i * 100}%`,
                       top: n === 7 ? `` : `${a * 100}%`,
@@ -19955,6 +19979,7 @@ function IcFigur() {
                 "aria-label": `Wunden: ${e.wunden[7]}`,
                 children: [jsx(`span`, { children: `Wunden` }), e.wunden[7] > 0 && jsx(`b`, { children: e.wunden[7] })],
               }),
+          jsx(AlleWundenWeg, { held: e }),
         ],
       }),
       jsx(Sheet, {
@@ -19994,7 +20019,70 @@ function IcFigur() {
     ],
   });
 }
+// 1.58: Auswirkungen der aktuellen Wunden (Werte wie in berechneWerte)
+function WundEffekte({ held: h, werte: w }) {
+  let c = w.wundenAktiv ?? [0, 0, 0, 0, 0, 0, 0, 0],
+    m = w.wundMali ?? {},
+    n = w.wunden,
+    ign = h.wunden.reduce((s, x) => s + x, 0) - n,
+    zonen = regelAn(h, `Zonen`),
+    zeilen = [
+      [`AT / PA (Nahkampf)`, -m.atpa],
+      m.schild !== m.atpa && [`PA mit Schild / Parierwaffe`, -m.schild],
+      [`Fernkampf (FK)`, -m.fk],
+      [`INI-Basis`, -m.ini],
+      [`MU, KL, IN`, -m.geist],
+      [`GE`, -m.ge],
+      [`KO, KK`, -m.kokk],
+      [`GS`, -m.gs],
+      w.magiebegabt && n > 0 && [`Zauberproben (je Wunde +2)`, `+${2 * n}`],
+      n > 0 && [`Reiten-Proben (je Wunde +3)`, `+${3 * n}`],
+    ].filter((z) => z && z[1] !== 0 && z[1] !== -0 && z[1] !== void 0 && !Number.isNaN(z[1])),
+    drei = c.map((x, i) => [i, x]).filter(([i, x]) => x >= 3 && i < 7);
+  return jsx(Fragment, {
+    children: [
+      jsx(`h3`, { children: [n, n === 1 ? ` Wunde` : ` Wunden`, ` – Auswirkungen`] }),
+      n === 0
+        ? jsx(`div`, { class: `muted small`, children: `Keine wirksamen Wunden.` })
+        : jsx(Fragment, {
+            children: [
+              jsx(`table`, {
+                class: `schirm-tab wund-effekte`,
+                children: jsx(`tbody`, {
+                  children: zeilen.map(([l, v]) =>
+                    jsx(`tr`, { children: [jsx(`td`, { children: l }), jsx(`td`, { children: typeof v == `number` ? mitVorzeichen(v) : v })] }, l),
+                  ),
+                }),
+              }),
+              drei.length > 0 &&
+                jsx(`div`, {
+                  class: `hinweis`,
+                  style: `margin-top:10px`,
+                  children: drei.map(([i]) =>
+                    jsx(`div`, { children: [jsx(`b`, { children: `3. Wunde ${ZONEN[i]}: ` }), ZONEN_INFO[i].split(`| 3.:`)[1]?.trim() ?? ``] }, i),
+                  ),
+                }),
+              jsx(`div`, { class: `fl`, style: `margin-top:12px`, children: zonen ? `Nach Trefferzone` : `Regel` }),
+              jsx(`div`, {
+                class: `small`,
+                children: c
+                  .map((x, i) => [i, x])
+                  .filter(([, x]) => x > 0)
+                  .map(([i, x]) =>
+                    jsx(`div`, { style: `margin-bottom:6px`, children: [jsx(`b`, { children: [ZONEN[i], ` ×`, x, `: `] }), jsx(`span`, { class: `muted`, children: ZONEN_INFO[i] })] }, i),
+                  ),
+              }),
+            ],
+          }),
+      ign > 0 &&
+        jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: `${ign} Wunde(n) per Selbstbeherrschung ignoriert – ohne Auswirkung.` }),
+      jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: `Quelle: WdS S. 57 und 107 ff. Die Abzüge sind in allen Werten und Proben der App schon eingerechnet.` }),
+      jsx(`button`, { class: `btn block`, style: `margin-top:16px`, onClick: sheetSchliessen, children: `Fertig` }),
+    ],
+  });
+}
 function HudZustand({ kopf: e = !0, onErholung: _erhOeffnen }) {
+  let [wundSheet, setWundSheet] = useState(!1);
   let t = aktHeld.value,
     n = heldWerte.value,
     r = n.zustand.split(` · `),
@@ -20016,6 +20104,7 @@ function HudZustand({ kopf: e = !0, onErholung: _erhOeffnen }) {
             class: `hud-rechts`,
             children: [
               jsx(EnergieKarte, { trank: (k) => _erhOeffnen?.(k === `kap` ? `kap` : `trank-` + k) }),
+              jsx(Sheet, { open: wundSheet, onClose: () => setWundSheet(!1), children: wundSheet && jsx(WundEffekte, { held: t, werte: n }) }),
               e && jsx(`div`, { class: `hud-zustand-box`, children: [jsx(`div`, { class: `hud-unter`, children: `Zustand` }), jsx(`div`, {
                   class: `chips hud-zustand`,
                   children: [
@@ -20027,14 +20116,25 @@ function HudZustand({ kopf: e = !0, onErholung: _erhOeffnen }) {
                         children: i,
                       }),
                     a.map((e) =>
-                      jsx(
-                        `span`,
-                        {
-                          class: `chip warn`,
-                          children: e,
-                        },
-                        e,
-                      ),
+                      /Wunde\(n\)$/.test(e)
+                        ? jsx(
+                            `button`,
+                            {
+                              class: `chip warn chip-knopf`,
+                              "aria-label": `${e} – Auswirkungen anzeigen`,
+                              onClick: () => setWundSheet(!0),
+                              children: [e, ` ›`],
+                            },
+                            e,
+                          )
+                        : jsx(
+                            `span`,
+                            {
+                              class: `chip warn`,
+                              children: e,
+                            },
+                            e,
+                          ),
                     ),
                   ],
                 })] }),
@@ -38020,6 +38120,33 @@ function Td({ onCode: e, onAbbruch: t }) {
     })
   );
 }
+var FIREBASE_REGELN = `{
+  "rules": {
+    "uebergabe": { "$c": { ".read": "auth != null", ".write": "auth != null" } },
+    "meisterschluessel": { "$code": { ".read": false, ".write": "auth != null && !data.exists() && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } },
+    "meisterwechsel": { "$code": { "$uid": { ".read": false, ".write": "auth != null && $uid === auth.uid && root.child('meisterschluessel').child($code).exists() && newData.val() === root.child('meisterschluessel').child($code).val()" } } },
+    "parties": { "$code": {
+      ".read": "auth != null",
+      "info": { ".write": "auth != null && (!data.exists() || !data.child('meisterUid').exists() || data.child('meisterUid').val() === auth.uid || root.child('meisterwechsel').child($code).child(auth.uid).val() === root.child('meisterschluessel').child($code).val())" },
+      "regeln": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
+      "mitglieder": { "$id": { ".write": "auth != null && (!data.exists() || !data.child('uid').exists() || data.child('uid').val() === auth.uid || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid) && (!newData.exists() || newData.child('uid').val() === auth.uid)" } },
+      "belohnungen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
+      "verlauf": { "$v": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (data.exists() && root.child('parties').child($code).child('mitglieder').child(data.child('an').val()).child('uid').val() === auth.uid))" } },
+      "wuerfe": { "$w": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))" } },
+      "bilder": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } },
+      "kampf": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "dran": { ".write": "auth != null && data.exists() && root.child('parties').child($code).child('mitglieder').child(data.val()).child('uid').val() === auth.uid" }, "kr": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child(root.child('parties').child($code).child('kampf/dran').val() + '').child('uid').val() === auth.uid" } },
+      "aktionen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
+      "bildmarken": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$id": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid" } } },
+      "karte": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
+      "kartemarker": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
+      "begleitermarker": { "$held": { "$bid": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($held).child('uid').val() === auth.uid)" } } },
+      "kartepings": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
+      "anfragen": { "$a": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "antworten": { "$id": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid" } } } }
+    } },
+    "verdeckt": { "$code": { ".read": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$w": { ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid)" } } },
+    "users": { "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null && auth.uid === $uid" } }
+  }
+}`;
 var anmeldung = signal(null),
   Dd = signal(!1),
   Od = signal(``),
@@ -38107,6 +38234,10 @@ var Id = async () => {
   for (let e = 0; e < 100 && (!Ad || !kd); e++)
     await new Promise((e) => setTimeout(e, 50));
   if (!Ad || !kd) throw Error(`Kein Server eingerichtet.`);
+  // 1.58: gespeicherte Anmeldung erst wiederherstellen lassen, sonst ersetzt eine anonyme Anmeldung das Konto
+  try {
+    await Ad.authStateReady?.();
+  } catch {}
   return {
     auth: Ad,
     m: kd,
@@ -38667,66 +38798,14 @@ function $d({ open: e, onClose: t, onFertig: n }) {
               readOnly: !0,
               rows: 7,
               style: `font-family:monospace;font-size:11px`,
-              value: `{
-  "rules": {
-    "uebergabe": { "$c": { ".read": "auth != null", ".write": "auth != null" } },
-    "meisterschluessel": { "$code": { ".read": false, ".write": "auth != null && !data.exists() && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } },
-    "meisterwechsel": { "$code": { "$uid": { ".read": false, ".write": "auth != null && $uid === auth.uid && root.child('meisterschluessel').child($code).exists() && newData.val() === root.child('meisterschluessel').child($code).val()" } } },
-    "parties": { "$code": {
-      ".read": "auth != null",
-      "info": { ".write": "auth != null && (!data.exists() || !data.child('meisterUid').exists() || data.child('meisterUid').val() === auth.uid || root.child('meisterwechsel').child($code).child(auth.uid).val() === root.child('meisterschluessel').child($code).val())" },
-      "regeln": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
-      "mitglieder": { "$id": { ".write": "auth != null && (!data.exists() || !data.child('uid').exists() || data.child('uid').val() === auth.uid || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid) && (!newData.exists() || newData.child('uid').val() === auth.uid)" } },
-      "belohnungen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
-      "verlauf": { "$v": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (data.exists() && root.child('parties').child($code).child('mitglieder').child(data.child('an').val()).child('uid').val() === auth.uid))" } },
-      "wuerfe": { "$w": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))" } },
-      "bilder": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } },
-      "kampf": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "dran": { ".write": "auth != null && data.exists() && root.child('parties').child($code).child('mitglieder').child(data.val()).child('uid').val() === auth.uid" }, "kr": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child(root.child('parties').child($code).child('kampf/dran').val() + '').child('uid').val() === auth.uid" } },
-      "aktionen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
-      "bildmarken": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$id": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid" } } },
-      "karte": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
-      "kartemarker": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
-      "begleitermarker": { "$held": { "$bid": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($held).child('uid').val() === auth.uid)" } } },
-      "kartepings": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
-      "anfragen": { "$a": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "antworten": { "$id": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid" } } } }
-    } },
-    "verdeckt": { "$code": { ".read": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$w": { ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid)" } } },
-    "users": { "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null && auth.uid === $uid" } }
-  }
-}`,
+              value: FIREBASE_REGELN,
             }),
             jsx(`div`, {
               class: `row`,
               style: `margin-top:8px`,
               children: [
                 jsx(Zd, {
-                  text: `{
-  "rules": {
-    "uebergabe": { "$c": { ".read": "auth != null", ".write": "auth != null" } },
-    "meisterschluessel": { "$code": { ".read": false, ".write": "auth != null && !data.exists() && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } },
-    "meisterwechsel": { "$code": { "$uid": { ".read": false, ".write": "auth != null && $uid === auth.uid && root.child('meisterschluessel').child($code).exists() && newData.val() === root.child('meisterschluessel').child($code).val()" } } },
-    "parties": { "$code": {
-      ".read": "auth != null",
-      "info": { ".write": "auth != null && (!data.exists() || !data.child('meisterUid').exists() || data.child('meisterUid').val() === auth.uid || root.child('meisterwechsel').child($code).child(auth.uid).val() === root.child('meisterschluessel').child($code).val())" },
-      "regeln": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
-      "mitglieder": { "$id": { ".write": "auth != null && (!data.exists() || !data.child('uid').exists() || data.child('uid').val() === auth.uid || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid) && (!newData.exists() || newData.child('uid').val() === auth.uid)" } },
-      "belohnungen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
-      "verlauf": { "$v": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (data.exists() && root.child('parties').child($code).child('mitglieder').child(data.child('an').val()).child('uid').val() === auth.uid))" } },
-      "wuerfe": { "$w": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))" } },
-      "bilder": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } },
-      "kampf": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "dran": { ".write": "auth != null && data.exists() && root.child('parties').child($code).child('mitglieder').child(data.val()).child('uid').val() === auth.uid" }, "kr": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child(root.child('parties').child($code).child('kampf/dran').val() + '').child('uid').val() === auth.uid" } },
-      "aktionen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
-      "bildmarken": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$id": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid" } } },
-      "karte": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
-      "kartemarker": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
-      "begleitermarker": { "$held": { "$bid": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($held).child('uid').val() === auth.uid)" } } },
-      "kartepings": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
-      "anfragen": { "$a": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "antworten": { "$id": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid" } } } }
-    } },
-    "verdeckt": { "$code": { ".read": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$w": { ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid)" } } },
-    "users": { "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null && auth.uid === $uid" } }
-  }
-}`,
+                  text: FIREBASE_REGELN,
                   label: `Regeln kopieren`,
                 }),
                 h,
@@ -40841,7 +40920,8 @@ function Spieltisch() {
     ...(t?.mitglieder ?? {}),
   };
   e.heldId && n && e.heldId === n.id && (i[n.id] = partyStatus(n, r));
-  let a = Object.keys(i),
+  let meisterTisch = istMeister.value && appModus.value === `meister`,
+    a = Object.keys(i),
     o = a
       .filter((e) => typeof i[e].ini == `number`)
       .sort(
@@ -40872,7 +40952,8 @@ function Spieltisch() {
           }),
         ],
       }),
-      istMeister.value && jsx(MeisterRechtKarte, {}),
+      // 1.58: Meister-Reiter nur in der Meister-Ansicht, nicht im Spielermodus
+      meisterTisch && jsx(MeisterRechtKarte, {}),
       jsx(TischHud, { mitglieder: i, eigeneId: e.heldId }),
       (() => {
         let k = t?.kampf,
@@ -40881,10 +40962,10 @@ function Spieltisch() {
           gs = tischGesehen.value,
           tabs = [
             [`kampf`, `Kampf`, Icon.schwert, !!k?.aktiv],
-            ...(istMeister.value || t?.karte?.aktiv ? [[`karte`, `Karte`, TISCH_HEX, !!t?.karte?.aktiv && neuK > (gs.karte || 0)]] : []),
+            ...(meisterTisch || t?.karte?.aktiv ? [[`karte`, `Karte`, TISCH_HEX, !!t?.karte?.aktiv && neuK > (gs.karte || 0)]] : []),
             [`gruppe`, `Party`, Icon.gruppe, !1],
             [`kalender`, `Kalender`, TISCH_KAL, !1],
-            ...(istMeister.value ? [[`meister`, `Meister`, Icon.stern, !1], [`schirm`, `Schirm`, Icon.buch, !1]] : []),
+            ...(meisterTisch ? [[`meister`, `Meister`, Icon.stern, !1], [`chronik`, `Chronik`, TISCH_CHRONIK, !1], [`schirm`, `Schirm`, Icon.buch, !1]] : []),
             [`wuerfe`, `Würfe`, Icon.wuerfel, neuW > (gs.wuerfe || 0)],
           ],
           tab = tabs.some(([x]) => x === tischReiter.value) ? tischReiter.value : k?.aktiv ? `kampf` : `gruppe`;
@@ -40900,7 +40981,8 @@ function Spieltisch() {
               ),
             }),
             tab === `kampf` && jsx(KampfKarte, { mitglieder: i, eigeneId: e.heldId }),
-            tab === `meister` && jsx(Fragment, { children: [jsx(MeisterKarte, { mitglieder: t?.mitglieder ?? {} }), jsx(SzenenKlaenge, {}), jsx(SitzungsProtokoll, {}), jsx(BelohnungVerlauf, { zu: !1 }), jsx(NscKarte, {})] }),
+            tab === `meister` && jsx(Fragment, { children: [jsx(MeisterKarte, { mitglieder: t?.mitglieder ?? {} }), jsx(SzenenKlaenge, {}), jsx(NscKarte, {})] }),
+            tab === `chronik` && jsx(Fragment, { children: [jsx(SitzungsProtokoll, {}), jsx(BelohnungVerlauf, { zu: !1 })] }),
             tab === `schirm` && jsx(Meisterschirm, {}),
             tab === `karte` && jsx(Hexkarte, { mitglieder: t?.mitglieder ?? {} }),
             tab === `wuerfe` && jsx(WuerfeKarte, {}),
@@ -42655,6 +42737,7 @@ var tischReiter = signal(``),
       localStorage.setItem(`dsa41.tischGesehen`, JSON.stringify(tischGesehen.value));
     } catch {}
   },
+  TISCH_CHRONIK = jsx(`svg`, { class: `i`, viewBox: `0 0 24 24`, children: [jsx(`path`, { d: `M7 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7M7 3a3 3 0 0 0-3 3v1h3M7 3v18M7 21a3 3 0 0 1-3-3v-1h3M11 8h5M11 12h5M11 16h3` })] }),
   TISCH_KAL = jsx(`svg`, { class: `i`, viewBox: `0 0 24 24`, children: [jsx(`path`, { d: `M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 9h16M8 3v4M16 3v4` })] }),
   TISCH_HEX = jsx(`svg`, { class: `i`, viewBox: `0 0 24 24`, children: [jsx(`path`, { d: `M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z` }), jsx(`path`, { d: `M12 8.5l3 1.75v3.5L12 15.5l-3-1.75v-3.5z` })] });
 // 1.39: HUD-Leiste mit Porträts (Zugreihenfolge bzw. Gruppe)
@@ -44652,13 +44735,23 @@ function yp() {
             `Meister: Server mit dem Assistenten einrichten.`,
           ],
         }),
-      jsx(`button`, {
-        class: `btn ton block`,
-        style: `margin-top:8px`,
-        onClick: () => a(!0),
-        children: o
-          ? `Assistent / Verbindungstest`
-          : `Server einrichten (Assistent für den Meister)`,
+      jsx(`div`, {
+        class: `server-knoepfe`,
+        children: [
+          jsx(`button`, {
+            class: `btn ton`,
+            onClick: () => a(!0),
+            children: o
+              ? `Assistent / Verbindungstest`
+              : `Server einrichten (Assistent für den Meister)`,
+          }),
+          jsx(Zd, { text: FIREBASE_REGELN, label: `Server-Regeln kopieren` }),
+        ],
+      }),
+      jsx(`div`, {
+        class: `small muted`,
+        style: `margin-top:6px`,
+        children: `Regeln einfügen: Firebase-Konsole → Realtime Database → Regeln → alles ersetzen → Veröffentlichen.`,
       }),
       jsx($d, {
         open: i,
@@ -44765,66 +44858,14 @@ function yp() {
                   readOnly: !0,
                   rows: 7,
                   style: `font-family:monospace;font-size:11px`,
-                  value: `{
-  "rules": {
-    "uebergabe": { "$c": { ".read": "auth != null", ".write": "auth != null" } },
-    "meisterschluessel": { "$code": { ".read": false, ".write": "auth != null && !data.exists() && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } },
-    "meisterwechsel": { "$code": { "$uid": { ".read": false, ".write": "auth != null && $uid === auth.uid && root.child('meisterschluessel').child($code).exists() && newData.val() === root.child('meisterschluessel').child($code).val()" } } },
-    "parties": { "$code": {
-      ".read": "auth != null",
-      "info": { ".write": "auth != null && (!data.exists() || !data.child('meisterUid').exists() || data.child('meisterUid').val() === auth.uid || root.child('meisterwechsel').child($code).child(auth.uid).val() === root.child('meisterschluessel').child($code).val())" },
-      "regeln": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
-      "mitglieder": { "$id": { ".write": "auth != null && (!data.exists() || !data.child('uid').exists() || data.child('uid').val() === auth.uid || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid) && (!newData.exists() || newData.child('uid').val() === auth.uid)" } },
-      "belohnungen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
-      "verlauf": { "$v": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (data.exists() && root.child('parties').child($code).child('mitglieder').child(data.child('an').val()).child('uid').val() === auth.uid))" } },
-      "wuerfe": { "$w": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))" } },
-      "bilder": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } },
-      "kampf": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "dran": { ".write": "auth != null && data.exists() && root.child('parties').child($code).child('mitglieder').child(data.val()).child('uid').val() === auth.uid" }, "kr": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child(root.child('parties').child($code).child('kampf/dran').val() + '').child('uid').val() === auth.uid" } },
-      "aktionen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
-      "bildmarken": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$id": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid" } } },
-      "karte": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
-      "kartemarker": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
-      "begleitermarker": { "$held": { "$bid": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($held).child('uid').val() === auth.uid)" } } },
-      "kartepings": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
-      "anfragen": { "$a": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "antworten": { "$id": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid" } } } }
-    } },
-    "verdeckt": { "$code": { ".read": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$w": { ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid)" } } },
-    "users": { "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null && auth.uid === $uid" } }
-  }
-}`,
+                  value: FIREBASE_REGELN,
                   onFocus: (e) => e.target.select(),
                 }),
                 jsx(`button`, {
                   class: `btn ton`,
                   style: `margin-top:6px`,
                   onClick: () =>
-                    navigator.clipboard?.writeText(`{
-  "rules": {
-    "uebergabe": { "$c": { ".read": "auth != null", ".write": "auth != null" } },
-    "meisterschluessel": { "$code": { ".read": false, ".write": "auth != null && !data.exists() && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } },
-    "meisterwechsel": { "$code": { "$uid": { ".read": false, ".write": "auth != null && $uid === auth.uid && root.child('meisterschluessel').child($code).exists() && newData.val() === root.child('meisterschluessel').child($code).val()" } } },
-    "parties": { "$code": {
-      ".read": "auth != null",
-      "info": { ".write": "auth != null && (!data.exists() || !data.child('meisterUid').exists() || data.child('meisterUid').val() === auth.uid || root.child('meisterwechsel').child($code).child(auth.uid).val() === root.child('meisterschluessel').child($code).val())" },
-      "regeln": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
-      "mitglieder": { "$id": { ".write": "auth != null && (!data.exists() || !data.child('uid').exists() || data.child('uid').val() === auth.uid || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid) && (!newData.exists() || newData.child('uid').val() === auth.uid)" } },
-      "belohnungen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
-      "verlauf": { "$v": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (data.exists() && root.child('parties').child($code).child('mitglieder').child(data.child('an').val()).child('uid').val() === auth.uid))" } },
-      "wuerfe": { "$w": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))" } },
-      "bilder": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } },
-      "kampf": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "dran": { ".write": "auth != null && data.exists() && root.child('parties').child($code).child('mitglieder').child(data.val()).child('uid').val() === auth.uid" }, "kr": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child(root.child('parties').child($code).child('kampf/dran').val() + '').child('uid').val() === auth.uid" } },
-      "aktionen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
-      "bildmarken": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$id": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid" } } },
-      "karte": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
-      "kartemarker": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
-      "begleitermarker": { "$held": { "$bid": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($held).child('uid').val() === auth.uid)" } } },
-      "kartepings": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
-      "anfragen": { "$a": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "antworten": { "$id": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid" } } } }
-    } },
-    "verdeckt": { "$code": { ".read": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$w": { ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid)" } } },
-    "users": { "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null && auth.uid === $uid" } }
-  }
-}`),
+                    navigator.clipboard?.writeText(FIREBASE_REGELN),
                   children: `Regeln kopieren`,
                 }),
               ],
@@ -48538,6 +48579,31 @@ function EinrichtungsAssistent({ onFertig }) {
   });
 }
 
+// 1.58: Anmeldestatus oben rechts – sofort sichtbar, ob man angemeldet ist
+function KontoKopfKnopf({ onOeffnen }) {
+  if (!firebaseKonfig.value) return null;
+  let a = anmeldung.value,
+    bereit = Dd.value,
+    an = !!a && !a.anonym,
+    voll = an ? a.name || a.email || `Konto` : ``,
+    kurz = an ? (a.name ? a.name.split(` `)[0] : (a.email || `Konto`).split(`@`)[0]) : ``;
+  return jsx(`button`, {
+    class: `icon-btn kopf-konto` + (an ? ` kopf-konto-ok` : ``),
+    "aria-label": an ? `Angemeldet als ${voll} – Konto öffnen` : bereit ? `Nicht angemeldet – jetzt anmelden` : `Anmeldung wird geprüft`,
+    title: an ? `angemeldet als ${voll}` : `nicht angemeldet`,
+    onClick: onOeffnen,
+    children: [
+      jsx(`span`, {
+        class: `konto-ic`,
+        children: [
+          jsx(`svg`, { class: `i`, viewBox: `0 0 24 24`, children: [jsx(`circle`, { cx: `12`, cy: `8`, r: `4` }), jsx(`path`, { d: `M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7` })] }),
+          bereit && jsx(`span`, { class: `konto-punkt` }),
+        ],
+      }),
+      jsx(`span`, { class: `kopf-lbl`, children: an ? kurz : bereit ? `Anmelden` : `…` }),
+    ],
+  });
+}
 function MeisterApp() {
   let s = partySitzung.value,
     d = partyDaten.value,
@@ -48564,7 +48630,10 @@ function MeisterApp() {
           }),
           jsx(`div`, {
             class: `kopf-knoepfe`,
-            children: jsx(`button`, { class: `icon-btn`, "aria-label": `Meister-Notizen`, onClick: () => (notizOffen.value = !0), children: [Icon.notiz, jsx(`span`, { class: `kopf-lbl`, children: `Notizen` })] }),
+            children: [
+              jsx(`button`, { class: `icon-btn`, "aria-label": `Meister-Notizen`, onClick: () => (notizOffen.value = !0), children: [Icon.notiz, jsx(`span`, { class: `kopf-lbl`, children: `Notizen` })] }),
+              jsx(KontoKopfKnopf, { onOeffnen: () => setze(`konto`) }),
+            ],
           }),
         ],
       }),
@@ -49926,6 +49995,11 @@ function HauptApp() {
                 "aria-label": `Notizen`,
                 onClick: () => (notizOffen.value = !0),
                 children: [Icon.notiz, jsx(`span`, { class: `kopf-lbl`, children: `Notizen` })],
+              }),
+              jsx(KontoKopfKnopf, {
+                onOeffnen: () => {
+                  ((offeneSicht.value = `konto`), window.scrollTo(0, 0));
+                },
               }),
             ],
           }),

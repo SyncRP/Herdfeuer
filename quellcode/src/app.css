@@ -2161,3 +2161,22 @@ button.hud-port:active .hud-bild { transform: scale(.95); }
 .meister-recht h3 { margin-top: 0; }
 .uid-code { display: block; padding: 8px; border-radius: 8px; background: var(--surface2); word-break: break-all; font-size: 12px; }
 .klang-transport { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; margin-bottom: 12px; }
+
+/* 1.58: Anmeldestatus oben rechts */
+.kopf-konto .konto-ic { position: relative; display: grid; place-items: center; }
+.kopf-konto .konto-punkt { position: absolute; right: -3px; bottom: -1px; width: 9px; height: 9px; border-radius: 50%; background: var(--warn, #e6a23c); border: 2px solid var(--surface, #1b1d23); }
+.kopf-konto-ok { color: var(--ok) !important; }
+.kopf-konto-ok .konto-punkt { background: var(--ok); }
+.kopf-konto-ok .kopf-lbl { color: var(--ok); max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 1.58: Server-Knöpfe auf der Kontoseite */
+.server-knoepfe { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.server-knoepfe .btn { width: 100%; }
+/* 1.58: Kopf-Wundpunkt seitlich, Strich zeigt aufs Gesicht */
+.zone-pkt.zone-kopf::before { content: ""; position: absolute; left: 100%; top: 50%; width: 12px; height: 2px; margin-top: -1px; background: #ffffffb3; pointer-events: none; }
+/* 1.58: „Alle Wunden löschen“ unter „Ohne Trefferzone“ */
+.hud-figur, .koerper .figur { margin-bottom: 76px; }
+.zone-alle-weg { position: absolute; left: 0; right: 0; top: calc(100% + 42px); height: 30px; border-radius: 15px; border: 1px solid var(--line); background: var(--surface2); color: var(--text); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.zone-alle-weg:disabled { opacity: .45; cursor: default; }
+/* 1.58: Wunden-Pille öffnet Auswirkungen */
+.chip.chip-knopf { font: inherit; font-size: inherit; cursor: pointer; }
+.chip.chip-knopf:focus-visible { outline: 2px solid var(--accent); }
