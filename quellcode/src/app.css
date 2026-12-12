@@ -2111,3 +2111,39 @@ button.hud-port:active .hud-bild { transform: scale(.95); }
 .hex-dran-ring { fill: none; stroke: #ffd54a; stroke-width: 0.14; animation: hexDran 1.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes hexDran { 50% { opacity: .35; transform: scale(1.12); } }
 @media (prefers-reduced-motion: reduce) { .hex-dran-ring { animation: none; } }
+/* 1.55: Bestiarium und Begleiter */
+.bestiarium-box { margin: 6px 0 10px; }
+.wesen-liste { max-height: 52vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; }
+.wesen-eintrag + .wesen-eintrag { border-top: 1px solid var(--line); }
+.wesen-kopf { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 12px; cursor: pointer; }
+.wesen-kopf:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.wesen-pfeil { font-size: 20px; color: var(--muted); transition: transform .15s; }
+.wesen-eintrag.auf .wesen-pfeil { transform: rotate(90deg); }
+.wesen-eintrag.auf { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.wesen-details { padding: 0 12px 12px; }
+.wesen-werte { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.wesen-werte > span { display: inline-flex; flex-direction: column; align-items: center; min-width: 44px; padding: 4px 8px; border-radius: 10px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.wesen-werte small { font-size: 10px; color: var(--muted); letter-spacing: .03em; }
+.wesen-werte b { font-size: 14px; font-variant-numeric: tabular-nums; }
+.wesen-at { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0; }
+.wesen-at th { text-align: left; font-weight: 600; padding: 4px 4px 4px 0; }
+.wesen-at td { padding: 4px; color: var(--muted); white-space: nowrap; }
+.wesen-at tr + tr { border-top: 1px solid var(--line); }
+.wesen-zeile { margin-top: 4px; line-height: 1.4; }
+.begl-karte .begl-name { margin: 0; font-size: 18px; }
+.begl-energie { margin: 10px 0 4px; display: grid; gap: 8px; }
+.begl-balken { display: grid; grid-template-columns: 34px 1fr auto auto; align-items: center; gap: 8px; }
+.begl-balken > span:first-child { font-weight: 600; font-size: 13px; }
+.begl-bar { height: 8px; border-radius: 99px; background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
+.begl-bar i { display: block; height: 100%; background: var(--lep, #c0392b); border-radius: 99px; transition: width .2s; }
+.begl-bar i.kritisch { background: var(--bad, #e5534b); }
+.begl-bar.asp i { background: var(--asp, #3a7bd5); }
+.begl-aktionen { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.begl-aktionen .btn small { opacity: .75; font-weight: 400; }
+.begl-bearb { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.begl-raster { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.begl-feld { display: flex; flex-direction: column; gap: 2px; }
+.begl-at-zeile { display: grid; grid-template-columns: 1fr 64px 84px auto; gap: 6px; margin-bottom: 6px; }
+.begl-party { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.begl-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 12%, transparent); font-size: 13px; }
+.hex-token.begl text { pointer-events: none; }
