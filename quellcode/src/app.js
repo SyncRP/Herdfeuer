@@ -39183,11 +39183,12 @@ var _letzterHeldParty = null;
 function partyHeldFolgen() {
   if (appModus.value === `meister`) return;
   let h = aktHeld.value?.id ?? null;
-  if (h === _letzterHeldParty) return;
+  // 1.60: im Spielermodus nie eine Meister-Sitzung aktivieren
+  if (h === _letzterHeldParty && partySitzung.value?.rolle !== `meister`) return;
   _letzterHeldParty = h;
   let a = partySitzung.value,
-    p = partyFuerHeld(h);
-  p ? partyGleich(a, p) || lfAktiv(p) : a?.rolle === `spieler` && a.heldId !== h && lfAktiv(partyListe.value.find((e) => e.rolle === `meister` && (!e.heldId || e.heldId === h)) ?? null);
+    p = partyListe.value.find((e) => e.rolle === `spieler` && e.heldId && e.heldId === h) ?? null;
+  p ? partyGleich(a, p) || lfAktiv(p) : a && (a.rolle === `meister` || a.heldId !== h) && lfAktiv(null);
 }
 async function partyGruenden(e, t) {
   let n = partyCodeNeu();
@@ -40075,7 +40076,17 @@ function SpielKarteBasis({ m: e, eigen: t, platz: n }) {
 var WUERFE_MAX = 20,
   verdecktNaechster = signal(!1),
   verdecktWuerfe = signal(null),
-  eigeneVerdeckt = signal({}),
+  // 1.60: eigene verdeckte Würfe bleiben auf diesem Gerät gespeichert (je Party)
+  EIGEN_VERDECKT_KEY = `dsa41.verdeckt.eigen`,
+  eigeneVerdeckt = signal(
+    (() => {
+      try {
+        return JSON.parse(localStorage.getItem(EIGEN_VERDECKT_KEY) || `{}`) || {};
+      } catch {
+        return {};
+      }
+    })(),
+  ),
   verdecktAbo = null,
   letzterGeteilt = null;
 function wurfId() {
@@ -40091,6 +40102,7 @@ function wurfEintrag(e, t) {
       titel: e.titel || ``,
       text: e.text || ``,
       art: wurfArt(e),
+      w20: istW20Wurf(e),
       wuerfel: (e.wuerfel || []).map((e) => e?.w ?? e).filter((e) => typeof e == `number`).slice(0, 12),
       schritte: (e.schritte || []).slice(0, 18).map((e) => [String(e?.text ?? e?.[0] ?? ``), String(e?.wert ?? e?.[1] ?? ``)]),
     }),
@@ -40118,10 +40130,15 @@ function wurfTeilen(e) {
     n &&
       (i.verdeckt = !0,
       (eigeneVerdeckt.value = Object.fromEntries(
-        Object.entries({ ...eigeneVerdeckt.value, [r]: i })
+        Object.entries({ ...eigeneVerdeckt.value, [r]: { ...i, code: t.code } })
           .sort((e, t) => t[1].t - e[1].t)
-          .slice(0, WUERFE_MAX),
-      ))),
+          .slice(0, 3 * WUERFE_MAX),
+      )),
+      (() => {
+        try {
+          localStorage.setItem(EIGEN_VERDECKT_KEY, JSON.stringify(eigeneVerdeckt.value));
+        } catch {}
+      })()),
     meineUid()
       .then((e) => ((i.uid = e), n ? partyServer.value.verdecktSetzen(t.code, r, i) : partyServer.value.setzen(t.code, `wuerfe/${r}`, i)))
       .then(() => wuerfeKuerzen(t.code, !1))
@@ -40168,7 +40185,7 @@ function WuerfeKarte() {
   if (!e) return null;
   let i = Object.entries({
     ...(t?.wuerfe ?? {}),
-    ...(e.rolle === `meister` ? (verdecktWuerfe.value ?? {}) : eigeneVerdeckt.value),
+    ...(e.rolle === `meister` ? (verdecktWuerfe.value ?? {}) : Object.fromEntries(Object.entries(eigeneVerdeckt.value).filter(([, x]) => !x.code || x.code === e.code))),
   })
     .filter(([, e]) => e && e.t)
     .sort((e, t) => t[1].t - e[1].t)
@@ -40346,7 +40363,7 @@ function ZugBanner() {
 }
 function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
   let s = partySitzung.value,
-    meister = s?.rolle === `meister`,
+    meister = istMeister.value,
     k = partyDaten.value?.kampf ?? null,
     reihe = kampfReihe(mit, k),
     [neu, setNeu] = useState(null),
@@ -41654,7 +41671,7 @@ function Hexkarte({ mitglieder }) {
   let s = partySitzung.value,
     d = partyDaten.value,
     k = d?.karte,
-    meister = s?.rolle === `meister`;
+    meister = istMeister.value;
   if (!k?.aktiv) return meister ? jsx(KarteNeu, {}) : jsx(`div`, { class: `card leer`, children: `Der Meister hat noch keine Karte geteilt.` });
   return jsx(HexkarteAnsicht, { k, d, s, meister, mitglieder });
 }
@@ -44671,9 +44688,9 @@ function cp() {
               ? (qf.value = {
                   s: e === `verbinde` ? `verbinde` : `fehler`,
                   text: t,
-                  zuletzt: qf.value.zuletzt,
+                  zuletzt: qf.peek().zuletzt,
                 })
-              : qf.value.s !== `ok` && (qf.value = { s: `ok`, zuletzt: qf.value.zuletzt ?? Date.now() });
+              : qf.peek().s !== `ok` && (qf.value = { s: `ok`, zuletzt: qf.peek().zuletzt ?? Date.now() });
           },
         ))));
 }
@@ -48986,11 +49003,18 @@ function LaufendeEffekte() {
     ],
   });
 }
+// 1.60: nur echte W20-Würfe zählen (keine W6, keine Schadenssummen)
+function istW20Wurf(e) {
+  let t = `${e?.titel ?? ``} ${e?.text ?? ``}`;
+  if (/^\s*(Schaden|Initiative|Regeneration|Nachtruhe|Verschnauf|Trank)/i.test(e?.titel ?? ``) || /\bTP\b.*Schaden|Schaden \d/.test(t)) return !1;
+  return (e?.wuerfel ?? []).some((w) => w?.eig) || /-(AT|PA|FK|AW)\b|Attacke|Parade|Ausweich|Fernkampf|probe|Probe/.test(t);
+}
 function wurfStatistik(liste) {
   let w20 = [];
   for (let [, x] of liste) {
     let d = (x.wuerfel ?? []).filter((v) => typeof v == `number`);
-    d.length && Math.max(...d) > 6 && w20.push(...d.filter((v) => v >= 1 && v <= 20));
+    (x.w20 === !0 || (x.w20 === void 0 && !/^Schaden|^Initiative/.test(x.titel ?? ``) && d.length && Math.max(...d) > 6)) &&
+      w20.push(...d.filter((v) => v >= 1 && v <= 20));
   }
   return { n: liste.length, w20: w20.length, schnitt: w20.length ? w20.reduce((a, b) => a + b, 0) / w20.length : null, einsen: w20.filter((v) => v === 1).length, zwanziger: w20.filter((v) => v === 20).length };
 }
@@ -50460,8 +50484,17 @@ function neuerungenNachUpdate() {
     g = localStorage.getItem(NEU_GESEHEN);
     localStorage.setItem(NEU_GESEHEN, __APP_VERSION__);
   } catch {}
-  // Neue Nutzer (noch nie gesehen) bekommen keine Liste
-  if (!g || versionVergleich(g, __APP_VERSION__) >= 0) return;
+  // 1.60: Bestehende Nutzer ohne Merker (Update von vor 1.59) bekommen die Neuerungen der aktuellen Version;
+  // ganz neue Nutzer (keine Helden, kein Modus) keine Liste
+  if (!g) {
+    let alt = !1;
+    try {
+      alt = !!localStorage.getItem(`dsa41.modus`) || (JSON.parse(localStorage.getItem(`dsa41.helden.v1`) || `[]`) || []).length > 0;
+    } catch {}
+    if (!alt) return;
+    g = `1.58.0`;
+  }
+  if (versionVergleich(g, __APP_VERSION__) >= 0) return;
   neuerungenLaden()
     .then((l) => {
       let n = l.filter((e) => versionVergleich(e.v, g) > 0 && versionVergleich(e.v, __APP_VERSION__) <= 0);
