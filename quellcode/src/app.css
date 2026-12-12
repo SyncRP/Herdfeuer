@@ -1964,3 +1964,57 @@ button.hud-port:active .hud-bild { transform: scale(.95); }
 .werte-eig b { font-size: 18px; }
 .werte-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .werte-chips span { padding: 4px 10px; border-radius: 8px; background: var(--surface2); font-size: 13.5px; }
+.empf-wahl { margin: 10px 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--surface2); display: grid; gap: 8px; }
+/* 1.50: Gegenstands-Suche */
+.gs-wrap { position: relative; }
+.gs-liste { position: absolute; left: 0; right: 0; top: 100%; z-index: 30; margin-top: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 28px #0007; max-height: 320px; overflow-y: auto; }
+.gs-treffer { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.gs-treffer:last-child { border-bottom: 0; }
+.gs-treffer:active, .gs-treffer:hover { background: var(--surface2); }
+.gs-treffer .grow > * { display: block; }
+.kauf-box { padding: 10px 12px 12px; margin: 6px 0 4px; border-radius: 12px; background: var(--surface2); }
+.kauf-box .fl:first-child { margin-top: 0; }
+/* 1.50: Notizen als Reisetagebuch („Chronik“) */
+.nz-kopf { display: flex; align-items: flex-end; gap: 12px; margin: 2px 2px 12px; }
+.nz-kopf h2 { margin: 0; font-family: "Iowan Old Style", Georgia, "Noto Serif", serif; font-size: 26px; font-weight: 700; letter-spacing: .01em; }
+.nz-unter { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.nz-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); white-space: nowrap; padding-bottom: 3px; }
+.nz-status i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok, #3fb950); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok, #3fb950) 22%, transparent); }
+.nz-leiste { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 2px; padding: 4px; margin: 0 0 10px; border-radius: 14px; background: color-mix(in srgb, var(--surface2) 92%, transparent); backdrop-filter: blur(8px); border: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.nz-leiste::-webkit-scrollbar { display: none; }
+.nz-leiste .nz-knopf { flex: none; min-width: 38px; height: 38px; padding: 0 9px; border: 0; border-radius: 10px; background: transparent; color: var(--text); display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: inherit; font-size: 14px; cursor: pointer; }
+.nz-leiste .nz-knopf:active, .nz-leiste .nz-knopf.an { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+.nz-leiste .nz-heute { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-weight: 700; }
+.nz-i { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.nz-mark .nz-i { stroke: #d6a700; }
+.nz-buchst { font-size: 16px; line-height: 1; }
+.nz-farb { font-weight: 800; font-size: 16px; line-height: 1; padding-bottom: 2px; border-bottom: 3px solid #c62828; }
+.nz-trenn { flex: none; width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+.nz-schrift { position: relative; flex: none; height: 38px; min-width: 44px; padding: 0 9px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-family: Georgia, serif; font-size: 16px; cursor: pointer; }
+.nz-schrift select { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 16px; }
+.nz-palette { display: flex; flex-wrap: wrap; gap: 10px; margin: -2px 0 10px; padding: 10px 12px; border-radius: 14px; background: var(--surface2); border: 1px solid var(--line); }
+.nz-farbe { width: 30px; height: 30px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--text) 25%, transparent); cursor: pointer; }
+.nz-farbe.keine { background: repeating-linear-gradient(45deg, #ccc 0 4px, #f5f5f5 4px 8px) !important; }
+
+.notizbuch.nz-seite {
+  --nz-papier: #f5ecd6; --nz-tinte: #2d2419; --nz-linie: rgba(120, 88, 46, .17); --nz-rand: #c9a467; --nz-bund: #e6d6b1; --nz-akzent: #94531b;
+  background:
+    radial-gradient(120% 80% at 30% 0%, rgba(255, 255, 255, .55), transparent 60%),
+    radial-gradient(90% 60% at 100% 100%, rgba(150, 110, 60, .14), transparent 70%),
+    var(--nz-papier);
+  border-radius: 6px 16px 16px 6px; padding: 0 0 0 26px; position: relative; overflow: hidden;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .5) inset, 0 12px 30px rgba(0, 0, 0, .28), inset 14px 0 0 var(--nz-bund), inset 15px 0 0 rgba(0, 0, 0, .08);
+}
+.notizbuch.nz-seite::before { left: 40px; border-left: 1.5px solid var(--nz-rand); opacity: .8; }
+.notizbuch.nz-seite::after { content: ""; position: absolute; top: 10px; bottom: 10px; left: 6px; border-left: 2px dashed rgba(0, 0, 0, .14); }
+.nz-seite .notizbuch-blatt {
+  font: 16.5px/28px "Iowan Old Style", "Palatino Linotype", Georgia, "Noto Serif", serif; color: var(--nz-tinte);
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 27px, var(--nz-linie) 27px, var(--nz-linie) 28px);
+  padding: 14px 16px 42px 26px; min-height: 62vh; caret-color: var(--nz-akzent);
+}
+.nz-seite .notizbuch-blatt:empty::before { color: color-mix(in srgb, var(--nz-tinte) 45%, transparent); font-style: italic; }
+.nz-seite .nz-datum, .nz-seite .notizbuch-blatt > div > b:only-child { display: flex; align-items: center; gap: 10px; height: 28px; font-variant: small-caps; letter-spacing: .06em; font-weight: 700; color: var(--nz-akzent); }
+.nz-seite .nz-datum::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, color-mix(in srgb, var(--nz-akzent) 55%, transparent), transparent); }
+.nz-seite .notizbuch-blatt ::selection { background: color-mix(in srgb, var(--nz-akzent) 28%, transparent); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .notizbuch.nz-seite { --nz-papier: #241f19; --nz-tinte: #ecdfc6; --nz-linie: rgba(236, 223, 198, .075); --nz-rand: #7d6034; --nz-bund: #1b1713; --nz-akzent: #e3b46a; background: radial-gradient(120% 80% at 30% 0%, rgba(255, 220, 160, .05), transparent 60%), var(--nz-papier); } }
+:root[data-theme="dark"] .notizbuch.nz-seite { --nz-papier: #241f19; --nz-tinte: #ecdfc6; --nz-linie: rgba(236, 223, 198, .075); --nz-rand: #7d6034; --nz-bund: #1b1713; --nz-akzent: #e3b46a; background: radial-gradient(120% 80% at 30% 0%, rgba(255, 220, 160, .05), transparent 60%), var(--nz-papier); }

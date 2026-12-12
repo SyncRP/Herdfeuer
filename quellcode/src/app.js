@@ -15947,6 +15947,102 @@ function gc() {
     ],
   });
 }
+// --- 1.50: Gegenstands-Katalog (Werte aus Aventurisches Arsenal und Wege der Alchimie, nur Zahlen) ---
+// Alchimie: Preis in Dukaten für Qualität C (WdA S. 202 f.)
+var ALCHIMIE_PREISE = [
+  [`Angstgift`, 25], [`Antidot`, 50], [`Bannpulver gg. Geister`, 15], [`Bannpulver gg. Unsichtbares`, 80], [`Bannstaub`, 250], [`Berserkerelixier`, 40],
+  [`Beschwörungskerzen`, 5], [`Bestinoid`, 100], [`Boabungaha`, 250], [`Borbarads Hauch`, 25], [`Charismaelixier`, 45], [`Drachenspeichel`, 60],
+  [`Elixier gegen Verfall`, 400], [`Eulentränen`, 0.1], [`Ewiges Öl`, 50], [`Fingerfertigkeitselixier`, 30], [`Friedenswasser`, 50], [`Furchtlos-Tropfen`, 20],
+  [`Geheimtinte`, 0.3], [`Geisterelixier`, 30], [`Gewandtheitselixier`, 50], [`Halbgift`, 60], [`Hauch der Jugend`, 60], [`Hauch der Weissagung`, 30],
+  [`Heiltrank`, 10], [`Hylailer Feuer`, 30], [`Ifirnstrunk`, 35], [`Intuitionselixier`, 35], [`Kaltes Licht`, 1], [`Klugheitselixier`, 45],
+  [`Konstitutionselixier`, 40], [`Kraftelixier`, 50], [`Krötenhauch`, 70], [`Levitationselixier`, 70], [`Liebestrunk`, 40], [`Mengbiller Bannbalöl`, 140],
+  [`Mutelixier`, 40], [`Pastillen gg. Erschöpfung`, 10], [`Prophylaktikum gg. Kukris`, 35], [`Pulver des klaren Geistes`, 15], [`Purpurblitz`, 300],
+  [`Pyrophor`, 0.1], [`Regenbogenstaub`, 50], [`Respondarum`, 60], [`Restorarium`, 120], [`Rethonikum`, 50], [`Retro-Elixier`, 80],
+  [`Scharfsinn-Elixier`, 30], [`Schattenkreide`, 5], [`Schlafgift`, 35], [`Schlaftrunk`, 20], [`Schwadenbeutel`, 2], [`Sonnenlicht-Elixier`, 100],
+  [`Stabilisatum`, 120], [`Stinktöpfchen`, 0.3], [`Tränenkraut`, 1], [`Traumwind-Elixier`, 60], [`Tulmadron`, 200], [`Unsichtbarkeitselixier`, 60],
+  [`Unverwundbarkeitselixier`, 35], [`Verwandlungselixier`, 70], [`Wachtrunk`, 15], [`Waffenbalsam`, 35], [`Wasserwahn`, 180], [`Willenstrunk`, 50],
+  [`Wundpulver`, 0.1], [`Zauberkreide`, 5], [`Zaubertrank`, 60], [`Zazamotoxin`, 250], [`Zielwasser`, 35], [`Zurbarans Tinktur`, 150], [`Zwergentrunk`, 80],
+];
+var _katalog = null;
+function katalogZahl(v) {
+  let m = String(v ?? ``).replace(`,`, `.`).match(/[\d.]+/);
+  return m ? Number(m[0]) : 0;
+}
+function gegenstandKatalog() {
+  if (_katalog) return _katalog;
+  let k = [],
+    neu = (name, kat, gewicht, wert, extra = {}) => name && k.push({ name, kat, gewicht: Math.round(gewicht * 100) / 100, wert: Math.round(wert * 100) / 100, ...extra });
+  for (let w of El.nk ?? []) neu(w.name, `Nahkampfwaffe`, katalogZahl(w.gewicht), katalogZahl(w.preis), { quelle: `Arsenal` });
+  for (let w of El.fk ?? []) {
+    let g = String(w.gewicht ?? ``).split(`+`).map(katalogZahl);
+    neu(w.name, `Fernkampfwaffe`, g[0] || 0, katalogZahl(w.preis), { quelle: `Arsenal` });
+  }
+  for (let w of El.schilde ?? []) neu(w.name, w.typ === `P` ? `Parierwaffe` : `Schild`, katalogZahl(w.gewicht), katalogZahl(w.preis), { quelle: `Arsenal` });
+  for (let w of El.ruestungen ?? []) neu(w.name, `Rüstung`, katalogZahl(w.gewicht) * 40, katalogZahl(w.preis), { quelle: `Arsenal` });
+  for (let [n, d] of ALCHIMIE_PREISE) neu(n, `Alchimie (Qualität C)`, 0, d * 10, { quelle: `WdA` });
+  let ges = new Set();
+  return (_katalog = k.filter((e) => !ges.has(e.name.toLowerCase()) && ges.add(e.name.toLowerCase())).sort((a, b) => a.name.localeCompare(b.name, `de`)));
+}
+function katalogSuchen(t, max = 8) {
+  let q = (t || ``).trim().toLowerCase();
+  if (q.length < 2) return [];
+  let a = gegenstandKatalog(),
+    start = a.filter((e) => e.name.toLowerCase().startsWith(q)),
+    mitte = a.filter((e) => !e.name.toLowerCase().startsWith(q) && e.name.toLowerCase().includes(q));
+  return [...start, ...mitte].slice(0, max);
+}
+function silberText(s) {
+  return s >= 10 && s % 10 === 0 ? `${s / 10} D` : s >= 1 ? `${s.toLocaleString(`de-DE`)} S` : `${Math.round(s * 10)} H`;
+}
+function GegenstandSuche({ label = `Gegenstand`, value: v, onText, onWahl, placeholder = `Name eingeben, z. B. Langbogen oder Heiltrank` }) {
+  let [fokus, setFokus] = useState(!1),
+    treffer = fokus ? katalogSuchen(v) : [],
+    exakt = treffer.some((e) => e.name.toLowerCase() === (v || ``).trim().toLowerCase());
+  return jsx(`div`, {
+    class: `gs-wrap`,
+    children: [
+      label && jsx(`label`, { class: `fl`, children: label }),
+      jsx(`input`, {
+        class: `f`,
+        value: v,
+        placeholder,
+        autoComplete: `off`,
+        role: `combobox`,
+        "aria-expanded": treffer.length > 0,
+        onInput: (e) => onText(e.target.value),
+        onFocus: () => setFokus(!0),
+        onBlur: () => setTimeout(() => setFokus(!1), 150),
+      }),
+      treffer.length > 0 &&
+        !exakt &&
+        jsx(`div`, {
+          class: `gs-liste`,
+          role: `listbox`,
+          children: treffer.map((e) =>
+            jsx(`button`, {
+              type: `button`,
+              role: `option`,
+              class: `gs-treffer`,
+              onMouseDown: (x) => x.preventDefault(),
+              onClick: () => (onWahl(e), setFokus(!1)),
+              children: [
+                jsx(`span`, { class: `grow`, children: [jsx(`b`, { children: e.name }), jsx(`span`, { class: `small muted`, children: e.kat })] }),
+                jsx(`span`, { class: `small`, style: `text-align:right;white-space:nowrap`, children: [e.wert ? silberText(e.wert) : ``, e.gewicht ? jsx(`span`, { class: `muted`, style: `display:block`, children: `${e.gewicht.toLocaleString(`de-DE`)} Unzen` }) : ``] }),
+              ],
+            }, e.name),
+          ),
+        }),
+    ],
+  });
+}
+function inventarAufnehmen(held, ding, menge) {
+  let inv = (held.verw.inventar ??= []),
+    alt = inv.find((e) => (e.name || ``).toLowerCase() === ding.name.toLowerCase());
+  alt
+    ? (alt.anzahl = (alt.anzahl || 0) + menge)
+    : inv.push({ id: Kn(), name: ding.name, anzahl: menge, gewicht: ding.gewicht || 0, wert: ding.wert || 0, ort: ``, notiz: ding.kat ? `${ding.kat}${ding.quelle ? ` (${ding.quelle})` : ``}` : `` });
+}
+
 function _c() {
   let e = aktHeld.value,
     t = heldWerte.value,
@@ -15957,6 +16053,9 @@ function _c() {
     [l, u] = useState(1),
     [d, f] = useState(``),
     [p, m] = useState(``),
+    [kauf, setKauf] = useState(null),
+    [menge, setMenge] = useState(1),
+    [insInv, setInsInv] = useState(!0),
     h = n.inventar.find((e) => e.id === r),
     g = (e) => heldAendern((t) => e(t.verw.inventar.find((e) => e.id === r))),
     _ = n.inventar.reduce((e, t) => e + t.anzahl * t.gewicht, 0),
@@ -15981,16 +16080,19 @@ function _c() {
             m(e.text);
             return;
           }
+          let dingName = (kauf?.name || ``).trim() || (insInv && d.trim() ? d.trim() : ``),
+            ding = dingName ? { ...(kauf && kauf.name === dingName ? kauf : { name: dingName, gewicht: 0, wert: Math.round(((l * zo[s]) / 100 / Math.max(1, menge)) * 100) / 100 }) } : null;
           (heldAendern(
             (t) => {
-              t.verw.geld = e.neu;
+              ((t.verw.geld = e.neu), ding && insInv && inventarAufnehmen(t, ding, menge));
             },
             {
               art: `Geld`,
-              text: `${d || `Ausgabe`}: −${l} ${s}${e.text ? ` (` + e.text + `)` : ``}`,
+              text: `${d || `Ausgabe`}: −${l} ${s}${e.text ? ` (` + e.text + `)` : ``}${ding && insInv ? ` · ${menge}× ${ding.name} ins Inventar` : ``}`,
             },
           ),
-            m(`−${l} ${Bo[s]}${e.text ? `. ` + e.text : ``}`));
+            m(`−${l} ${Bo[s]}${e.text ? `. ` + e.text : ``}${ding && insInv ? ` · ${menge}× ${ding.name} liegt jetzt im Inventar.` : ``}`),
+            setKauf(null));
         }
       }
     },
@@ -16052,7 +16154,7 @@ function _c() {
               jsx(`button`, {
                 class: `btn ton`,
                 onClick: () => {
-                  (o(`aus`), m(``), u(1), f(``));
+                  (o(`aus`), m(``), u(1), f(``), setKauf(null), setMenge(1), setInsInv(!0));
                 },
                 children: `Ausgeben`,
               }),
@@ -16236,12 +16338,16 @@ function _c() {
               jsx(`h3`, {
                 children: h.name || `Neuer Gegenstand`,
               }),
-              jsx(uc, {
-                l: `Gegenstand`,
-                v: h.name,
-                set: (e) =>
+              jsx(GegenstandSuche, {
+                label: `Gegenstand`,
+                value: h.name,
+                onText: (e) =>
                   g((t) => {
                     t.name = e;
+                  }),
+                onWahl: (e) =>
+                  g((t) => {
+                    ((t.name = e.name), (t.gewicht = e.gewicht), (t.wert = e.wert), t.notiz || (t.notiz = `${e.kat} (${e.quelle})`));
                   }),
               }),
               jsx(Q, {
@@ -16379,6 +16485,52 @@ function _c() {
           jsx(`h3`, {
             children: [`Geld `, a === `ein` ? `einnehmen` : `ausgeben`],
           }),
+          a === `aus` &&
+            jsx(`div`, {
+              class: `kauf-box`,
+              children: [
+                jsx(GegenstandSuche, {
+                  label: `Was hast du gekauft? (optional)`,
+                  value: kauf?.name ?? d,
+                  onText: (t) => (setKauf(null), f(t)),
+                  onWahl: (e) => {
+                    setKauf(e);
+                    f(e.name);
+                    let p = e.wert * menge;
+                    p >= 10 && Math.abs(p / 10 - Math.round(p / 10)) < 1e-9 ? (c(`D`), u(Math.round(p / 10))) : p >= 1 && Math.abs(p - Math.round(p)) < 1e-9 ? (c(`S`), u(Math.round(p))) : (c(`H`), u(Math.max(1, Math.round(p * 10))));
+                  },
+                }),
+                (kauf || d.trim()) &&
+                  jsx(Fragment, {
+                    children: [
+                      jsx(`div`, {
+                        class: `row`,
+                        style: `align-items:center;gap:10px;margin-top:8px`,
+                        children: [
+                          jsx(`span`, { class: `fl grow`, style: `margin:0`, children: `Stück` }),
+                          jsx(Zaehler, {
+                            value: menge,
+                            min: 1,
+                            onChange: (x) => {
+                              setMenge(x);
+                              if (kauf?.wert) {
+                                let p = kauf.wert * x;
+                                p >= 10 && Math.abs(p / 10 - Math.round(p / 10)) < 1e-9 ? (c(`D`), u(Math.round(p / 10))) : p >= 1 && Math.abs(p - Math.round(p)) < 1e-9 ? (c(`S`), u(Math.round(p))) : (c(`H`), u(Math.max(1, Math.round(p * 10))));
+                              }
+                            },
+                          }),
+                        ],
+                      }),
+                      jsx(`label`, {
+                        class: `row`,
+                        style: `align-items:center;gap:10px;margin-top:8px`,
+                        children: [jsx(`span`, { class: `grow small`, children: kauf ? `Ins Inventar legen (${kauf.gewicht ? kauf.gewicht.toLocaleString(`de-DE`) + ` Unzen, ` : ``}${silberText(kauf.wert)} je Stück)` : `Ins Inventar legen` }), jsx(SchalterFeld, { checked: insInv, onChange: setInsInv, label: `Ins Inventar legen` })],
+                      }),
+                      kauf && jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: `Listenpreis eingetragen – den tatsächlich gezahlten Betrag kannst du unten anpassen.` }),
+                    ],
+                  }),
+              ],
+            }),
           jsx(`label`, {
             class: `fl`,
             children: `Münze`,
@@ -16399,11 +16551,12 @@ function _c() {
             set: u,
             min: 1,
           }),
-          jsx(uc, {
-            l: `Wofür? (optional)`,
-            v: d,
-            set: f,
-          }),
+          a === `ein` &&
+            jsx(uc, {
+              l: `Wofür? (optional)`,
+              v: d,
+              set: f,
+            }),
           p &&
             jsx(`div`, {
               class: `hinweis`,
@@ -40161,32 +40314,38 @@ function MeisterKarte({ mitglieder: mit }) {
     [bild, setBild] = useState(!1),
     [sch, setSch] = useState(!1),
     [pro, setPro] = useState(!1),
-    anfragen = Object.entries(partyDaten.value?.anfragen ?? {}).filter(([, a]) => a).sort((a, b) => b[1].t - a[1].t);
+    anfragen = Object.entries(partyDaten.value?.anfragen ?? {}).filter(([, a]) => a).sort((a, b) => b[1].t - a[1].t),
+    empf = (titel) =>
+      ids.length > 0 &&
+      jsx(`div`, {
+        class: `empf-wahl`,
+        children: [
+          jsx(`div`, { class: `row`, style: `align-items:baseline`, children: [jsx(`span`, { class: `fl grow`, style: `margin:0`, children: titel }), jsx(`span`, { class: `small muted`, children: wahl.length === ids.length ? `alle` : wahl.length ? `${wahl.length} von ${ids.length}` : `niemand` })] }),
+          jsx(`div`, {
+            class: `chips`,
+            children: [
+              ...ids.map((id) => jsx(`button`, { type: `button`, class: `chip` + (aus[id] !== !1 ? ` on` : ``), "aria-pressed": aus[id] !== !1, onClick: () => setAus({ ...aus, [id]: aus[id] === !1 }), children: mit[id].held || `?` }, id)),
+              jsx(`button`, { type: `button`, class: `chip`, onClick: () => setAus(wahl.length === ids.length ? Object.fromEntries(ids.map((e) => [e, !1])) : {}), children: wahl.length === ids.length ? `keinen` : `alle` }),
+            ],
+          }),
+          !wahl.length && jsx(`div`, { class: `small warn-text`, children: `Wähle mindestens einen Helden.` }),
+        ],
+      });
   return jsx(`div`, {
     class: `card meister-karte`,
     children: [
       jsx(`b`, { children: `Meister` }),
-      jsx(`div`, { class: `small muted`, style: `margin:2px 0 8px`, children: ids.length ? `Spieler antippen, um sie aus- oder abzuwählen.` : `Noch keine Helden in der Party.` }),
-      ids.length > 0 &&
-        jsx(`div`, {
-          class: `chips`,
-          children: [
-            ...ids.map((id) =>
-              jsx(`button`, { class: `chip` + (aus[id] !== !1 ? ` on` : ``), onClick: () => setAus({ ...aus, [id]: aus[id] === !1 }), children: mit[id].held || `?` }, id),
-            ),
-            jsx(`button`, { class: `chip`, onClick: () => setAus(wahl.length === ids.length ? Object.fromEntries(ids.map((e) => [e, !1])) : {}), children: wahl.length === ids.length ? `keinen` : `alle` }),
-          ],
-        }),
+      jsx(`div`, { class: `small muted`, style: `margin:2px 0 8px`, children: ids.length ? `Wen es betrifft, wählst du im jeweiligen Fenster.` : `Noch keine Helden in der Party – Bilder kannst du schon teilen.` }),
       jsx(`div`, {
         class: `meister-tasten`,
         children: [
-          [`Belohnung`, () => setBel(!0), !wahl.length],
-          [`Bild teilen`, () => setBild(!0), !1],
-          [`Schaden / Zustand`, () => setSch(!0), !wahl.length],
-          [`Probe anfordern`, () => setPro(!0), !wahl.length],
-        ].map(([t, f, d]) => jsx(`button`, { class: `btn ton`, disabled: d, onClick: f, children: t }, t)),
+          [`Belohnung`, setBel, !ids.length],
+          [`Bild teilen`, setBild, !1],
+          [`Schaden / Zustand`, setSch, !ids.length],
+          [`Probe anfordern`, setPro, !ids.length],
+        ].map(([t, f, d]) => jsx(`button`, { class: `btn ton`, disabled: d, onClick: () => (setAus({}), f(!0)), children: t }, t)),
       }),
-      jsx(BilderMeister, { ids, wahl, mitglieder: mit ?? {}, offen: bild, setOffen: setBild, ohneKnopf: !0 }),
+      jsx(BilderMeister, { ids, wahl, mitglieder: mit ?? {}, offen: bild, setOffen: setBild, ohneKnopf: !0, empf: empf(`Empfänger`) }),
       anfragen.length > 0 &&
         jsx(Fragment, {
           children: [
@@ -40224,13 +40383,13 @@ function MeisterKarte({ mitglieder: mit }) {
             }),
           ],
         }),
-      jsx(Lf, { open: bel, an: wahl, onClose: () => setBel(!1) }),
-      jsx(Sheet, { open: sch, onClose: () => setSch(!1), children: sch && jsx(SchadenSenden, { an: wahl, mit, fertig: () => setSch(!1) }) }),
-      jsx(Sheet, { open: pro, onClose: () => setPro(!1), children: pro && jsx(ProbeAnfordern, { an: wahl, alle: wahl.length === ids.length, mit, fertig: () => setPro(!1) }) }),
+      jsx(Lf, { open: bel, an: wahl, onClose: () => setBel(!1), empf: empf(`An wen?`) }),
+      jsx(Sheet, { open: sch, onClose: () => setSch(!1), children: sch && jsx(SchadenSenden, { an: wahl, mit, fertig: () => setSch(!1), empf: empf(`Wen trifft es?`) }) }),
+      jsx(Sheet, { open: pro, onClose: () => setPro(!1), children: pro && jsx(ProbeAnfordern, { an: wahl, alle: wahl.length === ids.length, mit, fertig: () => setPro(!1), empf: empf(`Wer soll würfeln?`) }) }),
     ],
   });
 }
-function SchadenSenden({ an, mit, fertig }) {
+function SchadenSenden({ an, mit, fertig, empf }) {
   let [art, setArt] = useState(`schaden`),
     [tp, setTp] = useState(0),
     [tpA, setTpA] = useState(!1),
@@ -40243,7 +40402,8 @@ function SchadenSenden({ an, mit, fertig }) {
   return jsx(Fragment, {
     children: [
       jsx(`h3`, { children: `Schaden / Zustand senden` }),
-      jsx(`div`, { class: `small muted`, children: `An: ${an.map((e) => mit[e]?.held ?? `?`).join(`, `)}. Die Spieler sehen die Nachricht und übernehmen sie in ihren Helden.` }),
+      empf || jsx(`div`, { class: `small muted`, children: `An: ${an.map((e) => mit[e]?.held ?? `?`).join(`, `)}.` }),
+      jsx(`div`, { class: `small muted`, children: `Die Spieler sehen die Nachricht und übernehmen sie in ihren Helden.` }),
       jsx(G, { value: art, options: [[`schaden`, `Schaden`], [`zustand`, `Zustand`]], onChange: setArt }),
       art === `schaden`
         ? jsx(Fragment, {
@@ -40275,7 +40435,7 @@ function SchadenSenden({ an, mit, fertig }) {
       jsx(`button`, {
         class: `btn block`,
         style: `margin-top:14px`,
-        disabled: art === `schaden` ? tp <= 0 : !name.trim(),
+        disabled: !an.length || (art === `schaden` ? tp <= 0 : !name.trim()),
         onClick: async () => {
           try {
             let id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
@@ -40291,7 +40451,7 @@ function SchadenSenden({ an, mit, fertig }) {
     ],
   });
 }
-function ProbeAnfordern({ an, alle, mit, fertig }) {
+function ProbeAnfordern({ an, alle, mit, fertig, empf }) {
   let [art, setArt] = useState(`Talent`),
     [name, setName] = useState(``),
     [mod, setMod] = useState(0),
@@ -40299,7 +40459,8 @@ function ProbeAnfordern({ an, alle, mit, fertig }) {
   return jsx(Fragment, {
     children: [
       jsx(`h3`, { children: `Probe anfordern` }),
-      jsx(`div`, { class: `small muted`, children: `An: ${alle ? `alle Spieler` : an.map((e) => mit[e]?.held ?? `?`).join(`, `)}. Die Spieler würfeln per Knopfdruck, das Ergebnis siehst du hier und unter „Letzte Würfe“.` }),
+      empf || jsx(`div`, { class: `small muted`, children: `An: ${alle ? `alle Spieler` : an.map((e) => mit[e]?.held ?? `?`).join(`, `)}.` }),
+      jsx(`div`, { class: `small muted`, children: `Die Spieler würfeln per Knopfdruck, das Ergebnis siehst du hier und unter „Letzte Würfe“.` }),
       jsx(G, { value: art, options: [[`Eigenschaft`, `Eigenschaft`], [`Talent`, `Talent`], [`Zauber`, `Zauber`]], onChange: (e) => (setArt(e), setName(``)) }),
       jsx(`label`, { class: `fl`, children: art }),
       jsx(`input`, { class: `f`, list: `probe-liste`, value: name, placeholder: art === `Eigenschaft` ? `z. B. MU` : art === `Talent` ? `z. B. Sinnenschärfe` : `z. B. Odem Arcanum`, onInput: (e) => setName(e.target.value) }),
@@ -40308,7 +40469,7 @@ function ProbeAnfordern({ an, alle, mit, fertig }) {
       jsx(`button`, {
         class: `btn block`,
         style: `margin-top:14px`,
-        disabled: !liste.includes(name),
+        disabled: !an.length || !liste.includes(name),
         onClick: async () => {
           try {
             let id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
@@ -42002,7 +42163,7 @@ var Ff = [`Talent`, `Kampftalent`, `Zauber`, `Eigenschaft`, `Liturgiekenntnis`],
                 name: e.name,
               }))
             : [];
-function Lf({ open: e, an: t, onClose: n }) {
+function Lf({ open: e, an: t, onClose: n, empf: _empf }) {
   let [r, i] = useState(Qu()),
     [a, o] = useState(``),
     [s, c] = useState(!1),
@@ -42019,14 +42180,16 @@ function Lf({ open: e, an: t, onClose: n }) {
       jsx(`h3`, {
         children: `Belohnung verteilen`,
       }),
-      jsx(`div`, {
-        class: `small muted`,
-        children: [
-          `An: `,
-          t.map((e) => l[e]?.held ?? e).join(`, `) || `niemand ausgewählt`,
-          ` – jeder bekommt die Belohnung einmal.`,
-        ],
-      }),
+      _empf
+        ? jsx(Fragment, { children: [_empf, jsx(`div`, { class: `small muted`, children: `Jeder ausgewählte Held bekommt die Belohnung einmal.` })] })
+        : jsx(`div`, {
+            class: `small muted`,
+            children: [
+              `An: `,
+              t.map((e) => l[e]?.held ?? e).join(`, `) || `niemand ausgewählt`,
+              ` – jeder bekommt die Belohnung einmal.`,
+            ],
+          }),
       jsx(`label`, {
         class: `fl`,
         children: `Anlass (optional)`,
@@ -42448,7 +42611,7 @@ function sichtbareBilder(d, s) {
     .filter(([, b]) => b && b.daten && (s.rolle === `meister` || !b.an || b.an.includes(s.heldId)))
     .sort((a, b) => b[1].t - a[1].t);
 }
-function BilderMeister({ ids, wahl, mitglieder, offen, setOffen, ohneKnopf = !1 }) {
+function BilderMeister({ ids, wahl, mitglieder, offen, setOffen, ohneKnopf = !1, empf: _empf }) {
   let [daten, setDaten] = useState(``),
     [titel, setTitel] = useState(``),
     [fehler, setFehler] = useState(``),
@@ -42515,8 +42678,9 @@ function BilderMeister({ ids, wahl, mitglieder, offen, setOffen, ohneKnopf = !1 
               jsx(`h3`, { children: `Bild teilen` }),
               jsx(`div`, {
                 class: `small muted`,
-                children: `Das Bild erscheint bei den Spielern als Bubble und bleibt sichtbar, bis du das Teilen beendest. Empfänger: ${alle || !ids.length ? `alle Spieler (auch später beitretende)` : namen(wahl)} – Auswahl über die Häkchen in der Gruppe.`,
+                children: `Das Bild erscheint bei den Spielern als Bubble und bleibt sichtbar, bis du das Teilen beendest. Empfänger: ${alle || !ids.length ? `alle Spieler (auch später beitretende)` : namen(wahl)} `,
               }),
+              _empf,
               jsx(`label`, {
                 class: `btn ton block`,
                 style: `margin-top:12px;text-align:center;display:block;position:relative`,
@@ -42546,7 +42710,7 @@ function BilderMeister({ ids, wahl, mitglieder, offen, setOffen, ohneKnopf = !1 
               jsx(`button`, {
                 class: `btn block`,
                 style: `margin-top:14px`,
-                disabled: !daten || laeuft,
+                disabled: !daten || laeuft || (ids.length > 0 && !wahl.length),
                 onClick: async () => {
                   setLaeuft(!0);
                   try {
@@ -46756,9 +46920,7 @@ var am = [`Spielabend`, `Person`, `Ort`, `Hinweis`, `Beute`, `Sonstiges`],
   cm = () => Math.random().toString(36).slice(2, 10);
 function notizKopf(e) {
   let t = new Date(e + `T12:00:00`);
-  return `— ${t.toLocaleDateString(`de-DE`, {
-    weekday: `long`,
-  })}, ${sm(e)} —`;
+  return t.toLocaleDateString(`de-DE`, { weekday: `long`, day: `numeric`, month: `long`, year: `numeric` });
 }
 function notizMigrieren(e) {
   if (!e.notizbuch?.length || e.notizbuchUebernommen) return;
@@ -46853,7 +47015,7 @@ function NotizBuch({ h: e }) {
       document.execCommand(
         `insertHTML`,
         !1,
-        (leer ? `` : `<div><br></div>`) + `<div><b>${k}</b></div><div><br></div>`,
+        (leer ? `` : `<div><br></div>`) + `<div class="nz-datum">${k}</div><div><br></div>`,
       );
       (merken(), spaeter());
     };
@@ -46885,60 +47047,66 @@ function NotizBuch({ h: e }) {
         children: inhalt,
       }),
     palette = farbe === `mark` ? NOTIZ_MARKER : NOTIZ_FARBEN;
+  let NI = (d) => jsx(`svg`, { class: `nz-i`, viewBox: `0 0 24 24`, "aria-hidden": `true`, children: d.map((p) => jsx(`path`, { d: p })) }),
+    woerter = (e.notizen || ``).trim() ? (e.notizen || ``).trim().split(/\s+/).length : 0,
+    zeit = e.geaendert || e.t;
   return jsx(Fragment, {
     children: [
-      jsx(`div`, {
-        class: `row`,
-        style: `margin:4px 0 8px`,
+      jsx(`header`, {
+        class: `nz-kopf`,
         children: [
-          jsx(`h2`, { class: `grow`, style: `margin:0;font-size:22px`, children: `Notizen` }),
-          jsx(`span`, { class: `small muted`, children: `wird automatisch gespeichert` }),
+          jsx(`div`, {
+            class: `grow`,
+            children: [
+              jsx(`h2`, { children: e.__meister ? `Meister-Chronik` : `Chronik` }),
+              jsx(`div`, { class: `nz-unter`, children: e.__meister ? `Plot, NSC und Ideen – nur auf diesem Gerät` : `Reisetagebuch von ${e.name || `deinem Helden`}` }),
+            ],
+          }),
+          jsx(`span`, { class: `nz-status`, title: `wird automatisch gespeichert`, children: [jsx(`i`, {}), woerter ? `${woerter} Wörter` : `leer`] }),
         ],
       }),
       jsx(`div`, {
-        class: `notiz-leiste`,
+        class: `nz-leiste`,
         role: `toolbar`,
         "aria-label": `Formatierung`,
         children: [
-          knopf(`📅 Heute`, `Heutiges Datum einfügen`, datum, `breit`),
-          knopf(jsx(`b`, { children: `F` }), `Fett`, () => befehl(`bold`)),
-          knopf(jsx(`i`, { children: `K` }), `Kursiv`, () => befehl(`italic`)),
-          knopf(
-            jsx(`span`, { class: `notiz-mark-ico`, children: `ab` }),
-            `Text markieren`,
-            () => setFarbe(farbe === `mark` ? null : `mark`),
-            farbe === `mark` ? `an` : ``,
-          ),
-          knopf(
-            jsx(`span`, { class: `notiz-farb-ico`, children: `A` }),
-            `Schriftfarbe`,
-            () => setFarbe(farbe === `text` ? null : `text`),
-            farbe === `text` ? `an` : ``,
-          ),
-          jsx(`select`, {
-            class: `notiz-schrift`,
-            "aria-label": `Schriftart`,
-            value: ``,
-            onPointerDown: merken,
-            onChange: (ev) => {
-              let v = ev.target.value;
-              ((ev.target.value = ``), v && befehl(`fontName`, v));
-            },
+          knopf([NI([`M7 3v3M17 3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z`, `M9 13h6`]), jsx(`span`, { children: `Heute` })], `Heutiges Datum als Überschrift einfügen`, datum, `nz-heute`),
+          jsx(`span`, { class: `nz-trenn` }),
+          knopf(jsx(`b`, { class: `nz-buchst`, children: `F` }), `Fett`, () => befehl(`bold`)),
+          knopf(jsx(`i`, { class: `nz-buchst`, style: `font-family:Georgia,serif`, children: `K` }), `Kursiv`, () => befehl(`italic`)),
+          knopf(NI([`M15 4l5 5-9 9H6v-5z`, `M4 21h9`]), `Text markieren`, () => setFarbe(farbe === `mark` ? null : `mark`), (farbe === `mark` ? `an ` : ``) + `nz-mark`),
+          knopf(jsx(`span`, { class: `nz-farb`, children: `A` }), `Schriftfarbe`, () => setFarbe(farbe === `text` ? null : `text`), farbe === `text` ? `an` : ``),
+          jsx(`label`, {
+            class: `nz-schrift`,
+            title: `Schriftart`,
             children: [
-              jsx(`option`, { value: ``, children: `Schrift …` }),
-              ...NOTIZ_SCHRIFTEN.map(([n, f]) => jsx(`option`, { value: f, style: { fontFamily: f }, children: n })),
+              jsx(`span`, { "aria-hidden": `true`, children: `Aa` }),
+              jsx(`select`, {
+                "aria-label": `Schriftart`,
+                value: ``,
+                onPointerDown: merken,
+                onChange: (ev) => {
+                  let v = ev.target.value;
+                  ((ev.target.value = ``), v && befehl(`fontName`, v));
+                },
+                children: [
+                  jsx(`option`, { value: ``, children: `Schriftart` }),
+                  ...NOTIZ_SCHRIFTEN.map(([n, f]) => jsx(`option`, { value: f, style: { fontFamily: f }, children: n })),
+                ],
+              }),
             ],
           }),
-          knopf(`⌫`, `Formatierung entfernen`, () => befehl(`removeFormat`)),
+          jsx(`span`, { class: `nz-trenn` }),
+          knopf(NI([`M5 7h14M10 7v10M14 7v10`, `M4 20L20 4`]), `Formatierung entfernen`, () => befehl(`removeFormat`)),
         ],
       }),
       farbe &&
         jsx(`div`, {
-          class: `notiz-palette`,
+          class: `nz-palette`,
           children: palette.map(([n, c]) =>
             jsx(`button`, {
               type: `button`,
-              class: `notiz-farbe` + (c ? `` : ` keine`),
+              class: `nz-farbe` + (c ? `` : ` keine`),
               style: { background: c || `transparent` },
               title: n,
               "aria-label": n,
@@ -46953,7 +47121,7 @@ function NotizBuch({ h: e }) {
           ),
         }),
       jsx(`div`, {
-        class: `notizbuch`,
+        class: `notizbuch nz-seite`,
         children: jsx(`div`, {
           ref: r,
           class: `notizbuch-blatt`,
@@ -46961,7 +47129,7 @@ function NotizBuch({ h: e }) {
           spellcheck: !0,
           role: `textbox`,
           "aria-multiline": `true`,
-          "data-leer": `Einfach lostippen … Wer, wo, was ist passiert? Mit „📅 Heute“ setzt du eine Datumszeile.`,
+          "data-leer": `Wer, wo, was ist passiert? Einfach lostippen – „Heute“ setzt eine Datumszeile.`,
           "aria-label": `Notizbuch`,
           onInput: spaeter,
           onBlur: s,
@@ -47029,7 +47197,9 @@ function notizBereinigen(html) {
           });
         let farbe = k.tagName === `FONT` ? k.getAttribute(`color`) : null,
           face = k.tagName === `FONT` ? k.getAttribute(`face`) : null;
+        let _nzd = k.tagName === `DIV` && k.classList?.contains(`nz-datum`);
         [...k.attributes].forEach((a) => k.removeAttribute(a.name));
+        _nzd && k.setAttribute(`class`, `nz-datum`);
         (farbe && /^[#a-z0-9(), .]+$/i.test(farbe) && neu.push(`color:${farbe}`),
           face && !/[<>]/.test(face) && neu.push(`font-family:${face}`),
           neu.length && k.setAttribute(`style`, neu.join(`;`)),
