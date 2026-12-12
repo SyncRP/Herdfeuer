@@ -1,5 +1,13 @@
 [
   {
+    "v": "1.63.0",
+    "d": "2026-12-13",
+    "p": [
+      "Neu: Der Meister hat ein eigenes Portrait – oben links in der Meister-Ansicht, auf der Startseite und bei Nachrichten „Vom Meister“.",
+      "Behoben: Die Kerze im Kamin-Hintergrund ist jetzt immer zu sehen und taucht nicht mehr plötzlich auf."
+    ]
+  },
+  {
     "v": "1.62.1",
     "d": "2026-12-12",
     "p": [

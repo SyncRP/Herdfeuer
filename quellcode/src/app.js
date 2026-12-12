@@ -40794,7 +40794,7 @@ function MeisterPost() {
   return jsx(`div`, {
     class: `card meister-post`,
     children: [
-      jsx(`b`, { children: `Vom Meister` }),
+      jsx(`div`, { class: `row`, style: `gap:10px;align-items:center`, children: [jsx(Avatar, { bild: MEISTER_PORTRAIT, name: `Meister`, groesse: 32 }), jsx(`b`, { children: `Vom Meister` })] }),
       !richtig && jsx(`div`, { class: `small warn-text`, children: `Wechsle zu deinem Party-Helden, um das zu übernehmen.` }),
       akt.map(([id, a]) =>
         jsx(
@@ -48474,7 +48474,7 @@ function StartSeite() {
         class: `start-wahl`,
         onClick: () => modusSetzen(`meister`),
         children: [
-          jsx(`span`, { class: `start-ico`, children: Icon.flamme }),
+          jsx(`span`, { class: `start-ico start-ico-bild`, children: jsx(`img`, { src: MEISTER_PORTRAIT, alt: ``, width: 48, height: 48 }) }),
           jsx(`span`, {
             class: `grow`,
             children: [
@@ -48726,6 +48726,7 @@ function KontoKopfKnopf({ onOeffnen }) {
     ],
   });
 }
+var MEISTER_PORTRAIT = `portraits/meister.webp`;
 function MeisterApp() {
   let s = partySitzung.value,
     d = partyDaten.value,
@@ -48740,7 +48741,8 @@ function MeisterApp() {
       jsx(`header`, {
         class: `topbar`,
         children: [
-          jsx(`span`, { class: `meister-logo`, children: jsx(`img`, { src: `icon.svg`, alt: ``, width: 36, height: 36 }) }),
+          // 1.63: Meister-Portrait oben links
+          jsx(Avatar, { bild: MEISTER_PORTRAIT, name: `Meister`, groesse: 36, label: `Party wählen`, onClick: () => setze(`party`) }),
           jsx(`button`, {
             class: `held-btn`,
             onClick: () => setze(`party`),
