@@ -1,5 +1,14 @@
 [
   {
+    "v": "1.62.0",
+    "d": "2026-12-12",
+    "p": [
+      "Neu: Menü → Neuigkeiten & Updates – alle Änderungen nachlesen, nach Updates suchen und installieren.",
+      "Verbessert: Nach dem Update kein zweites Fenster mehr, wenn du die Neuerungen schon im Hinweis gesehen hast.",
+      "Behoben: Das Neuerungsfenster nach dem Update lässt sich scrollen; Kopf und Knopf bleiben stehen."
+    ]
+  },
+  {
     "v": "1.61.0",
     "d": "2026-12-12",
     "p": [

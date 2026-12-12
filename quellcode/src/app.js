@@ -47662,6 +47662,8 @@ function Schublade({
             class: `sb-item`,
             children: [Icon.flamme, jsx(`span`, { class: `grow`, children: `Kamin im Hintergrund` }), jsx(SchalterFeld, { checked: hintergrundAn.value, onChange: hintergrundSetzen, label: `Kamin im Hintergrund` })],
           }),
+          jsx(`div`, { class: `sb-gruppe`, children: `App` }),
+          jsx(NeuigkeitenEintrag, { zu: u }),
           jsx(`div`, {
             class: `small muted`,
             style: `padding:16px 20px calc(20px + env(safe-area-inset-bottom))`,
@@ -48824,6 +48826,8 @@ function MeisterApp() {
                   class: `sb-item`,
                   children: [Icon.flamme, jsx(`span`, { class: `grow`, children: `Kamin im Hintergrund` }), jsx(SchalterFeld, { checked: hintergrundAn.value, onChange: hintergrundSetzen, label: `Kamin im Hintergrund` })],
                 }),
+                jsx(`div`, { class: `sb-gruppe`, children: `App` }),
+                jsx(NeuigkeitenEintrag, { zu: (f) => ((meisterMenue.value = !1), setTimeout(f, 60)) }),
                 jsx(`div`, { class: `small muted`, style: `padding:16px 20px calc(20px + env(safe-area-inset-bottom))`, children: [`Herdfeuer · App-Version `, __APP_VERSION__] }),
               ],
             }),
@@ -50465,7 +50469,20 @@ var Pm = signal(!1),
   // 1.59: Neuerungen (public/neuerungen.json) im Update-Hinweis und einmal nach dem Update
   neuerungenNeu = signal(null),
   neuerungenSeit = signal(null),
-  NEU_GESEHEN = `dsa41.version.gesehen`;
+  NEU_GESEHEN = `dsa41.version.gesehen`,
+  NEU_VORAB = `dsa41.version.vorab`,
+  neuigkeitenOffen = signal(!1),
+  swRegistrierung = null;
+function neuVorabMerken() {
+  let l = neuerungenNeu.value;
+  if (!l?.length) return;
+  try {
+    localStorage.setItem(NEU_VORAB, l[0].v);
+  } catch {}
+}
+function jetztAktualisieren() {
+  (neuVorabMerken(), (Pm.value = !1), (neuigkeitenOffen.value = !1), Fm ? Fm(!0) : location.reload());
+}
 function versionVergleich(a, b) {
   let x = String(a).split(`.`).map(Number),
     y = String(b).split(`.`).map(Number);
@@ -50495,6 +50512,13 @@ function neuerungenNachUpdate() {
     g = `1.58.0`;
   }
   if (versionVergleich(g, __APP_VERSION__) >= 0) return;
+  // 1.62: Wer die Liste schon im Update-Hinweis gesehen hat, bekommt kein zweites Fenster
+  let vorab = null;
+  try {
+    vorab = localStorage.getItem(NEU_VORAB);
+    localStorage.removeItem(NEU_VORAB);
+  } catch {}
+  if (vorab && versionVergleich(vorab, __APP_VERSION__) >= 0) return;
   neuerungenLaden()
     .then((l) => {
       let n = l.filter((e) => versionVergleich(e.v, g) > 0 && versionVergleich(e.v, __APP_VERSION__) <= 0);
@@ -50548,6 +50572,81 @@ function NeuKopf({ titel, liste }) {
     ],
   });
 }
+// 1.62: jederzeit erreichbar: aktuelle Version, Update suchen/installieren, alle Änderungen
+function NeuigkeitenSheet() {
+  let offen = neuigkeitenOffen.value,
+    [liste, setListe] = useState(null),
+    [pruef, setPruef] = useState(``),
+    neu = Pm.value ? neuerungenNeu.value : null;
+  useEffect(() => {
+    offen && !liste && neuerungenLaden().then(setListe).catch(() => setListe([]));
+  }, [offen]);
+  let suchen = async () => {
+    setPruef(`suche`);
+    try {
+      await swRegistrierung?.update();
+    } catch {}
+    setTimeout(() => setPruef(Pm.value ? `` : navigator.onLine ? `aktuell` : `offline`), 2500);
+  };
+  let installiert = (liste ?? []).filter((e) => versionVergleich(e.v, __APP_VERSION__) <= 0);
+  return jsx(Sheet, {
+    open: offen,
+    onClose: () => (neuigkeitenOffen.value = !1),
+    children:
+      offen &&
+      jsx(`div`, {
+        class: `neu-blatt`,
+        children: [
+          jsx(NeuKopf, { titel: `Neuigkeiten & Updates`, liste: null }),
+          jsx(`div`, {
+            class: `neu-status` + (Pm.value ? ` bereit` : ``),
+            children: Pm.value
+              ? [
+                  jsx(`div`, { class: `grow`, children: [jsx(`b`, { children: neu ? `Version ${neu[0].v} ist bereit` : `Eine neue Version ist bereit` }), jsx(`div`, { class: `small muted`, children: [`Installiert: `, __APP_VERSION__] })] }),
+                  jsx(`button`, { class: `btn`, onClick: jetztAktualisieren, children: `Jetzt aktualisieren` }),
+                ]
+              : [
+                  jsx(`div`, {
+                    class: `grow`,
+                    children: [
+                      jsx(`b`, { children: [`Version `, __APP_VERSION__] }),
+                      jsx(`div`, { class: `small muted`, children: pruef === `aktuell` ? `Das ist die neueste Version.` : pruef === `offline` ? `Keine Internetverbindung – später noch einmal suchen.` : pruef === `suche` ? `Suche nach Updates …` : `Updates kommen automatisch; du kannst auch selbst suchen.` }),
+                    ],
+                  }),
+                  jsx(`button`, { class: `btn ton`, disabled: pruef === `suche`, onClick: suchen, children: `Nach Updates suchen` }),
+                ],
+          }),
+          jsx(`div`, {
+            class: `neu-scroll`,
+            children: [
+              neu && jsx(`div`, { class: `neu-block`, children: [jsx(`div`, { class: `neu-version`, children: `Kommt mit dem Update` }), neu.map((e) => jsx(NeuPunkte, { p: e.p }, e.v))] }),
+              liste === null
+                ? jsx(`div`, { class: `small muted`, children: `Lade Änderungen …` })
+                : installiert.length === 0
+                  ? jsx(`div`, { class: `small muted`, children: `Die Änderungsliste ist gerade nicht erreichbar.` })
+                  : installiert.slice(0, 12).map((e) => jsx(`div`, { class: `neu-block`, children: [jsx(`div`, { class: `neu-version`, children: [`Version `, e.v, e.v === __APP_VERSION__ ? ` (installiert)` : ``] }), jsx(NeuPunkte, { p: e.p })] }, e.v)),
+            ],
+          }),
+          jsx(`button`, { class: `btn txt block`, style: `margin-top:10px`, onClick: sheetSchliessen, children: `Schließen` }),
+        ],
+      }),
+  });
+}
+var ICON_NEU = jsx(`svg`, { class: `i`, viewBox: `0 0 24 24`, children: [jsx(`path`, { d: `M12 3l1.8 4.6L18.5 9l-4.7 1.5L12 15l-1.8-4.5L5.5 9l4.7-1.4zM18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8zM6 15l.6 1.4L8 17l-1.4.6L6 19l-.6-1.4L4 17l1.4-.6z` })] });
+function NeuigkeitenEintrag({ zu }) {
+  return jsx(`button`, {
+    class: `sb-item`,
+    onClick: () => {
+      let f = () => (neuigkeitenOffen.value = !0);
+      zu ? zu(f) : f();
+    },
+    children: [
+      ICON_NEU,
+      jsx(`span`, { class: `grow`, children: [`Neuigkeiten & Updates`, jsx(`span`, { class: `small muted`, style: `display:block`, children: Pm.value ? `Update bereit – jetzt installieren` : `Version ${__APP_VERSION__}` })] }),
+      Pm.value && jsx(`span`, { class: `sb-badge`, children: `neu` }),
+    ],
+  });
+}
 function NeuerungenSheet() {
   let l = neuerungenSeit.value;
   return jsx(Sheet, {
@@ -50557,9 +50656,15 @@ function NeuerungenSheet() {
       l &&
       jsx(Fragment, {
         children: [
-          jsx(NeuKopf, { titel: `Neu in Herdfeuer ${__APP_VERSION__}`, liste: l }),
-          jsx(NeuerungenListe, { liste: l }),
-          jsx(`button`, { class: `btn block`, style: `margin-top:14px`, onClick: sheetSchliessen, children: `Los geht's` }),
+          jsx(`div`, {
+            class: `neu-blatt`,
+            children: [
+              jsx(NeuKopf, { titel: `Neu in Herdfeuer ${__APP_VERSION__}`, liste: l }),
+              jsx(`div`, { class: `neu-scroll`, children: jsx(NeuerungenListe, { liste: l }) }),
+              jsx(`div`, { class: `small muted`, style: `margin-top:10px`, children: `Später nachlesen: Menü → Neuigkeiten & Updates.` }),
+              jsx(`button`, { class: `btn block`, style: `margin-top:12px`, onClick: sheetSchliessen, children: `Los geht's` }),
+            ],
+          }),
         ],
       }),
   });
@@ -50577,6 +50682,7 @@ function Im() {
     },
     onRegisteredSW(e, t) {
       if (!t) return;
+      swRegistrierung = t;
       let n = () => {
         navigator.onLine && t.update().catch(() => {});
       };
@@ -50587,8 +50693,9 @@ function Im() {
     },
   });
 }
+var updateSpaeter = signal(!1);
 function Lm() {
-  return Pm.value
+  return Pm.value && !updateSpaeter.value
     ? jsx(`div`, {
         class: `update-hinweis neu-karte`,
         role: `status`,
@@ -50600,15 +50707,13 @@ function Lm() {
             children: [
               jsx(`button`, {
                 class: `btn`,
-                onClick: () => {
-                  ((Pm.value = !1), Fm ? Fm(!0) : location.reload());
-                },
+                onClick: jetztAktualisieren,
                 children: `Jetzt aktualisieren`,
               }),
               jsx(`button`, {
                 class: `btn txt`,
                 onClick: () => {
-                  Pm.value = !1;
+                  ((updateSpaeter.value = !0), neuVorabMerken());
                 },
                 children: `Später`,
               }),
@@ -50623,7 +50728,7 @@ var Rm = document.getElementById(`app`);
 ((Rm.textContent = ``),
   Ce(
     jsx(Fragment, {
-      children: [jsx(Wurzel, {}), jsx(Lm, {}), jsx(NeuerungenSheet, {})],
+      children: [jsx(Wurzel, {}), jsx(Lm, {}), jsx(NeuerungenSheet, {}), jsx(NeuigkeitenSheet, {})],
     }),
     Rm,
   ),
