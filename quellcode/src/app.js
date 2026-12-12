@@ -40798,7 +40798,8 @@ function Spieltisch() {
           tabs = [
             [`kampf`, `Kampf`, Icon.schwert, !!k?.aktiv],
             ...(istMeister.value || t?.karte?.aktiv ? [[`karte`, `Karte`, TISCH_HEX, !!t?.karte?.aktiv && neuK > (gs.karte || 0)]] : []),
-            [`gruppe`, `Gruppe`, Icon.gruppe, !1],
+            [`gruppe`, `Lagebild`, Icon.gruppe, !1],
+            [`kalender`, `Kalender`, TISCH_KAL, !1],
             ...(istMeister.value ? [[`meister`, `Meister`, Icon.stern, !1], [`schirm`, `Schirm`, Icon.buch, !1]] : []),
             [`wuerfe`, `Würfe`, Icon.wuerfel, neuW > (gs.wuerfe || 0)],
           ],
@@ -40819,20 +40820,387 @@ function Spieltisch() {
             tab === `schirm` && jsx(Meisterschirm, {}),
             tab === `karte` && jsx(Hexkarte, { mitglieder: t?.mitglieder ?? {} }),
             tab === `wuerfe` && jsx(WuerfeKarte, {}),
-            tab === `gruppe` &&
-              jsx(Fragment, {
-                children: [
-                  a.length === 0 && jsx(`div`, { class: `card leer`, children: `Noch keine Helden in der Party.` }),
-                  s.map((t) => jsx(SpielKarte, { m: i[t], eigen: t === e.heldId, platz: o.includes(t) ? o.indexOf(t) + 1 : 0 }, t)),
-                  jsx(BelohnungVerlauf, {}),
-                ],
-              }),
+            tab === `gruppe` && jsx(Lagebild, { mitglieder: i, eigeneId: e.heldId }),
+            tab === `kalender` && jsx(Kalender, {}),
           ],
         });
       })(),
     ],
   });
 }
+// --- 1.52: Aventurischer Kalender (Zwölfgötter-Kalender, Jahreszählung BF) ---
+// Feiertage: Daten nach Wege der Götter S. 322 ff. (nur Datum und Name)
+var AV_MONATE = [
+    [`Praios`, `Sommermond`], [`Rondra`, `Hitzemond`], [`Efferd`, `Regenmond`], [`Travia`, `Weinmond`], [`Boron`, `Nebelmond`], [`Hesinde`, `Dunkelmond`],
+    [`Firun`, `Frostmond`], [`Tsa`, `Neugeburt`], [`Phex`, `Marktmond`], [`Peraine`, `Saatmond`], [`Ingerimm`, `Feuermond`], [`Rahja`, `Brautmond`], [`Namenlose Tage`, `Tage des Namenlosen`],
+  ],
+  AV_WOCHE = [`Windstag`, `Erdstag`, `Markttag`, `Praiostag`, `Rohalstag`, `Feuertag`, `Wassertag`],
+  // [Monat, Tag(e), Name, Bereich] – Bereich leer = allgemein
+  AV_FEIERTAGE = [
+    [0, [1], `Jahresbeginn und Sommersonnenwende`, `höchster Feiertag der Zwölfgöttergläubigen`],
+    [0, [2, 3], `Praiosfest und Greifenfest`, `Mittelreich`],
+    [0, [7], `Horas' Erscheinen`, `Horasreich`],
+    [0, [30], `Tag der Zweiten Dämonenschlacht`, ``],
+    [1, [5], `Tag des Schwurs`, `Rondra`],
+    [1, [15, 16], `Schwertfest`, `Rondra`],
+    [1, [19], `Jahresbeginn auf Maraskan`, `Maraskan`],
+    [1, [27], `Vertreibung Fuldigors`, `Horasreich`],
+    [2, [1], `Tag des Wassers`, `Efferd, Thorwal`],
+    [2, [9], `4. Rastullahellah`, `Novadis`],
+    [2, [16], `Nebelfest`, `Phex (geheim)`],
+    [2, [30], `Fischerfest`, `Efferd`],
+    [2, [30], `Prüfungsfest`, `Hesinde-Zyklus`],
+    [3, [1], `Herbst-Tagundnachtgleiche, Tag der Heimkehr`, `Travia`],
+    [3, [1, 2, 3], `Fest der eingebrachten Früchte`, `Travia und Peraine`],
+    [3, [4], `Tag der Helden`, `Rondra-Trauertag`],
+    [3, [12], `Tag der Treue`, `Travia`],
+    [3, [29], `Tag des Hl. Gilborn`, `Praios`],
+    [4, [1], `Totenfest`, `Boron`],
+    [4, [22], `5. Rastullahellah`, `Novadis, Jahresende`],
+    [4, [22], `Borbarads Verkörperung`, `Schwarze Lande`],
+    [4, [23], `Haltag`, `Mittelreich`],
+    [4, [23], `Rastullahs Erscheinen`, `Novadis, Neujahr`],
+    [4, [30], `Tag des Großen Schlafes`, `Al'Anfaner Boron-Kirche`],
+    [5, [7], `Rohals Verhüllung`, `Magier`],
+    [5, [30], `Erleuchtungsfest`, `Hesinde-Zyklus`],
+    [6, [1], `Tag der Jagd, Wintersonnenwende`, `Firun`],
+    [6, [11], `Tag des Hirsches`, `Bjaldorn`],
+    [6, [30], `Tag der Ifirn`, `Ifirn`],
+    [7, [5], `1. Rastullahellah`, `Novadis`],
+    [7, [30], `Tag der Erneuerung`, `Tsa`],
+    [8, [1], `Nacht der Erneuerung`, `Tsa`],
+    [8, [16], `Tag des Phex`, `Phex (geheim)`],
+    [8, [24], `Glückstag`, `Phex`],
+    [8, [30], `Versenkungsfest`, `Hesinde-Zyklus`],
+    [9, [1], `Saatfest, Frühlings-Tagundnachtgleiche`, `Peraine`],
+    [9, [4], `Tag der Thalionmel`, `Westaventurien`],
+    [9, [18], `2. Rastullahellah`, `Novadis`],
+    [9, [26, 27], `Nacht des Haines`, `Anchopal`],
+    [10, [1], `Tag des Feuers`, `Ingerimm, Zwerge`],
+    [10, [8], `Tag des Aufbruchs`, `Ingerimm`],
+    [10, [19], `Tag der Katastrophe`, `Albernia`],
+    [10, [21], `Tag der Waffenschmiede`, `Ingerimm`],
+    [10, [22], `Tag der Dritten Dämonenschlacht`, `Mittelreich`],
+    [10, [23], `Borbarads Entrückung`, `Schwarze Lande`],
+    [11, [1, 2, 3, 4, 5, 6, 7], `Fest der Freuden`, `Rahja`],
+    [11, [2], `Borbarads Enthüllung`, `Schwarze Lande`],
+    [11, [30], `Reinigungsfest`, `Hesinde-Zyklus`],
+    [12, [1, 2, 3, 4, 5], `Namenloser Tag`, `Unheil bringend`],
+  ];
+function avTagIndex(j, m, t) {
+  return j * 365 + m * 30 + (t - 1);
+}
+function avWochentag(k, j, m, t) {
+  return (((avTagIndex(j, m, t) + (k?.wt ?? 0)) % 7) + 7) % 7;
+}
+function avTageImMonat(m) {
+  return m === 12 ? 5 : 30;
+}
+function avFeiertage(k, j, m, t) {
+  let r = AV_FEIERTAGE.filter(([mm, tt]) => mm === m && tt.includes(t)).map(([, , n, b]) => ({ n, b })),
+    wt = avWochentag(k, j, m, t),
+    letzte = (w) => {
+      for (let x = 30; x > 23; x--) if (avWochentag(k, j, m, x) === w) return x;
+    },
+    erste = (w) => {
+      for (let x = 1; x < 8; x++) if (avWochentag(k, j, m, x) === w) return x;
+    };
+  (m === 0 && erste(1) === t && r.push({ n: `Madatag`, b: `Zauberkundige` }),
+    m === 3 && letzte(3) === t && r.push({ n: `Purgatoria`, b: `inoffiziell` }),
+    m === 8 && wt === 2 && (t - 1) % 6 === 0 && r.push({ n: `Horas' Entrückung`, b: `Horasreich` }),
+    m === 8 && letzte(0) === t && r.push({ n: `Avestag`, b: `Mittel- und Nordaventurien` }));
+  return r;
+}
+function avDatumText(k, j, m, t) {
+  return m === 12 ? `${t}. Namenloser Tag ${j} BF` : `${AV_WOCHE[avWochentag(k, j, m, t)]}, ${t}. ${AV_MONATE[m][0]} ${j} BF`;
+}
+function avWeiter(j, m, t, n = 1) {
+  let x = avTagIndex(j, m, t) + n,
+    jj = Math.floor(x / 365),
+    r = x - jj * 365,
+    mm = Math.min(12, Math.floor(r / 30));
+  return [jj, mm, r - mm * 30 + 1];
+}
+function kalenderDaten() {
+  let k = partyDaten.value?.info?.kalender ?? {};
+  return { j: k.j ?? 1021, m: k.m ?? 0, t: k.t ?? 1, wt: k.wt ?? 0, ereignisse: k.ereignisse ?? {} };
+}
+async function kalenderSetzen(pfad, wert) {
+  let s = partySitzung.value;
+  if (!s || s.rolle !== `meister`) return;
+  try {
+    await partyServer.value.setzen(s.code, `info/kalender${pfad ? `/` + pfad : ``}`, wert);
+  } catch (e) {
+    zeigeMeldung(/401|permission|Berechtigung/i.test(String(e?.message)) ? `Nur der Meister kann den Kalender ändern.` : e.message, !1);
+  }
+}
+function Kalender() {
+  let k = kalenderDaten(),
+    meister = istMeister.value,
+    [ansicht, setAnsicht] = useState(null),
+    [wahl, setWahl] = useState(null),
+    [text, setText] = useState(``),
+    [einst, setEinst] = useState(!1),
+    [vj, vm] = ansicht ?? [k.j, k.m],
+    tage = avTageImMonat(vm),
+    erster = avWochentag(k, vj, vm, 1),
+    ereig = (j, m, t) => Object.entries(k.ereignisse).filter(([, e]) => e && e.j === j && e.m === m && e.t === t),
+    blaettern = (d) => {
+      let m = vm + d,
+        j = vj;
+      (m < 0 && ((m = 12), j--), m > 12 && ((m = 0), j++), setAnsicht([j, m]), setWahl(null));
+    },
+    heute = (t) => vj === k.j && vm === k.m && t === k.t,
+    zellen = [];
+  for (let i = 0; i < erster; i++) zellen.push(jsx(`span`, { class: `kal-leer` }, `l` + i));
+  for (let t = 1; t <= tage; t++) {
+    let f = avFeiertage(k, vj, vm, t),
+      ev = ereig(vj, vm, t);
+    zellen.push(
+      jsx(`button`, {
+        type: `button`,
+        class: `kal-tag` + (heute(t) ? ` heute` : ``) + (f.length ? ` fest` : ``) + (wahl === t ? ` gewaehlt` : ``) + (vm === 12 ? ` namenlos` : ``),
+        "aria-label": `${avDatumText(k, vj, vm, t)}${f.length ? `, ` + f.map((x) => x.n).join(`, `) : ``}${ev.length ? `, ${ev.length} Ereignis(se)` : ``}`,
+        onClick: () => setWahl(wahl === t ? null : t),
+        children: [jsx(`b`, { children: t }), jsx(`span`, { class: `kal-punkte`, children: [f.length > 0 && jsx(`i`, { class: `p-fest` }), ev.length > 0 && jsx(`i`, { class: `p-ev` })] })],
+      }, t),
+    );
+  }
+  let kommend = [];
+  for (let n = 0, [j, m, t] = [k.j, k.m, k.t]; n < 45 && kommend.length < 5; n++, [j, m, t] = avWeiter(j, m, t)) {
+    for (let f of avFeiertage(k, j, m, t)) kommend.length < 5 && kommend.push({ d: [j, m, t], n: f.n, b: f.b, n0: n });
+    for (let [, e] of ereig(j, m, t)) kommend.length < 5 && kommend.push({ d: [j, m, t], n: e.text, b: `Ereignis`, ev: !0, n0: n });
+  }
+  return jsx(`div`, {
+    class: `card kalender`,
+    children: [
+      jsx(`div`, {
+        class: `kal-heute`,
+        children: [
+          jsx(`div`, { class: `small muted`, children: `Heute in Aventurien` }),
+          jsx(`div`, { class: `kal-heute-datum`, children: avDatumText(k, k.j, k.m, k.t) }),
+          jsx(`div`, { class: `small muted`, children: `${k.j - 993} Hal · ${AV_MONATE[k.m][1]}` }),
+          meister &&
+            jsx(`div`, {
+              class: `row`,
+              style: `gap:6px;margin-top:10px;flex-wrap:wrap`,
+              children: [
+                jsx(`button`, { class: `btn ton`, onClick: () => kalenderSetzen(``, { ...k, ...Object.fromEntries([`j`, `m`, `t`].map((x, i) => [x, avWeiter(k.j, k.m, k.t, -1)[i]])) }), children: `− 1 Tag` }),
+                jsx(`button`, { class: `btn`, onClick: () => kalenderSetzen(``, { ...k, ...Object.fromEntries([`j`, `m`, `t`].map((x, i) => [x, avWeiter(k.j, k.m, k.t, 1)[i]])) }), children: `Nächster Tag` }),
+                jsx(`button`, { class: `btn ton`, onClick: () => setEinst(!einst), children: einst ? `Fertig` : `Datum einstellen` }),
+              ],
+            }),
+          meister &&
+            einst &&
+            jsx(`div`, {
+              class: `kal-einst`,
+              children: [
+                jsx(`div`, {
+                  class: `row`,
+                  style: `gap:8px`,
+                  children: [
+                    jsx(`div`, { class: `grow`, children: [jsx(`label`, { class: `fl`, children: `Jahr (BF)` }), jsx(Zaehler, { value: k.j, min: -2000, max: 3000, onChange: (v) => kalenderSetzen(`j`, v) })] }),
+                    jsx(`div`, { class: `grow`, children: [jsx(`label`, { class: `fl`, children: `Tag` }), jsx(Zaehler, { value: k.t, min: 1, max: avTageImMonat(k.m), onChange: (v) => kalenderSetzen(`t`, v) })] }),
+                  ],
+                }),
+                jsx(`label`, { class: `fl`, children: `Monat` }),
+                jsx(`select`, { class: `f`, value: k.m, onChange: (e) => kalenderSetzen(``, { ...k, m: +e.target.value, t: Math.min(k.t, avTageImMonat(+e.target.value)) }), children: AV_MONATE.map(([n, l], i) => jsx(`option`, { value: i, children: `${n}${i < 12 ? ` (${l})` : ``}` }, i)) }),
+                jsx(`label`, { class: `fl`, children: `Wochentag von heute` }),
+                jsx(`select`, {
+                  class: `f`,
+                  value: avWochentag(k, k.j, k.m, k.t),
+                  onChange: (e) => {
+                    let soll = +e.target.value,
+                      ist = (((avTagIndex(k.j, k.m, k.t)) % 7) + 7) % 7;
+                    kalenderSetzen(`wt`, (((soll - ist) % 7) + 7) % 7);
+                  },
+                  children: AV_WOCHE.map((w, i) => jsx(`option`, { value: i, children: w }, w)),
+                }),
+                jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `Die Woche läuft durchgehend weiter. Passt der Wochentag nicht zu eurem Abenteuer, stell ihn hier einmal richtig ein.` }),
+              ],
+            }),
+        ],
+      }),
+      jsx(`div`, {
+        class: `kal-kopf`,
+        children: [
+          jsx(`button`, { class: `icon-btn`, "aria-label": `vorheriger Monat`, onClick: () => blaettern(-1), children: `‹` }),
+          jsx(`div`, { class: `grow`, style: `text-align:center`, children: [jsx(`b`, { children: AV_MONATE[vm][0] }), vm < 12 && jsx(`span`, { class: `small muted`, children: ` · ${AV_MONATE[vm][1]}` }), jsx(`div`, { class: `small muted`, children: `${vj} BF` })] }),
+          jsx(`button`, { class: `icon-btn`, "aria-label": `nächster Monat`, onClick: () => blaettern(1), children: `›` }),
+        ],
+      }),
+      ansicht && (vj !== k.j || vm !== k.m) && jsx(`button`, { class: `btn txt block`, onClick: () => (setAnsicht(null), setWahl(null)), children: `Zurück zu heute` }),
+      jsx(`div`, { class: `kal-woche`, children: AV_WOCHE.map((w) => jsx(`span`, { title: w, children: w.slice(0, 2) }, w)) }),
+      jsx(`div`, { class: `kal-raster`, children: zellen }),
+      wahl &&
+        jsx(`div`, {
+          class: `kal-detail`,
+          children: [
+            jsx(`b`, { children: avDatumText(k, vj, vm, wahl) }),
+            ...avFeiertage(k, vj, vm, wahl).map((f, i) => jsx(`div`, { class: `kal-eintrag fest`, children: [jsx(`span`, { children: f.n }), f.b && jsx(`span`, { class: `small muted`, children: f.b })] }, `f` + i)),
+            ...ereig(vj, vm, wahl).map(([id, e]) =>
+              jsx(`div`, {
+                class: `kal-eintrag ev`,
+                children: [jsx(`span`, { class: `grow`, children: e.text }), meister && jsx(`button`, { class: `btn txt`, "aria-label": `Ereignis löschen`, onClick: () => kalenderSetzen(`ereignisse/${id}`, null), children: `✕` })],
+              }, id),
+            ),
+            !avFeiertage(k, vj, vm, wahl).length && !ereig(vj, vm, wahl).length && jsx(`div`, { class: `small muted`, children: `Kein Feiertag, kein Ereignis.` }),
+            meister &&
+              jsx(`div`, {
+                class: `row`,
+                style: `gap:6px;margin-top:8px`,
+                children: [
+                  jsx(`input`, { class: `f grow`, value: text, placeholder: `Ereignis, z. B. Ankunft in Gareth`, onInput: (e) => setText(e.target.value), onKeyDown: (e) => e.key === `Enter` && text.trim() && (kalenderSetzen(`ereignisse/e${Date.now().toString(36)}`, { j: vj, m: vm, t: wahl, text: text.trim() }), setText(``)) }),
+                  jsx(`button`, { class: `btn`, disabled: !text.trim(), onClick: () => (kalenderSetzen(`ereignisse/e${Date.now().toString(36)}`, { j: vj, m: vm, t: wahl, text: text.trim() }), setText(``)), children: `+` }),
+                ],
+              }),
+            meister && !heute(wahl) && jsx(`button`, { class: `btn ton block`, style: `margin-top:8px`, onClick: () => kalenderSetzen(``, { ...k, j: vj, m: vm, t: wahl }), children: `Als heutiges Datum setzen` }),
+          ],
+        }),
+      kommend.length > 0 &&
+        jsx(`div`, {
+          class: `kal-kommend`,
+          children: [
+            jsx(`div`, { class: `hud-unter`, children: `Demnächst` }),
+            ...kommend.map((x, i) =>
+              jsx(`div`, {
+                class: `kal-eintrag` + (x.ev ? ` ev` : ` fest`),
+                children: [jsx(`span`, { class: `grow`, children: [x.n, x.b && !x.ev && jsx(`span`, { class: `small muted`, children: ` · ${x.b}` })] }), jsx(`span`, { class: `small muted`, style: `white-space:nowrap`, children: x.n0 === 0 ? `heute` : x.n0 === 1 ? `morgen` : `in ${x.n0} Tagen` })],
+              }, i),
+            ),
+          ],
+        }),
+      jsx(`div`, { class: `kal-legende small muted`, children: [jsx(`i`, { class: `p-fest` }), ` Feiertag `, jsx(`i`, { class: `p-ev` }), ` Ereignis des Meisters`] }),
+    ],
+  });
+}
+// --- 1.52: Lagebild – wer ist wo am stärksten, wer schwächelt ---
+function lageWerte(liste) {
+  let m = {};
+  for (let x of liste ?? []) {
+    let r = String(x).match(/^(.*?)\s+(-?\d+)(?:\s*\((.*)\))?$/);
+    r && (m[r[1].trim()] = +r[2]);
+  }
+  return m;
+}
+function LageZelle({ v, max, min, anzahl }) {
+  return jsx(`td`, { class: `lage-z` + (v === void 0 ? ` leer` : anzahl > 1 && v === max ? ` best` : anzahl > 1 && v === min ? ` schwach` : ``), children: v === void 0 ? `–` : v });
+}
+function LageTabelle({ titel, zeilen, helden, suche }) {
+  let rows = zeilen.filter(([n]) => !suche || n.toLowerCase().includes(suche.toLowerCase()));
+  if (!rows.length) return null;
+  return jsx(`section`, {
+    class: `lage-block`,
+    children: [
+      jsx(`h4`, { children: titel }),
+      jsx(`div`, {
+        class: `lage-scroll`,
+        children: jsx(`table`, {
+          class: `lage-tab`,
+          children: [
+            jsx(`thead`, { children: jsx(`tr`, { children: [jsx(`th`, { children: `` }), ...helden.map((h) => jsx(`th`, { title: h.name, children: h.kurz }, h.id))] }) }),
+            jsx(`tbody`, {
+              children: rows.map(([n, vals, inv]) => {
+                let zahlen = vals.filter((v) => v !== void 0),
+                  max = Math.max(...zahlen),
+                  min = Math.min(...zahlen);
+                inv && ([max, min] = [min, max]);
+                return jsx(`tr`, { children: [jsx(`th`, { scope: `row`, children: n }), ...vals.map((v, i) => jsx(LageZelle, { v, max, min, anzahl: zahlen.length }, i))] }, n);
+              }),
+            }),
+          ],
+        }),
+      }),
+    ],
+  });
+}
+var LAGE_HAEUFIG = [`Sinnenschärfe`, `Selbstbeherrschung`, `Körperbeherrschung`, `Klettern`, `Schleichen`, `Sich verstecken`, `Menschenkenntnis`, `Überreden`, `Gassenwissen`, `Wildnisleben`, `Fährtensuchen`, `Orientierung`, `Heilkunde Wunden`, `Heilkunde Gift`, `Magiekunde`, `Götter/Kulte`, `Schwimmen`, `Reiten`, `Zechen`, `Etikette`];
+function Lagebild({ mitglieder: mit, eigeneId: _eig }) {
+  let meister = istMeister.value,
+    [suche, setSuche] = useState(``),
+    [nurHaeufig, setNurHaeufig] = useState(!0),
+    ids = Object.keys(mit ?? {}).sort((a, b) => (mit[a].held || ``).localeCompare(mit[b].held || ``)),
+    anteil = (v, m) => (m ? Math.max(0, Math.min(1, v / m)) : null),
+    warn = [];
+  for (let id of ids) {
+    let m = mit[id],
+      n = m.held || `?`,
+      lp = anteil(m.lep, m.lepMax),
+      au = anteil(m.aup, m.aupMax),
+      wz = (m.wundenZonen ?? []).reduce((s, x) => s + (x || 0), 0) || m.wunden || 0;
+    (lp !== null && lp <= 0.25 && warn.push([`krit`, `${n}: nur noch ${m.lep} von ${m.lepMax} LeP`]),
+      au !== null && au <= 0.25 && warn.push([`warn`, `${n}: erschöpft (${m.aup} von ${m.aupMax} AuP)`]),
+      m.aspMax && anteil(m.asp, m.aspMax) <= 0.2 && warn.push([`info`, `${n}: kaum Astralenergie (${m.asp}/${m.aspMax})`]),
+      m.kapMax && anteil(m.kap, m.kapMax) <= 0.2 && warn.push([`info`, `${n}: kaum Karmaenergie (${m.kap}/${m.kapMax})`]),
+      wz >= 2 && warn.push([wz >= 3 ? `krit` : `warn`, `${n}: ${wz} Wunden`]),
+      (m.zustaende ?? []).length && warn.push([`info`, `${n}: ${(m.zustaende ?? []).join(`, `)}`]));
+  }
+  if (!ids.length) return jsx(`div`, { class: `card leer`, children: `Noch keine Helden in der Party.` });
+  let helden = ids.map((id) => ({ id, name: mit[id].held || `?`, kurz: (mit[id].held || `?`).split(/\s+/)[0].slice(0, 9) })),
+    energie = [
+      [`LeP`, ids.map((id) => mit[id].lep)],
+      [`AuP`, ids.map((id) => mit[id].aup)],
+      ...(ids.some((id) => mit[id].aspMax) ? [[`AsP`, ids.map((id) => (mit[id].aspMax ? mit[id].asp : void 0))]] : []),
+      ...(ids.some((id) => mit[id].kapMax) ? [[`KaP`, ids.map((id) => (mit[id].kapMax ? mit[id].kap : void 0))]] : []),
+      [`INI`, ids.map((id) => (typeof mit[id].ini == `number` ? mit[id].ini : void 0))],
+      [`Wunden`, ids.map((id) => (mit[id].wundenZonen ?? []).reduce((s, x) => s + (x || 0), 0) || mit[id].wunden || 0), !0],
+    ],
+    mitDetails = ids.filter((id) => mit[id].details),
+    vergleich = (feld, filter) => {
+      let maps = ids.map((id) => (mit[id].details ? lageWerte(mit[id].details[feld]) : null)),
+        namen = [...new Set(maps.flatMap((m) => (m ? Object.keys(m) : [])))].sort((a, b) => a.localeCompare(b, `de`));
+      filter && (namen = namen.filter(filter));
+      return namen.map((n) => [n, maps.map((m) => (m ? m[n] : void 0))]);
+    },
+    eig = EIGENSCHAFTEN.map((e) => [e, ids.map((id) => mit[id].details?.eig?.[e])]),
+    zeigeVergleich = meister && mitDetails.length > 0;
+  return jsx(Fragment, {
+    children: [
+      jsx(`div`, {
+        class: `card lage-warnungen`,
+        children: [
+          jsx(`b`, { children: `Lage der Gruppe` }),
+          warn.length
+            ? jsx(`div`, { class: `lage-pillen`, children: warn.map(([a, t], i) => jsx(`span`, { class: `lage-pille ` + a, children: t }, i)) })
+            : jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: `Alle wohlauf – keine Warnungen.` }),
+        ],
+      }),
+      jsx(`div`, {
+        class: `card`,
+        children: [
+          jsx(LageTabelle, { titel: `Energie und Zustand`, zeilen: energie, helden }),
+          jsx(`div`, { class: `small muted`, children: [jsx(`span`, { class: `lage-mark best`, children: `grün` }), ` = höchster Wert, `, jsx(`span`, { class: `lage-mark schwach`, children: `rot` }), ` = niedrigster Wert in der Gruppe.`] }),
+        ],
+      }),
+      zeigeVergleich
+        ? jsx(`div`, {
+            class: `card`,
+            children: [
+              jsx(`b`, { children: `Werte-Vergleich` }),
+              jsx(`div`, { class: `small muted`, style: `margin:2px 0 8px`, children: mitDetails.length < ids.length ? `${ids.length - mitDetails.length} Held(en) haben ihre Werte nicht freigegeben und fehlen hier.` : `Alle Helden haben ihre Werte freigegeben.` }),
+              jsx(`input`, { class: `f`, value: suche, placeholder: `Talent, Zauber … suchen`, "aria-label": `Werte durchsuchen`, onInput: (e) => setSuche(e.target.value) }),
+              jsx(`div`, {
+                class: `chips`,
+                style: `margin:8px 0`,
+                children: [
+                  jsx(`button`, { class: `chip` + (nurHaeufig ? ` on` : ``), onClick: () => setNurHaeufig(!0), children: `Häufige Proben` }),
+                  jsx(`button`, { class: `chip` + (!nurHaeufig ? ` on` : ``), onClick: () => setNurHaeufig(!1), children: `Alle Talente` }),
+                ],
+              }),
+              jsx(LageTabelle, { titel: `Eigenschaften`, zeilen: eig, helden, suche }),
+              jsx(LageTabelle, { titel: nurHaeufig && !suche ? `Häufige Proben` : `Talente`, zeilen: vergleich(`talente`, nurHaeufig && !suche ? (n) => LAGE_HAEUFIG.includes(n) : null), helden, suche }),
+              jsx(LageTabelle, { titel: `Kampftalente`, zeilen: vergleich(`kampf`), helden, suche }),
+              jsx(LageTabelle, { titel: `Zauber`, zeilen: vergleich(`zauber`), helden, suche }),
+            ],
+          })
+        : meister
+          ? jsx(`div`, { class: `card small muted`, children: `Für den Werte-Vergleich (Eigenschaften, Talente, Zauber) müssen die Spieler unter Party „Meister darf meine Werte sehen“ einschalten.` })
+          : null,
+      jsx(BelohnungVerlauf, {}),
+    ],
+  });
+}
+
 // --- 1.41: Hexkarte – 1 Feld = 1 Schritt ---
 var HEX_GELAENDE = [
     [`leer`, `Leer`, null],
@@ -42142,6 +42510,7 @@ var tischReiter = signal(``),
       localStorage.setItem(`dsa41.tischGesehen`, JSON.stringify(tischGesehen.value));
     } catch {}
   },
+  TISCH_KAL = jsx(`svg`, { class: `i`, viewBox: `0 0 24 24`, children: [jsx(`path`, { d: `M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 9h16M8 3v4M16 3v4` })] }),
   TISCH_HEX = jsx(`svg`, { class: `i`, viewBox: `0 0 24 24`, children: [jsx(`path`, { d: `M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z` }), jsx(`path`, { d: `M12 8.5l3 1.75v3.5L12 15.5l-3-1.75v-3.5z` })] });
 // 1.39: HUD-Leiste mit Porträts (Zugreihenfolge bzw. Gruppe)
 function TischHud({ mitglieder: mit, eigeneId: eig }) {

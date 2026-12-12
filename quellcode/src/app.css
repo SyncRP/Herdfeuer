@@ -2036,3 +2036,44 @@ button.hud-port:active .hud-bild { transform: scale(.95); }
 .meldung button { border-radius: 999px; }
 .hinweis, .warn { border-radius: 22px; padding-left: 16px; padding-right: 16px; }
 :root .notizbuch.nz-seite, :root[data-theme="dark"] .notizbuch.nz-seite { box-shadow: 0 12px 30px rgba(0, 0, 0, .28), inset 14px 0 0 var(--nz-bund), inset 15px 0 0 rgba(0, 0, 0, .08); }
+/* 1.52: Kalender */
+.kal-heute { padding: 14px; border-radius: 14px; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, var(--surface2)), var(--surface2)); margin-bottom: 12px; }
+.kal-heute-datum { font-family: "Iowan Old Style", Georgia, serif; font-size: 22px; font-weight: 700; margin: 2px 0; }
+.kal-einst { margin-top: 10px; }
+.kal-kopf { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.kal-kopf .icon-btn { font-size: 26px; width: 44px; }
+.kal-woche, .kal-raster { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.kal-woche span { text-align: center; font-size: 12px; color: var(--muted); font-weight: 700; padding: 4px 0; }
+.kal-tag { aspect-ratio: 1 / 1; border-radius: 10px; border: 1px solid var(--line); background: var(--surface2); color: var(--text); font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; padding: 0; }
+.kal-tag b { font-size: 15px; font-weight: 600; }
+.kal-tag.fest { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.kal-tag.heute { background: var(--accent); color: var(--accent-c, #1b1d23); border-color: transparent; }
+.kal-tag.heute b { font-weight: 800; }
+.kal-tag.gewaehlt { outline: 2px solid var(--text); outline-offset: 1px; }
+.kal-tag.namenlos { background: color-mix(in srgb, #6b1f2a 35%, var(--surface2)); }
+.kal-punkte { display: flex; gap: 3px; height: 6px; }
+.kal-punkte i, .kal-legende i { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+.p-fest { background: #e3b46a; }
+.p-ev { background: #4fa3ff; }
+.kal-tag.heute .p-fest { background: #6b3d0a; }
+.kal-detail { margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--surface2); display: grid; gap: 6px; }
+.kal-eintrag { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 999px; background: var(--surface); font-size: 14px; flex-wrap: wrap; }
+.kal-eintrag.fest { border-left: 4px solid #e3b46a; }
+.kal-eintrag.ev { border-left: 4px solid #4fa3ff; }
+.kal-kommend { margin-top: 14px; display: grid; gap: 6px; }
+.kal-legende { margin-top: 12px; display: flex; align-items: center; gap: 6px; }
+/* 1.52: Lagebild */
+.lage-pillen { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.lage-pille { padding: 6px 12px; border-radius: 999px; font-size: 13px; background: var(--surface2); }
+.lage-pille.krit { background: color-mix(in srgb, var(--bad, #e5534b) 25%, var(--surface2)); }
+.lage-pille.warn { background: color-mix(in srgb, #e3a008 25%, var(--surface2)); }
+.lage-block { margin-bottom: 14px; }
+.lage-block h4 { margin: 4px 0 6px; font-size: 14px; }
+.lage-scroll { overflow-x: auto; border-radius: 10px; border: 1px solid var(--line); }
+.lage-tab { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+.lage-tab th, .lage-tab td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
+.lage-tab thead th { font-size: 12px; color: var(--muted); background: var(--surface2); position: sticky; top: 0; }
+.lage-tab tbody th { text-align: left; font-weight: 500; position: sticky; left: 0; background: var(--surface); }
+.lage-z.best, .lage-mark.best { color: var(--ok, #3fb950); font-weight: 800; }
+.lage-z.schwach, .lage-mark.schwach { color: var(--bad, #e5534b); font-weight: 700; }
+.lage-z.leer { color: var(--muted); }
