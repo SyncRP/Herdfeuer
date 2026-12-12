@@ -40612,6 +40612,8 @@ function MeisterKarte({ mitglieder: mit }) {
     [sch, setSch] = useState(!1),
     [pro, setPro] = useState(!1),
     [nacht, setNacht] = useState(!1),
+    [voll, setVoll] = useState(!1),
+    [vollWunden, setVollWunden] = useState(!0),
     [nUmst, setNUmst] = useState(0),
     [nStd, setNStd] = useState(8),
     anfragen = Object.entries(partyDaten.value?.anfragen ?? {}).filter(([, a]) => a).sort((a, b) => b[1].t - a[1].t),
@@ -40652,6 +40654,42 @@ function MeisterKarte({ mitglieder: mit }) {
           onClick: () => (setAus({}), setNacht(!0)),
           children: `🌙 Nachtruhe ansetzen`,
         }),
+      ids.length > 0 &&
+        jsx(`button`, {
+          class: `btn ton block`,
+          style: `margin-top:8px`,
+          onClick: () => (setAus({}), setVoll(!0)),
+          children: `Alles auffüllen`,
+        }),
+      jsx(Sheet, {
+        open: voll,
+        onClose: () => setVoll(!1),
+        children:
+          voll &&
+          jsx(Fragment, {
+            children: [
+              jsx(`h3`, { children: `Alles auffüllen` }),
+              jsx(`div`, { class: `small muted`, children: `Setzt LeP, AuP, AsP und KaP der gewählten Helden auf das Maximum – z. B. nach einer langen Pause zwischen Abenteuern. Der Spieler bestätigt es auf seinem Gerät.` }),
+              empf(`Für wen`),
+              jsx(Wl, { t: `Wunden heilen`, s: `alle Wundenzähler auf 0`, children: jsx(SchalterFeld, { checked: vollWunden, onChange: setVollWunden, label: `Wunden heilen` }) }),
+              jsx(`button`, {
+                class: `btn block`,
+                style: `margin-top:14px`,
+                disabled: !wahl.length,
+                onClick: async () => {
+                  try {
+                    let id = `v` + Date.now().toString(36);
+                    for (let h of wahl) await kampfSetzen(`aktionen/${h}/${id}`, { art: `auffuellen`, wunden: vollWunden, text: `Der Meister füllt alles auf`, t: Date.now() });
+                    (zeigeMeldung(`„Alles auffüllen“ an ${wahl.length} Held(en) gesendet`, !1, `ok`), sheetSchliessen());
+                  } catch (e) {
+                    zeigeMeldung(e.message, !1);
+                  }
+                },
+                children: `Auffüllen senden`,
+              }),
+            ],
+          }),
+      }),
       jsx(Sheet, {
         open: nacht,
         onClose: () => setNacht(!1),
@@ -40862,6 +40900,8 @@ function MeisterPost() {
                     children:
                       a.art === `rast`
                         ? `Nachtruhe: Regeneration würfeln${a.umst ? ` · Umstände ${mitVorzeichen(a.umst)}` : ``}${a.stunden != null ? ` · ${a.stunden} Std.` : ``}`
+                        : a.art === `auffuellen`
+                        ? `Alles auffüllen: LeP, AuP, AsP, KaP voll${a.wunden ? `, Wunden geheilt` : ``}`
                         : a.art === `schaden`
                         ? `Treffer: ${a.tp} ${a.tpA ? `TP(A)` : `TP`}${a.zone >= 0 ? ` · ${ZONEN[a.zone]}` : ``}${a.rs ? `` : ` · ohne RS`}`
                         : `Zustand: ${a.name}${a.wirkung ? ` (${a.wirkung})` : ``}`,
@@ -40875,7 +40915,15 @@ function MeisterPost() {
                 onClick: () => {
                   try {
                     if (a.art === `rast`) return ((nachtAuftrag.value = { code: s.code, heldId: s.heldId, id, umst: a.umst ?? 0, stunden: a.stunden ?? 8 }), (erholungGlobal.value = `nacht`));
-                    if (a.art === `schaden`) {
+                    if (a.art === `auffuellen`)
+                      heldAendern(
+                        (e) => {
+                          ((e.energie = { lep: null, aup: null, asp: null, kap: null }),
+                            a.wunden && ((e.wunden = [0, 0, 0, 0, 0, 0, 0, 0]), e.kampf && (e.kampf.wundIgn = [0, 0, 0, 0, 0, 0, 0, 0])));
+                        },
+                        { art: `Tracker`, text: `Vom Meister: alles aufgefüllt${a.wunden ? `, Wunden entfernt` : ``}` },
+                      );
+                    else if (a.art === `schaden`) {
                       let t = yi(h, { tp: a.tp, tpA: !!a.tpA, zone: a.zone >= 0 ? a.zone : regelAn(h, `Zonen`) ? null : 7, rsAbziehen: !!a.rs, ignorieren: !1 }),
                         n = [];
                       (heldAendern((e) => { n = t.aenderung(e); }, { art: `Schaden`, text: `Vom Meister: ${t.text}` }), (letzterWurf.value = t));
@@ -41551,6 +41599,9 @@ var HEX_GELAENDE = [
     [`feuer`, `Feuer`, `#e64a19`],
   ],
   HEX_FARBE = Object.fromEntries(HEX_GELAENDE.map(([k, , f]) => [k, f])),
+  // 1.65: Texturen (Aquarell) für Wiese, Wald, Wasser; 1 Kachel = 8 Einheiten (gut 4 Felder)
+  HEX_TEXTUR = { gras: `karte/gras.webp`, wald: `karte/wald.webp`, wasser: `karte/wasser.webp` },
+  HEX_TEX_GROESSE = 8,
   HEX_S3 = Math.sqrt(3),
   HEX_SPIELER = [`#ffb300`, `#00b8d4`, `#ab47bc`, `#66bb6a`, `#ec407a`, `#8d6e63`, `#5c6bc0`, `#26a69a`],
   HEX_STIFT = [`#ffffff`, `#000000`, `#ff1744`, `#ffea00`, `#2979ff`, `#00e676`, `#8d6e63`],
@@ -41961,7 +42012,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
         jsx(`div`, {
           class: `hex-palette`,
           children: HEX_GELAENDE.map(([key, n, f]) =>
-            jsx(`button`, { class: `hex-gel` + (gel === key ? ` an` : ``) + (f ? `` : ` leer`), style: f ? { background: f } : {}, onClick: () => setGel(key), children: n }, key),
+            jsx(`button`, { class: `hex-gel` + (gel === key ? ` an` : ``) + (f ? `` : ` leer`) + (HEX_TEXTUR[key] ? ` tex` : ``), style: HEX_TEXTUR[key] ? { background: `${f} url(${HEX_TEXTUR[key]}) center / 160px` } : f ? { background: f } : {}, onClick: () => setGel(key), children: n }, key),
           ),
         }),
       meister &&
@@ -42026,10 +42077,15 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
             children: [
               jsx(`rect`, { x: welt.x, y: welt.y, width: welt.b, height: welt.h, class: `hex-grund` }),
               k.bild?.daten && jsx(`image`, { href: k.bild.daten, x: k.bild.x, y: k.bild.y, width: k.bild.b, opacity: k.bild.o ?? 1, preserveAspectRatio: `xMinYMin meet` }),
+              jsx(`defs`, {
+                children: Object.entries(HEX_TEXTUR).map(([g, url]) =>
+                  jsx(`pattern`, { id: `hxt-` + g, patternUnits: `userSpaceOnUse`, x: 0, y: 0, width: HEX_TEX_GROESSE, height: HEX_TEX_GROESSE, children: jsx(`image`, { href: url, x: 0, y: 0, width: HEX_TEX_GROESSE, height: HEX_TEX_GROESSE, preserveAspectRatio: `none` }) }, g),
+                ),
+              }),
               jsx(`g`, {
                 children: Object.entries(felder).map(([key, g]) => {
                   let [c, r] = key.split(`,`).map(Number);
-                  return HEX_FARBE[g] ? jsx(`polygon`, { points: hexEcken(c, r, 1.01).map((p) => p.join(`,`)).join(` `), fill: HEX_FARBE[g], opacity: k.bild ? 0.6 : 0.92 }, key) : null;
+                  return HEX_FARBE[g] ? jsx(`polygon`, { points: hexEcken(c, r, 1.01).map((p) => p.join(`,`)).join(` `), fill: HEX_TEXTUR[g] ? `url(#hxt-${g})` : HEX_FARBE[g], opacity: k.bild ? 0.6 : HEX_TEXTUR[g] ? 1 : 0.92 }, key) : null;
                 }),
               }),
               jsx(`g`, {
