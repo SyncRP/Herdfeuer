@@ -2077,3 +2077,16 @@ button.hud-port:active .hud-bild { transform: scale(.95); }
 .lage-z.best, .lage-mark.best { color: var(--ok, #3fb950); font-weight: 800; }
 .lage-z.schwach, .lage-mark.schwach { color: var(--bad, #e5534b); font-weight: 700; }
 .lage-z.leer { color: var(--muted); }
+/* 1.53: Komfort */
+.sm-zeile, .eff-zeile { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.sm-zeile .btn { white-space: nowrap; }
+.eff-zeile.endet b { color: var(--bad, #e5534b); }
+.eff-neu { margin-top: 10px; }
+.wurf-statistik { margin: 4px 0 10px; }
+.wurf-statistik summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+.uebergabe-qr { margin-top: 12px; text-align: center; }
+.sm-zeile { flex-wrap: wrap; }
+.sm-zeile > .grow { flex: 1 0 100%; }
+.sm-zeile > .btn:not(.txt) { flex: 1; }
+.eff-neu .row { flex-wrap: wrap; }
+.eff-neu .row > .btn { flex: 1 0 100%; }
