@@ -39530,15 +39530,56 @@ function SpielMeta(e) {
   return t;
 }
 function SpielKarte(p) {
-  let [w, setW] = useState(null),
+  // 1.48: Meister klappt die Karte auf und sieht alle freigegebenen Werte
+  let [auf, setAuf] = useState(!1),
     m = p.m;
+  if (!istMeister.value) return jsx(SpielKarteBasis, p);
+  return jsx(`div`, {
+    class: `spielkarte-klapp` + (auf ? ` auf` : ``),
+    children: [
+      jsx(`div`, {
+        role: `button`,
+        tabIndex: 0,
+        "aria-expanded": auf,
+        "aria-label": `${m?.held || `Held`}: Werte ${auf ? `zuklappen` : `aufklappen`}`,
+        onClick: () => setAuf(!auf),
+        onKeyDown: (e) => (e.key === `Enter` || e.key === ` `) && (e.preventDefault(), setAuf(!auf)),
+        children: [jsx(SpielKarteBasis, p), jsx(`div`, { class: `klapp-hinweis small`, children: auf ? `▴ Werte zuklappen` : m?.details ? `▾ Alle Werte anzeigen` : `▾ Mehr anzeigen` })],
+      }),
+      auf &&
+        jsx(`div`, {
+          class: `card werte-erweitert`,
+          children: m?.details
+            ? jsx(WerteVoll, { m })
+            : jsx(`div`, { class: `small muted`, children: `${m?.held || `Dieser Held`} hat seine Werte nicht freigegeben. Der Spieler kann das unter Party → „Meister darf meine Werte sehen“ einschalten.` }),
+        }),
+    ],
+  });
+}
+function WerteVoll({ m }) {
+  let d = m.details,
+    eig = Object.entries(d.eig ?? {}),
+    block = (t, l) =>
+      l?.length > 0 &&
+      jsx(`section`, {
+        class: `werte-block`,
+        children: [jsx(`h4`, { children: [t, jsx(`span`, { class: `muted`, children: ` ${l.length}` })] }), jsx(`div`, { class: `werte-chips`, children: l.map((x, i) => jsx(`span`, { children: x }, i)) })],
+      });
   return jsx(Fragment, {
     children: [
-      jsx(SpielKarteBasis, p),
-      istMeister.value &&
-        m?.details &&
-        jsx(`button`, { class: `btn ton`, style: `margin:0 0 8px`, onClick: () => setW(m), children: `Werte von ${m.held} ansehen` }),
-      jsx(WerteSheet, { m: w, onClose: () => setW(null) }),
+      eig.length > 0 &&
+        jsx(`section`, {
+          class: `werte-block`,
+          children: [jsx(`h4`, { children: `Eigenschaften` }), jsx(`div`, { class: `werte-eig`, children: eig.map(([k, v]) => jsx(`div`, { children: [jsx(`span`, { children: k }), jsx(`b`, { children: v })] }, k)) })],
+        }),
+      block(`Vor- und Nachteile`, d.vn),
+      block(`Sonderfertigkeiten`, d.sf),
+      block(`Kampftalente`, d.kampf),
+      block(`Waffen`, d.waffen),
+      block(`Talente`, d.talente),
+      block(`Zauber`, d.zauber),
+      block(`Liturgien`, d.liturgien),
+      block(`Inventar`, d.inventar),
     ],
   });
 }
@@ -41933,7 +41974,7 @@ function TischHud({ mitglieder: mit, eigeneId: eig }) {
               jsx(SpielKarteBasis, { m: selM, eigen: sel === eig, platz: 0 }),
               meister || sel === eig
                 ? selM.details
-                  ? jsx(WerteInhalt, { m: selM })
+                  ? jsx(WerteVoll, { m: selM })
                   : jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: sel === eig ? `Deine vollständigen Werte stehen auf deinem Heldenbogen.` : `Weitere Werte (Talente, Sonderfertigkeiten, Inventar) sind privat. Der Spieler kann sie unter Party → „Meister darf meine Werte sehen“ freigeben.` })
                 : jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: `Talente, Sonderfertigkeiten und Inventar der Mitspieler bleiben privat.` }),
             ],
@@ -47333,7 +47374,7 @@ var appModus = signal(
       }
     })(),
   ),
-  meisterSicht = signal(`helden`),
+  meisterSicht = signal(`tisch`),
   meisterMenue = signal(!1);
 function meisterNotizSetzen(html, txt) {
   meisterNotiz.value = { notizenHtml: html, notizen: txt, t: Date.now() };
@@ -47350,7 +47391,7 @@ function modusSetzen(m) {
   if (m === `meister`) {
     let p = partyListe.value.find((e) => e.rolle === `meister`) ?? null;
     lfAktiv(p);
-    meisterSicht.value = p ? `helden` : `setup`;
+    meisterSicht.value = p ? `tisch` : `setup`;
   } else {
     _letzterHeldParty = void 0;
     setTimeout(partyHeldFolgen, 0);
@@ -47697,10 +47738,7 @@ function MeisterApp() {
     sicht = meisterSicht.value,
     bel = 0,
     setze = (v) => ((meisterSicht.value = v), (meisterMenue.value = !1), window.scrollTo(0, 0)),
-    reiter = [
-      [`helden`, `Helden`, Icon.gruppe],
-      [`tisch`, `Spieltisch`, Icon.flamme],
-    ],
+    reiter = [[`tisch`, `Spieltisch`, Icon.flamme]],
     neben = { party: `Party`, konto: `Konto & Online-Speicher`, hilfe: `Hilfe & Begriffe`, fehler: `Fehlerprotokoll`, setup: ` ` };
   return jsx(Fragment, {
     children: [
@@ -47728,11 +47766,10 @@ function MeisterApp() {
           neben[sicht] &&
             jsx(Fragment, {
               children: [
-                jsx(`button`, { class: `btn txt`, style: `padding-left:0`, onClick: () => setze(s ? `helden` : `helden`), children: `‹ Zurück` }),
+                jsx(`button`, { class: `btn txt`, style: `padding-left:0`, onClick: () => setze(`tisch`), children: `‹ Zurück` }),
                 sicht !== `setup` && jsx(`h2`, { style: `margin:4px 4px 12px;font-size:22px`, children: neben[sicht] }),
               ],
             }),
-          sicht === `helden` && jsx(MeisterHelden, {}),
           sicht === `tisch` && (s ? jsx(Spieltisch, {}) : jsx(MeisterOhneParty, {})),
           sicht === `party` && jsx(`div`, { class: `meister-spalte`, children: jsx(PartySeite, {}) }),
           sicht === `konto` && jsx(KontoSeite, {}),
