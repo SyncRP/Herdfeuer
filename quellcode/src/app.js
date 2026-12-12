@@ -40872,7 +40872,7 @@ function Spieltisch() {
               ),
             }),
             tab === `kampf` && jsx(KampfKarte, { mitglieder: i, eigeneId: e.heldId }),
-            tab === `meister` && jsx(Fragment, { children: [jsx(MeisterKarte, { mitglieder: t?.mitglieder ?? {} }), jsx(BelohnungVerlauf, { zu: !1 }), jsx(NscKarte, {})] }),
+            tab === `meister` && jsx(Fragment, { children: [jsx(MeisterKarte, { mitglieder: t?.mitglieder ?? {} }), jsx(SzenenKlaenge, {}), jsx(SitzungsProtokoll, {}), jsx(BelohnungVerlauf, { zu: !1 }), jsx(NscKarte, {})] }),
             tab === `schirm` && jsx(Meisterschirm, {}),
             tab === `karte` && jsx(Hexkarte, { mitglieder: t?.mitglieder ?? {} }),
             tab === `wuerfe` && jsx(WuerfeKarte, {}),
@@ -41463,6 +41463,9 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
     modus = karteModus.value || (meister ? `bewegen` : `marker`),
     ids = Object.keys(mitglieder ?? {}).sort(),
     marker = d?.kartemarker ?? {},
+    kampfK = d?.kampf,
+    dranArt = kampfK?.aktiv && kampfK.dran ? (mitglieder?.[kampfK.dran] ? `held` : kampfK.gegner?.[kampfK.dran] ? `gegner` : null) : null,
+    dranName = dranArt === `held` ? mitglieder[kampfK.dran]?.held : dranArt === `gegner` ? kampfK.gegner[kampfK.dran]?.name : null,
     gegner = k.gegner ?? {},
     pings = d?.kartepings ?? {},
     felder = k.felder ?? {},
@@ -41598,12 +41601,13 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
       jsx(`button`, { class: `hex-modus` + (modus === m ? ` an` : ``), title: t || l, onClick: () => ((karteModus.value = m), setWahl(null), m !== `messen` && setMass(null)), children: l }, m),
     eigen = s.heldId ? marker[s.heldId] : null,
     striche = Object.entries(k.striche ?? {}).sort((a, b) => (a[1].t || 0) - (b[1].t || 0)),
-    token = (key, cr, farbe, txt, titel, an, gegnerArt) => {
+    token = (key, cr, farbe, txt, titel, an, gegnerArt, istDran) => {
       let [x, y] = hexMitte(cr[0], cr[1]);
       return jsx(`g`, {
-        class: `hex-token` + (an ? ` an` : ``),
+        class: `hex-token` + (an ? ` an` : ``) + (istDran ? ` dran` : ``),
         children: [
           jsx(`title`, { children: titel }),
+          istDran && jsx(`circle`, { cx: x, cy: y, r: 1.02, class: `hex-dran-ring` }),
           jsx(`circle`, { cx: x, cy: y, r: 0.72, fill: farbe, stroke: an ? `#fff` : gegnerArt ? `#3b0000` : `#0009`, "stroke-width": an ? 0.16 : 0.08 }),
           jsx(`text`, { x, y: y + 0.24, "text-anchor": `middle`, "font-size": 0.66, "font-weight": 700, fill: gegnerArt ? `#fff` : `#111`, children: txt }),
         ],
@@ -41673,6 +41677,8 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
         modus === `marker` &&
         jsx(`div`, { class: `small muted`, style: `margin:6px 2px`, children: eigen ? `Tippe ein Feld, um deinen Marker zu verschieben.` : `Tippe ein Feld, um deinen Marker zu setzen.` }),
       modus === `messen` && jsx(`div`, { class: `small muted`, style: `margin:6px 2px`, children: `Zwei Felder antippen: zeigt den Abstand in Schritt.` }),
+      dranName &&
+        jsx(`div`, { class: `hex-zug`, role: `status`, children: [jsx(`span`, { children: `KR ${kampfK.kr || 1}` }), ` Am Zug: `, jsx(`b`, { children: dranName })] }),
       jsx(`div`, {
         class: `hex-buehne`,
         children: [
@@ -41713,9 +41719,9 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
                     mass.b && jsx(`line`, { x1: hexMitte(...mass.a)[0], y1: hexMitte(...mass.a)[1], x2: hexMitte(...mass.b)[0], y2: hexMitte(...mass.b)[1] }),
                   ],
                 }),
-              ...Object.entries(gegner).map(([id, g]) => g && token(`g` + id, [g.c, g.r], `#c62828`, hexKuerzel(g.name).slice(0, 2), g.name, wahl?.id === id, !0)),
+              ...Object.entries(gegner).map(([id, g]) => g && token(`g` + id, [g.c, g.r], `#c62828`, hexKuerzel(g.name).slice(0, 2), g.name, wahl?.id === id, !0, !!dranName && dranArt === `gegner` && g.name === dranName)),
               ...Object.entries(marker).map(
-                ([id, m]) => m && token(`m` + id, [m.c, m.r], hexFarbeFuer(id, ids), hexKuerzel(mitglieder?.[id]?.held), mitglieder?.[id]?.held || `?`, wahl?.id === id || (!meister && id === s.heldId && modus === `marker`)),
+                ([id, m]) => m && token(`m` + id, [m.c, m.r], hexFarbeFuer(id, ids), hexKuerzel(mitglieder?.[id]?.held), mitglieder?.[id]?.held || `?`, wahl?.id === id || (!meister && id === s.heldId && modus === `marker`), !1, kampfK?.aktiv && kampfK.dran === id),
               ),
               ...aktivePings.map(([id, p]) => {
                 let [x, y] = hexMitte(p.c, p.r),
@@ -48447,6 +48453,7 @@ function MeisterApp() {
     neben = { party: `Party`, konto: `Konto & Online-Speicher`, hilfe: `Hilfe & Begriffe`, fehler: `Fehlerprotokoll`, setup: ` ` };
   return jsx(Fragment, {
     children: [
+      jsx(SitzungsBeobachter, {}),
       jsx(`header`, {
         class: `topbar`,
         children: [
@@ -48828,6 +48835,469 @@ function UebergabeAutomatisch() {
     return () => clearTimeout(t);
   }, []);
   return null;
+}
+
+// --- 1.54: Sitzungs-Protokoll ---
+var sitzungsSchluessel = (code) => `dsa41.sitzung.${code}`;
+var sitzungsLog = signal([]);
+function sitzungLaden(code) {
+  try {
+    sitzungsLog.value = JSON.parse(localStorage.getItem(sitzungsSchluessel(code)) || `[]`);
+  } catch {
+    sitzungsLog.value = [];
+  }
+}
+function sitzungEintragen(code, eintraege) {
+  if (!eintraege.length) return;
+  let l = [...sitzungsLog.value, ...eintraege.map((text) => ({ t: Date.now(), text }))].slice(-400);
+  sitzungsLog.value = l;
+  try {
+    localStorage.setItem(sitzungsSchluessel(code), JSON.stringify(l));
+  } catch {}
+}
+var _rastGesehen = new Set();
+function sitzungsEreignisse(a, b) {
+  let ev = [],
+    neu = (x, y) => Object.keys(y ?? {}).filter((k) => y[k] && !(x ?? {})[k]),
+    mit = b.mitglieder ?? {},
+    name = (id) => mit[id]?.held ?? b.kampf?.gegner?.[id]?.name ?? `?`;
+  for (let id of neu(a.mitglieder, b.mitglieder)) ev.push(`${mit[id].held || `Ein Held`} ist der Runde beigetreten`);
+  let ka = a.kampf ?? {},
+    kb = b.kampf ?? {};
+  !ka.aktiv && kb.aktiv && ev.push(`⚔ Kampf begonnen`);
+  ka.aktiv && !kb.aktiv && ev.push(`⚔ Kampf beendet nach ${ka.kr || 1} KR`);
+  ka.aktiv && kb.aktiv && kb.kr > (ka.kr || 0) && ev.push(`Kampfrunde ${kb.kr}`);
+  for (let [id, g] of Object.entries(kb.gegner ?? {})) {
+    let v = ka.gegner?.[id];
+    if (!g) continue;
+    !v ? ev.push(`Gegner erscheint: ${g.name}`) : (v.lep ?? v.lepMax) > 0 && (g.lep ?? g.lepMax) <= 0 && ev.push(`${g.name} ist kampfunfähig`);
+  }
+  for (let [id, v] of Object.entries(ka.gegner ?? {})) v && !kb.gegner?.[id] && ev.push(`Gegner entfernt: ${v.name}`);
+  for (let id of neu(a.verlauf, b.verlauf)) ev.push(`Belohnung an ${b.verlauf[id].anName}: ${b.verlauf[id].text}`);
+  for (let id of neu(a.anfragen, b.anfragen)) {
+    let q = b.anfragen[id];
+    ev.push(`Probe angefordert: ${q.name}${q.mod ? ` (${q.mod > 0 ? `+` : ``}${q.mod})` : ``}`);
+  }
+  for (let [qid, q] of Object.entries(b.anfragen ?? {}))
+    for (let hid of neu(a.anfragen?.[qid]?.antworten, q?.antworten)) {
+      let r = q.antworten[hid];
+      ev.push(`${name(hid)} – ${q.name}: ${r?.text ?? (r?.ok ? `gelungen` : `misslungen`)}`);
+    }
+  let gesehen = _rastGesehen;
+  for (let [hid, akt] of Object.entries(b.aktionen ?? {}))
+    for (let id of neu(a.aktionen?.[hid], akt)) {
+      let x = akt[id];
+      if (x.art === `rast`) {
+        gesehen.has(id) || (gesehen.add(id), ev.push(`🌙 Nachtruhe für die Gruppe`));
+      } else ev.push(x.art === `schaden` ? `Treffer an ${name(hid)}: ${x.tp} ${x.tpA ? `TP(A)` : `TP`}${x.text ? ` – ${x.text}` : ``}` : `Zustand an ${name(hid)}: ${x.name}`);
+    }
+  for (let id of neu(a.bilder, b.bilder)) ev.push(`Bild geteilt${b.bilder[id].titel ? `: ${b.bilder[id].titel}` : ``}`);
+  let ca = a.info?.kalender,
+    cb = b.info?.kalender;
+  cb && ca && (ca.j !== cb.j || ca.m !== cb.m || ca.t !== cb.t) && ev.push(`📅 ${avDatumText(cb, cb.j, cb.m, cb.t)}`);
+  return ev;
+}
+function SitzungsBeobachter() {
+  let s = partySitzung.value,
+    d = partyDaten.value,
+    vor = useRef(null);
+  useEffect(() => {
+    s?.code && (sitzungLaden(s.code), (vor.current = null));
+  }, [s?.code]);
+  useEffect(() => {
+    if (!s?.code || !d) return;
+    vor.current && sitzungEintragen(s.code, sitzungsEreignisse(vor.current, d));
+    vor.current = d;
+  }, [d]);
+  return null;
+}
+function SitzungsProtokoll() {
+  let s = partySitzung.value,
+    l = sitzungsLog.value,
+    [alle, setAlle] = useState(!1),
+    zeit = (t) => new Date(t).toLocaleTimeString(`de-DE`, { hour: `2-digit`, minute: `2-digit` }),
+    heute = new Date().toDateString(),
+    sicht = (alle ? l : l.filter((e) => new Date(e.t).toDateString() === heute)).slice().reverse();
+  if (!s) return null;
+  let inChronik = () => {
+    let _d = new Date(),
+      kopf = notizKopf(`${_d.getFullYear()}-${String(_d.getMonth() + 1).padStart(2, `0`)}-${String(_d.getDate()).padStart(2, `0`)}`),
+      zeilen = sicht.slice().reverse().map((e) => `${zeit(e.t)} ${e.text}`),
+      esc = (x) => x.replace(/&/g, `&amp;`).replace(/</g, `&lt;`).replace(/>/g, `&gt;`),
+      html = `<div class="nz-datum">${esc(kopf)} – Sitzungs-Protokoll</div>` + zeilen.map((z) => `<div>${esc(z)}</div>`).join(``) + `<div><br></div>`,
+      alt = meisterNotiz.value ?? {};
+    meisterNotizSetzen(html + (alt.notizenHtml || ``), `${kopf} – Sitzungs-Protokoll\n${zeilen.join(`\n`)}\n\n${alt.notizen || ``}`);
+    zeigeMeldung(`Protokoll in deine Notizen übernommen`, !1);
+  };
+  return jsx(Klappkarte, {
+    id: `sitzung`,
+    start: !1,
+    titel: `Sitzungs-Protokoll`,
+    info: `${sicht.length} Einträge`,
+    children: [
+      jsx(`div`, { class: `small muted`, style: `margin-bottom:8px`, children: `Schreibt automatisch mit, was in der Runde passiert: Kämpfe, Treffer, Proben, Belohnungen, Bilder und neue Tage. Nur auf diesem Gerät gespeichert.` }),
+      jsx(G, { value: alle ? `alle` : `heute`, options: [[`heute`, `Heute`], [`alle`, `Alle Sitzungen`]], onChange: (v) => setAlle(v === `alle`) }),
+      sicht.length === 0
+        ? jsx(`div`, { class: `small muted`, style: `margin-top:10px`, children: `Noch nichts passiert. Sobald die Runde spielt, erscheinen hier die Ereignisse.` })
+        : jsx(`ol`, { class: `sitzung-liste`, children: sicht.slice(0, 120).map((e, i) => jsx(`li`, { children: [jsx(`time`, { children: zeit(e.t) }), jsx(`span`, { children: e.text })] }, e.t + `-` + i)) }),
+      jsx(`div`, {
+        class: `row`,
+        style: `gap:8px;margin-top:10px`,
+        children: [
+          jsx(`button`, { class: `btn grow`, disabled: !sicht.length, onClick: inChronik, children: `In Notizen übernehmen` }),
+          jsx(`button`, {
+            class: `btn ton`,
+            disabled: !l.length,
+            onClick: () => {
+              let alt = sitzungsLog.value;
+              sitzungsLog.value = [];
+              localStorage.removeItem(sitzungsSchluessel(s.code));
+              zeigeMeldung(`Protokoll geleert`, () => ((sitzungsLog.value = alt), localStorage.setItem(sitzungsSchluessel(s.code), JSON.stringify(alt))));
+            },
+            children: `Leeren`,
+          }),
+        ],
+      }),
+    ],
+  });
+}
+// --- 1.54: Szenen-Klänge (im Browser erzeugt + eigene Dateien) ---
+var klangAktiv = signal({}),
+  klangLaut = signal(
+    (() => {
+      try {
+        return JSON.parse(localStorage.getItem(`dsa41.klanglaut`) || `{}`);
+      } catch {
+        return {};
+      }
+    })(),
+  ),
+  klangDateien = signal([]),
+  klangDateiSpielt = signal({});
+var KLANG = { ctx: null, master: null, rausch: {}, laeufe: {}, audios: {} };
+function klangCtx() {
+  if (!KLANG.ctx) {
+    let C = window.AudioContext || window.webkitAudioContext;
+    KLANG.ctx = new C();
+    KLANG.master = KLANG.ctx.createGain();
+    KLANG.master.gain.value = klangLaut.value.gesamt ?? 0.8;
+    KLANG.master.connect(KLANG.ctx.destination);
+  }
+  KLANG.ctx.state === `suspended` && KLANG.ctx.resume();
+  return KLANG.ctx;
+}
+function klangRauschen(art) {
+  if (KLANG.rausch[art]) return KLANG.rausch[art];
+  let c = KLANG.ctx,
+    n = c.sampleRate * 4,
+    b = c.createBuffer(1, n, c.sampleRate),
+    d = b.getChannelData(0),
+    letzt = 0;
+  for (let i = 0; i < n; i++) {
+    let w = Math.random() * 2 - 1;
+    art === `braun` ? ((letzt = (letzt + 0.02 * w) / 1.02), (d[i] = letzt * 3.5)) : (d[i] = w);
+  }
+  return (KLANG.rausch[art] = b);
+}
+function klangQuelle(art, ziel) {
+  let s = KLANG.ctx.createBufferSource();
+  return ((s.buffer = klangRauschen(art)), (s.loop = !0), s.connect(ziel), s.start(), s);
+}
+function klangFilter(typ, f, q = 1) {
+  let x = KLANG.ctx.createBiquadFilter();
+  return ((x.type = typ), (x.frequency.value = f), (x.Q.value = q), x);
+}
+function klangGain(v, ziel) {
+  let g = KLANG.ctx.createGain();
+  return ((g.gain.value = v), ziel && g.connect(ziel), g);
+}
+function klangLfo(f, tiefe, param) {
+  let o = KLANG.ctx.createOscillator(),
+    g = klangGain(tiefe);
+  return ((o.frequency.value = f), o.connect(g), g.connect(param), o.start(), o);
+}
+function klangPling(ziel, f, dauer, laut, typ = `sine`, bis) {
+  let c = KLANG.ctx,
+    t = c.currentTime,
+    o = c.createOscillator(),
+    g = klangGain(0, ziel);
+  o.type = typ;
+  o.frequency.setValueAtTime(f, t);
+  bis && o.frequency.exponentialRampToValueAtTime(bis, t + dauer);
+  g.gain.setValueAtTime(laut, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+  o.connect(g);
+  o.start(t);
+  o.stop(t + dauer + 0.05);
+}
+function klangKnacks(ziel, laut, dauer = 0.02, hp = 1800) {
+  let c = KLANG.ctx,
+    t = c.currentTime,
+    s = c.createBufferSource(),
+    f = klangFilter(`highpass`, hp),
+    g = klangGain(0, ziel);
+  s.buffer = klangRauschen(`weiss`);
+  s.connect(f);
+  f.connect(g);
+  g.gain.setValueAtTime(laut, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+  s.start(t, Math.random() * 3, dauer + 0.02);
+}
+function klangZufall(fn, min, max) {
+  let an = !0,
+    id,
+    lauf = () => {
+      an && (fn(), (id = setTimeout(lauf, min + Math.random() * (max - min))));
+    };
+  id = setTimeout(lauf, Math.random() * min);
+  return () => ((an = !1), clearTimeout(id));
+}
+var KLANG_SZENEN = [
+  {
+    id: `feuer`,
+    name: `Lagerfeuer`,
+    zeichen: `🔥`,
+    start(out) {
+      let lp = klangFilter(`lowpass`, 500);
+      lp.connect(klangGain(0.55, out));
+      let q = [klangQuelle(`braun`, lp)],
+        stopp = [klangZufall(() => klangKnacks(out, 0.05 + Math.random() * 0.35, 0.01 + Math.random() * 0.03), 60, 420), klangZufall(() => klangKnacks(out, 0.5, 0.06, 900), 1800, 6e3)];
+      return () => (q.forEach((s) => s.stop()), stopp.forEach((f) => f()));
+    },
+  },
+  {
+    id: `regen`,
+    name: `Regen`,
+    zeichen: `🌧`,
+    start(out) {
+      let hp = klangFilter(`highpass`, 700),
+        lp = klangFilter(`lowpass`, 6500);
+      hp.connect(lp);
+      lp.connect(klangGain(0.32, out));
+      let q = klangQuelle(`weiss`, hp),
+        st = klangZufall(() => klangKnacks(out, 0.04 + Math.random() * 0.08, 0.015, 3e3), 20, 120);
+      return () => (q.stop(), st());
+    },
+  },
+  {
+    id: `wind`,
+    name: `Wind`,
+    zeichen: `🌬`,
+    start(out) {
+      let bp = klangFilter(`bandpass`, 520, 1.4),
+        g = klangGain(0.7, out);
+      bp.connect(g);
+      let q = klangQuelle(`braun`, bp),
+        l1 = klangLfo(0.07, 320, bp.frequency),
+        l2 = klangLfo(0.13, 0.35, g.gain);
+      return () => (q.stop(), l1.stop(), l2.stop());
+    },
+  },
+  {
+    id: `taverne`,
+    name: `Taverne`,
+    zeichen: `🍺`,
+    start(out) {
+      let bp = klangFilter(`bandpass`, 480, 0.9),
+        g = klangGain(0.6, out);
+      bp.connect(g);
+      let q = klangQuelle(`braun`, bp),
+        l1 = klangLfo(0.9, 0.18, g.gain),
+        l2 = klangLfo(1.7, 0.12, g.gain),
+        l3 = klangLfo(0.21, 140, bp.frequency),
+        st = klangZufall(() => {
+          let f = 1900 + Math.random() * 1600;
+          (klangPling(out, f, 0.5, 0.08), klangPling(out, f * 2.7, 0.25, 0.03));
+        }, 1500, 6500);
+      return () => (q.stop(), l1.stop(), l2.stop(), l3.stop(), st());
+    },
+  },
+  {
+    id: `trommeln`,
+    name: `Kriegstrommeln`,
+    zeichen: `🥁`,
+    start(out) {
+      let muster = [1, 0, 2, 0, 1, 1, 2, 0],
+        i = 0,
+        id = setInterval(() => {
+          let m = muster[i++ % muster.length];
+          m === 1 && (klangPling(out, 140, 0.45, 0.9, `sine`, 42), klangKnacks(out, 0.15, 0.03, 400));
+          m === 2 && klangPling(out, 230, 0.3, 0.55, `sine`, 110);
+        }, 312);
+      return () => clearInterval(id);
+    },
+  },
+  {
+    id: `hoehle`,
+    name: `Höhle`,
+    zeichen: `🕳`,
+    start(out) {
+      let lp = klangFilter(`lowpass`, 160);
+      lp.connect(klangGain(0.5, out));
+      let q = klangQuelle(`braun`, lp),
+        echo = KLANG.ctx.createDelay(1),
+        fb = klangGain(0.4),
+        nass = klangGain(1, out);
+      echo.delayTime.value = 0.33;
+      echo.connect(fb);
+      fb.connect(echo);
+      echo.connect(nass);
+      let trocken = klangGain(1, out);
+      trocken.connect(echo);
+      let st = klangZufall(() => klangPling(trocken, 900 + Math.random() * 900, 0.18, 0.22, `sine`, 2400), 900, 3200);
+      return () => (q.stop(), st(), nass.disconnect());
+    },
+  },
+];
+function klangUmschalten(id) {
+  klangCtx();
+  let a = { ...klangAktiv.value };
+  if (a[id]) (KLANG.laeufe[id]?.(), delete KLANG.laeufe[id], delete a[id]);
+  else {
+    let sz = KLANG_SZENEN.find((x) => x.id === id),
+      g = klangGain(klangLaut.value[id] ?? 0.7, KLANG.master),
+      stopp = sz.start(g);
+    KLANG.laeufe[id] = () => (stopp(), setTimeout(() => g.disconnect(), 600));
+    KLANG.laeufe[id].gain = g;
+    a[id] = !0;
+  }
+  klangAktiv.value = a;
+}
+function klangLautSetzen(id, v) {
+  klangLaut.value = { ...klangLaut.value, [id]: v };
+  try {
+    localStorage.setItem(`dsa41.klanglaut`, JSON.stringify(klangLaut.value));
+  } catch {}
+  id === `gesamt` ? KLANG.master && (KLANG.master.gain.value = v) : (KLANG.laeufe[id]?.gain && (KLANG.laeufe[id].gain.gain.value = v), KLANG.audios[id] && (KLANG.audios[id].volume = Math.min(1, v)));
+}
+function klangAllesStopp() {
+  for (let id of Object.keys(KLANG.laeufe)) KLANG.laeufe[id]();
+  KLANG.laeufe = {};
+  klangAktiv.value = {};
+  for (let a of Object.values(KLANG.audios)) a.pause();
+  klangDateiSpielt.value = {};
+}
+var klangDb = () =>
+  new Promise((ok, fehl) => {
+    let r = indexedDB.open(`herdfeuer-klaenge`, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(`dateien`, { keyPath: `id` });
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => fehl(r.error);
+  });
+async function klangDb_(modus, fn) {
+  let db = await klangDb();
+  return new Promise((ok, fehl) => {
+    let tx = db.transaction(`dateien`, modus),
+      r = fn(tx.objectStore(`dateien`));
+    tx.oncomplete = () => ok(r?.result);
+    tx.onerror = () => fehl(tx.error);
+  });
+}
+async function klangDateienLaden() {
+  try {
+    klangDateien.value = ((await klangDb_(`readonly`, (s) => s.getAll())) ?? []).map(({ id, name, groesse }) => ({ id, name, groesse }));
+  } catch {
+    klangDateien.value = [];
+  }
+}
+async function klangDateiAbspielen(id) {
+  let sp = { ...klangDateiSpielt.value };
+  if (sp[id]) return (KLANG.audios[id]?.pause(), delete sp[id], (klangDateiSpielt.value = sp));
+  if (!KLANG.audios[id]) {
+    let d = await klangDb_(`readonly`, (s) => s.get(id)),
+      a = new Audio(URL.createObjectURL(d.blob));
+    a.loop = !0;
+    a.volume = Math.min(1, klangLaut.value[id] ?? 0.8);
+    a.onpause = () => {
+      let x = { ...klangDateiSpielt.value };
+      (delete x[id], (klangDateiSpielt.value = x));
+    };
+    KLANG.audios[id] = a;
+  }
+  await KLANG.audios[id].play();
+  klangDateiSpielt.value = { ...klangDateiSpielt.value, [id]: !0 };
+}
+function KlangRegler({ id, label }) {
+  return jsx(`input`, { type: `range`, class: `klang-regler`, min: 0, max: 1, step: 0.05, value: klangLaut.value[id] ?? (id === `gesamt` ? 0.8 : 0.7), "aria-label": `Lautstärke ${label}`, onInput: (e) => klangLautSetzen(id, +e.target.value) });
+}
+function SzenenKlaenge() {
+  let akt = klangAktiv.value,
+    sp = klangDateiSpielt.value,
+    [fehler, setFehler] = useState(``),
+    laeuft = Object.keys(akt).length + Object.keys(sp).length;
+  useEffect(() => {
+    klangDateienLaden();
+  }, []);
+  return jsx(Klappkarte, {
+    id: `klaenge`,
+    start: !1,
+    titel: `Szenen-Klänge`,
+    info: laeuft ? `${laeuft} läuft` : `aus`,
+    children: [
+      jsx(`div`, { class: `small muted`, style: `margin-bottom:10px`, children: `Atmosphäre für den Spieltisch – spielt über dieses Gerät. Mehrere Klänge lassen sich mischen.` }),
+      jsx(`div`, {
+        class: `klang-raster`,
+        children: KLANG_SZENEN.map((k) =>
+          jsx(`div`, {
+            class: `klang-kachel` + (akt[k.id] ? ` an` : ``),
+            children: [
+              jsx(`button`, { class: `klang-knopf`, "aria-pressed": !!akt[k.id], onClick: () => klangUmschalten(k.id), children: [jsx(`span`, { class: `klang-zeichen`, "aria-hidden": `true`, children: k.zeichen }), jsx(`span`, { children: k.name })] }),
+              jsx(KlangRegler, { id: k.id, label: k.name }),
+            ],
+          }, k.id),
+        ),
+      }),
+      jsx(`h3`, { class: `klang-h`, children: `Eigene Musik` }),
+      klangDateien.value.length === 0 && jsx(`div`, { class: `small muted`, children: `Lade MP3-Dateien hoch, z. B. Tavernenmusik oder ein Kampfthema. Sie bleiben auf diesem Gerät gespeichert und laufen in Schleife.` }),
+      klangDateien.value.map((f) =>
+        jsx(`div`, {
+          class: `klang-datei` + (sp[f.id] ? ` an` : ``),
+          children: [
+            jsx(`button`, { class: `btn` + (sp[f.id] ? `` : ` ton`), "aria-label": `${f.name} ${sp[f.id] ? `anhalten` : `abspielen`}`, onClick: () => klangDateiAbspielen(f.id).catch((e) => setFehler(e.message)), children: sp[f.id] ? `❚❚` : `▶` }),
+            jsx(`div`, { class: `grow`, style: `min-width:0`, children: [jsx(`div`, { class: `klang-name`, children: f.name }), jsx(KlangRegler, { id: f.id, label: f.name })] }),
+            jsx(`button`, {
+              class: `btn txt`,
+              "aria-label": `${f.name} löschen`,
+              onClick: async () => {
+                (KLANG.audios[f.id]?.pause(), delete KLANG.audios[f.id]);
+                (await klangDb_(`readwrite`, (s) => s.delete(f.id)), klangDateienLaden());
+              },
+              children: `✕`,
+            }),
+          ],
+        }, f.id),
+      ),
+      jsx(`label`, {
+        class: `btn ton block`,
+        style: `margin-top:10px;text-align:center`,
+        children: [
+          `+ Musikdatei hinzufügen`,
+          jsx(`input`, {
+            type: `file`,
+            accept: `audio/*`,
+            multiple: !0,
+            style: `display:none`,
+            onChange: async (e) => {
+              let liste = [...(e.target.files ?? [])];
+              e.target.value = ``;
+              setFehler(``);
+              try {
+                for (let f of liste) await klangDb_(`readwrite`, (s) => s.put({ id: Kn(), name: f.name.replace(/\.[^.]+$/, ``), groesse: f.size, blob: f }));
+                klangDateienLaden();
+              } catch (x) {
+                setFehler(`Speichern fehlgeschlagen: ${x.message}`);
+              }
+            },
+          }),
+        ],
+      }),
+      fehler && jsx(`div`, { class: `warn`, style: `margin-top:8px`, children: fehler }),
+      jsx(`div`, {
+        class: `row klang-fuss`,
+        children: [jsx(`span`, { class: `small`, children: `Gesamt` }), jsx(KlangRegler, { id: `gesamt`, label: `gesamt` }), jsx(`button`, { class: `btn ton`, disabled: !laeuft, onClick: klangAllesStopp, children: `Alle stoppen` })],
+      }),
+    ],
+  });
 }
 
 function HauptApp() {
