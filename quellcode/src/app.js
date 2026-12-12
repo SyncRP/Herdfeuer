@@ -4973,14 +4973,15 @@ function Zaehler({
     ],
   });
 }
-function SchalterFeld({ checked: e, onChange: t, label: n }) {
+function SchalterFeld({ checked: e, onChange: t, label: n, disabled: d }) {
   return jsx(`label`, {
-    class: `switch`,
+    class: `switch` + (d ? ` gesperrt` : ``),
     "aria-label": n,
     children: [
       jsx(`input`, {
         type: `checkbox`,
         checked: e,
+        disabled: !!d,
         onChange: (e) => t(e.target.checked),
       }),
       jsx(`span`, {}),
@@ -16985,7 +16986,7 @@ function ErholungSheet({ open: e, onClose: t, start: _start }) {
         style: `margin-top:8px`,
         children: [
           [`trank`, `Trank trinken`],
-          [`nacht`, `Nachtruhe`],
+          ...(spielerGebunden(n) ? [] : [[`nacht`, `Nachtruhe`]]),
           [`pause`, `Verschnaufpause`],
           [`rast`, `Erschöpfung abbauen`],
           ...(r.geweiht ? [[`kap`, `Karmaenergie`]] : []),
@@ -17010,6 +17011,10 @@ function ErholungSheet({ open: e, onClose: t, start: _start }) {
         tTyp, setTTyp, tQual, setTQual, tInv, setTInv, tFrei, setTFrei, tZiel, setTZiel,
       }),
       i === `nacht` &&
+        spielerGebunden(n) &&
+        jsx(`div`, { class: `hinweis`, style: `margin-top:10px`, children: `🌙 Die Nachtruhe löst der Meister für die ganze Party aus.` }),
+      i === `nacht` &&
+        !spielerGebunden(n) &&
         jsx(Fragment, {
           children: [
             jsx(`div`, {
@@ -21742,15 +21747,22 @@ function il() {
           jsx(`h3`, {
             children: `Abenteuerpunkte`,
           }),
-          jsx(Qc, {
-            label: `AP gesamt`,
-            wert: e.ap.gesamt,
-            set: (e) =>
-              heldAendern((t) => {
-                t.ap.gesamt = e;
+          spielerGebunden(e)
+            ? jsx(Fragment, {
+                children: [
+                  jsx(`div`, { class: `row`, style: `margin-top:10px`, children: [jsx(`span`, { class: `grow`, children: `AP gesamt 🔒` }), jsx(`span`, { class: `wert`, children: e.ap.gesamt })] }),
+                  jsx(`div`, { class: `small muted`, children: `In der Party vergibt der Meister die AP (Belohnung).` }),
+                ],
+              })
+            : jsx(Qc, {
+                label: `AP gesamt`,
+                wert: e.ap.gesamt,
+                set: (e) =>
+                  heldAendern((t) => {
+                    t.ap.gesamt = e;
+                  }),
+                min: 0,
               }),
-            min: 0,
-          }),
           jsx(Qc, {
             label: `AP ausgegeben`,
             wert: e.ap.ausgegeben,
@@ -38420,14 +38432,28 @@ var Gd = class {
         a = !1,
         o,
         s,
+        // 1.59: Wiederaufbau, wenn der Browser die Verbindung endgültig schließt oder nichts ankommt
+        fv = 0,
+        wd,
+        da = !1,
+        warte = () => Math.min(3e4, 2e3 * 2 ** fv++),
+        sicht = () => {
+          document.visibilityState === `visible` && !a && (!r || r.readyState === 2) && l(0);
+        },
+        netz = () => !a && l(0),
         c = async () => {
           if (!a) {
             n(`verbinde`);
             try {
               let s = await this.adr(e);
               if (a) return;
-              (r?.close(), (r = new EventSource(s)));
+              (r?.close(), (r = new EventSource(s)), (da = !1));
+              clearTimeout(wd);
+              wd = setTimeout(() => {
+                da || a || (r?.close(), n(`verbinde`, `Server antwortet nicht – neuer Versuch …`), l(warte()));
+              }, 2e4);
               let c = (e) => (r) => {
+                ((da = !0), (fv = 0), clearTimeout(wd));
                 try {
                   let a = JSON.parse(r.data);
                   ((i = Wd(i, a.path, a.data, e)), t(i), n(`online`));
@@ -38444,7 +38470,8 @@ var Gd = class {
                     l(15e3));
                 }),
                 (r.onerror = () => {
-                  n(`verbinde`, `Verbindung unterbrochen – neuer Versuch …`);
+                  (n(`verbinde`, `Verbindung unterbrochen – neuer Versuch …`),
+                    r.readyState === 2 && l(warte()));
                 }),
                 clearTimeout(o),
                 (o = setTimeout(() => l(0), 27e5)));
@@ -38457,9 +38484,13 @@ var Gd = class {
           (clearTimeout(s), (s = setTimeout(c, e)));
         };
       return (
+        document.addEventListener(`visibilitychange`, sicht),
+        window.addEventListener(`online`, netz),
         c(),
         () => {
-          ((a = !0), r?.close(), clearTimeout(o), clearTimeout(s));
+          ((a = !0), r?.close(), clearTimeout(o), clearTimeout(s), clearTimeout(wd));
+          document.removeEventListener(`visibilitychange`, sicht);
+          window.removeEventListener(`online`, netz);
         }
       );
     }
@@ -38486,8 +38517,8 @@ var Gd = class {
     verdecktSetzen(e, t, n) {
       return this.db.setzen(`verdeckt/${e}/${t}`, n);
     }
-    verdecktVerbinden(e, t) {
-      return this.db.beobachten(`verdeckt/${e}`, t, () => {});
+    verdecktVerbinden(e, t, n = () => {}) {
+      return this.db.beobachten(`verdeckt/${e}`, t, n);
     }
   },
   qd = `dsa41.party.lokal.`,
@@ -39337,7 +39368,13 @@ function Sf() {
         (yf = setTimeout(partyEigenenHeldSenden, 800)));
     }));
 }
-var istMeister = computed(() => partySitzung.value?.rolle === `meister`),
+// 1.59: Meister-Funktionen nur in der Meister-Ansicht; im Spielermodus nie
+var istMeister = computed(() => partySitzung.value?.rolle === `meister` && appModus?.value === `meister`),
+  // Spieler in einer Party: Regeln, Nachtruhe und AP legt der Meister fest
+  spielerGebunden = (h) => {
+    let p = partySitzung.value;
+    return !!(p && p.rolle === `spieler` && appModus?.value !== `meister` && h && p.heldId === h.id);
+  },
   zeitKurz = (e) =>
     new Date(e).toLocaleString(`de-DE`, {
       day: `2-digit`,
@@ -40092,14 +40129,20 @@ function wurfTeilen(e) {
         rf.value = { s: `fehler`, text: `Wurf nicht geteilt: ` + (e?.message || String(e)) };
       }));
 }
+var verdecktStatus = signal({ s: `aus` });
 function verdecktVerbinden() {
+  verdecktStatus.value = { s: `aus` };
   (verdecktAbo?.(), (verdecktAbo = null), (verdecktWuerfe.value = null));
   let e = partySitzung.value;
   e?.rolle === `meister` &&
     partyServer.value.verdecktVerbinden &&
-    (verdecktAbo = partyServer.value.verdecktVerbinden(e.code, (t) => {
-      ((verdecktWuerfe.value = t), t && Object.keys(t).length > WUERFE_MAX && wuerfeKuerzen(e.code, !0));
-    }));
+    (verdecktAbo = partyServer.value.verdecktVerbinden(
+      e.code,
+      (t) => {
+        ((verdecktWuerfe.value = t ?? {}), t && Object.keys(t).length > WUERFE_MAX && wuerfeKuerzen(e.code, !0));
+      },
+      (s, x) => (verdecktStatus.value = { s, text: x }),
+    ));
 }
 function VerdecktSchalter() {
   let e = partySitzung.value;
@@ -40149,6 +40192,9 @@ function WuerfeKarte() {
             ? `Die letzten ${WUERFE_MAX} Würfe der Runde. Mit Schloss: verdeckt, nur du siehst sie.`
             : `Die letzten ${WUERFE_MAX} Würfe der Runde. Mit Schloss: deine verdeckten Würfe, nur du und der Meister sehen sie.`,
       }),
+      e.rolle === `meister` &&
+        verdecktStatus.value.s === `fehler` &&
+        jsx(`div`, { class: `hinweis`, style: `margin-bottom:8px`, children: [jsx(`b`, { children: `Verdeckte Würfe kommen nicht an: ` }), verdecktStatus.value.text || `keine Verbindung`, `. Meist ist dieses Konto nicht als Meister der Party eingetragen (Meister-Schlüssel) oder die Server-Regeln sind veraltet (Konto & Online-Speicher → „Server-Regeln kopieren“).`] }),
       i.length === 0 && jsx(`div`, { class: `small muted`, children: `Noch keine Würfe.` }),
       personen.length > 1 &&
         jsx(`div`, {
@@ -40881,6 +40927,59 @@ function WerteSheet({ m, onClose }) {
   });
 }
 
+// 1.59: Reihenfolge der Spieltisch-Reiter legt der Meister für die ganze Party fest (info/reiter)
+var REITER_STANDARD = [`kampf`, `karte`, `gruppe`, `kalender`, `meister`, `chronik`, `schirm`, `wuerfe`],
+  REITER_NAMEN = { kampf: `Kampf`, karte: `Karte`, gruppe: `Party`, kalender: `Kalender`, meister: `Meister`, chronik: `Chronik`, schirm: `Schirm`, wuerfe: `Würfe` };
+function reiterFolge(d) {
+  let r = Array.isArray(d?.info?.reiter) ? d.info.reiter.filter((k) => REITER_STANDARD.includes(k)) : [];
+  return [...new Set([...r, ...REITER_STANDARD])];
+}
+function reiterRang(d, k) {
+  return reiterFolge(d).indexOf(k);
+}
+function ReiterReihenfolge() {
+  let s = partySitzung.value,
+    d = partyDaten.value,
+    folge = reiterFolge(d),
+    [laeuft, setLaeuft] = useState(!1),
+    speichern = async (neu) => {
+      setLaeuft(!0);
+      try {
+        await partyServer.value.ergaenzen(s.code, `info`, { reiter: neu });
+      } catch (e) {
+        zeigeMeldung(`Reihenfolge nicht gespeichert: ` + fehlerText(e));
+      }
+      setLaeuft(!1);
+    },
+    schiebe = (i, d) => {
+      let n = [...folge],
+        j = i + d;
+      j < 0 || j >= n.length || (([n[i], n[j]] = [n[j], n[i]]), speichern(n));
+    };
+  return jsx(Klappkarte, {
+    id: `tisch.reiterfolge`,
+    titel: `Reihenfolge der Reiter`,
+    start: !1,
+    info: `gilt für alle`,
+    children: [
+      jsx(`div`, { class: `small muted`, style: `margin:-4px 0 8px`, children: `Gilt für dich und alle Spieler der Party. Reiter, die Spieler nicht sehen (Meister, Chronik, Schirm), überspringen sie einfach.` }),
+      jsx(`div`, {
+        class: `list reiter-folge`,
+        children: folge.map((k, i) =>
+          jsx(`div`, {
+            class: `item`,
+            children: [
+              jsx(`span`, { class: `grow`, children: [jsx(`span`, { class: `muted`, children: `${i + 1}. ` }), REITER_NAMEN[k]] }),
+              jsx(`button`, { class: `btn ton reiter-pfeil`, disabled: laeuft || i === 0, "aria-label": `${REITER_NAMEN[k]} nach oben`, onClick: () => schiebe(i, -1), children: `▲` }),
+              jsx(`button`, { class: `btn ton reiter-pfeil`, disabled: laeuft || i === folge.length - 1, "aria-label": `${REITER_NAMEN[k]} nach unten`, onClick: () => schiebe(i, 1), children: `▼` }),
+            ],
+          }, k),
+        ),
+      }),
+      jsx(`button`, { class: `btn txt`, style: `margin-top:6px`, disabled: laeuft, onClick: () => speichern(REITER_STANDARD), children: `Standard wiederherstellen` }),
+    ],
+  });
+}
 function Spieltisch() {
   let e = partySitzung.value,
     t = partyDaten.value,
@@ -40920,7 +41019,7 @@ function Spieltisch() {
     ...(t?.mitglieder ?? {}),
   };
   e.heldId && n && e.heldId === n.id && (i[n.id] = partyStatus(n, r));
-  let meisterTisch = istMeister.value && appModus.value === `meister`,
+  let meisterTisch = istMeister.value,
     a = Object.keys(i),
     o = a
       .filter((e) => typeof i[e].ini == `number`)
@@ -40958,7 +41057,7 @@ function Spieltisch() {
       (() => {
         let k = t?.kampf,
           neuK = Math.max(0, ...Object.values(t?.kartepings ?? {}).map((p) => p?.t || 0), t?.karte?.t || 0),
-          neuW = Math.max(0, ...Object.values(t?.wuerfe ?? {}).map((w) => w?.t || 0)),
+          neuW = Math.max(0, ...Object.values({ ...(t?.wuerfe ?? {}), ...(e.rolle === `meister` ? (verdecktWuerfe.value ?? {}) : {}) }).map((w) => w?.t || 0)),
           gs = tischGesehen.value,
           tabs = [
             [`kampf`, `Kampf`, Icon.schwert, !!k?.aktiv],
@@ -40967,7 +41066,7 @@ function Spieltisch() {
             [`kalender`, `Kalender`, TISCH_KAL, !1],
             ...(meisterTisch ? [[`meister`, `Meister`, Icon.stern, !1], [`chronik`, `Chronik`, TISCH_CHRONIK, !1], [`schirm`, `Schirm`, Icon.buch, !1]] : []),
             [`wuerfe`, `Würfe`, Icon.wuerfel, neuW > (gs.wuerfe || 0)],
-          ],
+          ].sort((x, y) => reiterRang(t, x[0]) - reiterRang(t, y[0])),
           tab = tabs.some(([x]) => x === tischReiter.value) ? tischReiter.value : k?.aktiv ? `kampf` : `gruppe`;
         (tab === `karte` && neuK > (gs.karte || 0)) && setTimeout(() => tischGesehenSetzen(`karte`, neuK));
         (tab === `wuerfe` && neuW > (gs.wuerfe || 0)) && setTimeout(() => tischGesehenSetzen(`wuerfe`, neuW));
@@ -40981,7 +41080,7 @@ function Spieltisch() {
               ),
             }),
             tab === `kampf` && jsx(KampfKarte, { mitglieder: i, eigeneId: e.heldId }),
-            tab === `meister` && jsx(Fragment, { children: [jsx(MeisterKarte, { mitglieder: t?.mitglieder ?? {} }), jsx(SzenenKlaenge, {}), jsx(NscKarte, {})] }),
+            tab === `meister` && jsx(Fragment, { children: [jsx(MeisterKarte, { mitglieder: t?.mitglieder ?? {} }), jsx(SzenenKlaenge, {}), jsx(ReiterReihenfolge, {}), jsx(NscKarte, {})] }),
             tab === `chronik` && jsx(Fragment, { children: [jsx(SitzungsProtokoll, {}), jsx(BelohnungVerlauf, { zu: !1 })] }),
             tab === `schirm` && jsx(Meisterschirm, {}),
             tab === `karte` && jsx(Hexkarte, { mitglieder: t?.mitglieder ?? {} }),
@@ -44110,7 +44209,7 @@ function RegelnAbgleich() {
   if (!t || !n) return null;
   let a = regelDiff(n, t),
     o = `${e.code}:${t.t}`;
-  if (!a.length || n.regelnGesehen === o || r === o) return null;
+  if (!a.length || r === o) return null;
   let s = (r) => {
     (br(
       n.id,
@@ -44126,7 +44225,7 @@ function RegelnAbgleich() {
   };
   return jsx(Sheet, {
     open: !0,
-    onClose: () => i(o),
+    onClose: () => s(!0),
     children: [
       jsx(`h3`, {
         children: `Neue Regeln vom Meister`,
@@ -44138,33 +44237,23 @@ function RegelnAbgleich() {
           jsx(`b`, {
             children: n.name || `Unbenannt`,
           }),
-          `. Prüfe die Änderungen und bestätige sie – erst dann passe ich deinen Helden an.`,
+          `. Die Änderungen werden für deinen Helden übernommen:`,
         ],
       }),
       jsx(RegelVergleich, {
         h: n,
         r: t,
       }),
-      jsx(`div`, {
-        class: `row`,
-        style: `margin-top:16px;gap:10px`,
-        children: [
-          jsx(`button`, {
-            class: `btn ton grow`,
-            onClick: () => s(!1),
-            children: `Ablehnen`,
-          }),
-          jsx(`button`, {
-            class: `btn grow`,
-            onClick: () => s(!0),
-            children: `Übernehmen`,
-          }),
-        ],
+      jsx(`button`, {
+        class: `btn block`,
+        style: `margin-top:16px`,
+        onClick: () => s(!0),
+        children: `Verstanden`,
       }),
       jsx(`div`, {
         class: `small muted`,
         style: `margin-top:8px`,
-        children: `„Später“: einfach schließen. Unter Einstellungen → Party kannst du jederzeit vergleichen.`,
+        children: `Der Meister legt die Regeln der Runde fest; sie gelten für deinen Helden, solange er in dieser Party spielt.`,
       }),
     ],
   });
@@ -44578,12 +44667,13 @@ function cp() {
               sp());
           },
           (e, t) => {
-            e !== `online` &&
-              (qf.value = {
-                s: e === `verbinde` ? `verbinde` : `fehler`,
-                text: t,
-                zuletzt: qf.value.zuletzt,
-              });
+            e !== `online`
+              ? (qf.value = {
+                  s: e === `verbinde` ? `verbinde` : `fehler`,
+                  text: t,
+                  zuletzt: qf.value.zuletzt,
+                })
+              : qf.value.s !== `ok` && (qf.value = { s: `ok`, zuletzt: qf.value.zuletzt ?? Date.now() });
           },
         ))));
 }
@@ -45076,7 +45166,7 @@ function xp() {
       t.s === `ok`
         ? `abgeglichen ${t.zuletzt ? vp(t.zuletzt) : ``}`
         : t.s === `verbinde`
-          ? `verbinde …`
+          ? `verbinde …${t.text ? ` (${t.text})` : ``}`
           : t.s === `fehler`
             ? `Fehler: ${t.text ?? ``}`
             : `aus`;
@@ -46105,6 +46195,8 @@ var REGEL_GRUPPEN = [
   regelStandard = (e) => e.an ?? !e.neu;
 function RegelAuswahl() {
   let e = aktHeld.value,
+    gesp = spielerGebunden(e),
+    pr = gesp ? regelnDerParty() : null,
     [t, n] = useState(null),
     r = OPT_REGELN.filter(
       (t) => (e.opt[t.key] !== !1) !== regelStandard(t),
@@ -46140,6 +46232,15 @@ function RegelAuswahl() {
                 ],
               }),
             }),
+            gesp &&
+              jsx(`div`, {
+                class: `hinweis`,
+                style: `margin-top:10px`,
+                children: pr
+                  ? `🔒 Dein Held spielt in der Party „${partyDaten.value?.info?.name ?? partySitzung.value.code}“. Die Regeln legt der Meister fest – sie werden automatisch übernommen.`
+                  : `🔒 Dein Held spielt in der Party „${partyDaten.value?.info?.name ?? partySitzung.value.code}“. Die Regeln legt der Meister fest; er hat noch keine veröffentlicht.`,
+              }),
+            !gesp &&
             r > 0 &&
               jsx(`button`, {
                 class: `btn ton block`,
@@ -46226,7 +46327,9 @@ function RegelAuswahl() {
                           }),
                           jsx(SchalterFeld, {
                             checked: e.opt[t.key] !== !1,
+                            disabled: gesp,
                             onChange: (e) =>
+                              gesp ||
                               heldAendern((n) => {
                                 n.opt[t.key] = e;
                               }),
@@ -50334,11 +50437,77 @@ function Nm(e = {}) {
   return ((l = f()), d);
 }
 var Pm = signal(!1),
-  Fm = null;
+  Fm = null,
+  // 1.59: Neuerungen (public/neuerungen.json) im Update-Hinweis und einmal nach dem Update
+  neuerungenNeu = signal(null),
+  neuerungenSeit = signal(null),
+  NEU_GESEHEN = `dsa41.version.gesehen`;
+function versionVergleich(a, b) {
+  let x = String(a).split(`.`).map(Number),
+    y = String(b).split(`.`).map(Number);
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0);
+  return 0;
+}
+async function neuerungenLaden() {
+  let r = await fetch(`./neuerungen.json?t=${Date.now()}`, { cache: `no-store` });
+  if (!r.ok) throw Error(`neuerungen.json ${r.status}`);
+  let l = await r.json();
+  return Array.isArray(l) ? l.filter((e) => e && e.v && Array.isArray(e.p)) : [];
+}
+function neuerungenNachUpdate() {
+  let g = null;
+  try {
+    g = localStorage.getItem(NEU_GESEHEN);
+    localStorage.setItem(NEU_GESEHEN, __APP_VERSION__);
+  } catch {}
+  // Neue Nutzer (noch nie gesehen) bekommen keine Liste
+  if (!g || versionVergleich(g, __APP_VERSION__) >= 0) return;
+  neuerungenLaden()
+    .then((l) => {
+      let n = l.filter((e) => versionVergleich(e.v, g) > 0 && versionVergleich(e.v, __APP_VERSION__) <= 0);
+      n.length && (neuerungenSeit.value = n);
+    })
+    .catch(() => {});
+}
+function NeuerungenListe({ liste }) {
+  return jsx(`div`, {
+    class: `neuerungen`,
+    children: liste.slice(0, 5).map((e) =>
+      jsx(`div`, {
+        children: [
+          jsx(`div`, { class: `neu-version`, children: [`Version `, e.v] }),
+          jsx(`ul`, { children: e.p.map((p, i) => jsx(`li`, { children: p }, i)) }),
+        ],
+      }, e.v),
+    ),
+  });
+}
+function NeuerungenSheet() {
+  let l = neuerungenSeit.value;
+  return jsx(Sheet, {
+    open: !!l,
+    onClose: () => (neuerungenSeit.value = null),
+    children:
+      l &&
+      jsx(Fragment, {
+        children: [
+          jsx(`h3`, { children: [`Neu in Herdfeuer `, __APP_VERSION__] }),
+          jsx(NeuerungenListe, { liste: l }),
+          jsx(`button`, { class: `btn block`, style: `margin-top:14px`, onClick: sheetSchliessen, children: `Los geht's` }),
+        ],
+      }),
+  });
+}
 function Im() {
   Fm = Nm({
     onNeedRefresh() {
       Pm.value = !0;
+      neuerungenLaden()
+        .then((l) => {
+          let n = l.filter((e) => versionVergleich(e.v, __APP_VERSION__) > 0);
+          neuerungenNeu.value = n.length ? n : null;
+        })
+        .catch(() => {});
     },
     onRegisteredSW(e, t) {
       if (!t) return;
@@ -50358,9 +50527,12 @@ function Lm() {
         class: `update-hinweis`,
         role: `status`,
         children: [
-          jsx(`span`, {
+          jsx(`div`, {
             class: `grow`,
-            children: `Eine neue Version von Herdfeuer ist da.`,
+            children: [
+              jsx(`b`, { children: neuerungenNeu.value ? `Herdfeuer ${neuerungenNeu.value[0].v} ist da` : `Eine neue Version von Herdfeuer ist da.` }),
+              neuerungenNeu.value && jsx(NeuerungenListe, { liste: neuerungenNeu.value }),
+            ],
           }),
           jsx(`button`, {
             class: `btn`,
@@ -50385,11 +50557,12 @@ var Rm = document.getElementById(`app`);
 ((Rm.textContent = ``),
   Ce(
     jsx(Fragment, {
-      children: [jsx(Wurzel, {}), jsx(Lm, {})],
+      children: [jsx(Wurzel, {}), jsx(Lm, {}), jsx(NeuerungenSheet, {})],
     }),
     Rm,
   ),
   Im(),
+  neuerungenNachUpdate(),
   Fd(),
   Sf(),
   up());

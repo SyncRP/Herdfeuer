@@ -1,0 +1,26 @@
+[
+  {
+    "v": "1.59.0",
+    "d": "2026-12-12",
+    "p": [
+      "Spieler-Ansicht aufgeräumt: Meister-Funktionen gibt es nur noch in der Meister-Ansicht.",
+      "In einer Party legt der Meister Regeln, Nachtruhe und AP fest – beim Spieler gesperrt.",
+      "Meister sortiert die Spieltisch-Reiter für die ganze Party (Meister → Reihenfolge der Reiter).",
+      "Online-Verbindung baut sich nach Abbrüchen selbst neu auf; „verbinde …“ nennt den Grund.",
+      "Verdeckte Würfe: Meister sieht einen Hinweis, wenn sie nicht ankommen; Punkt am Würfe-Reiter.",
+      "Nach jedem Update zeigt Herdfeuer, was neu ist."
+    ]
+  },
+  {
+    "v": "1.58.0",
+    "d": "2026-12-12",
+    "p": [
+      "Wunden-Pille antippen zeigt alle Auswirkungen der Wunden.",
+      "Du bleibst angemeldet – die App überschreibt dein Konto beim Start nicht mehr.",
+      "Anmeldestatus oben rechts neben den Notizen.",
+      "Kopf-Wundpunkt neben dem Gesicht, „Alle Wunden löschen“ unter der Figur.",
+      "Neuer Spieltisch-Reiter „Chronik“ mit Sitzungs-Protokoll und Belohnungen.",
+      "„Server-Regeln kopieren“ direkt auf der Kontoseite."
+    ]
+  }
+]
