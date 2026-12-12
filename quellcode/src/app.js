@@ -4662,12 +4662,21 @@ function hr(e) {
 var meldungAktuell = signal(null),
   _r = null,
   vr;
-function zeigeMeldung(e, t) {
+function meldungArt(e) {
+  let t = String(e ?? ``);
+  return /fehl|nicht|kein|ungültig|abgelaufen|Berechtigung|erlaubt das|Fehler|Server antwortet|passt nicht|Nur der|Patzer|zu wenig|Nicht genug/i.test(t)
+    ? `fehler`
+    : /gespeichert|übernommen|gesendet|geladen|begleitet|hinzugefügt|geteilt|kopiert|angelegt|erstellt|gebucht|Treffer|gelungen|Meister$|eingetragen|geleert|gesichert|abgeschlossen|verbunden/i.test(t)
+      ? `ok`
+      : `info`;
+}
+function zeigeMeldung(e, t, art) {
   (clearTimeout(vr),
     (meldungAktuell.value = {
       id: Date.now(),
       text: e,
       undo: t,
+      art: art || meldungArt(e),
     }),
     (vr = setTimeout(() => {
       meldungAktuell.value = null;
@@ -38661,9 +38670,11 @@ function $d({ open: e, onClose: t, onFertig: n }) {
               value: `{
   "rules": {
     "uebergabe": { "$c": { ".read": "auth != null", ".write": "auth != null" } },
+    "meisterschluessel": { "$code": { ".read": false, ".write": "auth != null && !data.exists() && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } },
+    "meisterwechsel": { "$code": { "$uid": { ".read": false, ".write": "auth != null && $uid === auth.uid && root.child('meisterschluessel').child($code).exists() && newData.val() === root.child('meisterschluessel').child($code).val()" } } },
     "parties": { "$code": {
       ".read": "auth != null",
-      "info": { ".write": "auth != null && (!data.exists() || !data.child('meisterUid').exists() || data.child('meisterUid').val() === auth.uid)" },
+      "info": { ".write": "auth != null && (!data.exists() || !data.child('meisterUid').exists() || data.child('meisterUid').val() === auth.uid || root.child('meisterwechsel').child($code).child(auth.uid).val() === root.child('meisterschluessel').child($code).val())" },
       "regeln": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
       "mitglieder": { "$id": { ".write": "auth != null && (!data.exists() || !data.child('uid').exists() || data.child('uid').val() === auth.uid || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid) && (!newData.exists() || newData.child('uid').val() === auth.uid)" } },
       "belohnungen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
@@ -38692,9 +38703,11 @@ function $d({ open: e, onClose: t, onFertig: n }) {
                   text: `{
   "rules": {
     "uebergabe": { "$c": { ".read": "auth != null", ".write": "auth != null" } },
+    "meisterschluessel": { "$code": { ".read": false, ".write": "auth != null && !data.exists() && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } },
+    "meisterwechsel": { "$code": { "$uid": { ".read": false, ".write": "auth != null && $uid === auth.uid && root.child('meisterschluessel').child($code).exists() && newData.val() === root.child('meisterschluessel').child($code).val()" } } },
     "parties": { "$code": {
       ".read": "auth != null",
-      "info": { ".write": "auth != null && (!data.exists() || !data.child('meisterUid').exists() || data.child('meisterUid').val() === auth.uid)" },
+      "info": { ".write": "auth != null && (!data.exists() || !data.child('meisterUid').exists() || data.child('meisterUid').val() === auth.uid || root.child('meisterwechsel').child($code).child(auth.uid).val() === root.child('meisterschluessel').child($code).val())" },
       "regeln": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
       "mitglieder": { "$id": { ".write": "auth != null && (!data.exists() || !data.child('uid').exists() || data.child('uid').val() === auth.uid || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid) && (!newData.exists() || newData.child('uid').val() === auth.uid)" } },
       "belohnungen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
@@ -40166,7 +40179,7 @@ async function kampfSetzen(pfad, wert) {
     await partyServer.value.setzen(e.code, pfad, wert);
   } catch (t) {
     if (/401|Berechtigung/.test(String(t?.message)))
-      throw Error(`Der Server erlaubt das noch nicht – bitte die Firebase-Regeln erneuern (Einstellungen → Konto & Online-Speicher → Server einrichten → Regeln kopieren; neu seit 1.38).`);
+      throw Error(meisterRecht.value && !meisterRecht.value.ok ? `Der Server erkennt dieses Gerät nicht als Meister – bitte oben im Spieltisch den Meister-Schlüssel eingeben.` : `Der Server erlaubt das nicht. Sind die Firebase-Regeln aktuell? Sonst ist dieses Gerät nicht als Meister eingetragen.`);
     throw t;
   }
 }
@@ -40859,6 +40872,7 @@ function Spieltisch() {
           }),
         ],
       }),
+      istMeister.value && jsx(MeisterRechtKarte, {}),
       jsx(TischHud, { mitglieder: i, eigeneId: e.heldId }),
       (() => {
         let k = t?.kampf,
@@ -40868,7 +40882,7 @@ function Spieltisch() {
           tabs = [
             [`kampf`, `Kampf`, Icon.schwert, !!k?.aktiv],
             ...(istMeister.value || t?.karte?.aktiv ? [[`karte`, `Karte`, TISCH_HEX, !!t?.karte?.aktiv && neuK > (gs.karte || 0)]] : []),
-            [`gruppe`, `Lagebild`, Icon.gruppe, !1],
+            [`gruppe`, `Party`, Icon.gruppe, !1],
             [`kalender`, `Kalender`, TISCH_KAL, !1],
             ...(istMeister.value ? [[`meister`, `Meister`, Icon.stern, !1], [`schirm`, `Schirm`, Icon.buch, !1]] : []),
             [`wuerfe`, `Würfe`, Icon.wuerfel, neuW > (gs.wuerfe || 0)],
@@ -41001,7 +41015,7 @@ async function kalenderSetzen(pfad, wert) {
   try {
     await partyServer.value.setzen(s.code, `info/kalender${pfad ? `/` + pfad : ``}`, wert);
   } catch (e) {
-    zeigeMeldung(/401|permission|Berechtigung/i.test(String(e?.message)) ? `Nur der Meister kann den Kalender ändern.` : e.message, !1);
+    zeigeMeldung(/401|permission|Berechtigung/i.test(String(e?.message)) ? (istMeister.value ? `Der Server erkennt dieses Gerät nicht als Meister – Meister-Schlüssel oben im Spieltisch eingeben.` : `Nur der Meister kann den Kalender ändern.`) : e.message, !1, `fehler`);
   }
 }
 function Kalender() {
@@ -41631,9 +41645,32 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
       jsx(`button`, { class: `hex-modus` + (modus === m ? ` an` : ``), title: t || l, onClick: () => ((karteModus.value = m), setWahl(null), m !== `messen` && setMass(null)), children: l }, m),
     eigen = s.heldId ? marker[s.heldId] : null,
     striche = Object.entries(k.striche ?? {}).sort((a, b) => (a[1].t || 0) - (b[1].t || 0)),
+    belegt = (cr) => Object.values(marker).some((m) => m && m.c === cr[0] && m.r === cr[1]) || Object.values(gegner).some((g) => g && g.c === cr[0] && g.r === cr[1]),
+    heldToken = (id, cr, mm, farbe, an, istDran) => {
+      let [x, y] = hexMitte(cr[0], cr[1]),
+        vor = String(mm?.held || `?`).split(/\s+/)[0],
+        bild = mm?.bild || portraitPfad(mm?.klasse, mm?.geschlecht),
+        q = mm?.lepMax ? Math.max(0, Math.min(1, (mm.lep ?? 0) / mm.lepMax)) : null,
+        cid = `hc` + id.replace(/[^a-z0-9]/gi, ``);
+      return jsx(`g`, {
+        class: `hex-token held` + (an ? ` an` : ``) + (istDran ? ` dran` : ``),
+        children: [
+          jsx(`title`, { children: `${mm?.held || `?`}${q !== null ? ` – LeP ${mm.lep}/${mm.lepMax}` : ``}` }),
+          istDran && jsx(`circle`, { cx: x, cy: y, r: 1.02, class: `hex-dran-ring` }),
+          jsx(`clipPath`, { id: cid, children: jsx(`circle`, { cx: x, cy: y - 0.08, r: 0.62 }) }),
+          jsx(`circle`, { cx: x, cy: y - 0.08, r: 0.68, fill: farbe }),
+          jsx(`image`, { href: bild, x: x - 0.62, y: y - 0.7, width: 1.24, height: 1.24, "clip-path": `url(#${cid})`, preserveAspectRatio: `xMidYMin slice` }),
+          jsx(`circle`, { cx: x, cy: y - 0.08, r: 0.65, fill: `none`, stroke: an ? `#fff` : farbe, "stroke-width": an ? 0.14 : 0.09 }),
+          jsx(`rect`, { x: x - 0.62, y: y + 0.42, width: 1.24, height: 0.34, rx: 0.17, fill: `#000c` }),
+          jsx(`text`, { x, y: y + 0.66, "text-anchor": `middle`, "font-size": 0.26, "font-weight": 700, fill: `#fff`, children: vor.length > 9 ? vor.slice(0, 8) + `…` : vor }),
+          q !== null && jsx(`rect`, { x: x - 0.55, y: y + 0.8, width: 1.1, height: 0.11, rx: 0.05, fill: `#000a` }),
+          q !== null && jsx(`rect`, { x: x - 0.55, y: y + 0.8, width: 1.1 * q, height: 0.11, rx: 0.05, fill: q > 0.5 ? `#3fb950` : q > 0.25 ? `#e3a008` : `#e5534b` }),
+        ],
+      }, `m` + id);
+    },
     token = (key, cr, farbe, txt, titel, an, gegnerArt, istDran, klein) => {
       let [x, y] = hexMitte(cr[0], cr[1]);
-      if (klein) ((x += 0.42), (y += 0.42));
+      if (klein && belegt(cr)) ((x += 0.6), (y -= 0.55));
       return jsx(`g`, {
         class: `hex-token` + (an ? ` an` : ``) + (istDran ? ` dran` : ``) + (klein ? ` begl` : ``),
         children: [
@@ -41763,11 +41800,11 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
                   ],
                 }),
               ...Object.entries(gegner).map(([id, g]) => g && token(`g` + id, [g.c, g.r], `#c62828`, hexKuerzel(g.name).slice(0, 2), g.name, wahl?.id === id, !0, !!dranName && dranArt === `gegner` && g.name === dranName)),
+              ...Object.entries(marker).map(
+                ([id, m]) => m && heldToken(id, [m.c, m.r], mitglieder?.[id], hexFarbeFuer(id, ids), wahl?.id === id || (!meister && id === s.heldId && modus === `marker`), kampfK?.aktiv && kampfK.dran === id),
+              ),
               ...Object.entries(bmarker).flatMap(([h, bl]) =>
                 Object.entries(bl ?? {}).map(([b, m]) => m && token(`b${h}${b}`, [m.c, m.r], hexFarbeFuer(h, ids), hexKuerzel(beglName(h, b)).slice(0, 2), `${beglName(h, b)} (${mitglieder?.[h]?.held ?? `?`})`, wahl?.id === `${h}/${b}` || (!meister && h === s.heldId && setzeWen === b && modus === `marker`), !1, !1, !0)),
-              ),
-              ...Object.entries(marker).map(
-                ([id, m]) => m && token(`m` + id, [m.c, m.r], hexFarbeFuer(id, ids), hexKuerzel(mitglieder?.[id]?.held), mitglieder?.[id]?.held || `?`, wahl?.id === id || (!meister && id === s.heldId && modus === `marker`), !1, kampfK?.aktiv && kampfK.dran === id),
               ),
               ...aktivePings.map(([id, p]) => {
                 let [x, y] = hexMitte(p.c, p.r),
@@ -43658,6 +43695,7 @@ function PartyVerbunden() {
     };
   return jsx(Fragment, {
     children: [
+      e?.rolle === `meister` && jsx(MeisterSchluesselAnzeige, {}),
       jsx(`div`, {
         class: `card`,
         children: [
@@ -44730,9 +44768,11 @@ function yp() {
                   value: `{
   "rules": {
     "uebergabe": { "$c": { ".read": "auth != null", ".write": "auth != null" } },
+    "meisterschluessel": { "$code": { ".read": false, ".write": "auth != null && !data.exists() && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } },
+    "meisterwechsel": { "$code": { "$uid": { ".read": false, ".write": "auth != null && $uid === auth.uid && root.child('meisterschluessel').child($code).exists() && newData.val() === root.child('meisterschluessel').child($code).val()" } } },
     "parties": { "$code": {
       ".read": "auth != null",
-      "info": { ".write": "auth != null && (!data.exists() || !data.child('meisterUid').exists() || data.child('meisterUid').val() === auth.uid)" },
+      "info": { ".write": "auth != null && (!data.exists() || !data.child('meisterUid').exists() || data.child('meisterUid').val() === auth.uid || root.child('meisterwechsel').child($code).child(auth.uid).val() === root.child('meisterschluessel').child($code).val())" },
       "regeln": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
       "mitglieder": { "$id": { ".write": "auth != null && (!data.exists() || !data.child('uid').exists() || data.child('uid').val() === auth.uid || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid) && (!newData.exists() || newData.child('uid').val() === auth.uid)" } },
       "belohnungen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
@@ -44761,9 +44801,11 @@ function yp() {
                     navigator.clipboard?.writeText(`{
   "rules": {
     "uebergabe": { "$c": { ".read": "auth != null", ".write": "auth != null" } },
+    "meisterschluessel": { "$code": { ".read": false, ".write": "auth != null && !data.exists() && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } },
+    "meisterwechsel": { "$code": { "$uid": { ".read": false, ".write": "auth != null && $uid === auth.uid && root.child('meisterschluessel').child($code).exists() && newData.val() === root.child('meisterschluessel').child($code).val()" } } },
     "parties": { "$code": {
       ".read": "auth != null",
-      "info": { ".write": "auth != null && (!data.exists() || !data.child('meisterUid').exists() || data.child('meisterUid').val() === auth.uid)" },
+      "info": { ".write": "auth != null && (!data.exists() || !data.child('meisterUid').exists() || data.child('meisterUid').val() === auth.uid || root.child('meisterwechsel').child($code).child(auth.uid).val() === root.child('meisterschluessel').child($code).val())" },
       "regeln": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
       "mitglieder": { "$id": { ".write": "auth != null && (!data.exists() || !data.child('uid').exists() || data.child('uid').val() === auth.uid || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid) && (!newData.exists() || newData.child('uid').val() === auth.uid)" } },
       "belohnungen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
@@ -48608,8 +48650,8 @@ function MeldungZeile() {
   let m = meldungAktuell.value;
   return m
     ? jsx(`div`, {
-        class: `meldung`,
-        role: `status`,
+        class: `meldung ` + (m.art || `info`),
+        role: m.art === `fehler` ? `alert` : `status`,
         children: [
           jsx(`span`, { children: m.text }),
           m.undo && jsx(`button`, { onClick: xr, children: `Rückgängig` }),
@@ -49105,17 +49147,143 @@ function klangZufall(fn, min, max) {
   id = setTimeout(lauf, Math.random() * min);
   return () => ((an = !1), clearTimeout(id));
 }
+function klangStimme(out, grund, laut) {
+  // gemurmelte Silben: Sägezahn durch zwei Formantfilter, Hüllkurve pro Silbe
+  let c = KLANG.ctx,
+    o = c.createOscillator(),
+    f1 = klangFilter(`bandpass`, 600, 6),
+    f2 = klangFilter(`bandpass`, 1400, 8),
+    g = klangGain(0, out),
+    an = !0,
+    id;
+  o.type = `sawtooth`;
+  o.frequency.value = grund;
+  o.connect(f1);
+  o.connect(f2);
+  f1.connect(g);
+  f2.connect(g);
+  o.start();
+  let vok = [[700, 1200], [400, 2000], [550, 900], [300, 2300], [600, 1700]],
+    silbe = () => {
+      if (!an) return;
+      let t = c.currentTime,
+        d = 0.09 + Math.random() * 0.16,
+        v = vok[Math.floor(Math.random() * vok.length)];
+      f1.frequency.setTargetAtTime(v[0], t, 0.02);
+      f2.frequency.setTargetAtTime(v[1], t, 0.02);
+      o.frequency.setTargetAtTime(grund * (0.85 + Math.random() * 0.35), t, 0.04);
+      g.gain.setTargetAtTime(laut, t, 0.015);
+      g.gain.setTargetAtTime(0, t + d, 0.03);
+      id = setTimeout(silbe, (d + 0.03 + (Math.random() < 0.15 ? 0.4 + Math.random() * 1.2 : Math.random() * 0.08)) * 1e3);
+    };
+  id = setTimeout(silbe, Math.random() * 800);
+  return () => ((an = !1), clearTimeout(id), o.stop(c.currentTime + 0.1));
+}
+function klangLachen(out) {
+  let n = 3 + Math.floor(Math.random() * 4),
+    f = 180 + Math.random() * 120;
+  for (let i = 0; i < n; i++)
+    setTimeout(() => {
+      let c = KLANG.ctx,
+        o = c.createOscillator(),
+        bp = klangFilter(`bandpass`, 800, 4),
+        g = klangGain(0, out),
+        t = c.currentTime;
+      o.type = `sawtooth`;
+      o.frequency.setValueAtTime(f * (1.1 - i * 0.03), t);
+      o.frequency.exponentialRampToValueAtTime(f * 0.8, t + 0.12);
+      o.connect(bp);
+      bp.connect(g);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.12, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+      o.start(t);
+      o.stop(t + 0.16);
+    }, i * 170);
+}
+function klangTrommel(out, f, laut) {
+  let c = KLANG.ctx,
+    t = c.currentTime,
+    o = c.createOscillator(),
+    g = klangGain(0, out);
+  o.type = `sine`;
+  o.frequency.setValueAtTime(f * 1.6, t);
+  o.frequency.exponentialRampToValueAtTime(f, t + 0.05);
+  o.frequency.exponentialRampToValueAtTime(f * 0.8, t + 0.6);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(laut, t + 0.005);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.65);
+  o.connect(g);
+  o.start(t);
+  o.stop(t + 0.7);
+  // Fell-Anschlag: kurzes, dumpfes Rauschen
+  let s = c.createBufferSource(),
+    lp = klangFilter(`lowpass`, 900),
+    g2 = klangGain(0, out);
+  s.buffer = klangRauschen(`weiss`);
+  s.connect(lp);
+  lp.connect(g2);
+  g2.gain.setValueAtTime(laut * 0.5, t);
+  g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+  s.start(t, Math.random() * 3, 0.1);
+}
+function klangKlirren(out, laut) {
+  let c = KLANG.ctx,
+    t = c.currentTime,
+    basis = 900 + Math.random() * 700;
+  [1, 2.76, 4.07, 5.4, 6.8].forEach((m, i) => {
+    let o = c.createOscillator(),
+      g = klangGain(0, out),
+      d = 0.25 + Math.random() * 0.5 - i * 0.03;
+    o.frequency.value = basis * m * (0.99 + Math.random() * 0.02);
+    g.gain.setValueAtTime(laut / (i + 1.5), t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g);
+    o.start(t);
+    o.stop(t + d + 0.05);
+  });
+  klangKnacks(out, laut * 0.8, 0.02, 2000);
+}
+function klangRuf(out) {
+  let c = KLANG.ctx,
+    t = c.currentTime,
+    o = c.createOscillator(),
+    f1 = klangFilter(`bandpass`, 700, 5),
+    f2 = klangFilter(`bandpass`, 1200, 6),
+    g = klangGain(0, out),
+    f = 120 + Math.random() * 90,
+    d = 0.25 + Math.random() * 0.35;
+  o.type = `sawtooth`;
+  o.frequency.setValueAtTime(f, t);
+  o.frequency.linearRampToValueAtTime(f * (1.15 + Math.random() * 0.2), t + d * 0.4);
+  o.frequency.linearRampToValueAtTime(f * 0.85, t + d);
+  o.connect(f1);
+  o.connect(f2);
+  f1.connect(g);
+  f2.connect(g);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.14, t + 0.04);
+  g.gain.setValueAtTime(0.14, t + d * 0.7);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.start(t);
+  o.stop(t + d + 0.05);
+}
 var KLANG_SZENEN = [
   {
     id: `feuer`,
     name: `Lagerfeuer`,
     zeichen: `🔥`,
     start(out) {
-      let lp = klangFilter(`lowpass`, 500);
-      lp.connect(klangGain(0.55, out));
-      let q = [klangQuelle(`braun`, lp)],
-        stopp = [klangZufall(() => klangKnacks(out, 0.05 + Math.random() * 0.35, 0.01 + Math.random() * 0.03), 60, 420), klangZufall(() => klangKnacks(out, 0.5, 0.06, 900), 1800, 6e3)];
-      return () => (q.forEach((s) => s.stop()), stopp.forEach((f) => f()));
+      // nur Knistern und Knacken, kein Rauschteppich
+      let stopp = [
+        klangZufall(() => klangKnacks(out, 0.04 + Math.random() * 0.18, 0.004 + Math.random() * 0.012, 2500 + Math.random() * 3000), 25, 140),
+        klangZufall(() => klangKnacks(out, 0.25 + Math.random() * 0.35, 0.02 + Math.random() * 0.03, 700 + Math.random() * 600), 400, 1600),
+        klangZufall(() => {
+          for (let i = 0; i < 4 + Math.random() * 6; i++) setTimeout(() => klangKnacks(out, 0.05 + Math.random() * 0.12, 0.006, 3500), i * (15 + Math.random() * 40));
+        }, 1500, 5000),
+        klangZufall(() => klangPling(out, 60 + Math.random() * 30, 0.5, 0.12, `sine`, 40), 2500, 7000),
+      ];
+      return () => stopp.forEach((f) => f());
     },
   },
   {
@@ -49151,18 +49319,20 @@ var KLANG_SZENEN = [
     name: `Taverne`,
     zeichen: `🍺`,
     start(out) {
-      let bp = klangFilter(`bandpass`, 480, 0.9),
-        g = klangGain(0.6, out);
-      bp.connect(g);
-      let q = klangQuelle(`braun`, bp),
-        l1 = klangLfo(0.9, 0.18, g.gain),
-        l2 = klangLfo(1.7, 0.12, g.gain),
-        l3 = klangLfo(0.21, 140, bp.frequency),
-        st = klangZufall(() => {
-          let f = 1900 + Math.random() * 1600;
-          (klangPling(out, f, 0.5, 0.08), klangPling(out, f * 2.7, 0.25, 0.03));
-        }, 1500, 6500);
-      return () => (q.stop(), l1.stop(), l2.stop(), l3.stop(), st());
+      let raum = klangFilter(`bandpass`, 900, 0.5),
+        g = klangGain(0.05, out);
+      raum.connect(g);
+      let q = klangQuelle(`weiss`, raum),
+        stimmen = [0, 1, 2, 3, 4].map((i) => klangStimme(out, 95 + i * 28 + Math.random() * 20, 0.08 + Math.random() * 0.05)),
+        st = [
+          klangZufall(() => {
+            let f = 2200 + Math.random() * 1800;
+            (klangPling(out, f, 0.35, 0.06), klangPling(out, f * 2.4, 0.18, 0.025));
+          }, 1200, 4500),
+          klangZufall(() => klangLachen(out), 4000, 11000),
+          klangZufall(() => klangKnacks(out, 0.3, 0.05, 300), 3000, 9000),
+        ];
+      return () => (q.stop(), stimmen.forEach((f) => f()), st.forEach((f) => f()));
     },
   },
   {
@@ -49174,10 +49344,23 @@ var KLANG_SZENEN = [
         i = 0,
         id = setInterval(() => {
           let m = muster[i++ % muster.length];
-          m === 1 && (klangPling(out, 140, 0.45, 0.9, `sine`, 42), klangKnacks(out, 0.15, 0.03, 400));
-          m === 2 && klangPling(out, 230, 0.3, 0.55, `sine`, 110);
+          m && klangTrommel(out, m === 1 ? 70 : 105, m === 1 ? 0.9 : 0.6);
         }, 312);
       return () => clearInterval(id);
+    },
+  },
+  {
+    id: `kampf`,
+    name: `Kampf`,
+    zeichen: `⚔`,
+    start(out) {
+      let st = [
+        klangZufall(() => klangKlirren(out, 0.25 + Math.random() * 0.3), 250, 900),
+        klangZufall(() => klangKnacks(out, 0.5, 0.06, 200), 600, 1800),
+        klangZufall(() => klangRuf(out), 1500, 4500),
+        klangZufall(() => klangTrommel(out, 60, 0.35), 1800, 4000),
+      ];
+      return () => st.forEach((f) => f());
     },
   },
   {
@@ -49204,6 +49387,7 @@ var KLANG_SZENEN = [
 ];
 function klangUmschalten(id) {
   klangCtx();
+  klangPause.value && klangPauseUmschalten();
   let a = { ...klangAktiv.value };
   if (a[id]) (KLANG.laeufe[id]?.(), delete KLANG.laeufe[id], delete a[id]);
   else {
@@ -49223,7 +49407,16 @@ function klangLautSetzen(id, v) {
   } catch {}
   id === `gesamt` ? KLANG.master && (KLANG.master.gain.value = v) : (KLANG.laeufe[id]?.gain && (KLANG.laeufe[id].gain.gain.value = v), KLANG.audios[id] && (KLANG.audios[id].volume = Math.min(1, v)));
 }
+var klangPause = signal(!1);
+function klangPauseUmschalten() {
+  let p = !klangPause.value;
+  klangPause.value = p;
+  if (KLANG.ctx) p ? KLANG.ctx.suspend() : KLANG.ctx.resume();
+  for (let [id, a] of Object.entries(KLANG.audios)) klangDateiSpielt.value[id] && (p ? a.pause() : a.play().catch(() => {}));
+}
 function klangAllesStopp() {
+  klangPause.value = !1;
+  KLANG.ctx?.state === `suspended` && KLANG.ctx.resume();
   for (let id of Object.keys(KLANG.laeufe)) KLANG.laeufe[id]();
   KLANG.laeufe = {};
   klangAktiv.value = {};
@@ -49262,6 +49455,7 @@ async function klangDateiAbspielen(id) {
     a.loop = !0;
     a.volume = Math.min(1, klangLaut.value[id] ?? 0.8);
     a.onpause = () => {
+      if (klangPause.value) return;
       let x = { ...klangDateiSpielt.value };
       (delete x[id], (klangDateiSpielt.value = x));
     };
@@ -49288,6 +49482,13 @@ function SzenenKlaenge() {
     info: laeuft ? `${laeuft} läuft` : `aus`,
     children: [
       jsx(`div`, { class: `small muted`, style: `margin-bottom:10px`, children: `Atmosphäre für den Spieltisch – spielt über dieses Gerät. Mehrere Klänge lassen sich mischen.` }),
+      jsx(`div`, {
+        class: `klang-transport`,
+        children: [
+          jsx(`button`, { class: `btn` + (laeuft && !klangPause.value ? `` : ` ton`), disabled: !laeuft, "aria-label": klangPause.value ? `Abspielen` : `Pausieren`, onClick: klangPauseUmschalten, children: klangPause.value || !laeuft ? `▶ Abspielen` : `❚❚ Pause` }),
+          jsx(`button`, { class: `btn ton`, disabled: !laeuft, onClick: klangAllesStopp, children: `■ Stopp` }),
+        ],
+      }),
       jsx(`div`, {
         class: `klang-raster`,
         children: KLANG_SZENEN.map((k) =>
@@ -49638,6 +49839,121 @@ function BegleiterParty({ m }) {
   });
 }
 
+// --- 1.56: Meister-Schlüssel – Meisterrechte auf weitere Geräte übertragen ---
+var meisterRecht = signal(null); // null = unbekannt, {ok, uid, info}
+function schluesselNeu() {
+  let z = `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`;
+  let a = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => z[b % z.length]).join(``);
+  return `${a.slice(0, 4)}-${a.slice(4, 8)}-${a.slice(8)}`;
+}
+function schluesselLokal(code, neu) {
+  try {
+    let m = JSON.parse(localStorage.getItem(`dsa41.meisterschluessel`) || `{}`);
+    if (neu !== void 0) (m[code] = neu), localStorage.setItem(`dsa41.meisterschluessel`, JSON.stringify(m));
+    return m[code] ?? null;
+  } catch {
+    return null;
+  }
+}
+async function meisterRechtPruefen() {
+  let s = partySitzung.value,
+    srv = partyServer.value;
+  if (!s || s.rolle !== `meister` || srv?.art !== `firebase`) return (meisterRecht.value = { ok: !0, lokal: !0 });
+  try {
+    let uid = await meineUid(),
+      info = (await srv.lesen(s.code, `info`)) ?? {},
+      ok = !info.meisterUid || info.meisterUid === uid;
+    meisterRecht.value = { ok, uid, code: s.code };
+    if (ok) {
+      // Schlüssel einmalig anlegen, solange dieses Gerät Meister ist
+      let k = schluesselLokal(s.code);
+      if (!k) {
+        k = schluesselNeu();
+        try {
+          await srv.db.setzen(`meisterschluessel/${s.code}`, k);
+          schluesselLokal(s.code, k);
+        } catch {}
+      }
+      meisterRecht.value = { ok, uid, code: s.code, schluessel: schluesselLokal(s.code) };
+    }
+  } catch (e) {
+    meisterRecht.value = { ok: !0, fehler: e.message };
+  }
+}
+async function meisterRechtUebernehmen(k) {
+  let s = partySitzung.value,
+    srv = partyServer.value,
+    uid = await meineUid();
+  k = String(k || ``).trim().toUpperCase();
+  await srv.db.setzen(`meisterwechsel/${s.code}/${uid}`, k).catch(() => {
+    throw Error(`Der Schlüssel passt nicht – oder die Firebase-Regeln sind noch alt (neu seit 1.56).`);
+  });
+  await srv.ergaenzen(s.code, `info`, { meisterUid: uid });
+  schluesselLokal(s.code, k);
+  await meisterRechtPruefen();
+}
+function MeisterRechtKarte() {
+  let r = meisterRecht.value,
+    [k, setK] = useState(``),
+    [laeuft, setLaeuft] = useState(!1),
+    [fehler, setFehler] = useState(``);
+  useEffect(() => {
+    meisterRechtPruefen();
+  }, [partySitzung.value?.code]);
+  if (!r || r.ok) return null;
+  return jsx(`div`, {
+    class: `card meister-recht`,
+    role: `alert`,
+    children: [
+      jsx(`h3`, { children: `Dieses Gerät ist noch nicht als Meister eingetragen` }),
+      jsx(`p`, { class: `small`, children: `Die Runde wurde auf einem anderen Gerät oder Browser gegründet. Darum lehnt der Server Kalender, Nachtruhe, Kampf und Karte von hier ab. Gib den Meister-Schlüssel ein – du findest ihn auf dem ursprünglichen Gerät unter Party.` }),
+      jsx(`div`, {
+        class: `row`,
+        style: `gap:6px`,
+        children: [
+          jsx(`input`, { class: `f grow`, value: k, placeholder: `XXXX-XXXX-XXXX`, "aria-label": `Meister-Schlüssel`, style: `text-transform:uppercase;letter-spacing:.08em`, onInput: (e) => setK(e.target.value) }),
+          jsx(`button`, {
+            class: `btn`,
+            disabled: laeuft || k.trim().length < 12,
+            onClick: async () => {
+              (setLaeuft(!0), setFehler(``));
+              try {
+                (await meisterRechtUebernehmen(k), zeigeMeldung(`Dieses Gerät ist jetzt Meister`, !1, `ok`));
+              } catch (e) {
+                setFehler(e.message);
+              }
+              setLaeuft(!1);
+            },
+            children: `Übernehmen`,
+          }),
+        ],
+      }),
+      fehler && jsx(`div`, { class: `warn`, style: `margin-top:8px`, children: fehler }),
+      jsx(`details`, {
+        style: `margin-top:10px`,
+        children: [
+          jsx(`summary`, { class: `small`, children: `Kein Schlüssel vorhanden?` }),
+          jsx(`p`, { class: `small muted`, children: [`Dann einmalig in der Firebase-Konsole unter Realtime Database den Eintrag `, jsx(`code`, { children: `parties/${r.code}/info/meisterUid` }), ` auf diese Kennung setzen:`] }),
+          jsx(`code`, { class: `uid-code`, children: r.uid }),
+          jsx(`button`, { class: `btn ton`, style: `margin-top:6px`, onClick: () => navigator.clipboard?.writeText(r.uid).then(() => zeigeMeldung(`Kennung kopiert`, !1, `ok`)), children: `Kennung kopieren` }),
+        ],
+      }),
+    ],
+  });
+}
+function MeisterSchluesselAnzeige() {
+  let r = meisterRecht.value;
+  if (!r?.ok || !r.schluessel) return null;
+  return jsx(`div`, {
+    class: `card`,
+    children: [
+      jsx(`h3`, { style: `margin-top:0`, children: `Meister-Schlüssel` }),
+      jsx(`p`, { class: `small muted`, children: `Damit leitest du die Runde auch von einem anderen Gerät oder Browser. Nicht an Spieler weitergeben.` }),
+      jsx(`div`, { class: `row`, style: `align-items:center;gap:8px`, children: [jsx(`code`, { class: `einricht-code grow`, children: r.schluessel }), jsx(`button`, { class: `btn ton`, onClick: () => navigator.clipboard?.writeText(r.schluessel).then(() => zeigeMeldung(`Schlüssel kopiert`, !1, `ok`)), children: `Kopieren` })] }),
+    ],
+  });
+}
+
 function HauptApp() {
   let [e, t] = useState(!1),
     n = aktHeld.value,
@@ -49911,8 +50227,8 @@ function HauptApp() {
         jsx(
           `div`,
           {
-            class: `meldung`,
-            role: `status`,
+            class: `meldung ` + (meldungAktuell.value.art || `info`),
+            role: meldungAktuell.value.art === `fehler` ? `alert` : `status`,
             children: [
               jsx(`span`, {
                 children: meldungAktuell.value.text,
@@ -50195,6 +50511,7 @@ var Rm = document.getElementById(`app`);
     nscErzeugen,
     SCHIRM,
     gegnerTreffer,
+    zeigeMeldung,
     anfrageWuerfeln,
     heldDetails,
     steigerPlan: (h, art, name) => { const w = berechneWerte(h), p = Po(h, w, art, name), o = { stufen: 1, verschiebung: p.vorschlag, seEinsatz: 0, lern: 0, lehren: 10 }, m = Fo(h, w, p, o); Io(h, p, m, o); return { kosten: m.kosten, frei: qs(h, berechneWerte(h)) }; },

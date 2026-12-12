@@ -2147,3 +2147,17 @@ button.hud-port:active .hud-bild { transform: scale(.95); }
 .begl-party { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .begl-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 12%, transparent); font-size: 13px; }
 .hex-token.begl text { pointer-events: none; }
+/* 1.56: Meldungen mit laufendem Rand */
+@property --mw { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.meldung, :root[data-theme="dark"] .meldung { --mc: #e3a008; color: var(--text); border: 2px solid transparent; background: linear-gradient(var(--bg), var(--bg)) padding-box, conic-gradient(from var(--mw), color-mix(in srgb, var(--mc) 45%, transparent) 0 55%, var(--mc) 78%, color-mix(in srgb, var(--mc) 45%, transparent) 100%) border-box; animation: pilleRein .22s ease-out, meldungLauf 2.4s linear infinite; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .meldung { color: var(--text); background: linear-gradient(var(--bg), var(--bg)) padding-box, conic-gradient(from var(--mw), color-mix(in srgb, var(--mc) 45%, transparent) 0 55%, var(--mc) 78%, color-mix(in srgb, var(--mc) 45%, transparent) 100%) border-box; } :root:not([data-theme="light"]) .meldung button { color: var(--accent); } }
+:root[data-theme="dark"] .meldung button, .meldung button { color: var(--accent); }
+.meldung.ok { --mc: #2ea043; }
+.meldung.info { --mc: #e3a008; }
+.meldung.fehler { --mc: #e5534b; }
+@keyframes meldungLauf { to { --mw: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .meldung { animation: none; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(var(--mc), var(--mc)) border-box !important; } }
+.meister-recht { border: 2px solid var(--bad, #e5534b); }
+.meister-recht h3 { margin-top: 0; }
+.uid-code { display: block; padding: 8px; border-radius: 8px; background: var(--surface2); word-break: break-all; font-size: 12px; }
+.klang-transport { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; margin-bottom: 12px; }
