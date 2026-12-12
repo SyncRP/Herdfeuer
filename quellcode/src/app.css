@@ -1946,3 +1946,7 @@ body { background: transparent; }
 .hex-raster-g { pointer-events: none; }
 .hex-raster-dunkel { fill: none; stroke: #000000a6; stroke-width: 0.1; }
 .hex-raster { fill: none; stroke: #ffffffcc; stroke-width: 0.04; }
+/* 1.47: HUD-Porträts antippbar */
+button.hud-port { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+button.hud-port:active .hud-bild { transform: scale(.95); }
+:focus:not(:focus-visible) { outline: none; }

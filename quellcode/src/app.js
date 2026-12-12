@@ -40402,6 +40402,27 @@ function heldDetails(e) {
     waffen: [...(e.kampf?.nk ?? []), ...(e.kampf?.fk ?? [])].map((t) => t.name).filter(Boolean),
   };
 }
+function WerteInhalt({ m }) {
+  let d = m?.details,
+    teil = (t, l) => l?.length > 0 && jsx(Fragment, { children: [jsx(`div`, { class: `hud-unter`, children: t }), jsx(`div`, { class: `small`, children: l.join(` · `) })] });
+  return (
+    d &&
+    jsx(Fragment, {
+      children: [
+        jsx(`div`, { class: `hud-unter`, children: `Eigenschaften` }),
+        jsx(`div`, { class: `small`, children: Object.entries(d.eig ?? {}).map(([k, v]) => `${k} ${v}`).join(` · `) }),
+        teil(`Vor- und Nachteile`, d.vn),
+        teil(`Sonderfertigkeiten`, d.sf),
+        teil(`Kampftalente`, d.kampf),
+        teil(`Waffen`, d.waffen),
+        teil(`Talente`, d.talente),
+        teil(`Zauber`, d.zauber),
+        teil(`Liturgien`, d.liturgien),
+        teil(`Inventar`, d.inventar),
+      ],
+    })
+  );
+}
 function WerteSheet({ m, onClose }) {
   let d = m?.details,
     teil = (t, l) => l?.length > 0 && jsx(Fragment, { children: [jsx(`div`, { class: `hud-unter`, children: t }), jsx(`div`, { class: `small`, children: l.join(` · `) })] });
@@ -41866,8 +41887,10 @@ function TischHud({ mitglieder: mit, eigeneId: eig }) {
       ? kampfReihe(mit, k)
       : Object.entries(mit ?? {})
           .map(([id, m]) => ({ id, art: `held`, name: m.held, ini: m.ini, m }))
-          .sort((a, b) => (a.name || ``).localeCompare(b.name || ``));
+          .sort((a, b) => (typeof b.ini == `number` ? b.ini : -99) - (typeof a.ini == `number` ? a.ini : -99) || (a.name || ``).localeCompare(b.name || ``)),
+    [sel, setSel] = useState(null);
   if (!reihe.length) return null;
+  let selM = sel ? mit?.[sel] : null;
   let anteil = (v, m) => (m ? Math.max(0, Math.min(1, v / m)) : 0);
   return jsx(`div`, {
     class: `tisch-hud`,
@@ -41879,10 +41902,11 @@ function TischHud({ mitglieder: mit, eigeneId: eig }) {
           lep = g ? anteil(e.g.lep ?? e.g.lepMax, e.g.lepMax) : anteil(e.m.lep, e.m.lepMax),
           aup = g ? null : anteil(e.m.aup, e.m.aupMax);
         return jsx(
-          `div`,
+          g ? `div` : `button`,
           {
             class: `hud-port` + (dran ? ` dran` : ``) + (g ? ` gegner` : ``) + (e.id === eig ? ` eigen` : ``) + (lep <= 0.25 ? ` kritisch` : ``),
             title: `${e.name}${typeof e.ini == `number` ? ` · INI ${e.ini}` : ``}`,
+            ...(g ? {} : { type: `button`, "aria-label": `${e.name}: Werte anzeigen`, onClick: () => setSel(e.id) }),
             children: [
               jsx(`div`, {
                 class: `hud-bild`,
@@ -41898,6 +41922,22 @@ function TischHud({ mitglieder: mit, eigeneId: eig }) {
           },
           e.art + e.id,
         );
+      }),
+      jsx(Sheet, {
+        open: !!selM,
+        onClose: () => setSel(null),
+        children:
+          selM &&
+          jsx(Fragment, {
+            children: [
+              jsx(SpielKarteBasis, { m: selM, eigen: sel === eig, platz: 0 }),
+              meister || sel === eig
+                ? selM.details
+                  ? jsx(WerteInhalt, { m: selM })
+                  : jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: sel === eig ? `Deine vollständigen Werte stehen auf deinem Heldenbogen.` : `Weitere Werte (Talente, Sonderfertigkeiten, Inventar) sind privat. Der Spieler kann sie unter Party → „Meister darf meine Werte sehen“ freigeben.` })
+                : jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: `Talente, Sonderfertigkeiten und Inventar der Mitspieler bleiben privat.` }),
+            ],
+          }),
       }),
     ],
   });
