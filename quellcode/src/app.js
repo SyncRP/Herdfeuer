@@ -42929,7 +42929,21 @@ function PartyVerbunden() {
     h = Object.entries(t?.verlauf ?? {})
       .sort((e, t) => t[1].t - e[1].t)
       .slice(0, 25),
-    g = e.heldId ? alleHelden.value.find((t) => t.id === e.heldId) : null;
+    g = e.heldId ? alleHelden.value.find((t) => t.id === e.heldId) : null,
+    [_nameEdit, _setNameEdit] = useState(!1),
+    [_nameNeu, _setNameNeu] = useState(``),
+    _nameSpeichern = async () => {
+      let n = _nameNeu.trim().slice(0, 60);
+      if (!n || e.rolle !== `meister`) return;
+      try {
+        (await partyServer.value.setzen(e.code, `info/name`, n),
+          partyListeSpeichern(partyListe.value.map((x) => (x.code === e.code ? { ...x, titel: n } : x))),
+          _setNameEdit(!1),
+          zeigeMeldung(`Party heißt jetzt „${n}“`, !1));
+      } catch (x) {
+        zeigeMeldung(/401|Berechtigung|permission/i.test(String(x?.message)) ? `Nur der Meister darf den Namen ändern.` : x.message, !1);
+      }
+    };
   return jsx(Fragment, {
     children: [
       jsx(`div`, {
@@ -42937,13 +42951,32 @@ function PartyVerbunden() {
         children: [
           jsx(`div`, {
             class: `row`,
-            children: jsx(`div`, {
+            style: `align-items:flex-start;gap:8px`,
+            children: [jsx(`div`, {
               class: `grow`,
               children: [
-                jsx(`b`, {
-                  style: `font-size:18px`,
-                  children: t?.info?.name ?? `Party`,
-                }),
+                _nameEdit
+                  ? jsx(`div`, {
+                      class: `row`,
+                      style: `gap:6px;margin-bottom:4px`,
+                      children: [
+                        jsx(`input`, {
+                          class: `f grow`,
+                          value: _nameNeu,
+                          maxLength: 60,
+                          "aria-label": `Neuer Name der Party`,
+                          onInput: (x) => _setNameNeu(x.target.value),
+                          onKeyDown: (x) => x.key === `Enter` && _nameSpeichern(),
+                          ref: (el) => el && !el.dataset.f && ((el.dataset.f = 1), el.focus()),
+                        }),
+                        jsx(`button`, { class: `btn`, disabled: !_nameNeu.trim(), onClick: _nameSpeichern, children: `Speichern` }),
+                        jsx(`button`, { class: `btn ton`, onClick: () => _setNameEdit(!1), children: `✕` }),
+                      ],
+                    })
+                  : jsx(`b`, {
+                      style: `font-size:18px`,
+                      children: t?.info?.name ?? `Party`,
+                    }),
                 jsx(`div`, {
                   class: `small muted`,
                   children: [
@@ -42957,6 +42990,9 @@ function PartyVerbunden() {
                 }),
               ],
             }),
+            e.rolle === `meister` && !_nameEdit &&
+              jsx(`button`, { class: `btn ton`, style: `padding:6px 12px`, "aria-label": `Name der Party ändern`, onClick: () => (_setNameNeu(t?.info?.name ?? ``), _setNameEdit(!0)), children: `✎ Umbenennen` }),
+            ],
           }),
           jsx(`div`, {
             class: `row`,
