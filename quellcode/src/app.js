@@ -49147,60 +49147,6 @@ function klangZufall(fn, min, max) {
   id = setTimeout(lauf, Math.random() * min);
   return () => ((an = !1), clearTimeout(id));
 }
-function klangStimme(out, grund, laut) {
-  // gemurmelte Silben: Sägezahn durch zwei Formantfilter, Hüllkurve pro Silbe
-  let c = KLANG.ctx,
-    o = c.createOscillator(),
-    f1 = klangFilter(`bandpass`, 600, 6),
-    f2 = klangFilter(`bandpass`, 1400, 8),
-    g = klangGain(0, out),
-    an = !0,
-    id;
-  o.type = `sawtooth`;
-  o.frequency.value = grund;
-  o.connect(f1);
-  o.connect(f2);
-  f1.connect(g);
-  f2.connect(g);
-  o.start();
-  let vok = [[700, 1200], [400, 2000], [550, 900], [300, 2300], [600, 1700]],
-    silbe = () => {
-      if (!an) return;
-      let t = c.currentTime,
-        d = 0.09 + Math.random() * 0.16,
-        v = vok[Math.floor(Math.random() * vok.length)];
-      f1.frequency.setTargetAtTime(v[0], t, 0.02);
-      f2.frequency.setTargetAtTime(v[1], t, 0.02);
-      o.frequency.setTargetAtTime(grund * (0.85 + Math.random() * 0.35), t, 0.04);
-      g.gain.setTargetAtTime(laut, t, 0.015);
-      g.gain.setTargetAtTime(0, t + d, 0.03);
-      id = setTimeout(silbe, (d + 0.03 + (Math.random() < 0.15 ? 0.4 + Math.random() * 1.2 : Math.random() * 0.08)) * 1e3);
-    };
-  id = setTimeout(silbe, Math.random() * 800);
-  return () => ((an = !1), clearTimeout(id), o.stop(c.currentTime + 0.1));
-}
-function klangLachen(out) {
-  let n = 3 + Math.floor(Math.random() * 4),
-    f = 180 + Math.random() * 120;
-  for (let i = 0; i < n; i++)
-    setTimeout(() => {
-      let c = KLANG.ctx,
-        o = c.createOscillator(),
-        bp = klangFilter(`bandpass`, 800, 4),
-        g = klangGain(0, out),
-        t = c.currentTime;
-      o.type = `sawtooth`;
-      o.frequency.setValueAtTime(f * (1.1 - i * 0.03), t);
-      o.frequency.exponentialRampToValueAtTime(f * 0.8, t + 0.12);
-      o.connect(bp);
-      bp.connect(g);
-      g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(0.12, t + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
-      o.start(t);
-      o.stop(t + 0.16);
-    }, i * 170);
-}
 function klangTrommel(out, f, laut) {
   let c = KLANG.ctx,
     t = c.currentTime,
@@ -49227,118 +49173,60 @@ function klangTrommel(out, f, laut) {
   g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
   s.start(t, Math.random() * 3, 0.1);
 }
-function klangKlirren(out, laut) {
-  let c = KLANG.ctx,
-    t = c.currentTime,
-    basis = 900 + Math.random() * 700;
-  [1, 2.76, 4.07, 5.4, 6.8].forEach((m, i) => {
-    let o = c.createOscillator(),
-      g = klangGain(0, out),
-      d = 0.25 + Math.random() * 0.5 - i * 0.03;
-    o.frequency.value = basis * m * (0.99 + Math.random() * 0.02);
-    g.gain.setValueAtTime(laut / (i + 1.5), t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    o.connect(g);
-    o.start(t);
-    o.stop(t + d + 0.05);
-  });
-  klangKnacks(out, laut * 0.8, 0.02, 2000);
+var KLANG_PUFFER = {};
+function klangPuffer(datei) {
+  return (KLANG_PUFFER[datei] ??= fetch(datei)
+    .then((r) => {
+      if (!r.ok) throw Error(`Klang nicht gefunden`);
+      return r.arrayBuffer();
+    })
+    .then((b) => new Promise((ok, fehl) => KLANG.ctx.decodeAudioData(b, ok, fehl)))
+    .catch((e) => {
+      delete KLANG_PUFFER[datei];
+      throw e;
+    }));
 }
-function klangRuf(out) {
-  let c = KLANG.ctx,
-    t = c.currentTime,
-    o = c.createOscillator(),
-    f1 = klangFilter(`bandpass`, 700, 5),
-    f2 = klangFilter(`bandpass`, 1200, 6),
-    g = klangGain(0, out),
-    f = 120 + Math.random() * 90,
-    d = 0.25 + Math.random() * 0.35;
-  o.type = `sawtooth`;
-  o.frequency.setValueAtTime(f, t);
-  o.frequency.linearRampToValueAtTime(f * (1.15 + Math.random() * 0.2), t + d * 0.4);
-  o.frequency.linearRampToValueAtTime(f * 0.85, t + d);
-  o.connect(f1);
-  o.connect(f2);
-  f1.connect(g);
-  f2.connect(g);
-  g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(0.14, t + 0.04);
-  g.gain.setValueAtTime(0.14, t + d * 0.7);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-  o.start(t);
-  o.stop(t + d + 0.05);
+function klangDateiSzene(id, name, zeichen, datei) {
+  return {
+    id,
+    name,
+    zeichen,
+    datei,
+    start(out) {
+      let src = null,
+        aus = !1,
+        c = KLANG.ctx,
+        g = klangGain(0, out);
+      klangPuffer(datei)
+        .then((b) => {
+          if (aus) return;
+          src = c.createBufferSource();
+          src.buffer = b;
+          src.loop = !0;
+          src.connect(g);
+          src.start();
+          g.gain.setTargetAtTime(1, c.currentTime, 0.4);
+        })
+        .catch(() => zeigeMeldung(`${name} konnte nicht geladen werden (offline?)`, !1, `fehler`));
+      return () => {
+        aus = !0;
+        g.gain.setTargetAtTime(0, c.currentTime, 0.15);
+        src && src.stop(c.currentTime + 0.6);
+      };
+    },
+  };
 }
 var KLANG_SZENEN = [
-  {
-    id: `feuer`,
-    name: `Lagerfeuer`,
-    zeichen: `🔥`,
-    start(out) {
-      // nur Knistern und Knacken, kein Rauschteppich
-      let stopp = [
-        klangZufall(() => klangKnacks(out, 0.04 + Math.random() * 0.18, 0.004 + Math.random() * 0.012, 2500 + Math.random() * 3000), 25, 140),
-        klangZufall(() => klangKnacks(out, 0.25 + Math.random() * 0.35, 0.02 + Math.random() * 0.03, 700 + Math.random() * 600), 400, 1600),
-        klangZufall(() => {
-          for (let i = 0; i < 4 + Math.random() * 6; i++) setTimeout(() => klangKnacks(out, 0.05 + Math.random() * 0.12, 0.006, 3500), i * (15 + Math.random() * 40));
-        }, 1500, 5000),
-        klangZufall(() => klangPling(out, 60 + Math.random() * 30, 0.5, 0.12, `sine`, 40), 2500, 7000),
-      ];
-      return () => stopp.forEach((f) => f());
-    },
-  },
-  {
-    id: `regen`,
-    name: `Regen`,
-    zeichen: `🌧`,
-    start(out) {
-      let hp = klangFilter(`highpass`, 700),
-        lp = klangFilter(`lowpass`, 6500);
-      hp.connect(lp);
-      lp.connect(klangGain(0.32, out));
-      let q = klangQuelle(`weiss`, hp),
-        st = klangZufall(() => klangKnacks(out, 0.04 + Math.random() * 0.08, 0.015, 3e3), 20, 120);
-      return () => (q.stop(), st());
-    },
-  },
-  {
-    id: `wind`,
-    name: `Wind`,
-    zeichen: `🌬`,
-    start(out) {
-      let bp = klangFilter(`bandpass`, 520, 1.4),
-        g = klangGain(0.7, out);
-      bp.connect(g);
-      let q = klangQuelle(`braun`, bp),
-        l1 = klangLfo(0.07, 320, bp.frequency),
-        l2 = klangLfo(0.13, 0.35, g.gain);
-      return () => (q.stop(), l1.stop(), l2.stop());
-    },
-  },
-  {
-    id: `taverne`,
-    name: `Taverne`,
-    zeichen: `🍺`,
-    start(out) {
-      let raum = klangFilter(`bandpass`, 900, 0.5),
-        g = klangGain(0.05, out);
-      raum.connect(g);
-      let q = klangQuelle(`weiss`, raum),
-        stimmen = [0, 1, 2, 3, 4].map((i) => klangStimme(out, 95 + i * 28 + Math.random() * 20, 0.08 + Math.random() * 0.05)),
-        st = [
-          klangZufall(() => {
-            let f = 2200 + Math.random() * 1800;
-            (klangPling(out, f, 0.35, 0.06), klangPling(out, f * 2.4, 0.18, 0.025));
-          }, 1200, 4500),
-          klangZufall(() => klangLachen(out), 4000, 11000),
-          klangZufall(() => klangKnacks(out, 0.3, 0.05, 300), 3000, 9000),
-        ];
-      return () => (q.stop(), stimmen.forEach((f) => f()), st.forEach((f) => f()));
-    },
-  },
+  klangDateiSzene(`feuer`, `Lagerfeuer`, `🔥`, `klaenge/feuer.mp3`),
+  klangDateiSzene(`regen`, `Regen`, `🌧`, `klaenge/regen.mp3`),
+  klangDateiSzene(`wind`, `Wind`, `🌬`, `klaenge/wind.mp3`),
+  klangDateiSzene(`taverne`, `Taverne`, `🍺`, `klaenge/taverne.mp3`),
+  klangDateiSzene(`dorf`, `Dorf / Stadt`, `🏘`, `klaenge/dorf.mp3`),
+  klangDateiSzene(`kriegstrommeln`, `Kriegstrommeln`, `🥁`, `klaenge/kriegstrommeln.mp3`),
   {
     id: `trommeln`,
-    name: `Kriegstrommeln`,
-    zeichen: `🥁`,
+    name: `Tuzak tu Tuzak`,
+    zeichen: `🪘`,
     start(out) {
       let muster = [1, 0, 2, 0, 1, 1, 2, 0],
         i = 0,
@@ -49349,41 +49237,8 @@ var KLANG_SZENEN = [
       return () => clearInterval(id);
     },
   },
-  {
-    id: `kampf`,
-    name: `Kampf`,
-    zeichen: `⚔`,
-    start(out) {
-      let st = [
-        klangZufall(() => klangKlirren(out, 0.25 + Math.random() * 0.3), 250, 900),
-        klangZufall(() => klangKnacks(out, 0.5, 0.06, 200), 600, 1800),
-        klangZufall(() => klangRuf(out), 1500, 4500),
-        klangZufall(() => klangTrommel(out, 60, 0.35), 1800, 4000),
-      ];
-      return () => st.forEach((f) => f());
-    },
-  },
-  {
-    id: `hoehle`,
-    name: `Höhle`,
-    zeichen: `🕳`,
-    start(out) {
-      let lp = klangFilter(`lowpass`, 160);
-      lp.connect(klangGain(0.5, out));
-      let q = klangQuelle(`braun`, lp),
-        echo = KLANG.ctx.createDelay(1),
-        fb = klangGain(0.4),
-        nass = klangGain(1, out);
-      echo.delayTime.value = 0.33;
-      echo.connect(fb);
-      fb.connect(echo);
-      echo.connect(nass);
-      let trocken = klangGain(1, out);
-      trocken.connect(echo);
-      let st = klangZufall(() => klangPling(trocken, 900 + Math.random() * 900, 0.18, 0.22, `sine`, 2400), 900, 3200);
-      return () => (q.stop(), st(), nass.disconnect());
-    },
-  },
+  klangDateiSzene(`kampf`, `Kampf`, `⚔`, `klaenge/kampf.mp3`),
+  klangDateiSzene(`hoehle`, `Höhle`, `🕳`, `klaenge/hoehle.mp3`),
 ];
 function klangUmschalten(id) {
   klangCtx();
@@ -49481,7 +49336,7 @@ function SzenenKlaenge() {
     titel: `Szenen-Klänge`,
     info: laeuft ? `${laeuft} läuft` : `aus`,
     children: [
-      jsx(`div`, { class: `small muted`, style: `margin-bottom:10px`, children: `Atmosphäre für den Spieltisch – spielt über dieses Gerät. Mehrere Klänge lassen sich mischen.` }),
+      jsx(`div`, { class: `small muted`, style: `margin-bottom:10px`, children: `Atmosphäre für den Spieltisch – spielt über dieses Gerät. Mehrere Klänge lassen sich mischen; beim ersten Abspielen wird der Klang geladen.` }),
       jsx(`div`, {
         class: `klang-transport`,
         children: [
