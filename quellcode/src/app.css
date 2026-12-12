@@ -2193,3 +2193,7 @@ button.hud-port:active .hud-bild { transform: scale(.95); }
 .neuerungen ul { margin: 4px 0 8px; padding-left: 18px; }
 .neuerungen li { margin: 2px 0; }
 .neu-version { font-weight: 700; margin-top: 6px; color: var(--accent); }
+/* 1.60.1: Update-Hinweis wie die Systemmeldungen (App-Hintergrund, grüner laufender Rand) */
+.update-hinweis, :root[data-theme="dark"] .update-hinweis { --mc: #2ea043; color: var(--text); border: 2px solid transparent; background: linear-gradient(var(--bg), var(--bg)) padding-box, conic-gradient(from var(--mw), color-mix(in srgb, var(--mc) 45%, transparent) 0 55%, var(--mc) 78%, color-mix(in srgb, var(--mc) 45%, transparent) 100%) border-box; animation: meldungLauf 2.4s linear infinite; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .update-hinweis { background: linear-gradient(var(--bg), var(--bg)) padding-box, conic-gradient(from var(--mw), color-mix(in srgb, var(--mc) 45%, transparent) 0 55%, var(--mc) 78%, color-mix(in srgb, var(--mc) 45%, transparent) 100%) border-box; } }
+@media (prefers-reduced-motion: reduce) { .update-hinweis { animation: none; background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(var(--mc), var(--mc)) border-box !important; } }
