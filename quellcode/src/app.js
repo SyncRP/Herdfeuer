@@ -50502,17 +50502,50 @@ function neuerungenNachUpdate() {
     })
     .catch(() => {});
 }
+// 1.61: Stichpunkte mit Art. Format bleibt Text („Neu: …“), damit ältere App-Versionen ihn weiter lesen können.
+var NEU_ARTEN = { Neu: `neu`, Verbessert: `besser`, Behoben: `fix` };
+function neuPunkt(p) {
+  let m = /^(Neu|Verbessert|Behoben):\s*/.exec(p);
+  return m ? [m[1], p.slice(m[0].length)] : [`Neu`, p];
+}
+function NeuPunkte({ p }) {
+  return jsx(`ul`, {
+    class: `neu-punkte`,
+    children: p.map((x, i) => {
+      let [art, text] = neuPunkt(x);
+      return jsx(`li`, { children: [jsx(`span`, { class: `neu-art ` + NEU_ARTEN[art], children: art }), jsx(`span`, { children: text })] }, i);
+    }),
+  });
+}
 function NeuerungenListe({ liste }) {
+  let [erste, ...rest] = liste.slice(0, 6);
+  if (!erste) return null;
   return jsx(`div`, {
     class: `neuerungen`,
-    children: liste.slice(0, 5).map((e) =>
-      jsx(`div`, {
-        children: [
-          jsx(`div`, { class: `neu-version`, children: [`Version `, e.v] }),
-          jsx(`ul`, { children: e.p.map((p, i) => jsx(`li`, { children: p }, i)) }),
-        ],
-      }, e.v),
-    ),
+    children: [
+      jsx(NeuPunkte, { p: erste.p }),
+      rest.length > 0 &&
+        jsx(`details`, {
+          class: `neu-aelter`,
+          children: [
+            jsx(`summary`, { children: rest.length === 1 ? `Auch neu seit deiner Version: ${rest[0].v}` : `Auch neu seit deiner Version: ${rest.length} weitere Updates` }),
+            rest.map((e) => jsx(`div`, { class: `neu-block`, children: [jsx(`div`, { class: `neu-version`, children: [`Version `, e.v] }), jsx(NeuPunkte, { p: e.p })] }, e.v)),
+          ],
+        }),
+    ],
+  });
+}
+function neuZahl(l) {
+  let n = l?.[0]?.p?.length ?? 0;
+  return n === 1 ? `1 Änderung` : `${n} Änderungen`;
+}
+function NeuKopf({ titel, liste }) {
+  return jsx(`div`, {
+    class: `neu-kopf`,
+    children: [
+      jsx(`img`, { src: `icon.svg`, alt: ``, width: 36, height: 36 }),
+      jsx(`div`, { children: [jsx(`div`, { class: `neu-titel`, children: titel }), liste && jsx(`div`, { class: `neu-unter`, children: neuZahl(liste) })] }),
+    ],
   });
 }
 function NeuerungenSheet() {
@@ -50524,7 +50557,7 @@ function NeuerungenSheet() {
       l &&
       jsx(Fragment, {
         children: [
-          jsx(`h3`, { children: [`Neu in Herdfeuer `, __APP_VERSION__] }),
+          jsx(NeuKopf, { titel: `Neu in Herdfeuer ${__APP_VERSION__}`, liste: l }),
           jsx(NeuerungenListe, { liste: l }),
           jsx(`button`, { class: `btn block`, style: `margin-top:14px`, onClick: sheetSchliessen, children: `Los geht's` }),
         ],
@@ -50557,29 +50590,29 @@ function Im() {
 function Lm() {
   return Pm.value
     ? jsx(`div`, {
-        class: `update-hinweis`,
+        class: `update-hinweis neu-karte`,
         role: `status`,
         children: [
+          jsx(NeuKopf, { titel: neuerungenNeu.value ? `Herdfeuer ${neuerungenNeu.value[0].v} ist bereit` : `Eine neue Version von Herdfeuer ist bereit`, liste: neuerungenNeu.value }),
+          neuerungenNeu.value && jsx(`div`, { class: `neu-scroll`, children: jsx(NeuerungenListe, { liste: neuerungenNeu.value }) }),
           jsx(`div`, {
-            class: `grow`,
+            class: `neu-knoepfe`,
             children: [
-              jsx(`b`, { children: neuerungenNeu.value ? `Herdfeuer ${neuerungenNeu.value[0].v} ist da` : `Eine neue Version von Herdfeuer ist da.` }),
-              neuerungenNeu.value && jsx(NeuerungenListe, { liste: neuerungenNeu.value }),
+              jsx(`button`, {
+                class: `btn`,
+                onClick: () => {
+                  ((Pm.value = !1), Fm ? Fm(!0) : location.reload());
+                },
+                children: `Jetzt aktualisieren`,
+              }),
+              jsx(`button`, {
+                class: `btn txt`,
+                onClick: () => {
+                  Pm.value = !1;
+                },
+                children: `Später`,
+              }),
             ],
-          }),
-          jsx(`button`, {
-            class: `btn`,
-            onClick: () => {
-              ((Pm.value = !1), Fm ? Fm(!0) : location.reload());
-            },
-            children: `Neu laden`,
-          }),
-          jsx(`button`, {
-            class: `btn txt`,
-            onClick: () => {
-              Pm.value = !1;
-            },
-            children: `Später`,
           }),
         ],
       })
@@ -50602,6 +50635,7 @@ var Rm = document.getElementById(`app`);
 // Test-Schnittstelle (nur mit ?test in der Adresse)
 /[?&]test\b/.test(location.search) &&
   (globalThis.__herdfeuer = {
+    updateHinweis: (l) => ((neuerungenNeu.value = l), (Pm.value = !0)),
     hexAbstand,
     hexAusPunkt,
     hexMitte,

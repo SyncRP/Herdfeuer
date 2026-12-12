@@ -1,44 +1,52 @@
 [
   {
+    "v": "1.61.0",
+    "d": "2026-12-12",
+    "p": [
+      "Verbessert: Update-Anzeige übersichtlicher – jede Änderung ist als Neu, Verbessert oder Behoben markiert.",
+      "Verbessert: Ältere Updates seit deiner Version sind eingeklappt."
+    ]
+  },
+  {
     "v": "1.60.1",
     "d": "2026-12-12",
     "p": [
-      "Update-Hinweis im Look der App mit grünem Rand wie die anderen Meldungen."
+      "Verbessert: Update-Hinweis im Look der App mit grünem Rand wie die anderen Meldungen."
     ]
   },
   {
     "v": "1.60.0",
     "d": "2026-12-12",
     "p": [
-      "Eigene verdeckte Würfe siehst du jetzt immer – auch nach Neustart. Andere Spieler sehen sie nicht.",
-      "Im Spielermodus gibt es keine Meister-Werkzeuge mehr (Kampf leiten, Gegner/NSC, Karte), auch wenn du woanders Meister bist.",
-      "„verbinde …“ bleibt nicht mehr hängen, wenn die Verbindung steht.",
-      "Glücksstatistik zählt nur noch W20-Würfe, keine W6 oder Schadenssummen.",
-      "Die Neuerungen erscheinen jetzt auch nach einem Update von älteren Versionen."
+      "Behoben: Eigene verdeckte Würfe siehst du jetzt immer – auch nach Neustart. Andere Spieler sehen sie nicht.",
+      "Behoben: Im Spielermodus gibt es keine Meister-Werkzeuge mehr (Kampf leiten, Gegner/NSC, Karte), auch wenn du woanders Meister bist.",
+      "Behoben: „verbinde …“ bleibt nicht mehr hängen, wenn die Verbindung steht.",
+      "Behoben: Glücksstatistik zählt nur noch W20-Würfe, keine W6 oder Schadenssummen.",
+      "Behoben: Die Neuerungen erscheinen jetzt auch nach einem Update von älteren Versionen."
     ]
   },
   {
     "v": "1.59.0",
     "d": "2026-12-12",
     "p": [
-      "Spieler-Ansicht aufgeräumt: Meister-Funktionen gibt es nur noch in der Meister-Ansicht.",
-      "In einer Party legt der Meister Regeln, Nachtruhe und AP fest – beim Spieler gesperrt.",
-      "Meister sortiert die Spieltisch-Reiter für die ganze Party (Meister → Reihenfolge der Reiter).",
-      "Online-Verbindung baut sich nach Abbrüchen selbst neu auf; „verbinde …“ nennt den Grund.",
-      "Verdeckte Würfe: Meister sieht einen Hinweis, wenn sie nicht ankommen; Punkt am Würfe-Reiter.",
-      "Nach jedem Update zeigt Herdfeuer, was neu ist."
+      "Verbessert: Spieler-Ansicht aufgeräumt: Meister-Funktionen gibt es nur noch in der Meister-Ansicht.",
+      "Neu: In einer Party legt der Meister Regeln, Nachtruhe und AP fest – beim Spieler gesperrt.",
+      "Neu: Meister sortiert die Spieltisch-Reiter für die ganze Party (Meister → Reihenfolge der Reiter).",
+      "Behoben: Online-Verbindung baut sich nach Abbrüchen selbst neu auf; „verbinde …“ nennt den Grund.",
+      "Verbessert: Verdeckte Würfe: Meister sieht einen Hinweis, wenn sie nicht ankommen; Punkt am Würfe-Reiter.",
+      "Neu: Nach jedem Update zeigt Herdfeuer, was neu ist."
     ]
   },
   {
     "v": "1.58.0",
     "d": "2026-12-12",
     "p": [
-      "Wunden-Pille antippen zeigt alle Auswirkungen der Wunden.",
-      "Du bleibst angemeldet – die App überschreibt dein Konto beim Start nicht mehr.",
-      "Anmeldestatus oben rechts neben den Notizen.",
-      "Kopf-Wundpunkt neben dem Gesicht, „Alle Wunden löschen“ unter der Figur.",
-      "Neuer Spieltisch-Reiter „Chronik“ mit Sitzungs-Protokoll und Belohnungen.",
-      "„Server-Regeln kopieren“ direkt auf der Kontoseite."
+      "Neu: Wunden-Pille antippen zeigt alle Auswirkungen der Wunden.",
+      "Behoben: Du bleibst angemeldet – die App überschreibt dein Konto beim Start nicht mehr.",
+      "Neu: Anmeldestatus oben rechts neben den Notizen.",
+      "Verbessert: Kopf-Wundpunkt neben dem Gesicht, „Alle Wunden löschen“ unter der Figur.",
+      "Neu: Neuer Spieltisch-Reiter „Chronik“ mit Sitzungs-Protokoll und Belohnungen.",
+      "Neu: „Server-Regeln kopieren“ direkt auf der Kontoseite."
     ]
   }
 ]
