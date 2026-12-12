@@ -11223,8 +11223,8 @@ function WurfErgebnis({ e, kompakt: t = !1 }) {
               style: {
                 "--c": e.eig ? EIG_FARBEN[e.eig] : void 0,
               },
-              title: e.eig,
-              children: e.w,
+              title: e.lbl ?? e.eig,
+              children: e.lbl ? [e.w, jsx(`small`, { class: `w-lbl`, children: e.lbl })] : e.w,
             },
             t,
           ),
@@ -12794,8 +12794,11 @@ function Jo(e, t, n = Math.random) {
     d = r.verw.lager.aktiv && r.verw.lager.qual < 0,
     f = Y(6, n);
   a.z(`LeP: 1W6`, f);
+  // 1.64: alle gewürfelten Würfel anzeigen (LeP-W6, KO-W20, AsP-W6, IN-W20)
+  let wl = [{ w: f, lbl: `LeP 1W6` }];
   let p = Y(20, n),
     m = i.eig.KO + o - (c ? 2 : 0);
+  wl.push({ w: p, eig: `KO`, lbl: `KO-Probe` });
   (a.z(
     `KO-Probe (${p} gegen ${m}${o || c ? `, mit Vor-/Nachteil` : ``})`,
     p <= m ? `+1` : `0`,
@@ -12818,9 +12821,11 @@ function Jo(e, t, n = Math.random) {
     let _mr = P(r, `Meisterliche Regeneration`),
       _le = leitEig(r),
       e = _mr ? runden(i.eig[_le] / 3) : Y(6, n);
-    (a.z(_mr ? `AsP: Meisterliche Regeneration (${_le}/3)` : `AsP: 1W6`, e),
+    (_mr || wl.push({ w: e, lbl: `AsP 1W6` }),
+      a.z(_mr ? `AsP: Meisterliche Regeneration (${_le}/3)` : `AsP: 1W6`, e),
       _mr && (a.z(`Meisterliche Regeneration: fester Bonus`, `+3`), (e += 3)),
       (p = Y(20, n)),
+      wl.push({ w: p, eig: `IN`, lbl: `IN-Probe` }),
       a.z(`IN-Probe (${p} gegen ${i.eig.IN})`, p <= i.eig.IN ? `+1` : `0`),
       p <= i.eig.IN && e++,
       s && (a.z(s > 0 ? `Astrale Regeneration` : `Astrale Regeneration / Astraler Block`, mitVorzeichen(s)), (e += s)));
@@ -12882,11 +12887,7 @@ function Jo(e, t, n = Math.random) {
         titel: `Regeneration (Nachtruhe)`,
         ok: !0,
         text: `Nachtruhe: ${h}`,
-        wuerfel: [
-          {
-            w: f,
-          },
-        ],
+        wuerfel: wl,
         schritte: a.schritte,
       },
       h: r,
@@ -16952,6 +16953,11 @@ function ErholungSheet({ open: e, onClose: t, start: _start }) {
     [tInv, setTInv] = useState(null),
     [tFrei, setTFrei] = useState(``),
     [tZiel, setTZiel] = useState(`lep`);
+  let auftrag = nachtAuftrag.value && n && nachtAuftrag.value.heldId === n.id ? nachtAuftrag.value : null,
+    nachtErlaubt = !spielerGebunden(n) || !!auftrag;
+  useEffect(() => {
+    auftrag && (s(auftrag.umst), l(auftrag.stunden));
+  }, [auftrag?.id]);
   useEffect(() => {
     if (!e) return;
     let t = _start || `nacht`;
@@ -16986,7 +16992,7 @@ function ErholungSheet({ open: e, onClose: t, start: _start }) {
         style: `margin-top:8px`,
         children: [
           [`trank`, `Trank trinken`],
-          ...(spielerGebunden(n) ? [] : [[`nacht`, `Nachtruhe`]]),
+          ...(nachtErlaubt ? [[`nacht`, `Nachtruhe`]] : []),
           [`pause`, `Verschnaufpause`],
           [`rast`, `Erschöpfung abbauen`],
           ...(r.geweiht ? [[`kap`, `Karmaenergie`]] : []),
@@ -17011,17 +17017,31 @@ function ErholungSheet({ open: e, onClose: t, start: _start }) {
         tTyp, setTTyp, tQual, setTQual, tInv, setTInv, tFrei, setTFrei, tZiel, setTZiel,
       }),
       i === `nacht` &&
-        spielerGebunden(n) &&
-        jsx(`div`, { class: `hinweis`, style: `margin-top:10px`, children: `🌙 Die Nachtruhe löst der Meister für die ganze Party aus.` }),
+        !nachtErlaubt &&
+        jsx(`div`, { class: `hinweis`, style: `margin-top:10px`, children: S ? `🌙 Nachtruhe gewürfelt.` : `🌙 Die Nachtruhe setzt der Meister für die Party an. Sobald er sie ausruft, würfelst du hier.` }),
       i === `nacht` &&
-        !spielerGebunden(n) &&
+        nachtErlaubt &&
         jsx(Fragment, {
           children: [
+            auftrag && jsx(`div`, { class: `hinweis`, style: `margin-top:10px`, children: [`🌙 Der Meister hat die Nachtruhe angesetzt`, auftrag.umst ? ` (Umstände ${mitVorzeichen(auftrag.umst)})` : ``, `, ${auftrag.stunden} Stunden Schlaf.`] }),
+            jsx(`div`, {
+              class: `nacht-wuerfe`,
+              children: [
+                jsx(`div`, { children: [jsx(`b`, { children: `LeP` }), ` 1W6, +1 bei gelungener KO-Probe`] }),
+                r.magiebegabt
+                  ? jsx(`div`, { children: [jsx(`b`, { children: `AsP` }), P(n, `Meisterliche Regeneration`) ? ` Leiteigenschaft/3 +3 (Meisterliche Regeneration), +1 bei gelungener IN-Probe` : ` 1W6, +1 bei gelungener IN-Probe, dazu SF/Vorteile`] })
+                  : null,
+                r.geweiht
+                  ? jsx(`div`, { children: [jsx(`b`, { children: `KaP` }), regelAn(n, `KaPTag`) ? ` +1 (tägliche Regeneration, WdG S. 241)` : ` keine – Karmaenergie kehrt nicht durch Schlaf zurück (Expertenregel „KaP täglich“ ist aus)`] })
+                  : null,
+                jsx(`div`, { children: [jsx(`b`, { children: `AuP` }), ` voll, Erschöpfung wird abgebaut`] }),
+              ],
+            }),
             jsx(`div`, {
               class: `small muted`,
               style: `margin-top:8px`,
               children: [
-                `LeP 1W6 (+1 bei KO-Probe), AsP 1W6 (+1 bei IN-Probe), AuP voll, Erschöpfung abbauen. Versorgung `,
+                `Versorgung `,
                 Wo(n) <= -99
                   ? `(keine Regeneration)`
                   : Wo(n)
@@ -17032,20 +17052,22 @@ function ErholungSheet({ open: e, onClose: t, start: _start }) {
                 `.`,
               ],
             }),
-            jsx(Q, {
-              l: `Schlafplatz, Wetter, Wache (−8 bis +2)`,
-              v: o,
-              set: s,
-              min: -8,
-              max: 2,
-            }),
-            jsx(Q, {
-              l: `Stunden Schlaf`,
-              v: c,
-              set: l,
-              min: 0,
-              max: 24,
-            }),
+            !auftrag &&
+              jsx(Q, {
+                l: `Schlafplatz, Wetter, Wache (−8 bis +2)`,
+                v: o,
+                set: s,
+                min: -8,
+                max: 2,
+              }),
+            !auftrag &&
+              jsx(Q, {
+                l: `Stunden Schlaf`,
+                v: c,
+                set: l,
+                min: 0,
+                max: 24,
+              }),
             jsx(Wl, {
               t: `Held ist erkrankt`,
               s: `keine LeP, höchstens 1 AsP (WdS S. 160)`,
@@ -17062,6 +17084,10 @@ function ErholungSheet({ open: e, onClose: t, start: _start }) {
                     krank,
                   });
                   (C(e.erg), fc(e.erg, `Regeneration`, e.h));
+                  if (auftrag) {
+                    partyServer.value?.setzen(auftrag.code, `aktionen/${auftrag.heldId}/${auftrag.id}`, null).catch(() => {});
+                    nachtAuftrag.value = null;
+                  }
                 }),
               children: `Nachtruhe würfeln`,
             }),
@@ -17267,6 +17293,8 @@ function ErholungSheet({ open: e, onClose: t, start: _start }) {
         class: `row`,
         style: `margin-top:14px`,
         children: [
+          // 1.64: „Alles auffüllen“ nicht für Spieler in einer Party – das entscheidet der Meister
+          !spielerGebunden(n) &&
           jsx(`button`, {
             class: `btn ton grow`,
             onClick: () => {
@@ -40583,6 +40611,9 @@ function MeisterKarte({ mitglieder: mit }) {
     [bild, setBild] = useState(!1),
     [sch, setSch] = useState(!1),
     [pro, setPro] = useState(!1),
+    [nacht, setNacht] = useState(!1),
+    [nUmst, setNUmst] = useState(0),
+    [nStd, setNStd] = useState(8),
     anfragen = Object.entries(partyDaten.value?.anfragen ?? {}).filter(([, a]) => a).sort((a, b) => b[1].t - a[1].t),
     empf = (titel) =>
       ids.length > 0 &&
@@ -40618,17 +40649,39 @@ function MeisterKarte({ mitglieder: mit }) {
         jsx(`button`, {
           class: `btn ton block`,
           style: `margin-top:8px`,
-          onClick: async () => {
-            try {
-              let id = `r` + Date.now().toString(36);
-              for (let h of ids) await kampfSetzen(`aktionen/${h}/${id}`, { art: `rast`, text: `Der Meister ruft zur Nachtruhe`, t: Date.now() });
-              zeigeMeldung(`Nachtruhe an ${ids.length} Held(en) gesendet`, !1);
-            } catch (e) {
-              zeigeMeldung(e.message, !1);
-            }
-          },
-          children: `🌙 Nachtruhe für alle`,
+          onClick: () => (setAus({}), setNacht(!0)),
+          children: `🌙 Nachtruhe ansetzen`,
         }),
+      jsx(Sheet, {
+        open: nacht,
+        onClose: () => setNacht(!1),
+        children:
+          nacht &&
+          jsx(Fragment, {
+            children: [
+              jsx(`h3`, { children: `🌙 Nachtruhe ansetzen` }),
+              jsx(`div`, { class: `small muted`, children: `Jeder gewählte Held würfelt auf seinem Gerät nach WdS: LeP 1W6 (+1 bei KO-Probe), Zauberer AsP 1W6 (+1 bei IN-Probe), Geweihte KaP nur mit Expertenregel. Schlafplatz, Wetter und Wache legst du hier fest.` }),
+              empf(`Wer schläft`),
+              jsx(Q, { l: `Schlafplatz, Wetter, Wache (−8 bis +2)`, v: nUmst, set: setNUmst, min: -8, max: 2 }),
+              jsx(Q, { l: `Stunden Schlaf`, v: nStd, set: setNStd, min: 0, max: 24 }),
+              jsx(`button`, {
+                class: `btn block`,
+                style: `margin-top:14px`,
+                disabled: !wahl.length,
+                onClick: async () => {
+                  try {
+                    let id = `r` + Date.now().toString(36);
+                    for (let h of wahl) await kampfSetzen(`aktionen/${h}/${id}`, { art: `rast`, text: `Der Meister ruft zur Nachtruhe`, umst: nUmst, stunden: nStd, t: Date.now() });
+                    (zeigeMeldung(`Nachtruhe an ${wahl.length} Held(en) gesendet`, !1, `ok`), sheetSchliessen());
+                  } catch (e) {
+                    zeigeMeldung(e.message, !1);
+                  }
+                },
+                children: `Nachtruhe senden`,
+              }),
+            ],
+          }),
+      }),
       jsx(BilderMeister, { ids, wahl, mitglieder: mit ?? {}, offen: bild, setOffen: setBild, ohneKnopf: !0, empf: empf(`Empfänger`) }),
       anfragen.length > 0 &&
         jsx(Fragment, {
@@ -40808,7 +40861,7 @@ function MeisterPost() {
                   jsx(`div`, {
                     children:
                       a.art === `rast`
-                        ? `Nachtruhe: Regeneration würfeln`
+                        ? `Nachtruhe: Regeneration würfeln${a.umst ? ` · Umstände ${mitVorzeichen(a.umst)}` : ``}${a.stunden != null ? ` · ${a.stunden} Std.` : ``}`
                         : a.art === `schaden`
                         ? `Treffer: ${a.tp} ${a.tpA ? `TP(A)` : `TP`}${a.zone >= 0 ? ` · ${ZONEN[a.zone]}` : ``}${a.rs ? `` : ` · ohne RS`}`
                         : `Zustand: ${a.name}${a.wirkung ? ` (${a.wirkung})` : ``}`,
@@ -40821,7 +40874,7 @@ function MeisterPost() {
                 disabled: !richtig,
                 onClick: () => {
                   try {
-                    if (a.art === `rast`) return (weg(id), (erholungGlobal.value = `nacht`));
+                    if (a.art === `rast`) return ((nachtAuftrag.value = { code: s.code, heldId: s.heldId, id, umst: a.umst ?? 0, stunden: a.stunden ?? 8 }), (erholungGlobal.value = `nacht`));
                     if (a.art === `schaden`) {
                       let t = yi(h, { tp: a.tp, tpA: !!a.tpA, zone: a.zone >= 0 ? a.zone : regelAn(h, `Zonen`) ? null : 7, rsAbziehen: !!a.rs, ignorieren: !1 }),
                         n = [];
@@ -48877,7 +48930,9 @@ function HeldLoeschenDialog() {
   });
 }
 // --- 1.53: Komfort am Spieltisch ---
-var erholungGlobal = signal(null);
+var erholungGlobal = signal(null),
+  // 1.64: Nachtruhe, die der Meister angesetzt hat (Auftrag bleibt bis zum Würfeln bestehen)
+  nachtAuftrag = signal(null);
 function ErholungGlobal() {
   return erholungGlobal.value ? jsx(ErholungSheet, { open: !0, start: erholungGlobal.value, onClose: () => (erholungGlobal.value = null) }) : null;
 }

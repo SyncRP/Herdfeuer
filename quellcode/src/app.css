@@ -2236,3 +2236,8 @@ button.hud-port:active .hud-bild { transform: scale(.95); }
 /* 1.63: Meister-Portrait auf der Startseite */
 .start-ico.start-ico-bild { overflow: hidden; border-radius: 50%; padding: 0; background: var(--surface2); }
 .start-ico.start-ico-bild img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* 1.64: Übersicht der Nachtruhe-Würfe */
+.nacht-wuerfe { margin-top: 10px; display: grid; gap: 4px; font-size: 14px; padding: 10px 12px; border-radius: 12px; background: var(--surface2); }
+/* 1.64: Beschriftung unter Würfeln (z. B. Nachtruhe) */
+.w20:has(.w-lbl) { position: relative; margin-bottom: 16px; }
+.w20 .w-lbl { position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 10.5px; font-weight: 600; color: var(--muted); }

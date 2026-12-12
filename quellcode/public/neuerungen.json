@@ -1,5 +1,16 @@
 [
   {
+    "v": "1.64.0",
+    "d": "2026-12-13",
+    "p": [
+      "Behoben: Ruft der Meister die Nachtruhe aus, würfelt der Spieler wieder – LeP, AsP und KaP nach Regelwerk.",
+      "Neu: Meister setzt die Nachtruhe mit Schlafplatz/Wetter/Wache und Stunden an und wählt, wer schläft.",
+      "Verbessert: Nach der Nachtruhe siehst du jeden Würfel beschriftet (LeP-W6, KO-Probe, AsP-W6, IN-Probe).",
+      "Verbessert: Das Nachtruhe-Fenster zeigt, welche Würfe für deinen Helden anstehen; der Auftrag bleibt, bis du gewürfelt hast.",
+      "Verbessert: „Alles auffüllen“ gibt es für Spieler in einer Party nicht mehr."
+    ]
+  },
+  {
     "v": "1.63.0",
     "d": "2026-12-13",
     "p": [
