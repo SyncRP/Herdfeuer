@@ -2018,3 +2018,21 @@ button.hud-port:active .hud-bild { transform: scale(.95); }
 .nz-seite .notizbuch-blatt ::selection { background: color-mix(in srgb, var(--nz-akzent) 28%, transparent); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .notizbuch.nz-seite { --nz-papier: #241f19; --nz-tinte: #ecdfc6; --nz-linie: rgba(236, 223, 198, .075); --nz-rand: #7d6034; --nz-bund: #1b1713; --nz-akzent: #e3b46a; background: radial-gradient(120% 80% at 30% 0%, rgba(255, 220, 160, .05), transparent 60%), var(--nz-papier); } }
 :root[data-theme="dark"] .notizbuch.nz-seite { --nz-papier: #241f19; --nz-tinte: #ecdfc6; --nz-linie: rgba(236, 223, 198, .075); --nz-rand: #7d6034; --nz-bund: #1b1713; --nz-akzent: #e3b46a; background: radial-gradient(120% 80% at 30% 0%, rgba(255, 220, 160, .05), transparent 60%), var(--nz-papier); }
+/* 1.51: Katalog-Dropdown */
+.kw { margin-top: 8px; }
+.kw-knopf { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 14px; border-radius: 12px; border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent) 7%, transparent); color: var(--text); font: inherit; font-size: 14.5px; font-weight: 600; text-align: left; cursor: pointer; }
+.kw-knopf.an { border-style: solid; }
+.kw-panel { margin-top: 6px; padding: 10px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.kw-gruppen { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 8px 0; }
+.kw-gruppen .chip { flex: none; }
+.kw-liste { max-height: 300px; overflow-y: auto; border-radius: 10px; border: 1px solid var(--line); }
+/* 1.51: Notizen im Dunkelmodus weiß */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .notizbuch.nz-seite { --nz-papier: #fdfcf9; --nz-tinte: #241d14; --nz-linie: rgba(60, 70, 90, .13); --nz-rand: #d7a9a0; --nz-bund: #efece4; --nz-akzent: #8c4f17; background: var(--nz-papier); } }
+:root[data-theme="dark"] .notizbuch.nz-seite { --nz-papier: #fdfcf9; --nz-tinte: #241d14; --nz-linie: rgba(60, 70, 90, .13); --nz-rand: #d7a9a0; --nz-bund: #efece4; --nz-akzent: #8c4f17; background: var(--nz-papier); }
+/* 1.51: Systemmeldungen als Pille */
+.meldung { left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: min(92vw, 560px); border-radius: 999px; padding: 8px 8px 8px 18px; gap: 6px; animation: pilleRein .22s ease-out; }
+@keyframes pilleRein { from { opacity: 0; transform: translate(-50%, -14px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.meldung span { -webkit-line-clamp: 3; }
+.meldung button { border-radius: 999px; }
+.hinweis, .warn { border-radius: 22px; padding-left: 16px; padding-right: 16px; }
+:root .notizbuch.nz-seite, :root[data-theme="dark"] .notizbuch.nz-seite { box-shadow: 0 12px 30px rgba(0, 0, 0, .28), inset 14px 0 0 var(--nz-bund), inset 15px 0 0 rgba(0, 0, 0, .08); }

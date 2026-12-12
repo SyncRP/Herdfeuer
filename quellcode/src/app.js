@@ -16035,6 +16035,54 @@ function GegenstandSuche({ label = `Gegenstand`, value: v, onText, onWahl, place
     ],
   });
 }
+var KATALOG_GRUPPEN = [
+  [``, `Alle`],
+  [`Nahkampfwaffe`, `Nahkampf`],
+  [`Fernkampfwaffe`, `Fernkampf`],
+  [`Schild`, `Schilde`],
+  [`Parierwaffe`, `Parierwaffen`],
+  [`Rüstung`, `Rüstungen`],
+  [`Alchimie (Qualität C)`, `Alchimie`],
+];
+function KatalogWahl({ onWahl, titel = `Aus dem Regelwerk wählen` }) {
+  let [auf, setAuf] = useState(!1),
+    [gr, setGr] = useState(``),
+    [q, setQ] = useState(``),
+    liste = auf ? gegenstandKatalog().filter((e) => (!gr || e.kat === gr) && (!q.trim() || e.name.toLowerCase().includes(q.trim().toLowerCase()))) : [];
+  return jsx(`div`, {
+    class: `kw`,
+    children: [
+      jsx(`button`, { type: `button`, class: `kw-knopf` + (auf ? ` an` : ``), "aria-expanded": auf, onClick: () => setAuf(!auf), children: [jsx(`span`, { class: `grow`, children: titel }), jsx(`span`, { "aria-hidden": `true`, children: auf ? `▴` : `▾` })] }),
+      auf &&
+        jsx(`div`, {
+          class: `kw-panel`,
+          children: [
+            jsx(`input`, { class: `f`, value: q, placeholder: `Suchen …`, "aria-label": `Im Regelwerk suchen`, onInput: (e) => setQ(e.target.value) }),
+            jsx(`div`, { class: `kw-gruppen`, children: KATALOG_GRUPPEN.map(([k, l]) => jsx(`button`, { type: `button`, class: `chip` + (gr === k ? ` on` : ``), onClick: () => setGr(k), children: l }, l)) }),
+            jsx(`div`, {
+              class: `kw-liste`,
+              role: `listbox`,
+              children: liste.length
+                ? liste.map((e) =>
+                    jsx(`button`, {
+                      type: `button`,
+                      role: `option`,
+                      class: `gs-treffer`,
+                      onClick: () => (onWahl(e), setAuf(!1), setQ(``)),
+                      children: [
+                        jsx(`span`, { class: `grow`, children: [jsx(`b`, { children: e.name }), jsx(`span`, { class: `small muted`, children: e.kat })] }),
+                        jsx(`span`, { class: `small`, style: `text-align:right;white-space:nowrap`, children: [e.wert ? silberText(e.wert) : `–`, jsx(`span`, { class: `muted`, style: `display:block`, children: e.gewicht ? `${e.gewicht.toLocaleString(`de-DE`)} Unzen` : `` })] }),
+                      ],
+                    }, e.name),
+                  )
+                : jsx(`div`, { class: `small muted`, style: `padding:12px`, children: `Nichts gefunden.` }),
+            }),
+            jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `Werte aus Aventurisches Arsenal und Wege der Alchimie (Qualität C). Gewicht und Preis werden übernommen.` }),
+          ],
+        }),
+    ],
+  });
+}
 function inventarAufnehmen(held, ding, menge) {
   let inv = (held.verw.inventar ??= []),
     alt = inv.find((e) => (e.name || ``).toLowerCase() === ding.name.toLowerCase());
@@ -16056,8 +16104,21 @@ function _c() {
     [kauf, setKauf] = useState(null),
     [menge, setMenge] = useState(1),
     [insInv, setInsInv] = useState(!0),
-    h = n.inventar.find((e) => e.id === r),
-    g = (e) => heldAendern((t) => e(t.verw.inventar.find((e) => e.id === r))),
+    [entwurf, setEntwurf] = useState(null),
+    _kaufWahl = (e) => {
+      setKauf(e);
+      f(e.name);
+      let p = e.wert * menge;
+      p >= 10 && Math.abs(p / 10 - Math.round(p / 10)) < 1e-9 ? (c(`D`), u(Math.round(p / 10))) : p >= 1 && Math.abs(p - Math.round(p)) < 1e-9 ? (c(`S`), u(Math.round(p))) : (c(`H`), u(Math.max(1, Math.round(p * 10))));
+    },
+    h = r === `__neu` ? entwurf : n.inventar.find((e) => e.id === r),
+    g = (e) =>
+      r === `__neu`
+        ? setEntwurf((t) => {
+            let n = { ...t };
+            return (e(n), n);
+          })
+        : heldAendern((t) => e(t.verw.inventar.find((e) => e.id === r))),
     _ = n.inventar.reduce((e, t) => e + t.anzahl * t.gewicht, 0),
     v = n.inventar.reduce((e, t) => e + t.anzahl * t.wert, 0),
     y = Vo(n.geld),
@@ -16306,19 +16367,7 @@ function _c() {
           jsx(`button`, {
             class: `item`,
             onClick: () => {
-              let e = Kn();
-              (heldAendern((t) => {
-                t.verw.inventar.push({
-                  id: e,
-                  name: ``,
-                  anzahl: 1,
-                  gewicht: 0,
-                  wert: 0,
-                  ort: ``,
-                  notiz: ``,
-                });
-              }),
-                i(e));
+              (setEntwurf({ id: Kn(), name: ``, anzahl: 1, gewicht: 0, wert: 0, ort: ``, notiz: `` }), i(`__neu`));
             },
             children: jsx(`span`, {
               class: `grow t`,
@@ -16345,6 +16394,12 @@ function _c() {
                   g((t) => {
                     t.name = e;
                   }),
+                onWahl: (e) =>
+                  g((t) => {
+                    ((t.name = e.name), (t.gewicht = e.gewicht), (t.wert = e.wert), t.notiz || (t.notiz = `${e.kat} (${e.quelle})`));
+                  }),
+              }),
+              jsx(KatalogWahl, {
                 onWahl: (e) =>
                   g((t) => {
                     ((t.name = e.name), (t.gewicht = e.gewicht), (t.wert = e.wert), t.notiz || (t.notiz = `${e.kat} (${e.quelle})`));
@@ -16453,25 +16508,36 @@ function _c() {
                   jsx(`button`, {
                     class: `btn ton grow`,
                     onClick: () => {
-                      (heldAendern(
-                        (e) => {
-                          e.verw.inventar = e.verw.inventar.filter(
-                            (e) => e.id !== h.id,
-                          );
-                        },
-                        {
-                          art: `Inventar`,
-                          text: `${h.name} entfernt`,
-                        },
-                      ),
+                      (r !== `__neu` &&
+                        heldAendern(
+                          (e) => {
+                            e.verw.inventar = e.verw.inventar.filter(
+                              (e) => e.id !== h.id,
+                            );
+                          },
+                          {
+                            art: `Inventar`,
+                            text: `${h.name} entfernt`,
+                          },
+                        ),
                         sheetSchliessen());
                     },
-                    children: `Löschen`,
+                    children: r === `__neu` ? `Abbrechen` : `Löschen`,
                   }),
                   jsx(`button`, {
                     class: `btn grow`,
-                    onClick: sheetSchliessen,
-                    children: `Fertig`,
+                    disabled: r === `__neu` && !(h.name || ``).trim(),
+                    onClick: () => {
+                      r === `__neu` &&
+                        heldAendern(
+                          (e) => {
+                            e.verw.inventar.push({ ...h, name: h.name.trim() });
+                          },
+                          { art: `Inventar`, text: `${h.name.trim()} hinzugefügt` },
+                        );
+                      sheetSchliessen();
+                    },
+                    children: r === `__neu` ? `Hinzufügen` : `Fertig`,
                   }),
                 ],
               }),
@@ -16493,13 +16559,9 @@ function _c() {
                   label: `Was hast du gekauft? (optional)`,
                   value: kauf?.name ?? d,
                   onText: (t) => (setKauf(null), f(t)),
-                  onWahl: (e) => {
-                    setKauf(e);
-                    f(e.name);
-                    let p = e.wert * menge;
-                    p >= 10 && Math.abs(p / 10 - Math.round(p / 10)) < 1e-9 ? (c(`D`), u(Math.round(p / 10))) : p >= 1 && Math.abs(p - Math.round(p)) < 1e-9 ? (c(`S`), u(Math.round(p))) : (c(`H`), u(Math.max(1, Math.round(p * 10))));
-                  },
+                  onWahl: _kaufWahl,
                 }),
+                jsx(KatalogWahl, { onWahl: _kaufWahl }),
                 (kauf || d.trim()) &&
                   jsx(Fragment, {
                     children: [
@@ -42343,8 +42405,17 @@ function Lf({ open: e, an: t, onClose: n, empf: _empf }) {
           t,
         ),
       ),
+      jsx(KatalogWahl, {
+        titel: `Gegenstand aus dem Regelwerk hinzufügen`,
+        onWahl: (k) =>
+          u((e) => {
+            let alt = e.items.find((x) => x.name === k.name);
+            alt ? (alt.anzahl = (alt.anzahl || 1) + 1) : e.items.push({ name: k.name, anzahl: 1, gewicht: k.gewicht, wert: k.wert });
+          }),
+      }),
       jsx(`button`, {
         class: `btn ton`,
+        style: `margin-top:8px`,
         onClick: () =>
           u((e) => {
             e.items.push({
@@ -42354,7 +42425,7 @@ function Lf({ open: e, an: t, onClose: n, empf: _empf }) {
               wert: 0,
             });
           }),
-        children: `+ Gegenstand`,
+        children: `+ Eigener Gegenstand`,
       }),
       jsx(`label`, {
         class: `fl`,
