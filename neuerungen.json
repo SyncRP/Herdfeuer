@@ -1,5 +1,14 @@
 [
   {
+    "v": "1.68.0",
+    "d": "2026-12-13",
+    "p": [
+      "Neu: Objekte Wendeltreppe, Truhe und Schatz – freigestellt, ohne Papierrand.",
+      "Neu: „Mauer ziehen“ und „Treppe ziehen“: Feld für Feld setzen und ums Eck bauen; an jedem Knick sitzt ein Turm bzw. ein Podest.",
+      "Verbessert: Das Hexraster ist jetzt eine feine Tuschelinie, die das Gelände nicht mehr überdeckt. In den Karteneinstellungen gibt es zusätzlich Punkte, Kräftig oder Aus."
+    ]
+  },
+  {
     "v": "1.67.1",
     "d": "2026-12-13",
     "p": [

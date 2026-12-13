@@ -2246,3 +2246,10 @@ button.hud-port:active .hud-bild { transform: scale(.95); }
 .hex-obj img { height: 34px; width: 64px; object-fit: contain; }
 .hex-obj.an { border-color: var(--accent); }
 .hex-objekte image { filter: drop-shadow(0 0.05px 0.12px #000a); }
+/* 1.68: zurückhaltendes Raster, Linienzüge */
+.hex-raster-tusche { fill: none; stroke: #2a1f14; stroke-opacity: .42; stroke-width: 0.022; mix-blend-mode: multiply; }
+.hex-raster-hauch { fill: none; stroke: #fff; stroke-opacity: .09; stroke-width: 0.02; }
+.hex-raster-punkt { fill: none; stroke: #f4ecdc; stroke-opacity: .7; stroke-width: 0.075; stroke-linecap: round; }
+.hex-raster-punkt-hof { fill: none; stroke: #000; stroke-opacity: .35; stroke-width: 0.13; stroke-linecap: round; }
+.hex-obj.zug img { object-fit: cover; border-radius: 4px; }
+.hex-zug-obj { filter: drop-shadow(0 0.04px 0.1px #0009); }
