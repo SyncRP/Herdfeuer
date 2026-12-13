@@ -41700,13 +41700,25 @@ function HexGelaende({ felder, welt, bild, weich }) {
               jsx(`feGaussianBlur`, { in: `d`, stdDeviation: 0.22 }),
             ],
           }),
+          // 1.75.1: Mauerwerk hat gerade Fugen – breiterer, weicherer Auslauf, damit kein Hexverlauf sichtbar bleibt
+          jsx(`filter`, {
+            id: `hex-rand-weich`,
+            filterUnits: `userSpaceOnUse`,
+            primitiveUnits: `userSpaceOnUse`,
+            ...box,
+            children: [
+              jsx(`feTurbulence`, { type: `fractalNoise`, baseFrequency: 0.45, numOctaves: 3, seed: 11, result: `n` }),
+              jsx(`feDisplacementMap`, { in: `SourceGraphic`, in2: `n`, scale: 1.6, xChannelSelector: `R`, yChannelSelector: `G`, result: `d` }),
+              jsx(`feGaussianBlur`, { in: `d`, stdDeviation: 0.5 }),
+            ],
+          }),
           ...arten.map((g) =>
             jsx(`mask`, {
               id: `hxm-${g}`,
               maskUnits: `userSpaceOnUse`,
               ...box,
               // Wasser bekommt keinen Rand nach außen (wird überlagert), alles andere läuft um ein Stück über die Feldgrenze
-              children: jsx(`g`, { filter: `url(#hex-rand)`, fill: `#fff`, children: gruppen[g].map((key) => jsx(`polygon`, { points: poly(key, rang(g) === 0 ? 1.05 : 1.22) }, key)) }),
+              children: jsx(`g`, { filter: rang(g) === 2 ? `url(#hex-rand-weich)` : `url(#hex-rand)`, fill: `#fff`, children: gruppen[g].map((key) => jsx(`polygon`, { points: poly(key, rang(g) === 0 ? 1.05 : rang(g) === 2 ? 1.12 : 1.22) }, key)) }),
             }, g),
           ),
         ],
