@@ -2263,3 +2263,8 @@ button.hud-port:active .hud-bild { transform: scale(.95); }
 .konto-zeile.an .konto-ic { color: var(--ok); }
 .konto-zeile.an .konto-punkt { background: var(--ok); }
 .hex-palette-titel { flex-basis: 100%; margin: 8px 2px 2px; font-size: 12px; color: var(--muted, #9aa0a6); }
+
+/* 1.76.1: Aufräum-Knöpfe der Karte kompakt in zwei Zeilen */
+.karte-aufraeumen { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
+.karte-aufraeumen .btn.klein { min-height: 34px; padding: 6px 10px; font-size: 13px; }
+.karte-frage { grid-column: 1 / -1; display: flex; gap: 6px; }

@@ -42749,25 +42749,35 @@ function KarteEinstellungen({ k }) {
             }),
           ],
         }),
-      // 1.75: jede Sammel-Löschung fragt einmal nach (gleicher Ablauf für Gelände, Marker, Objekte)
-      ...[
-        [`felder`, `Gelände leeren`, `Ja, Gelände leeren`, `Gelände geleert`, () => setze(`felder`, null), Object.keys(k.felder ?? {}).length > 0],
-        [`marker`, `Alle Marker entfernen`, `Ja, alle Marker entfernen`, `Alle Marker entfernt`, () => (karteKinderLoeschen(`kartemarker`), karteSchreiben(`karte/gegner`, null)), !0],
-        [`objekte`, `Alle Objekte löschen`, `Ja, alle Objekte löschen`, `Alle Objekte entfernt`, () => (karteSchreiben(`karte/objekte`, null), karteSchreiben(`karte/zuege`, null)), Object.values(k.objekte ?? {}).some(Boolean) || Object.values(k.zuege ?? {}).some(Boolean)],
-      ].map(([key, n, ja, ok, tun, moeglich], i) =>
-        jsx(`div`, {
-          class: `row`,
-          style: `gap:8px;margin-top:${i ? 8 : 10}px`,
-          children:
+      // 1.75: jede Sammel-Löschung fragt einmal nach; 1.76.1: kompakt als 2×2-Raster, Knopf nur aktiv, wenn es etwas zu löschen gibt
+      jsx(`div`, {
+        class: `karte-aufraeumen`,
+        children: [
+          ...[
+            [`felder`, `Gelände leeren`, `Ja, Gelände leeren`, `Gelände geleert`, () => setze(`felder`, null), Object.keys(k.felder ?? {}).length > 0],
+            [
+              `marker`,
+              `Alle Marker entfernen`,
+              `Ja, alle Marker entfernen`,
+              `Alle Marker entfernt`,
+              () => (karteKinderLoeschen(`kartemarker`), karteKinderLoeschen(`begleitermarker`), karteSchreiben(`karte/gegner`, null)),
+              [partyDaten.value?.kartemarker, partyDaten.value?.begleitermarker, k.gegner].some((m) => Object.values(m ?? {}).some(Boolean)),
+            ],
+            [`objekte`, `Alle Objekte löschen`, `Ja, alle Objekte löschen`, `Alle Objekte entfernt`, () => (karteSchreiben(`karte/objekte`, null), karteSchreiben(`karte/zuege`, null)), Object.values(k.objekte ?? {}).some(Boolean) || Object.values(k.zuege ?? {}).some(Boolean)],
+          ].map(([key, n, ja, ok, tun, moeglich]) =>
             allesWeg === key
-              ? [
-                  jsx(`button`, { class: `btn grow`, style: `background:#b3261e;color:#fff`, onClick: () => (tun(), setAllesWeg(null), zeigeMeldung(ok, !1, `info`)), children: ja }, `ja`),
-                  jsx(`button`, { class: `btn ton`, onClick: () => setAllesWeg(null), children: `Abbrechen` }, `nein`),
-                ]
-              : jsx(`button`, { class: `btn ton grow`, disabled: !moeglich, onClick: () => setAllesWeg(key), children: n }),
-        }, key),
-      ),
-      jsx(`button`, { class: `btn ton block`, style: `margin-top:8px;color:var(--bad)`, onClick: () => karteBeenden(), children: `Karte beenden (für alle)` }),
+              ? jsx(`div`, {
+                  class: `karte-frage`,
+                  children: [
+                    jsx(`button`, { class: `btn klein grow`, style: `background:#b3261e;color:#fff`, onClick: () => (tun(), setAllesWeg(null), zeigeMeldung(ok, !1, `info`)), children: ja }),
+                    jsx(`button`, { class: `btn ton klein`, onClick: () => setAllesWeg(null), children: `Abbrechen` }),
+                  ],
+                }, key)
+              : jsx(`button`, { class: `btn ton klein`, disabled: !moeglich, onClick: () => setAllesWeg(key), children: n }, key),
+          ),
+          jsx(`button`, { class: `btn ton klein`, style: `color:var(--bad)`, onClick: () => karteBeenden(), children: `Karte beenden (für alle)` }, `ende`),
+        ],
+      }),
     ],
   });
 }
