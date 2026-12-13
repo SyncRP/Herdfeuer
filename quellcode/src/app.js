@@ -41631,16 +41631,16 @@ var HEX_GELAENDE = [
     [`treppe`, `Treppe`, 1.6, 1.6, !0],
     [`weg`, `Weg`, 1.25, 2.2, !0],
     [`mauer`, `Stadtmauer`, 3.6, 1.06, !0],
-    [`wendeltreppe`, `Wendeltreppe`, 4.5, 4.55],
+    [`wendeltreppe`, `Wendeltreppe`, 6.06, 6.13],
     [`truhe`, `Truhe`, 1.73, 1.26],
     [`schatz`, `Schatz`, 6.41, 6.07],
     [`lager`, `Fässer & Kisten`, 5.89, 5.76],
     [`tisch`, `Tisch mit Bänken`, 3.81, 4.35],
     [`bett`, `Bett`, 2.41, 3.46],
-    [`lagerfeuer`, `Lagerfeuer`, 7.79, 7.79],
+    [`lagerfeuer`, `Lagerfeuer`, 2.98, 2.98],
     [`zelt`, `Zelt`, 7.97, 7.53],
     [`wagen`, `Wagen`, 3.2, 5.85],
-    [`brunnen`, `Brunnen`, 6.24, 6.24],
+    [`brunnen`, `Brunnen`, 4.5, 4.5],
     [`boot`, `Boot`, 6.93, 4.84],
     [`steg_klein`, `Anlegestelle klein`, 14.1, 12.2],
     [`steg_gross`, `Anlegestelle groß`, 20.8, 17.4],
@@ -41666,9 +41666,55 @@ var HEX_GELAENDE = [
   // 1.73.1: Dielen = Holzboden (gleiche Textur); alte Dielen-Felder bleiben sichtbar
   HEX_NUR_ALT = [`treppe`, `weg`, `mauer`, `dielen`],
   HEX_S3 = Math.sqrt(3),
-  HEX_SPIELER = [`#ffb300`, `#00b8d4`, `#ab47bc`, `#66bb6a`, `#ec407a`, `#8d6e63`, `#5c6bc0`, `#26a69a`],
+  // 1.75: klar unterscheidbar, kein Rot (Rot = Meister)
+  HEX_SPIELER = [`#ffd600`, `#2979ff`, `#00c853`, `#aa00ff`, `#ff9100`, `#f5f5f5`, `#00e5ff`, `#8d6e63`],
   HEX_STIFT = [`#ffffff`, `#000000`, `#ff1744`, `#ffea00`, `#2979ff`, `#00e676`, `#8d6e63`],
   karteModus = signal(``);
+function HexGelaende({ felder, welt, bild, weich }) {
+  let gruppen = {};
+  for (let [key, g] of Object.entries(felder)) HEX_FARBE[g] && (gruppen[g] ??= []).push(key);
+  // Reihenfolge: Wasser/Lava zuerst, festes Gelände darüber (Ufer liegen über dem Wasser)
+  let rang = (g) => ([`wasser`, `lava`, `bach`, `sumpf`].includes(g) ? 0 : [`wand`, `mauer`].includes(g) ? 2 : 1),
+    arten = Object.keys(gruppen).sort((a, b) => rang(a) - rang(b) || HEX_GELAENDE.findIndex((x) => x[0] === a) - HEX_GELAENDE.findIndex((x) => x[0] === b)),
+    box = { x: welt.x - 2, y: welt.y - 2, width: welt.b + 4, height: welt.h + 4 },
+    poly = (key, kk) => {
+      let [c, r] = key.split(`,`).map(Number);
+      return hexEcken(c, r, kk).map((p) => p.map((v) => v.toFixed(3)).join(`,`)).join(` `);
+    };
+  if (!weich)
+    return jsx(`g`, {
+      children: Object.entries(felder).map(([key, g]) => (HEX_FARBE[g] ? jsx(`polygon`, { points: poly(key, 1.01), fill: HEX_TEXTUR[g] ? `url(#hxt-${g})` : HEX_FARBE[g], opacity: bild ? 0.6 : HEX_TEXTUR[g] ? 1 : 0.92 }, key) : null)),
+    });
+  return jsx(`g`, {
+    children: [
+      jsx(`defs`, {
+        children: [
+          jsx(`filter`, {
+            id: `hex-rand`,
+            filterUnits: `userSpaceOnUse`,
+            primitiveUnits: `userSpaceOnUse`,
+            ...box,
+            children: [
+              jsx(`feTurbulence`, { type: `fractalNoise`, baseFrequency: 0.55, numOctaves: 3, seed: 7, result: `n` }),
+              jsx(`feDisplacementMap`, { in: `SourceGraphic`, in2: `n`, scale: 1.3, xChannelSelector: `R`, yChannelSelector: `G`, result: `d` }),
+              jsx(`feGaussianBlur`, { in: `d`, stdDeviation: 0.22 }),
+            ],
+          }),
+          ...arten.map((g) =>
+            jsx(`mask`, {
+              id: `hxm-${g}`,
+              maskUnits: `userSpaceOnUse`,
+              ...box,
+              // Wasser bekommt keinen Rand nach außen (wird überlagert), alles andere läuft um ein Stück über die Feldgrenze
+              children: jsx(`g`, { filter: `url(#hex-rand)`, fill: `#fff`, children: gruppen[g].map((key) => jsx(`polygon`, { points: poly(key, rang(g) === 0 ? 1.05 : 1.22) }, key)) }),
+            }, g),
+          ),
+        ],
+      }),
+      ...arten.map((g) => jsx(`rect`, { ...box, fill: HEX_TEXTUR[g] ? `url(#hxt-${g})` : HEX_FARBE[g], mask: `url(#hxm-${g})`, opacity: bild ? 0.6 : HEX_TEXTUR[g] ? 1 : 0.92 }, g)),
+    ],
+  });
+}
 function hexMitte(c, r) {
   return [HEX_S3 * (c + 0.5 * (r & 1)), 1.5 * r];
 }
@@ -42497,12 +42543,8 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
                 ),
                 ],
               }),
-              jsx(`g`, {
-                children: Object.entries(felder).map(([key, g]) => {
-                  let [c, r] = key.split(`,`).map(Number);
-                  return HEX_FARBE[g] ? jsx(`polygon`, { points: hexEcken(c, r, 1.01).map((p) => p.join(`,`)).join(` `), fill: HEX_TEXTUR[g] ? `url(#hxt-${g})` : HEX_FARBE[g], opacity: k.bild ? 0.6 : HEX_TEXTUR[g] ? 1 : 0.92 }, key) : null;
-                }),
-              }),
+              // 1.75: Gelände je Art als eine Fläche mit ausgefranster, weicher Kante – Nachbargelände greifen ineinander
+              jsx(HexGelaende, { felder, welt, bild: !!k.bild, weich: (k.uebergang ?? `weich`) !== `hart` }),
               jsx(`g`, {
                 class: `hex-raster-g`,
                 style: { opacity: k.rasterO ?? 1 },
@@ -42615,7 +42657,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
   });
 }
 function KarteEinstellungen({ k }) {
-  let [allesWeg, setAllesWeg] = useState(!1);
+  let [allesWeg, setAllesWeg] = useState(null);
   let w = hexWelt(k),
     b = k.bild,
     setze = (p, v) => karteSchreiben(`karte/${p}`, v);
@@ -42634,6 +42676,8 @@ function KarteEinstellungen({ k }) {
       }),
       jsx(`label`, { class: `fl`, style: `margin-top:10px`, children: `Raster` }),
       jsx(G, { value: k.rasterArt ?? `fein`, options: [[`fein`, `Fein`], [`punkte`, `Punkte`], [`kraeftig`, `Kräftig`], [`aus`, `Aus`]], onChange: (v) => setze(`rasterArt`, v) }),
+      jsx(`label`, { class: `fl`, style: `margin-top:10px`, children: `Geländeübergang` }),
+      jsx(G, { value: k.uebergang ?? `weich`, options: [[`weich`, `Weich`], [`hart`, `Kanten`]], onChange: (v) => setze(`uebergang`, v) }),
       jsx(`label`, {
         class: `marken-regler`,
         style: `margin-top:8px`,
@@ -42687,24 +42731,24 @@ function KarteEinstellungen({ k }) {
             }),
           ],
         }),
-      jsx(`div`, {
-        class: `row`,
-        style: `gap:8px;margin-top:10px`,
-        children: [
-          jsx(`button`, { class: `btn ton grow`, onClick: () => setze(`felder`, null), children: `Gelände leeren` }),
-          jsx(`button`, { class: `btn ton grow`, onClick: () => (karteKinderLoeschen(`kartemarker`), karteSchreiben(`karte/gegner`, null)), children: `Alle Marker entfernen` }),
-        ],
-      }),
-      jsx(`div`, {
-        class: `row`,
-        style: `gap:8px;margin-top:8px`,
-        children: allesWeg
-          ? [
-              jsx(`button`, { class: `btn grow`, style: `background:#b3261e;color:#fff`, onClick: () => (karteSchreiben(`karte/objekte`, null), karteSchreiben(`karte/zuege`, null), setAllesWeg(!1), zeigeMeldung(`Alle Objekte entfernt`, !1, `info`)), children: `Ja, alle Objekte löschen` }, `ja`),
-              jsx(`button`, { class: `btn ton`, onClick: () => setAllesWeg(!1), children: `Abbrechen` }, `nein`),
-            ]
-          : jsx(`button`, { class: `btn ton grow`, disabled: !Object.values(k.objekte ?? {}).some(Boolean) && !Object.values(k.zuege ?? {}).some(Boolean), onClick: () => setAllesWeg(!0), children: `Alle Objekte löschen` }),
-      }),
+      // 1.75: jede Sammel-Löschung fragt einmal nach (gleicher Ablauf für Gelände, Marker, Objekte)
+      ...[
+        [`felder`, `Gelände leeren`, `Ja, Gelände leeren`, `Gelände geleert`, () => setze(`felder`, null), Object.keys(k.felder ?? {}).length > 0],
+        [`marker`, `Alle Marker entfernen`, `Ja, alle Marker entfernen`, `Alle Marker entfernt`, () => (karteKinderLoeschen(`kartemarker`), karteSchreiben(`karte/gegner`, null)), !0],
+        [`objekte`, `Alle Objekte löschen`, `Ja, alle Objekte löschen`, `Alle Objekte entfernt`, () => (karteSchreiben(`karte/objekte`, null), karteSchreiben(`karte/zuege`, null)), Object.values(k.objekte ?? {}).some(Boolean) || Object.values(k.zuege ?? {}).some(Boolean)],
+      ].map(([key, n, ja, ok, tun, moeglich], i) =>
+        jsx(`div`, {
+          class: `row`,
+          style: `gap:8px;margin-top:${i ? 8 : 10}px`,
+          children:
+            allesWeg === key
+              ? [
+                  jsx(`button`, { class: `btn grow`, style: `background:#b3261e;color:#fff`, onClick: () => (tun(), setAllesWeg(null), zeigeMeldung(ok, !1, `info`)), children: ja }, `ja`),
+                  jsx(`button`, { class: `btn ton`, onClick: () => setAllesWeg(null), children: `Abbrechen` }, `nein`),
+                ]
+              : jsx(`button`, { class: `btn ton grow`, disabled: !moeglich, onClick: () => setAllesWeg(key), children: n }),
+        }, key),
+      ),
       jsx(`button`, { class: `btn ton block`, style: `margin-top:8px;color:var(--bad)`, onClick: () => karteBeenden(), children: `Karte beenden (für alle)` }),
     ],
   });

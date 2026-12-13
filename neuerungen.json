@@ -1,5 +1,16 @@
 [
  {
+  "v": "1.75.0",
+  "d": "2026-12-13",
+  "p": [
+   "Gelände gehen mit weicher, natürlich ausgefranster Kante ineinander über; Ufer liegen über dem Wasser (in den Karteneinstellungen auf „Kanten“ umschaltbar)",
+   "Objekte haben weiche Ränder statt harter Bildkanten",
+   "Lagerfeuer zeigt nur noch die Feuerstelle; Wendeltreppe größer, Brunnen kleiner",
+   "„Gelände leeren“ und „Alle Marker entfernen“ fragen vorher nach",
+   "Jeder Spieler hat eine eigene, klar unterscheidbare Farbe für Marker und Ping; Rot bleibt dem Meister vorbehalten"
+  ]
+ },
+ {
   "v": "1.74.0",
   "d": "2026-12-13",
   "p": [
