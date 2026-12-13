@@ -40910,21 +40910,32 @@ function ProbeAnfordern({ an, alle, mit, fertig, empf }) {
 function anfrageSpez(h, a) {
   return a.art === `Zauber` ? h.zauber?.[a.name]?.spez : a.art === `Eigenschaft` ? null : h.talente?.[a.name]?.spez;
 }
-function anfrageWuerfeln(h, a, rnd = Math.random, spez = !1) {
+// 1.81.1: abfragbare SF (z. B. Standfest, Geländekunde) wie bei der normalen Probe
+function anfrageSfListe(h, a) {
+  let l =
+    a.art === `Eigenschaft`
+      ? fa(h, `Eigenschaftsprobe`, a.name)
+      : a.art === `Zauber`
+        ? fa(h, `Zauberprobe`, a.name, ``, zauberDaten.get(a.name)?.merkmale ?? ``)
+        : fa(h, `Talentprobe`, a.name, talentDaten.get(a.name)?.gruppe ?? ``);
+  return l.filter((x) => x.abfrage === `fragen`);
+}
+function anfrageWuerfeln(h, a, rnd = Math.random, spez = !1, sf = {}) {
   let w = berechneWerte(h),
     r;
-  if (a.art === `Eigenschaft`) r = eigenschaftsProbe(h, w, a.name, { mod: a.mod }, rnd);
+  if (a.art === `Eigenschaft`) r = eigenschaftsProbe(h, w, a.name, { mod: a.mod, sf }, rnd);
   else if (a.art === `Zauber`) {
     if (!h.zauber?.[a.name]) throw Error(`${a.name} ist nicht aktiviert.`);
-    r = va(h, w, a.name, { mod: a.mod, spez }, rnd);
+    r = va(h, w, a.name, { mod: a.mod, spez, sf }, rnd);
   } else {
     if (!h.talente?.[a.name]) throw Error(`Talent ${a.name} ist nicht aktiviert.`);
-    r = talentProbe(h, w, a.name, { mod: a.mod, spez }, rnd);
+    r = talentProbe(h, w, a.name, { mod: a.mod, spez, sf }, rnd);
   }
   return r;
 }
 function MeisterPost() {
-  let [spezAn, setSpezAn] = useState({});
+  let [spezAn, setSpezAn] = useState({}),
+    [sfAn, setSfAn] = useState({});
   let s = partySitzung.value,
     d = partyDaten.value,
     h = aktHeld.value;
@@ -41013,13 +41024,28 @@ function MeisterPost() {
                   style: `display:flex;align-items:center;gap:6px`,
                   children: [jsx(`input`, { type: `checkbox`, checked: !!spezAn[id], onChange: (e) => setSpezAn({ ...spezAn, [id]: e.target.checked }) }), `Spez. ${anfrageSpez(h, a)} (+2)`],
                 }),
+              ...(richtig
+                ? anfrageSfListe(h, a).map((x) =>
+                    String(x.wert).trim() === `?`
+                      ? jsx(`label`, {
+                          class: `small`,
+                          style: `display:flex;align-items:center;gap:6px`,
+                          children: [`SF ${x.name}`, jsx(`input`, { class: `f`, type: `number`, style: `width:60px`, value: sfAn[id]?.[x.name] ?? ``, onInput: (e) => setSfAn({ ...sfAn, [id]: { ...sfAn[id], [x.name]: e.target.value } }) })],
+                        }, x.name)
+                      : jsx(`label`, {
+                          class: `small`,
+                          style: `display:flex;align-items:center;gap:6px`,
+                          children: [jsx(`input`, { type: `checkbox`, checked: !!sfAn[id]?.[x.name], onChange: (e) => setSfAn({ ...sfAn, [id]: { ...sfAn[id], [x.name]: e.target.checked } }) }), `SF ${x.name}`],
+                        }, x.name),
+                  )
+                : []),
               jsx(`button`, {
                 class: `btn`,
                 disabled: !richtig,
                 onClick: () => {
                   let r;
                   try {
-                    ((r = anfrageWuerfeln(h, a, Math.random, !!spezAn[id])), ul(r, `Probe`));
+                    ((r = anfrageWuerfeln(h, a, Math.random, !!spezAn[id], sfAn[id] ?? {})), ul(r, `Probe`));
                   } catch (e) {
                     r = { ok: !1, text: e.message };
                   }
@@ -48498,11 +48524,7 @@ function Schublade({
           }),
           jsx(`div`, { class: `sb-gruppe`, children: `App` }),
           jsx(NeuigkeitenEintrag, { zu: u }),
-          jsx(`div`, {
-            class: `small muted`,
-            style: `padding:16px 20px calc(20px + env(safe-area-inset-bottom))`,
-            children: [`Herdfeuer · App-Version `, __APP_VERSION__],
-          }),
+          jsx(`div`, { style: `height:calc(20px + env(safe-area-inset-bottom))` }),
         ],
       }),
     ],
@@ -49795,7 +49817,7 @@ function MeisterApp() {
                 }),
                 jsx(`div`, { class: `sb-gruppe`, children: `App` }),
                 jsx(NeuigkeitenEintrag, { zu: (f) => ((meisterMenue.value = !1), setTimeout(f, 60)) }),
-                jsx(`div`, { class: `small muted`, style: `padding:16px 20px calc(20px + env(safe-area-inset-bottom))`, children: [`Herdfeuer · App-Version `, __APP_VERSION__] }),
+                jsx(`div`, { style: `height:calc(20px + env(safe-area-inset-bottom))` }),
               ],
             }),
           ],
@@ -51742,6 +51764,12 @@ var Rm = document.getElementById(`app`);
 // Test-Schnittstelle (nur mit ?test in der Adresse)
 /[?&]test\b/.test(location.search) &&
   (globalThis.__herdfeuer = {
+    anfrageWuerfeln,
+    anfrageSfListe,
+    wesenIni,
+    wesenRs,
+    wesenWs,
+    gegnerWunden,
     updateHinweis: (l) => ((neuerungenNeu.value = l), (Pm.value = !0)),
     hexAbstand,
     hexAusPunkt,

@@ -294,3 +294,19 @@ test('1.41 Hexkarte, Notizen, Portraits', async () => {
   });
   assert.deepEqual(r, [3, 2, 0, 1, true, '<div><span style="color:red">A</span>B</div>', '<div>a&lt;b</div><div><br></div><div>c</div>', 'geweiht_firun', 'geweiht_boron']);
 });
+
+test('1.81: Prüfungs-Korrekturen (Doppel-1, angeforderte Proben mit SF, Bestiarium, Gegnerwunden)', async () => {
+  const h = await held(`h.talente['Körperbeherrschung'] = { taw: 8 }; h.sf['Standfest (Talente)'] = {};`);
+  const r = await page.evaluate((h) => {
+    const H = __herdfeuer;
+    const folge = (ws) => { let i = 0; return () => (ws[i++] - 0.5) / 20; };
+    const sf = H.anfrageSfListe(h, { art: 'Talent', name: 'Körperbeherrschung' }).map((x) => x.name);
+    const mit = H.anfrageWuerfeln(h, { art: 'Talent', name: 'Körperbeherrschung', mod: 0 }, folge([14, 14, 14]), false, { 'Standfest (Talente)': true });
+    const ohne = H.anfrageWuerfeln(h, { art: 'Talent', name: 'Körperbeherrschung', mod: 0 }, folge([14, 14, 14]));
+    const d1 = H.talentProbe(h, H.berechneWerte(h), 'Körperbeherrschung', { mod: 5 }, folge([1, 1, 20]));
+    return [sf.includes('Standfest (Talente)'), mit.punkte > ohne.punkte, d1.ok, d1.punkte,
+      JSON.stringify(H.wesenIni({ ini: '9+2W6' })), H.wesenRs('8 (Kopf) / 5 (Leib)'), H.wesenWs({ eigw: 'MU 10, KO 12, KK 9' }),
+      H.gegnerWunden(12, 6), H.gegnerWunden(13, 6)];
+  }, h);
+  assert.deepEqual(r, [true, true, true, 8, '[9,"2W6"]', 5, 6, 1, 2]);
+});

@@ -1,5 +1,13 @@
 [
  {
+  "v": "1.81.1",
+  "d": "2026-12-13",
+  "p": [
+   "Angeforderte Proben: abfragbare Sonderfertigkeiten (z. B. Standfest) lassen sich wie bei der normalen Probe ankreuzen",
+   "Menü: Versionsangabe nur noch einmal (unter „Neuigkeiten & Updates“)"
+  ]
+ },
+ {
   "v": "1.81.0",
   "d": "2026-12-13",
   "p": [
