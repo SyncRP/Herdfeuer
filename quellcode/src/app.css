@@ -2311,3 +2311,40 @@ button.hud-port:active .hud-bild { transform: scale(.95); }
 /* 1.78: Tinte im Dunkelmodus nicht von der alten Notizbuch-Regel überschreiben lassen (heller Text auf hellem Papier) */
 :root .notizbuch.nz-seite .notizbuch-blatt { color: var(--nz-tinte); background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 27px, var(--nz-linie) 27px, var(--nz-linie) 28px); }
 .nz-reiter { position: sticky; top: 0; z-index: 2; background: var(--surface); padding-top: 4px; }
+
+/* 1.81 Prüfung: Notiz-Pille verdeckt nichts mehr */
+main { padding-bottom: calc(176px + env(safe-area-inset-bottom)); }
+main.mit-leiste { padding-bottom: calc(190px + env(safe-area-inset-bottom)); }
+@media (max-width: 420px) { .notiz-pille span { display: none; } .notiz-pille { width: 44px; height: 44px; padding: 0; justify-content: center; } }
+.hex-zoom { right: auto; left: 8px; }
+
+/* ===== 1.81 Prüfung UI/UX ===== */
+/* Karte: aktives Werkzeug lesbar (dunkle Schrift auf Gold) */
+.hex-modus.an { background: var(--accent-soft); color: var(--text); box-shadow: inset 0 0 0 2px var(--accent); }
+/* Geländenamen auf eigenem Schild, egal wie hell die Textur ist */
+.hex-gel { min-height: 40px; height: auto; text-shadow: none; }
+.hex-gel span { background: #000000b3; color: #fff; border-radius: 6px; padding: 1px 6px; }
+.hex-gel.leer span { background: transparent; color: var(--text); }
+/* Ein Auswahlstil für alles, was „gewählt“ ist; gelb gefüllt bleibt der Hauptaktion vorbehalten */
+.modwahl .chip.on, .kal-tag.heute { background: var(--accent-soft); color: var(--text); border-color: transparent; box-shadow: inset 0 0 0 2px var(--accent); }
+/* Fokus einheitlich und gut sichtbar */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Schieberegler in Akzentfarbe */
+input[type="range"] { accent-color: var(--accent); }
+/* kleine Knöpfe: sichtbare Größe bleibt, Trefferfläche wächst auf ≥ 44 px */
+.btn.klein, .hex-modus, .marken-farbe, .hex-zoom button, .seg button { position: relative; }
+.btn.klein::after, .hex-modus::after, .marken-farbe::after, .seg button::after { content: ""; position: absolute; inset: -5px; }
+.marken-farbe { width: 36px; height: 36px; }
+/* Notizbuch-Platzhalter mit ausreichendem Kontrast */
+.nz-seite .notizbuch-blatt:empty::before { color: #77705f; }
+/* Drawer-Gruppen ohne Großbuchstaben */
+.sb-gruppe { text-transform: none; letter-spacing: 0; font-weight: 600; }
+/* PC: Kopf und Karte nicht mehr am Rand bzw. zu klein */
+@media (min-width: 1024px) {
+  .topbar { max-width: 760px; margin: 0 auto; }
+  main:has(.hex-buehne) { max-width: min(1200px, 94vw); }
+}
+/* Bewegung reduzieren: auch Dauer-Animationen (Puls, Ping, kritisch) anhalten */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-iteration-count: 1 !important; animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

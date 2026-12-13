@@ -1,5 +1,16 @@
 [
  {
+  "v": "1.81.0",
+  "d": "2026-12-13",
+  "p": [
+   "Prüfung: „Karte beenden“ fragt jetzt nach; Zahlenfelder lassen sich frei eintippen; beim Verkleinern der Karte rücken Figuren und Objekte ins Raster",
+   "Notizen-Pille verdeckt nichts mehr (am Handy nur noch Symbol), Karten-Zoom sitzt links",
+   "Regeln: Doppel-1 gibt volle TaP*/ZfP*; Gegner-Wunden erst über der Schwelle; Bestiarium mit richtiger WS, RS und INI-Würfel; „INI würfeln“ für alle Gegner; Armwunden im FK-Rechenweg, nicht mehr beim Ausweichen; Begleiter mit Bestätigungswurf; angeforderte Proben mit Spezialisierung",
+   "NSC: Nachname und Beruf passen zum Geschlecht",
+   "Oberfläche: Karte besser lesbar, einheitlicher Auswahlstil, „Kampf starten“ als Hauptaktion, Bewegung reduzieren wird überall beachtet, keine doppelten Wurfmeldungen, Design Hell/Dunkel/System im Menü, Reiter „Chronik“ heißt „Protokoll“"
+  ]
+ },
+ {
   "v": "1.80.0",
   "d": "2026-12-13",
   "p": [
