@@ -41602,28 +41602,38 @@ var HEX_GELAENDE = [
     [`weg`, `Weg`, `#d4b483`],
     [`acker`, `Acker`, `#d9b55a`],
     [`dorf`, `Dorf`, `#9cba6a`],
+    [`stadt`, `Stadt`, `#b49a78`],
     [`mauer`, `Stadtmauer`, `#a9a497`],
     [`feuer`, `Feuer`, `#e64a19`],
   ],
   HEX_FARBE = Object.fromEntries(HEX_GELAENDE.map(([k, , f]) => [k, f])),
   // 1.65: Texturen (Aquarell) für Wiese, Wald, Wasser; 1 Kachel = 8 Einheiten (gut 4 Felder)
-  HEX_TEXTUR = Object.fromEntries([`gras`, `wald`, `wasser`, `sumpf`, `sand`, `fels`, `hoehle`, `wand`, `dielen`, `kopfstein`, `treppe`, `weg`, `acker`, `dorf`, `mauer`, `feuer`].map((g) => [g, `karte/${g}.webp`])),
+  HEX_TEXTUR = Object.fromEntries([`gras`, `wald`, `wasser`, `sumpf`, `sand`, `fels`, `hoehle`, `wand`, `dielen`, `kopfstein`, `treppe`, `weg`, `acker`, `dorf`, `stadt`, `boden`, `mauer`, `feuer`].map((g) => [g, `karte/${g}.webp`])),
   HEX_TEX_GROESSE = 8,
   // 1.66: Kachelgröße je Gelände (Mauerwerk, Dielen, Treppe kleiner; Dorf größer)
-  HEX_TEX_G = { sumpf: 6, wand: 4, dielen: 4, kopfstein: 4, treppe: 3, fels: 6, hoehle: 6, sand: 6, mauer: 6, dorf: 10 },
+  HEX_TEX_G = { sumpf: 6, wand: 4, dielen: 4, kopfstein: 4, treppe: 3, fels: 6, hoehle: 6, sand: 6, mauer: 6, dorf: 10, stadt: 12, boden: 5 },
   HEX_OBJEKTE = [
-    [`tor`, `Tor`, 2.7, 1.34],
-    [`tuer`, `Tür`, 1.45, 1.44],
+    // 1.69: Maßstab 1 Feld = 1 Schritt (≈ 1,73 Einheiten)
+    [`tor`, `Tor`, 4.8, 2.4],
+    [`tuer`, `Tür`, 2.5, 2.5],
     [`falltuer`, `Falltür`, 2.5, 0.73],
     [`treppe`, `Treppe`, 1.6, 1.6, !0],
-    [`weg`, `Weg`, 1.25, 2.2],
+    [`weg`, `Weg`, 1.25, 2.2, !0],
     [`mauer`, `Stadtmauer`, 3.6, 1.06, !0],
-    [`wendeltreppe`, `Wendeltreppe`, 2, 2],
-    [`truhe`, `Truhe`, 1.3, 0.92],
+    [`wendeltreppe`, `Wendeltreppe`, 3.5, 3.5],
+    [`truhe`, `Truhe`, 1.8, 1.27],
     [`schatz`, `Schatz`, 2.1, 2.1],
+    [`steg_klein`, `Anlegestelle klein`, 14.1, 12.2],
+    [`steg_gross`, `Anlegestelle groß`, 20.8, 17.4],
   ],
   // 1.68: Mauern und Treppen als Linienzug mit Ecken (Turm bzw. Podest an jedem Knick)
-  HEX_ZUEGE = { mauer: { n: `Mauer`, h: 1.0, w: 2.6, bild: `karte/zug_mauer.webp`, knoten: `karte/zug_mauer_turm.webp`, k: 1.25 }, treppe: { n: `Treppe`, h: 1.5, w: 1.5, bild: `karte/zug_treppe.webp`, knoten: `karte/kopfstein.webp`, k: 1.5 } },
+  // 1.69: Linienzüge im Maßstab, Ecken auf Gehrung (nahtlos); e = Verlängerung an offenen Enden
+  HEX_ZUEGE = {
+    mauer: { n: `Mauer`, h: 2.4, w: 6.25, bild: `karte/zug_mauer.webp`, knoten: `karte/zug_mauer_turm.webp`, k: 3, e: 0 },
+    treppe: { n: `Treppe`, h: 2.6, w: 2.6, bild: `karte/zug_treppe.webp`, e: 0.87 },
+    weg: { n: `Weg`, h: 2.6, w: 4.6, bild: `karte/zug_weg.webp`, e: 0.87 },
+  },
+  HEX_IN_MAUER = [`tor`, `tuer`],
   // 1.67: Treppe, Weg und Stadtmauer sind Objekte; alte Kartenfelder damit werden weiter gezeichnet
   HEX_NUR_ALT = [`treppe`, `weg`, `mauer`],
   HEX_S3 = Math.sqrt(3),
@@ -41692,36 +41702,110 @@ function zugSegmente(z) {
   let p = (Array.isArray(z?.p) ? z.p : Object.values(z?.p ?? {})).filter(Boolean).map(([c, r]) => hexMitte(c, r));
   return p;
 }
+function zugGehrung(p, h, e) {
+  // je Punkt: Versatz senkrecht zur Linie (Gehrung an Knicken), Enden um e verlängert
+  let n = p.length,
+    r = [];
+  for (let i = 0; i < n; i++) {
+    let d1 = i > 0 ? [p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]] : null,
+      d2 = i < n - 1 ? [p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]] : null,
+      no = (d) => {
+        let l = Math.hypot(d[0], d[1]) || 1;
+        return [-d[1] / l, d[0] / l];
+      },
+      pt = p[i];
+    if (d1 && d2) {
+      let a = no(d1),
+        b = no(d2),
+        m = [a[0] + b[0], a[1] + b[1]],
+        ml = Math.hypot(m[0], m[1]);
+      if (ml < 0.2) m = a;
+      else {
+        m = [m[0] / ml, m[1] / ml];
+        let k = Math.min(3, 1 / Math.max(0.33, m[0] * a[0] + m[1] * a[1]));
+        m = [m[0] * k, m[1] * k];
+      }
+      r.push({ pt, o: [(m[0] * h) / 2, (m[1] * h) / 2] });
+    } else {
+      let d = d2 ?? d1,
+        a = no(d),
+        l = Math.hypot(d[0], d[1]) || 1,
+        s = d2 ? -e : e;
+      r.push({ pt: [pt[0] + (d[0] / l) * s, pt[1] + (d[1] / l) * s], o: [(a[0] * h) / 2, (a[1] * h) / 2] });
+    }
+  }
+  return r;
+}
 function ZugZeichnung({ z, entwurf, gewaehlt }) {
   let t = HEX_ZUEGE[z.typ];
   if (!t) return null;
   let p = zugSegmente(z),
     kinder = [];
+  if (p.length === 1) p = [p[0], [p[0][0] + 0.001, p[0][1]]];
+  let g = zugGehrung(p, t.h, t.e ?? 0),
+    lauf = 0;
   for (let i = 0; i < p.length - 1; i++) {
-    let [ax, ay] = p[i],
+    let A = g[i],
+      B = g[i + 1],
+      [ax, ay] = p[i],
       [bx, by] = p[i + 1],
       L = Math.hypot(bx - ax, by - ay),
-      w = (Math.atan2(by - ay, bx - ax) * 180) / Math.PI,
-      ue = t.h / 2;
+      w = Math.atan2(by - ay, bx - ax),
+      cs = Math.cos(-w),
+      sn = Math.sin(-w),
+      lok = ([x, y]) => {
+        let dx = x - ax,
+          dy = y - ay;
+        return [dx * cs - dy * sn + lauf, dx * sn + dy * cs];
+      },
+      pts = [
+        [A.pt[0] + A.o[0], A.pt[1] + A.o[1]],
+        [B.pt[0] + B.o[0], B.pt[1] + B.o[1]],
+        [B.pt[0] - B.o[0], B.pt[1] - B.o[1]],
+        [A.pt[0] - A.o[0], A.pt[1] - A.o[1]],
+      ]
+        .map(lok)
+        .map((q) => q.map((v) => v.toFixed(3)).join(`,`))
+        .join(` `);
     kinder.push(
       jsx(`g`, {
-        transform: `translate(${ax} ${ay}) rotate(${w})`,
+        transform: `translate(${ax} ${ay}) rotate(${(w * 180) / Math.PI}) translate(${-lauf} 0)`,
         children: [
-          jsx(`rect`, { x: -ue, y: -t.h / 2, width: L + 2 * ue, height: t.h, fill: `url(#zg-${z.typ})` }),
-          (entwurf || gewaehlt) && jsx(`rect`, { x: -ue, y: -t.h / 2, width: L + 2 * ue, height: t.h, fill: `none`, stroke: `#ffd54a`, "stroke-width": 0.07, "stroke-dasharray": `0.2 0.12` }),
+          jsx(`polygon`, { points: pts, fill: `url(#zg-${z.typ})`, stroke: `url(#zg-${z.typ})`, "stroke-width": 0.03 }),
+          (entwurf || gewaehlt) && jsx(`polygon`, { points: pts, fill: `none`, stroke: `#ffd54a`, "stroke-width": 0.07, "stroke-dasharray": `0.2 0.12` }),
         ],
       }, `s` + i),
     );
+    lauf += L;
   }
-  p.forEach(([x, y], i) => {
-    let innen = i > 0 && i < p.length - 1;
-    if (z.typ === `treppe` && !innen) return;
-    let v = p[i > 0 ? i - 1 : i + 1] ?? [x + 1, y],
-      w = (Math.atan2(y - v[1], x - v[0]) * 180) / Math.PI;
-    kinder.push(jsx(`image`, { href: t.knoten, x: x - t.k / 2, y: y - t.k / 2, width: t.k, height: t.k, preserveAspectRatio: `xMidYMid slice`, transform: `rotate(${w} ${x} ${y})` }, `k` + i));
-  });
-  entwurf && p.forEach(([x, y], i) => kinder.push(jsx(`circle`, { cx: x, cy: y, r: 0.16, fill: `#ffd54a`, stroke: `#000`, "stroke-width": 0.04 }, `p` + i)));
+  t.knoten &&
+    p.forEach(([x, y], i) => {
+      let v = p[i > 0 ? i - 1 : i + 1] ?? [x + 1, y],
+        w = (Math.atan2(y - v[1], x - v[0]) * 180) / Math.PI;
+      kinder.push(jsx(`image`, { href: t.knoten, x: x - t.k / 2, y: y - t.k / 2, width: t.k, height: t.k, preserveAspectRatio: `xMidYMid slice`, transform: `rotate(${w} ${x} ${y})` }, `k` + i));
+    });
+  entwurf && p.forEach(([x, y], i) => kinder.push(jsx(`circle`, { cx: x, cy: y, r: 0.22, fill: `#ffd54a`, stroke: `#000`, "stroke-width": 0.05 }, `p` + i)));
   return jsx(`g`, { class: `hex-zug-obj`, children: kinder });
+}
+function zugAufMauer(zuege, x, y) {
+  // nächster Mauerpunkt (Projektion) mit Winkel, wenn der Tipp auf einer Mauer liegt
+  let best = null;
+  for (let [id, z] of Object.entries(zuege ?? {})) {
+    if (!z || z.typ !== `mauer`) continue;
+    let p = zugSegmente(z);
+    for (let i = 0; i < p.length - 1; i++) {
+      let [ax, ay] = p[i],
+        [bx, by] = p[i + 1],
+        dx = bx - ax,
+        dy = by - ay,
+        t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))),
+        px = ax + t * dx,
+        py = ay + t * dy,
+        d = Math.hypot(px - x, py - y);
+      d < HEX_ZUEGE.mauer.h * 0.75 && (!best || d < best.d) && (best = { id, d, x: px, y: py, dreh: Math.round((Math.atan2(dy, dx) * 180) / Math.PI) });
+    }
+  }
+  return best;
 }
 function zugAbstand(z, x, y) {
   let p = zugSegmente(z),
@@ -41871,7 +41955,8 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
     [view, setView] = useState(null),
     [voll, setVoll] = useState(!1),
     [gel, setGel] = useState(`wald`),
-    [objTyp, setObjTyp] = useState(`tuer`),
+    [objTyp, setObjTyp] = useState(null),
+    [allesWeg, setAllesWeg] = useState(!1),
     [objWahl, setObjWahl] = useState(null),
     [zugTyp, setZugTyp] = useState(null),
     [zugPunkte, setZugPunkte] = useState([]),
@@ -41958,14 +42043,25 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
         return setZugPunkte([...zugPunkte, cr]);
       }
       if (modus === `objekte` && meister) {
+        let da = Object.entries(objekte).find(([, o]) => o && o.c === cr[0] && o.r === cr[1]),
+          // Tor/Tür rastet in eine Mauer ein (Position auf der Mauerlinie, Winkel der Mauer)
+          platz = (typ, alt) => {
+            let m = HEX_IN_MAUER.includes(typ) ? zugAufMauer(zuege, pt[0], pt[1]) : null;
+            if (m) {
+              let q = hexAusPunkt(m.x, m.y);
+              return { typ, c: q[0], r: q[1], x: +m.x.toFixed(3), y: +m.y.toFixed(3), dreh: m.dreh };
+            }
+            let { x, y, ...rest } = alt ?? {};
+            return { dreh: 0, ...rest, typ, c: cr[0], r: cr[1] };
+          };
+        if (objWahl && objekte[objWahl] && !(da && da[0] === objWahl)) return (karteSchreiben(`karte/objekte/${objWahl}`, platz(objekte[objWahl].typ, objekte[objWahl])), setObjWahl(null));
+        if (da) return (setZugWahl(null), setObjWahl(objWahl === da[0] ? null : da[0]));
+        if (objTyp && HEX_IN_MAUER.includes(objTyp) && zugAufMauer(zuege, pt[0], pt[1])) return (setZugWahl(null), karteSchreiben(`karte/objekte/o${Date.now().toString(36)}`, platz(objTyp)));
         let zt = Object.entries(zuege).find(([, z]) => z && zugAbstand(z, pt[0], pt[1]) < HEX_ZUEGE[z.typ]?.h / 2);
-        if (zt && !Object.values(objekte).some((o) => o && o.c === cr[0] && o.r === cr[1])) return (setObjWahl(null), setZugWahl(zugWahl === zt[0] ? null : zt[0]));
+        if (zt && (!objTyp || zugWahl)) return (setObjWahl(null), setZugWahl(zugWahl === zt[0] ? null : zt[0]));
         setZugWahl(null);
-        let da = Object.entries(objekte).find(([, o]) => o && o.c === cr[0] && o.r === cr[1]);
-        if (da) return setObjWahl(objWahl === da[0] ? null : da[0]);
-        if (objWahl) return (karteSchreiben(`karte/objekte/${objWahl}`, { ...objekte[objWahl], c: cr[0], r: cr[1] }), setObjWahl(null));
-        let id = `o` + Date.now().toString(36);
-        return karteSchreiben(`karte/objekte/${id}`, { typ: objTyp, c: cr[0], r: cr[1], dreh: 0 });
+        if (!objTyp) return zt && setZugWahl(zt[0]);
+        return karteSchreiben(`karte/objekte/o${Date.now().toString(36)}`, platz(objTyp));
       }
       if (modus === `marker` && !meister && s.heldId) return setzeWen ? bewegeBegleiter(`${s.heldId}/${setzeWen}`, cr) : bewegeSpieler(s.heldId, cr);
       if (modus === `figuren` && meister) {
@@ -42136,7 +42232,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
               class: `hex-palette`,
               children: [
                 ...HEX_OBJEKTE.filter((x) => !x[4]).map(([key, n]) =>
-                  jsx(`button`, { class: `hex-obj` + (objTyp === key && !objWahl && !zugTyp ? ` an` : ``), onClick: () => (setObjTyp(key), setObjWahl(null), setZugTyp(null), setZugPunkte([]), setZugWahl(null)), children: [jsx(`img`, { src: `karte/obj_${key}.webp`, alt: `` }), jsx(`span`, { children: n })] }, key),
+                  jsx(`button`, { class: `hex-obj` + (objTyp === key && !objWahl && !zugTyp ? ` an` : ``), onClick: () => (setObjTyp(objTyp === key && !objWahl && !zugTyp ? null : key), setObjWahl(null), setZugTyp(null), setZugPunkte([]), setZugWahl(null)), children: [jsx(`img`, { src: `karte/obj_${key}.webp`, alt: `` }), jsx(`span`, { children: n })] }, key),
                 ),
                 ...Object.entries(HEX_ZUEGE).map(([key, t]) =>
                   jsx(`button`, { class: `hex-obj zug` + (zugTyp === key ? ` an` : ``), onClick: () => (setZugTyp(key), setZugPunkte([]), setObjWahl(null), setZugWahl(null)), children: [jsx(`img`, { src: t.bild, alt: `` }), jsx(`span`, { children: `${t.n} ziehen` })] }, `z` + key),
@@ -42173,7 +42269,25 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
                     jsx(`button`, { class: `btn ton`, onClick: () => (karteSchreiben(`karte/objekte/${objWahl}`, null), setObjWahl(null)), children: `Entfernen` }),
                   ],
                 })
-              : jsx(`div`, { class: `small muted`, style: `margin:6px 2px`, children: `Feld antippen setzt das gewählte Objekt. Ein gesetztes Objekt antippen, um es zu drehen, zu verschieben oder zu entfernen.` }),
+              : jsx(`div`, {
+                  class: `row`,
+                  style: `gap:6px;margin:6px 0;align-items:center`,
+                  children: [
+                    jsx(`span`, {
+                      class: `small muted grow`,
+                      children: objTyp
+                        ? `Feld antippen setzt: ${HEX_OBJEKTE.find((x) => x[0] === objTyp)?.[1]}.${HEX_IN_MAUER.includes(objTyp) ? ` Auf eine Mauer tippen setzt es in die Mauer ein.` : ``} Nochmal auf das Objekt oben tippen hebt die Auswahl auf.`
+                        : `Objekt oben wählen und Feld antippen. Gesetzte Objekte oder Mauern antippen, um sie zu bearbeiten.`,
+                    }),
+                    (Object.values(objekte).some(Boolean) || Object.values(zuege).some(Boolean)) &&
+                      (allesWeg
+                        ? [
+                            jsx(`button`, { class: `btn`, style: `background:#b3261e;color:#fff`, onClick: () => (karteSchreiben(`karte/objekte`, null), karteSchreiben(`karte/zuege`, null), setAllesWeg(!1), setObjWahl(null), setZugWahl(null), zeigeMeldung(`Alle Objekte entfernt`, !1, `info`)), children: `Ja, alle löschen` }, `ja`),
+                            jsx(`button`, { class: `btn ton`, onClick: () => setAllesWeg(!1), children: `Abbrechen` }, `nein`),
+                          ]
+                        : jsx(`button`, { class: `btn ton`, onClick: () => setAllesWeg(!0), children: `Alle Objekte löschen` })),
+                  ],
+                }),
           ],
         }),
       meister &&
@@ -42240,6 +42354,24 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
               k.bild?.daten && jsx(`image`, { href: k.bild.daten, x: k.bild.x, y: k.bild.y, width: k.bild.b, opacity: k.bild.o ?? 1, preserveAspectRatio: `xMinYMin meet` }),
               jsx(`defs`, {
                 children: [
+                  jsx(`mask`, {
+                    id: `hex-mauerloch`,
+                    maskUnits: `userSpaceOnUse`,
+                    x: welt.x - 5,
+                    y: welt.y - 5,
+                    width: welt.b + 10,
+                    height: welt.h + 10,
+                    children: [
+                      jsx(`rect`, { x: welt.x - 5, y: welt.y - 5, width: welt.b + 10, height: welt.h + 10, fill: `#fff` }),
+                      ...Object.entries(objekte).map(([id, o]) => {
+                        let t = o && o.x != null && HEX_OBJEKTE.find((x) => x[0] === o.typ);
+                        if (!t) return null;
+                        let b = t[2] * 0.86,
+                          hh = HEX_ZUEGE.mauer.h + 0.4;
+                        return jsx(`rect`, { x: o.x - b / 2, y: o.y - hh / 2, width: b, height: hh, fill: `#000`, transform: `rotate(${o.dreh || 0} ${o.x} ${o.y})` }, id);
+                      }),
+                    ],
+                  }),
                   ...Object.entries(HEX_ZUEGE).map(([g, t]) => jsx(`pattern`, { id: `zg-${g}`, patternUnits: `userSpaceOnUse`, x: 0, y: -t.h / 2, width: t.w, height: t.h, children: jsx(`image`, { href: t.bild, width: t.w, height: t.h, preserveAspectRatio: `none` }) }, `zg` + g)),
                   ...Object.entries(HEX_TEXTUR).filter(([g]) => Object.values(felder).includes(g)).map(([g, url]) =>
                   jsx(`pattern`, { id: `hxt-` + g, patternUnits: `userSpaceOnUse`, x: 0, y: 0, width: HEX_TEX_G[g] ?? HEX_TEX_GROESSE, height: HEX_TEX_G[g] ?? HEX_TEX_GROESSE, children: jsx(`image`, { href: url, x: 0, y: 0, width: HEX_TEX_G[g] ?? HEX_TEX_GROESSE, height: HEX_TEX_G[g] ?? HEX_TEX_GROESSE, preserveAspectRatio: `none` }) }, g),
@@ -42253,28 +42385,6 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
                 }),
               }),
               jsx(`g`, {
-                class: `hex-zuege`,
-                children: [
-                  ...Object.entries(zuege).map(([id, z]) => z && jsx(ZugZeichnung, { z, gewaehlt: zugWahl === id }, id)),
-                  zugTyp && zugPunkte.length > 0 && jsx(ZugZeichnung, { z: { typ: zugTyp, p: zugPunkte }, entwurf: !0 }),
-                ],
-              }),
-              jsx(`g`, {
-                class: `hex-objekte`,
-                children: Object.entries(objekte).map(([id, o]) => {
-                  let t = o && HEX_OBJEKTE.find((x) => x[0] === o.typ);
-                  if (!t) return null;
-                  let [x, y] = hexMitte(o.c, o.r);
-                  return jsx(`g`, {
-                    transform: `rotate(${o.dreh || 0} ${x} ${y})`,
-                    children: [
-                      jsx(`image`, { href: `karte/obj_${o.typ}.webp`, x: x - t[2] / 2, y: y - t[3] / 2, width: t[2], height: t[3], preserveAspectRatio: `none` }),
-                      objWahl === id && jsx(`rect`, { x: x - t[2] / 2, y: y - t[3] / 2, width: t[2], height: t[3], fill: `none`, stroke: `#ffd54a`, "stroke-width": 0.08, "stroke-dasharray": `0.2 0.12` }),
-                    ],
-                  }, id);
-                }),
-              }),
-              jsx(`g`, {
                 class: `hex-raster-g`,
                 style: { opacity: k.rasterO ?? 1 },
                 children:
@@ -42285,6 +42395,29 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
                       : k.rasterArt === `kraeftig`
                         ? [jsx(`path`, { d: raster, class: `hex-raster-dunkel` }), jsx(`path`, { d: raster, class: `hex-raster` })]
                         : [jsx(`path`, { d: raster, class: `hex-raster-hauch` }), jsx(`path`, { d: raster, class: `hex-raster-tusche` })],
+              }),
+              jsx(`g`, {
+                class: `hex-zuege`,
+                mask: Object.values(objekte).some((o) => o && o.x != null) ? `url(#hex-mauerloch)` : undefined,
+                children: [
+                  ...Object.entries(zuege).map(([id, z]) => z && jsx(ZugZeichnung, { z, gewaehlt: zugWahl === id }, id)),
+                  zugTyp && zugPunkte.length > 0 && jsx(ZugZeichnung, { z: { typ: zugTyp, p: zugPunkte }, entwurf: !0 }),
+                ],
+              }),
+              jsx(`g`, {
+                class: `hex-objekte`,
+                children: Object.entries(objekte).map(([id, o]) => {
+                  let t = o && HEX_OBJEKTE.find((x) => x[0] === o.typ);
+                  if (!t) return null;
+                  let [x, y] = o.x != null ? [o.x, o.y] : hexMitte(o.c, o.r);
+                  return jsx(`g`, {
+                    transform: `rotate(${o.dreh || 0} ${x} ${y})`,
+                    children: [
+                      jsx(`image`, { href: `karte/obj_${o.typ}.webp`, x: x - t[2] / 2, y: y - t[3] / 2, width: t[2], height: t[3], preserveAspectRatio: `none` }),
+                      objWahl === id && jsx(`rect`, { x: x - t[2] / 2, y: y - t[3] / 2, width: t[2], height: t[3], fill: `none`, stroke: `#ffd54a`, "stroke-width": 0.08, "stroke-dasharray": `0.2 0.12` }),
+                    ],
+                  }, id);
+                }),
               }),
               ...striche.map(([key, st]) =>
                 jsx(`polyline`, { points: (st.p || ``).replace(/ /g, ` `), fill: `none`, stroke: st.f, "stroke-width": st.d, "stroke-linecap": `round`, "stroke-linejoin": `round` }, key),

@@ -1,127 +1,139 @@
 [
-  {
-    "v": "1.68.0",
-    "d": "2026-12-13",
-    "p": [
-      "Neu: Objekte Wendeltreppe, Truhe und Schatz – freigestellt, ohne Papierrand.",
-      "Neu: „Mauer ziehen“ und „Treppe ziehen“: Feld für Feld setzen und ums Eck bauen; an jedem Knick sitzt ein Turm bzw. ein Podest.",
-      "Verbessert: Das Hexraster ist jetzt eine feine Tuschelinie, die das Gelände nicht mehr überdeckt. In den Karteneinstellungen gibt es zusätzlich Punkte, Kräftig oder Aus."
-    ]
-  },
-  {
-    "v": "1.67.1",
-    "d": "2026-12-13",
-    "p": [
-      "Neu: Sumpf hat auf der Karte jetzt eine gemalte Textur."
-    ]
-  },
-  {
-    "v": "1.67.0",
-    "d": "2026-12-13",
-    "p": [
-      "Geändert: Treppe, Weg und Stadtmauer sind jetzt Objekte, die der Meister setzen, drehen und verschieben kann (statt Geländearten)."
-    ]
-  },
-  {
-    "v": "1.66.0",
-    "d": "2026-12-13",
-    "p": [
-      "Neu: Gemalte Texturen für Sand, Fels, Wand, Weg und Feuer.",
-      "Neu: Geländearten Höhlenfels, Dielen, Kopfstein, Treppe, Acker, Dorf und Stadtmauer.",
-      "Neu: Der Meister setzt Tor, Tür und Falltür als Objekte auf die Karte – drehbar, verschiebbar, entfernbar."
-    ]
-  },
-  {
-    "v": "1.65.0",
-    "d": "2026-12-13",
-    "p": [
-      "Neu: Der Meister kann für gewählte Helden „Alles auffüllen“ senden – auf Wunsch mit Wundheilung.",
-      "Neu: Die Karte zeigt Wiese, Wald und Wasser als gemalte Texturen."
-    ]
-  },
-  {
-    "v": "1.64.0",
-    "d": "2026-12-13",
-    "p": [
-      "Behoben: Ruft der Meister die Nachtruhe aus, würfelt der Spieler wieder – LeP, AsP und KaP nach Regelwerk.",
-      "Neu: Meister setzt die Nachtruhe mit Schlafplatz/Wetter/Wache und Stunden an und wählt, wer schläft.",
-      "Verbessert: Nach der Nachtruhe siehst du jeden Würfel beschriftet (LeP-W6, KO-Probe, AsP-W6, IN-Probe).",
-      "Verbessert: Das Nachtruhe-Fenster zeigt, welche Würfe für deinen Helden anstehen; der Auftrag bleibt, bis du gewürfelt hast.",
-      "Verbessert: „Alles auffüllen“ gibt es für Spieler in einer Party nicht mehr."
-    ]
-  },
-  {
-    "v": "1.63.0",
-    "d": "2026-12-13",
-    "p": [
-      "Neu: Der Meister hat ein eigenes Portrait – oben links in der Meister-Ansicht, auf der Startseite und bei Nachrichten „Vom Meister“.",
-      "Behoben: Die Kerze im Kamin-Hintergrund ist jetzt immer zu sehen und taucht nicht mehr plötzlich auf."
-    ]
-  },
-  {
-    "v": "1.62.1",
-    "d": "2026-12-12",
-    "p": [
-      "Verbessert: Neuerungen erscheinen nur noch in einem Fenster – dem Update-Hinweis. Nachlesen jederzeit unter Menü → Neuigkeiten & Updates."
-    ]
-  },
-  {
-    "v": "1.62.0",
-    "d": "2026-12-12",
-    "p": [
-      "Neu: Menü → Neuigkeiten & Updates – alle Änderungen nachlesen, nach Updates suchen und installieren.",
-      "Verbessert: Nach dem Update kein zweites Fenster mehr, wenn du die Neuerungen schon im Hinweis gesehen hast.",
-      "Behoben: Das Neuerungsfenster nach dem Update lässt sich scrollen; Kopf und Knopf bleiben stehen."
-    ]
-  },
-  {
-    "v": "1.61.0",
-    "d": "2026-12-12",
-    "p": [
-      "Verbessert: Update-Anzeige übersichtlicher – jede Änderung ist als Neu, Verbessert oder Behoben markiert.",
-      "Verbessert: Ältere Updates seit deiner Version sind eingeklappt."
-    ]
-  },
-  {
-    "v": "1.60.1",
-    "d": "2026-12-12",
-    "p": [
-      "Verbessert: Update-Hinweis im Look der App mit grünem Rand wie die anderen Meldungen."
-    ]
-  },
-  {
-    "v": "1.60.0",
-    "d": "2026-12-12",
-    "p": [
-      "Behoben: Eigene verdeckte Würfe siehst du jetzt immer – auch nach Neustart. Andere Spieler sehen sie nicht.",
-      "Behoben: Im Spielermodus gibt es keine Meister-Werkzeuge mehr (Kampf leiten, Gegner/NSC, Karte), auch wenn du woanders Meister bist.",
-      "Behoben: „verbinde …“ bleibt nicht mehr hängen, wenn die Verbindung steht.",
-      "Behoben: Glücksstatistik zählt nur noch W20-Würfe, keine W6 oder Schadenssummen.",
-      "Behoben: Die Neuerungen erscheinen jetzt auch nach einem Update von älteren Versionen."
-    ]
-  },
-  {
-    "v": "1.59.0",
-    "d": "2026-12-12",
-    "p": [
-      "Verbessert: Spieler-Ansicht aufgeräumt: Meister-Funktionen gibt es nur noch in der Meister-Ansicht.",
-      "Neu: In einer Party legt der Meister Regeln, Nachtruhe und AP fest – beim Spieler gesperrt.",
-      "Neu: Meister sortiert die Spieltisch-Reiter für die ganze Party (Meister → Reihenfolge der Reiter).",
-      "Behoben: Online-Verbindung baut sich nach Abbrüchen selbst neu auf; „verbinde …“ nennt den Grund.",
-      "Verbessert: Verdeckte Würfe: Meister sieht einen Hinweis, wenn sie nicht ankommen; Punkt am Würfe-Reiter.",
-      "Neu: Nach jedem Update zeigt Herdfeuer, was neu ist."
-    ]
-  },
-  {
-    "v": "1.58.0",
-    "d": "2026-12-12",
-    "p": [
-      "Neu: Wunden-Pille antippen zeigt alle Auswirkungen der Wunden.",
-      "Behoben: Du bleibst angemeldet – die App überschreibt dein Konto beim Start nicht mehr.",
-      "Neu: Anmeldestatus oben rechts neben den Notizen.",
-      "Verbessert: Kopf-Wundpunkt neben dem Gesicht, „Alle Wunden löschen“ unter der Figur.",
-      "Neu: Neuer Spieltisch-Reiter „Chronik“ mit Sitzungs-Protokoll und Belohnungen.",
-      "Neu: „Server-Regeln kopieren“ direkt auf der Kontoseite."
-    ]
-  }
+ {
+  "v": "1.69.0",
+  "d": "2026-12-13",
+  "p": [
+   "Hexkarte im Maßstab 1 Feld = 1 Schritt: Mauer, Treppe, Tor, Tür, Truhe und Wendeltreppe passend vergrößert",
+   "Weg wird jetzt wie Mauer und Treppe Feld für Feld gezogen; Ecken greifen nahtlos ineinander",
+   "Tor und Tür lassen sich in eine Mauer setzen – sie rasten ein und ersetzen das Mauerstück",
+   "Neu: Anlegestelle klein und groß, Gelände Stadt, Textur für Boden",
+   "Knopf „Alle Objekte löschen“; Objektauswahl lässt sich durch erneutes Tippen aufheben",
+   "Raster liegt jetzt unter den Objekten"
+  ]
+ },
+ {
+  "v": "1.68.0",
+  "d": "2026-12-13",
+  "p": [
+   "Neu: Objekte Wendeltreppe, Truhe und Schatz – freigestellt, ohne Papierrand.",
+   "Neu: „Mauer ziehen“ und „Treppe ziehen“: Feld für Feld setzen und ums Eck bauen; an jedem Knick sitzt ein Turm bzw. ein Podest.",
+   "Verbessert: Das Hexraster ist jetzt eine feine Tuschelinie, die das Gelände nicht mehr überdeckt. In den Karteneinstellungen gibt es zusätzlich Punkte, Kräftig oder Aus."
+  ]
+ },
+ {
+  "v": "1.67.1",
+  "d": "2026-12-13",
+  "p": [
+   "Neu: Sumpf hat auf der Karte jetzt eine gemalte Textur."
+  ]
+ },
+ {
+  "v": "1.67.0",
+  "d": "2026-12-13",
+  "p": [
+   "Geändert: Treppe, Weg und Stadtmauer sind jetzt Objekte, die der Meister setzen, drehen und verschieben kann (statt Geländearten)."
+  ]
+ },
+ {
+  "v": "1.66.0",
+  "d": "2026-12-13",
+  "p": [
+   "Neu: Gemalte Texturen für Sand, Fels, Wand, Weg und Feuer.",
+   "Neu: Geländearten Höhlenfels, Dielen, Kopfstein, Treppe, Acker, Dorf und Stadtmauer.",
+   "Neu: Der Meister setzt Tor, Tür und Falltür als Objekte auf die Karte – drehbar, verschiebbar, entfernbar."
+  ]
+ },
+ {
+  "v": "1.65.0",
+  "d": "2026-12-13",
+  "p": [
+   "Neu: Der Meister kann für gewählte Helden „Alles auffüllen“ senden – auf Wunsch mit Wundheilung.",
+   "Neu: Die Karte zeigt Wiese, Wald und Wasser als gemalte Texturen."
+  ]
+ },
+ {
+  "v": "1.64.0",
+  "d": "2026-12-13",
+  "p": [
+   "Behoben: Ruft der Meister die Nachtruhe aus, würfelt der Spieler wieder – LeP, AsP und KaP nach Regelwerk.",
+   "Neu: Meister setzt die Nachtruhe mit Schlafplatz/Wetter/Wache und Stunden an und wählt, wer schläft.",
+   "Verbessert: Nach der Nachtruhe siehst du jeden Würfel beschriftet (LeP-W6, KO-Probe, AsP-W6, IN-Probe).",
+   "Verbessert: Das Nachtruhe-Fenster zeigt, welche Würfe für deinen Helden anstehen; der Auftrag bleibt, bis du gewürfelt hast.",
+   "Verbessert: „Alles auffüllen“ gibt es für Spieler in einer Party nicht mehr."
+  ]
+ },
+ {
+  "v": "1.63.0",
+  "d": "2026-12-13",
+  "p": [
+   "Neu: Der Meister hat ein eigenes Portrait – oben links in der Meister-Ansicht, auf der Startseite und bei Nachrichten „Vom Meister“.",
+   "Behoben: Die Kerze im Kamin-Hintergrund ist jetzt immer zu sehen und taucht nicht mehr plötzlich auf."
+  ]
+ },
+ {
+  "v": "1.62.1",
+  "d": "2026-12-12",
+  "p": [
+   "Verbessert: Neuerungen erscheinen nur noch in einem Fenster – dem Update-Hinweis. Nachlesen jederzeit unter Menü → Neuigkeiten & Updates."
+  ]
+ },
+ {
+  "v": "1.62.0",
+  "d": "2026-12-12",
+  "p": [
+   "Neu: Menü → Neuigkeiten & Updates – alle Änderungen nachlesen, nach Updates suchen und installieren.",
+   "Verbessert: Nach dem Update kein zweites Fenster mehr, wenn du die Neuerungen schon im Hinweis gesehen hast.",
+   "Behoben: Das Neuerungsfenster nach dem Update lässt sich scrollen; Kopf und Knopf bleiben stehen."
+  ]
+ },
+ {
+  "v": "1.61.0",
+  "d": "2026-12-12",
+  "p": [
+   "Verbessert: Update-Anzeige übersichtlicher – jede Änderung ist als Neu, Verbessert oder Behoben markiert.",
+   "Verbessert: Ältere Updates seit deiner Version sind eingeklappt."
+  ]
+ },
+ {
+  "v": "1.60.1",
+  "d": "2026-12-12",
+  "p": [
+   "Verbessert: Update-Hinweis im Look der App mit grünem Rand wie die anderen Meldungen."
+  ]
+ },
+ {
+  "v": "1.60.0",
+  "d": "2026-12-12",
+  "p": [
+   "Behoben: Eigene verdeckte Würfe siehst du jetzt immer – auch nach Neustart. Andere Spieler sehen sie nicht.",
+   "Behoben: Im Spielermodus gibt es keine Meister-Werkzeuge mehr (Kampf leiten, Gegner/NSC, Karte), auch wenn du woanders Meister bist.",
+   "Behoben: „verbinde …“ bleibt nicht mehr hängen, wenn die Verbindung steht.",
+   "Behoben: Glücksstatistik zählt nur noch W20-Würfe, keine W6 oder Schadenssummen.",
+   "Behoben: Die Neuerungen erscheinen jetzt auch nach einem Update von älteren Versionen."
+  ]
+ },
+ {
+  "v": "1.59.0",
+  "d": "2026-12-12",
+  "p": [
+   "Verbessert: Spieler-Ansicht aufgeräumt: Meister-Funktionen gibt es nur noch in der Meister-Ansicht.",
+   "Neu: In einer Party legt der Meister Regeln, Nachtruhe und AP fest – beim Spieler gesperrt.",
+   "Neu: Meister sortiert die Spieltisch-Reiter für die ganze Party (Meister → Reihenfolge der Reiter).",
+   "Behoben: Online-Verbindung baut sich nach Abbrüchen selbst neu auf; „verbinde …“ nennt den Grund.",
+   "Verbessert: Verdeckte Würfe: Meister sieht einen Hinweis, wenn sie nicht ankommen; Punkt am Würfe-Reiter.",
+   "Neu: Nach jedem Update zeigt Herdfeuer, was neu ist."
+  ]
+ },
+ {
+  "v": "1.58.0",
+  "d": "2026-12-12",
+  "p": [
+   "Neu: Wunden-Pille antippen zeigt alle Auswirkungen der Wunden.",
+   "Behoben: Du bleibst angemeldet – die App überschreibt dein Konto beim Start nicht mehr.",
+   "Neu: Anmeldestatus oben rechts neben den Notizen.",
+   "Verbessert: Kopf-Wundpunkt neben dem Gesicht, „Alle Wunden löschen“ unter der Figur.",
+   "Neu: Neuer Spieltisch-Reiter „Chronik“ mit Sitzungs-Protokoll und Belohnungen.",
+   "Neu: „Server-Regeln kopieren“ direkt auf der Kontoseite."
+  ]
+ }
 ]
