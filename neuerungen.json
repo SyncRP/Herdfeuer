@@ -1,5 +1,14 @@
 [
  {
+  "v": "1.74.0",
+  "d": "2026-12-13",
+  "p": [
+   "Neue Gelände: Kristallhöhle, Geröll / Gebirge, Bach / Fluss, Hafen, Ruine, Mosaik / Tempelboden",
+   "Neue Bilder für Wiese, Wald, Wasser, Sand, Fels, Wand, Kopfstein, Feuer und Dorf",
+   "Neues Objekt: Höhleneingang"
+  ]
+ },
+ {
   "v": "1.73.1",
   "d": "2026-12-13",
   "p": [

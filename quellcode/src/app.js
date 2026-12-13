@@ -41597,6 +41597,9 @@ var HEX_GELAENDE = [
     [`lava`, `Lava`, `#c1440e`],
     [`fels`, `Fels`, `#8d8d8d`],
     [`hoehle`, `Höhlenfels`, `#3d4648`],
+    [`kristall`, `Kristallhöhle`, `#3a3550`],
+    [`gebirge`, `Geröll / Gebirge`, `#8a857a`],
+    [`bach`, `Bach / Fluss`, `#4a8a9a`],
     [`wand`, `Wand`, `#2b2b2b`],
     [`boden`, `Holzboden`, `#b0906a`],
     [`dielen`, `Dielen`, `#a07a50`],
@@ -41606,16 +41609,19 @@ var HEX_GELAENDE = [
     [`acker`, `Acker`, `#d9b55a`],
     [`dorf`, `Dorf`, `#9cba6a`],
     [`stadt`, `Stadt`, `#b49a78`],
+    [`hafen`, `Hafen`, `#5a8a8a`],
+    [`ruine`, `Ruine`, `#8f8a70`],
+    [`mosaik`, `Mosaik / Tempelboden`, `#c49a70`],
     [`mauer`, `Stadtmauer`, `#a9a497`],
     [`feuer`, `Feuer`, `#e64a19`],
   ],
   HEX_FARBE = Object.fromEntries(HEX_GELAENDE.map(([k, , f]) => [k, f])),
   // 1.65: Texturen (Aquarell) für Wiese, Wald, Wasser; 1 Kachel = 8 Einheiten (gut 4 Felder)
-  HEX_TEXTUR = Object.fromEntries([`gras`, `wald`, `wasser`, `sumpf`, `sand`, `strand`, `schnee`, `lava`, `fels`, `hoehle`, `wand`, `dielen`, `kopfstein`, `treppe`, `weg`, `acker`, `dorf`, `stadt`, `boden`, `mauer`, `feuer`].map((g) => [g, `karte/${g}.webp`])),
+  HEX_TEXTUR = Object.fromEntries([`gras`, `wald`, `wasser`, `sumpf`, `sand`, `strand`, `schnee`, `lava`, `fels`, `hoehle`, `wand`, `dielen`, `kopfstein`, `treppe`, `weg`, `acker`, `dorf`, `stadt`, `boden`, `kristall`, `gebirge`, `bach`, `hafen`, `ruine`, `mosaik`, `mauer`, `feuer`].map((g) => [g, `karte/${g}.webp`])),
   HEX_TEX_GROESSE = 8,
   // 1.66: Kachelgröße je Gelände (Mauerwerk, Dielen, Treppe kleiner; Dorf größer)
   // 1.70: Kachelgröße im Maßstab 1 Feld = 1 Schritt (1 m ≈ 1,73 Einheiten), Wert = Kachelbreite in Einheiten
-  HEX_TEX_G = { gras: 7, wald: 30, wasser: 17, sumpf: 28, sand: 10, strand: 21, schnee: 14, lava: 17, fels: 10, hoehle: 10, wand: 4.2, boden: 5.2, dielen: 5.2, kopfstein: 4.2, treppe: 4.7, weg: 14, acker: 21, dorf: 10, stadt: 12, mauer: 28, feuer: 5.2 },
+  HEX_TEX_G = { gras: 7, wald: 60, wasser: 17, sumpf: 28, sand: 17, strand: 21, schnee: 14, lava: 17, fels: 17, hoehle: 10, wand: 8.7, boden: 5.2, dielen: 5.2, kopfstein: 7, treppe: 4.7, weg: 14, acker: 21, dorf: 10, stadt: 12, hafen: 12, mauer: 28, feuer: 10, kristall: 14, gebirge: 26, bach: 17, ruine: 35, mosaik: 10 },
   HEX_OBJEKTE = [
     // Maßstab 1 Feld = 1 Schritt (≈ 1,73 Einheiten); Breite, Höhe in Einheiten
     [`tor`, `Tor`, 4.8, 2.4],
@@ -41643,6 +41649,7 @@ var HEX_GELAENDE = [
     [`saeule`, `Säule`, 2.94, 4.24],
     [`portal`, `Portal`, 5.54, 5.54],
     [`felsen`, `Felsbrocken`, 6.06, 6.06],
+    [`hoehleneingang`, `Höhleneingang`, 13.9, 13.9],
     [`falle`, `Falle`, 1.65, 1.47],
   ],
   // 1.68: Mauern und Treppen als Linienzug mit Ecken (Turm bzw. Podest an jedem Knick)
