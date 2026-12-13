@@ -41617,18 +41617,33 @@ var HEX_GELAENDE = [
   // 1.70: Kachelgröße im Maßstab 1 Feld = 1 Schritt (1 m ≈ 1,73 Einheiten), Wert = Kachelbreite in Einheiten
   HEX_TEX_G = { gras: 7, wald: 30, wasser: 17, sumpf: 28, sand: 10, strand: 21, schnee: 14, lava: 17, fels: 10, hoehle: 10, wand: 4.2, boden: 5.2, dielen: 5.2, kopfstein: 4.2, treppe: 4.7, weg: 14, acker: 21, dorf: 10, stadt: 12, mauer: 28, feuer: 5.2 },
   HEX_OBJEKTE = [
-    // 1.69: Maßstab 1 Feld = 1 Schritt (≈ 1,73 Einheiten)
+    // Maßstab 1 Feld = 1 Schritt (≈ 1,73 Einheiten); Breite, Höhe in Einheiten
     [`tor`, `Tor`, 4.8, 2.4],
     [`tuer`, `Tür`, 2.5, 2.5],
-    [`falltuer`, `Falltür`, 2.5, 0.73],
+    [`fallgatter`, `Fallgatter`, 5.54, 1.19],
+    [`falltuer`, `Falltür`, 2.08, 2.08],
     [`treppe`, `Treppe`, 1.6, 1.6, !0],
     [`weg`, `Weg`, 1.25, 2.2, !0],
     [`mauer`, `Stadtmauer`, 3.6, 1.06, !0],
-    [`wendeltreppe`, `Wendeltreppe`, 3.5, 3.5],
-    [`truhe`, `Truhe`, 1.8, 1.27],
-    [`schatz`, `Schatz`, 2.1, 2.1],
+    [`wendeltreppe`, `Wendeltreppe`, 4.5, 4.55],
+    [`truhe`, `Truhe`, 1.73, 1.26],
+    [`schatz`, `Schatz`, 6.41, 6.07],
+    [`lager`, `Fässer & Kisten`, 5.89, 5.76],
+    [`tisch`, `Tisch mit Bänken`, 3.81, 4.35],
+    [`bett`, `Bett`, 2.41, 3.46],
+    [`lagerfeuer`, `Lagerfeuer`, 7.79, 7.79],
+    [`zelt`, `Zelt`, 7.97, 7.53],
+    [`wagen`, `Wagen`, 3.2, 5.85],
+    [`brunnen`, `Brunnen`, 6.24, 6.24],
+    [`boot`, `Boot`, 6.93, 4.84],
     [`steg_klein`, `Anlegestelle klein`, 14.1, 12.2],
     [`steg_gross`, `Anlegestelle groß`, 20.8, 17.4],
+    [`altar`, `Altar`, 6.93, 6.75],
+    [`statue`, `Statue`, 5.2, 4.88],
+    [`saeule`, `Säule`, 2.94, 4.24],
+    [`portal`, `Portal`, 5.54, 5.54],
+    [`felsen`, `Felsbrocken`, 6.06, 6.06],
+    [`falle`, `Falle`, 1.65, 1.47],
   ],
   // 1.68: Mauern und Treppen als Linienzug mit Ecken (Turm bzw. Podest an jedem Knick)
   // 1.69: Linienzüge im Maßstab, Ecken auf Gehrung (nahtlos); e = Verlängerung an offenen Enden
@@ -41639,7 +41654,7 @@ var HEX_GELAENDE = [
     strasse: { n: `Straße`, h: 5.2, w: 8.59, b: 5.2, bild: `karte/zug_strasse.webp`, e: 0.87, ecke: { bild: `karte/ecke_strasse.webp`, x: 0.026, y: 0.366, b: 0.608, h: 0.608, C: [0.33, 0.67], u1: [0, -1], u2: [1, 0], w: 0.38, a: 0.3, fade: 0.07 } },
     treppe: { n: `Treppe`, h: 3.5, w: 2.73, b: 3.5, bild: `karte/zug_treppe.webp`, e: 0.87, ecke: { bild: `karte/ecke_treppe.webp`, x: 0.436, y: 0, b: 0.564, h: 0.584, C: [0.74, 0.28], u1: [-1, 0], u2: [0, 1], w: 0.38, a: 0.3, fade: 0.06 } },
   },
-  HEX_IN_MAUER = [`tor`, `tuer`],
+  HEX_IN_MAUER = [`tor`, `tuer`, `fallgatter`],
   // 1.67: Treppe, Weg und Stadtmauer sind Objekte; alte Kartenfelder damit werden weiter gezeichnet
   HEX_NUR_ALT = [`treppe`, `weg`, `mauer`],
   HEX_S3 = Math.sqrt(3),

@@ -1,5 +1,14 @@
 [
  {
+  "v": "1.73.0",
+  "d": "2026-12-13",
+  "p": [
+   "Neue Kartenobjekte: Fallgatter, Fässer & Kisten, Tisch mit Bänken, Bett, Lagerfeuer, Zelt, Wagen, Brunnen, Boot, Altar, Statue, Säule, Portal, Felsbrocken, Falle",
+   "Neue Bilder für Wendeltreppe, Truhe, Schatz und Falltür",
+   "Alle Objekte im Maßstab 1 Feld = 1 Schritt; das Fallgatter lässt sich wie Tor und Tür in eine Mauer setzen"
+  ]
+ },
+ {
   "v": "1.72.0",
   "d": "2026-12-13",
   "p": [
