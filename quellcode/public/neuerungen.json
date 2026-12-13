@@ -1,5 +1,14 @@
 [
  {
+  "v": "1.70.0",
+  "d": "2026-12-13",
+  "p": [
+   "Objekte auf der Hexkarte lassen sich wieder antippen, auswählen und entfernen – große Objekte überall auf ihrer Fläche",
+   "Geländetexturen im Maßstab 1 Feld = 1 Schritt (Dorf und Stadt bleiben Übersichtsgelände)",
+   "Neue Gelände: Strand, Schnee / Eis, Lava; neue Sumpf-Textur"
+  ]
+ },
+ {
   "v": "1.69.0",
   "d": "2026-12-13",
   "p": [

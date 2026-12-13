@@ -41592,6 +41592,9 @@ var HEX_GELAENDE = [
     [`wasser`, `Wasser`, `#1e88e5`],
     [`sumpf`, `Sumpf`, `#5d6b3a`],
     [`sand`, `Sand`, `#e0c27a`],
+    [`strand`, `Strand`, `#e8cf94`],
+    [`schnee`, `Schnee / Eis`, `#dfeef2`],
+    [`lava`, `Lava`, `#c1440e`],
     [`fels`, `Fels`, `#8d8d8d`],
     [`hoehle`, `Höhlenfels`, `#3d4648`],
     [`wand`, `Wand`, `#2b2b2b`],
@@ -41608,10 +41611,11 @@ var HEX_GELAENDE = [
   ],
   HEX_FARBE = Object.fromEntries(HEX_GELAENDE.map(([k, , f]) => [k, f])),
   // 1.65: Texturen (Aquarell) für Wiese, Wald, Wasser; 1 Kachel = 8 Einheiten (gut 4 Felder)
-  HEX_TEXTUR = Object.fromEntries([`gras`, `wald`, `wasser`, `sumpf`, `sand`, `fels`, `hoehle`, `wand`, `dielen`, `kopfstein`, `treppe`, `weg`, `acker`, `dorf`, `stadt`, `boden`, `mauer`, `feuer`].map((g) => [g, `karte/${g}.webp`])),
+  HEX_TEXTUR = Object.fromEntries([`gras`, `wald`, `wasser`, `sumpf`, `sand`, `strand`, `schnee`, `lava`, `fels`, `hoehle`, `wand`, `dielen`, `kopfstein`, `treppe`, `weg`, `acker`, `dorf`, `stadt`, `boden`, `mauer`, `feuer`].map((g) => [g, `karte/${g}.webp`])),
   HEX_TEX_GROESSE = 8,
   // 1.66: Kachelgröße je Gelände (Mauerwerk, Dielen, Treppe kleiner; Dorf größer)
-  HEX_TEX_G = { sumpf: 6, wand: 4, dielen: 4, kopfstein: 4, treppe: 3, fels: 6, hoehle: 6, sand: 6, mauer: 6, dorf: 10, stadt: 12, boden: 5 },
+  // 1.70: Kachelgröße im Maßstab 1 Feld = 1 Schritt (1 m ≈ 1,73 Einheiten), Wert = Kachelbreite in Einheiten
+  HEX_TEX_G = { gras: 7, wald: 30, wasser: 17, sumpf: 28, sand: 10, strand: 21, schnee: 14, lava: 17, fels: 10, hoehle: 10, wand: 4.2, boden: 5.2, dielen: 5.2, kopfstein: 4.2, treppe: 4.7, weg: 14, acker: 21, dorf: 10, stadt: 12, mauer: 28, feuer: 5.2 },
   HEX_OBJEKTE = [
     // 1.69: Maßstab 1 Feld = 1 Schritt (≈ 1,73 Einheiten)
     [`tor`, `Tor`, 4.8, 2.4],
@@ -42043,7 +42047,23 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
         return setZugPunkte([...zugPunkte, cr]);
       }
       if (modus === `objekte` && meister) {
-        let da = Object.entries(objekte).find(([, o]) => o && o.c === cr[0] && o.r === cr[1]),
+        // 1.69.1: Treffer über die echte (gedrehte) Objektfläche, kleinstes Objekt zuerst
+        let da = Object.entries(objekte)
+            .map(([id, o]) => {
+              let t = o && HEX_OBJEKTE.find((x) => x[0] === o.typ);
+              if (!t) return null;
+              let [mx, my] = o.x != null ? [o.x, o.y] : hexMitte(o.c, o.r),
+                w = (-(o.dreh || 0) * Math.PI) / 180,
+                dx = pt[0] - mx,
+                dy = pt[1] - my,
+                lx = dx * Math.cos(w) - dy * Math.sin(w),
+                ly = dx * Math.sin(w) + dy * Math.cos(w),
+                bw = Math.max(t[2], 1.2) / 2,
+                bh = Math.max(t[3], 1.2) / 2;
+              return Math.abs(lx) <= bw && Math.abs(ly) <= bh ? [id, o, t[2] * t[3]] : null;
+            })
+            .filter(Boolean)
+            .sort((a, b) => a[2] - b[2])[0],
           // Tor/Tür rastet in eine Mauer ein (Position auf der Mauerlinie, Winkel der Mauer)
           platz = (typ, alt) => {
             let m = HEX_IN_MAUER.includes(typ) ? zugAufMauer(zuege, pt[0], pt[1]) : null;
