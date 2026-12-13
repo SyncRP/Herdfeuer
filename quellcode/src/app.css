@@ -2256,3 +2256,10 @@ button.hud-port:active .hud-bild { transform: scale(.95); }
 
 /* 1.72: Objekt beim Ziehen */
 .hex-obj-zieht { opacity: .8; filter: drop-shadow(0 0.15px 0.3px #000c); }
+
+/* 1.76: Anmeldung im Profilmenü */
+.konto-zeile .konto-ic { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--surface2, #262a33); margin-right: 10px; flex: none; }
+.konto-zeile .konto-punkt { position: absolute; right: 0; bottom: 0; width: 10px; height: 10px; border-radius: 50%; background: var(--warn, #e6a23c); border: 2px solid var(--surface, #1b1d23); }
+.konto-zeile.an .konto-ic { color: var(--ok); }
+.konto-zeile.an .konto-punkt { background: var(--ok); }
+.hex-palette-titel { flex-basis: 100%; margin: 8px 2px 2px; font-size: 12px; color: var(--muted, #9aa0a6); }

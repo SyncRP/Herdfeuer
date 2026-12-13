@@ -41661,6 +41661,7 @@ var HEX_GELAENDE = [
     strasse: { n: `Straße`, h: 5.2, w: 8.59, b: 5.2, bild: `karte/zug_strasse.webp`, e: 0.87, ecke: { bild: `karte/ecke_strasse.webp`, x: 0.026, y: 0.366, b: 0.608, h: 0.608, C: [0.33, 0.67], u1: [0, -1], u2: [1, 0], w: 0.38, a: 0.3, fade: 0.07 } },
     treppe: { n: `Treppe`, h: 3.5, w: 2.73, b: 3.5, bild: `karte/zug_treppe.webp`, e: 0.87, ecke: { bild: `karte/ecke_treppe.webp`, x: 0.436, y: 0, b: 0.564, h: 0.584, C: [0.74, 0.28], u1: [-1, 0], u2: [0, 1], w: 0.38, a: 0.3, fade: 0.06 } },
   },
+  HEX_UEBERSICHT = [`dorf`, `stadt`, `hafen`],
   HEX_IN_MAUER = [`tor`, `tuer`, `fallgatter`],
   // 1.67: Treppe, Weg und Stadtmauer sind Objekte; alte Kartenfelder damit werden weiter gezeichnet
   // 1.73.1: Dielen = Holzboden (gleiche Textur); alte Dielen-Felder bleiben sichtbar
@@ -42221,7 +42222,8 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
         let da = objektBei(pt),
           platz = (typ, alt) => platzBei(typ, alt, pt);
         if (objWahl && objekte[objWahl] && !(da && da[0] === objWahl)) return (karteSchreiben(`karte/objekte/${objWahl}`, platz(objekte[objWahl].typ, objekte[objWahl])), setObjWahl(null));
-        if (da) return (setZugWahl(null), setObjWahl(objWahl === da[0] ? null : da[0]));
+        // 1.76: Ist oben ein Objekt gewählt, setzt ein Tipp immer ein neues – auch neben/auf ein vorhandenes (Verschieben per Ziehen)
+        if (da && !objTyp) return (setZugWahl(null), setObjWahl(objWahl === da[0] ? null : da[0]));
         if (objTyp && HEX_IN_MAUER.includes(objTyp) && zugAufMauer(zuege, pt[0], pt[1])) return (setZugWahl(null), karteSchreiben(`karte/objekte/o${Date.now().toString(36)}`, platz(objTyp)));
         let zt = Object.entries(zuege).find(([, z]) => z && zugAbstand(z, pt[0], pt[1]) < HEX_ZUEGE[z.typ]?.h / 2);
         if (zt && (!objTyp || zugWahl)) return (setObjWahl(null), setZugWahl(zugWahl === zt[0] ? null : zt[0]));
@@ -42403,9 +42405,13 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
         modus === `felder` &&
         jsx(`div`, {
           class: `hex-palette`,
-          children: HEX_GELAENDE.filter(([key]) => !HEX_NUR_ALT.includes(key)).map(([key, n, f]) =>
-            jsx(`button`, { class: `hex-gel` + (gel === key ? ` an` : ``) + (f ? `` : ` leer`) + (HEX_TEXTUR[key] ? ` tex` : ``), style: HEX_TEXTUR[key] ? { background: `${f} url(${HEX_TEXTUR[key]}) center / 160px` } : f ? { background: f } : {}, onClick: () => setGel(key), children: n }, key),
-          ),
+          // 1.76: Übersichtsgelände (ganze Ortschaften) getrennt von Bodentexturen
+          children: [false, true].flatMap((uebersicht) => [
+            uebersicht && jsx(`div`, { class: `hex-palette-titel`, children: `Übersichtskarte (Reise)` }, `t`),
+            ...HEX_GELAENDE.filter(([key]) => !HEX_NUR_ALT.includes(key) && HEX_UEBERSICHT.includes(key) === uebersicht).map(([key, n, f]) =>
+              jsx(`button`, { class: `hex-gel` + (gel === key ? ` an` : ``) + (f ? `` : ` leer`) + (HEX_TEXTUR[key] ? ` tex` : ``), style: HEX_TEXTUR[key] ? { background: `${f} url(${HEX_TEXTUR[key]}) center / 160px` } : f ? { background: f } : {}, onClick: () => setGel(key), children: n }, key),
+            ),
+          ]),
         }),
       meister &&
         modus === `objekte` &&
@@ -49351,6 +49357,33 @@ function KontoKopfKnopf({ onOeffnen }) {
     ],
   });
 }
+// 1.76: Anmeldung sitzt im Profilmenü (Tipp auf Portrait/Name) statt als eigener Knopf oben rechts
+function KontoZeile({ onOeffnen }) {
+  if (!firebaseKonfig.value) return null;
+  let a = anmeldung.value,
+    bereit = Dd.value,
+    an = !!a && !a.anonym,
+    voll = an ? a.name || a.email || `Konto` : ``;
+  return jsx(`button`, {
+    class: `item konto-zeile` + (an ? ` an` : ``),
+    onClick: onOeffnen,
+    children: [
+      jsx(`span`, {
+        class: `konto-ic`,
+        children: [jsx(`svg`, { class: `i`, viewBox: `0 0 24 24`, children: [jsx(`circle`, { cx: `12`, cy: `8`, r: `4` }), jsx(`path`, { d: `M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7` })] }), bereit && jsx(`span`, { class: `konto-punkt` })],
+      }),
+      jsx(`div`, {
+        class: `grow`,
+        children: [
+          jsx(`div`, { class: `t`, children: an ? `Angemeldet als ${voll}` : bereit ? `Anmelden` : `Anmeldung wird geprüft …` }),
+          jsx(`div`, { class: `s`, children: an ? `Konto & Online-Speicher verwalten` : `Helden und Partys auf allen Geräten nutzen` }),
+        ],
+      }),
+      jsx(`span`, { class: `muted`, children: `›` }),
+    ],
+  });
+}
+var meisterProfilOffen = signal(!1);
 var MEISTER_PORTRAIT = `portraits/meister.webp`;
 function MeisterApp() {
   let s = partySitzung.value,
@@ -49367,11 +49400,11 @@ function MeisterApp() {
         class: `topbar`,
         children: [
           // 1.63: Meister-Portrait oben links
-          jsx(Avatar, { bild: MEISTER_PORTRAIT, name: `Meister`, groesse: 36, label: `Party wählen`, onClick: () => setze(`party`) }),
+          jsx(Avatar, { bild: MEISTER_PORTRAIT, name: `Meister`, groesse: 36, label: `Profilmenü`, onClick: () => (meisterProfilOffen.value = !0) }),
           jsx(`button`, {
             class: `held-btn`,
-            onClick: () => setze(`party`),
-            "aria-label": `Party wählen`,
+            onClick: () => (meisterProfilOffen.value = !0),
+            "aria-label": `Profilmenü`,
             children: [
               jsx(`h1`, { children: [`Meister `, jsx(`span`, { class: `muted`, style: `font-size:14px`, children: `▾` })] }),
               jsx(`span`, { class: `sub`, children: s ? d?.info?.name || `Party ${s.code}` : `keine Party geöffnet` }),
@@ -49381,7 +49414,25 @@ function MeisterApp() {
             class: `kopf-knoepfe`,
             children: [
               jsx(`button`, { class: `icon-btn`, "aria-label": `Meister-Notizen`, onClick: () => (notizOffen.value = !0), children: [Icon.notiz, jsx(`span`, { class: `kopf-lbl`, children: `Notizen` })] }),
-              jsx(KontoKopfKnopf, { onOeffnen: () => setze(`konto`) }),
+            ],
+          }),
+        ],
+      }),
+      jsx(Sheet, {
+        open: meisterProfilOffen.value,
+        onClose: () => (meisterProfilOffen.value = !1),
+        children: [
+          jsx(`h3`, { children: `Meister` }),
+          jsx(`div`, {
+            class: `list`,
+            style: `margin-top:10px`,
+            children: [
+              jsx(KontoZeile, { onOeffnen: () => ((meisterProfilOffen.value = !1), setze(`konto`)) }),
+              jsx(`button`, {
+                class: `item`,
+                onClick: () => ((meisterProfilOffen.value = !1), setze(`party`)),
+                children: [jsx(`div`, { class: `grow`, children: [jsx(`div`, { class: `t`, children: `Party wählen` }), jsx(`div`, { class: `s`, children: s ? d?.info?.name || `Party ${s.code}` : `keine Party geöffnet` })] }), jsx(`span`, { class: `muted`, children: `›` })],
+              }),
             ],
           }),
         ],
@@ -50756,11 +50807,6 @@ function HauptApp() {
                 onClick: () => (notizOffen.value = !0),
                 children: [Icon.notiz, jsx(`span`, { class: `kopf-lbl`, children: `Notizen` })],
               }),
-              jsx(KontoKopfKnopf, {
-                onOeffnen: () => {
-                  ((offeneSicht.value = `konto`), window.scrollTo(0, 0));
-                },
-              }),
             ],
           }),
         ],
@@ -50942,6 +50988,7 @@ function HauptApp() {
         open: r,
         onClose: () => i(!1),
         children: [
+          jsx(`div`, { class: `list`, style: `margin-bottom:14px`, children: jsx(KontoZeile, { onOeffnen: () => (sheetSchliessen(), (offeneSicht.value = `konto`), window.scrollTo(0, 0)) }) }),
           jsx(`h3`, {
             children: `Held wählen`,
           }),

@@ -1,5 +1,14 @@
 [
  {
+  "v": "1.76.0",
+  "d": "2026-12-13",
+  "p": [
+   "Hexkarte: Ist oben ein Objekt gewählt, setzt ein Tipp immer ein neues Objekt – vorher wurde ein danebenliegendes Objekt (z. B. das Lagerfeuer) ausgewählt",
+   "Geländeauswahl: Dorf, Stadt und Hafen stehen getrennt unter „Übersichtskarte (Reise)“",
+   "Anmelden bzw. Konto steckt jetzt im Profilmenü (Tipp auf Portrait oder Namen) statt oben rechts"
+  ]
+ },
+ {
   "v": "1.75.1",
   "d": "2026-12-13",
   "p": [
