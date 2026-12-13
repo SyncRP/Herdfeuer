@@ -41607,10 +41607,10 @@ var HEX_GELAENDE = [
   ],
   HEX_FARBE = Object.fromEntries(HEX_GELAENDE.map(([k, , f]) => [k, f])),
   // 1.65: Texturen (Aquarell) für Wiese, Wald, Wasser; 1 Kachel = 8 Einheiten (gut 4 Felder)
-  HEX_TEXTUR = Object.fromEntries([`gras`, `wald`, `wasser`, `sand`, `fels`, `hoehle`, `wand`, `dielen`, `kopfstein`, `treppe`, `weg`, `acker`, `dorf`, `mauer`, `feuer`].map((g) => [g, `karte/${g}.webp`])),
+  HEX_TEXTUR = Object.fromEntries([`gras`, `wald`, `wasser`, `sumpf`, `sand`, `fels`, `hoehle`, `wand`, `dielen`, `kopfstein`, `treppe`, `weg`, `acker`, `dorf`, `mauer`, `feuer`].map((g) => [g, `karte/${g}.webp`])),
   HEX_TEX_GROESSE = 8,
   // 1.66: Kachelgröße je Gelände (Mauerwerk, Dielen, Treppe kleiner; Dorf größer)
-  HEX_TEX_G = { wand: 4, dielen: 4, kopfstein: 4, treppe: 3, fels: 6, hoehle: 6, sand: 6, mauer: 6, dorf: 10 },
+  HEX_TEX_G = { sumpf: 6, wand: 4, dielen: 4, kopfstein: 4, treppe: 3, fels: 6, hoehle: 6, sand: 6, mauer: 6, dorf: 10 },
   HEX_OBJEKTE = [
     [`tor`, `Tor`, 2.7, 1.34],
     [`tuer`, `Tür`, 1.45, 1.44],
