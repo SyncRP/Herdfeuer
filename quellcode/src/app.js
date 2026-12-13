@@ -41634,8 +41634,10 @@ var HEX_GELAENDE = [
   // 1.69: Linienzüge im Maßstab, Ecken auf Gehrung (nahtlos); e = Verlängerung an offenen Enden
   HEX_ZUEGE = {
     mauer: { n: `Mauer`, h: 2.4, w: 6.25, bild: `karte/zug_mauer.webp`, knoten: `karte/zug_mauer_turm.webp`, k: 3, e: 0 },
-    treppe: { n: `Treppe`, h: 2.6, w: 2.6, bild: `karte/zug_treppe.webp`, e: 0.87 },
-    weg: { n: `Weg`, h: 2.6, w: 4.6, bild: `karte/zug_weg.webp`, e: 0.87 },
+    // 1.71: gerade Bahn + Eckstück (90°-Bild, wird per Scherung auf jeden Knickwinkel gelegt); b = Breite des Kerns in Einheiten
+    weg: { n: `Weg`, h: 4.6, w: 7.92, b: 3, bild: `karte/zug_weg.webp`, e: 0.87, ecke: { bild: `karte/ecke_weg.webp`, x: 0.06, y: 0.09, b: 0.61, h: 0.61, C: [0.33, 0.36], u1: [0, 1], u2: [1, 0], w: 0.3, a: 0.34, fade: 0.09 } },
+    strasse: { n: `Straße`, h: 5.2, w: 8.59, b: 5.2, bild: `karte/zug_strasse.webp`, e: 0.87, ecke: { bild: `karte/ecke_strasse.webp`, x: 0.026, y: 0.366, b: 0.608, h: 0.608, C: [0.33, 0.67], u1: [0, -1], u2: [1, 0], w: 0.38, a: 0.3, fade: 0.07 } },
+    treppe: { n: `Treppe`, h: 3.5, w: 2.73, b: 3.5, bild: `karte/zug_treppe.webp`, e: 0.87, ecke: { bild: `karte/ecke_treppe.webp`, x: 0.436, y: 0, b: 0.564, h: 0.584, C: [0.74, 0.28], u1: [-1, 0], u2: [0, 1], w: 0.38, a: 0.3, fade: 0.06 } },
   },
   HEX_IN_MAUER = [`tor`, `tuer`],
   // 1.67: Treppe, Weg und Stadtmauer sind Objekte; alte Kartenfelder damit werden weiter gezeichnet
@@ -41740,6 +41742,45 @@ function zugGehrung(p, h, e) {
   }
   return r;
 }
+function zugEcke(t, p, i) {
+  // Eckstück an Knickpunkt i: 90°-Bild so scheren, dass seine Arme auf die beiden Linien zeigen
+  let e = t.ecke;
+  if (!e || i < 1 || i >= p.length - 1) return null;
+  let P = p[i],
+    v = (q) => {
+      let dx = q[0] - P[0],
+        dy = q[1] - P[1],
+        l = Math.hypot(dx, dy) || 1;
+      return [dx / l, dy / l];
+    },
+    a1 = v(p[i - 1]),
+    a2 = v(p[i + 1]),
+    cw = a1[0] * a2[0] + a1[1] * a2[1];
+  if (cw < -0.8 || cw > 0.6) return null;
+  // Scherung macht die Arme um sin(Winkel) schmaler – ausgleichen, damit die Breite zur geraden Bahn passt
+  let sn = Math.sqrt(1 - cw * cw),
+    s = t.b / (e.w * sn),
+    kurz = s * (e.a - e.fade),
+    l1 = Math.hypot(p[i - 1][0] - P[0], p[i - 1][1] - P[1]),
+    l2 = Math.hypot(p[i + 1][0] - P[0], p[i + 1][1] - P[1]);
+  // zu nah am nächsten Knick: Gehrung statt Eckstück
+  if (kurz > 0.6 * Math.min(l1, l2) && !(i === 1 && kurz <= l1 - 0.3) && !(i === p.length - 2 && kurz <= l2 - 0.3)) return null;
+  let
+    [u1, u2] = [e.u1, e.u2],
+    det = u1[0] * u2[1] - u2[0] * u1[1],
+    // Inverse von U = [u1 u2]
+    i11 = u2[1] / det,
+    i12 = -u2[0] / det,
+    i21 = -u1[1] / det,
+    i22 = u1[0] / det,
+    k11 = s * (a1[0] * i11 + a2[0] * i21),
+    k12 = s * (a1[0] * i12 + a2[0] * i22),
+    k21 = s * (a1[1] * i11 + a2[1] * i21),
+    k22 = s * (a1[1] * i12 + a2[1] * i22),
+    ex = P[0] - (k11 * e.C[0] + k12 * e.C[1]),
+    ey = P[1] - (k21 * e.C[0] + k22 * e.C[1]);
+  return { m: `matrix(${[k11, k21, k12, k22, ex, ey].map((x) => x.toFixed(4)).join(` `)})`, kurz, a1, a2 };
+}
 function ZugZeichnung({ z, entwurf, gewaehlt }) {
   let t = HEX_ZUEGE[z.typ];
   if (!t) return null;
@@ -41747,11 +41788,30 @@ function ZugZeichnung({ z, entwurf, gewaehlt }) {
     kinder = [];
   if (p.length === 1) p = [p[0], [p[0][0] + 0.001, p[0][1]]];
   let g = zugGehrung(p, t.h, t.e ?? 0),
-    lauf = 0;
+    lauf = 0,
+    ecken = p.map((P, i) => zugEcke(t, p, i));
   for (let i = 0; i < p.length - 1; i++) {
     let A = g[i],
       B = g[i + 1],
-      [ax, ay] = p[i],
+      dl = Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]) || 1,
+      ux = (p[i + 1][0] - p[i][0]) / dl,
+      uy = (p[i + 1][1] - p[i][1]) / dl,
+      nx = (-uy * t.h) / 2,
+      ny = (ux * t.h) / 2,
+      von = ecken[i] ? ecken[i].kurz : null,
+      bis = ecken[i + 1] ? dl - ecken[i + 1].kurz : null;
+    // Schnittkante parallel zum anderen Arm des Eckstücks (so liegt sie genau auf dessen Armende)
+    let schraeg = (r) => {
+      let pr = (r[0] * nx + r[1] * ny) / ((t.h / 2) * (t.h / 2)) || 1;
+      return [r[0] / pr, r[1] / pr];
+    };
+    if (von !== null) A = { pt: [p[i][0] + ux * von, p[i][1] + uy * von], o: schraeg(ecken[i].a1[0] * nx + ecken[i].a1[1] * ny >= 0 ? ecken[i].a1 : [-ecken[i].a1[0], -ecken[i].a1[1]]) };
+    if (bis !== null) B = { pt: [p[i][0] + ux * bis, p[i][1] + uy * bis], o: schraeg(ecken[i + 1].a2[0] * nx + ecken[i + 1].a2[1] * ny >= 0 ? ecken[i + 1].a2 : [-ecken[i + 1].a2[0], -ecken[i + 1].a2[1]]) };
+    if ((von ?? -1) >= (bis ?? dl + 1)) {
+      lauf += dl;
+      continue;
+    }
+    let [ax, ay] = p[i],
       [bx, by] = p[i + 1],
       L = Math.hypot(bx - ax, by - ay),
       w = Math.atan2(by - ay, bx - ax),
@@ -41782,6 +41842,7 @@ function ZugZeichnung({ z, entwurf, gewaehlt }) {
     );
     lauf += L;
   }
+  ecken.forEach((e, i) => e && kinder.push(jsx(`image`, { href: t.ecke.bild, x: t.ecke.x, y: t.ecke.y, width: t.ecke.b, height: t.ecke.h, preserveAspectRatio: `none`, transform: e.m }, `e` + i)));
   t.knoten &&
     p.forEach(([x, y], i) => {
       let v = p[i > 0 ? i - 1 : i + 1] ?? [x + 1, y],
@@ -41960,7 +42021,6 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
     [voll, setVoll] = useState(!1),
     [gel, setGel] = useState(`wald`),
     [objTyp, setObjTyp] = useState(null),
-    [allesWeg, setAllesWeg] = useState(!1),
     [objWahl, setObjWahl] = useState(null),
     [zugTyp, setZugTyp] = useState(null),
     [zugPunkte, setZugPunkte] = useState([]),
@@ -42299,13 +42359,6 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
                         ? `Feld antippen setzt: ${HEX_OBJEKTE.find((x) => x[0] === objTyp)?.[1]}.${HEX_IN_MAUER.includes(objTyp) ? ` Auf eine Mauer tippen setzt es in die Mauer ein.` : ``} Nochmal auf das Objekt oben tippen hebt die Auswahl auf.`
                         : `Objekt oben wählen und Feld antippen. Gesetzte Objekte oder Mauern antippen, um sie zu bearbeiten.`,
                     }),
-                    (Object.values(objekte).some(Boolean) || Object.values(zuege).some(Boolean)) &&
-                      (allesWeg
-                        ? [
-                            jsx(`button`, { class: `btn`, style: `background:#b3261e;color:#fff`, onClick: () => (karteSchreiben(`karte/objekte`, null), karteSchreiben(`karte/zuege`, null), setAllesWeg(!1), setObjWahl(null), setZugWahl(null), zeigeMeldung(`Alle Objekte entfernt`, !1, `info`)), children: `Ja, alle löschen` }, `ja`),
-                            jsx(`button`, { class: `btn ton`, onClick: () => setAllesWeg(!1), children: `Abbrechen` }, `nein`),
-                          ]
-                        : jsx(`button`, { class: `btn ton`, onClick: () => setAllesWeg(!0), children: `Alle Objekte löschen` })),
                   ],
                 }),
           ],
@@ -42514,6 +42567,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
   });
 }
 function KarteEinstellungen({ k }) {
+  let [allesWeg, setAllesWeg] = useState(!1);
   let w = hexWelt(k),
     b = k.bild,
     setze = (p, v) => karteSchreiben(`karte/${p}`, v);
@@ -42592,6 +42646,16 @@ function KarteEinstellungen({ k }) {
           jsx(`button`, { class: `btn ton grow`, onClick: () => setze(`felder`, null), children: `Gelände leeren` }),
           jsx(`button`, { class: `btn ton grow`, onClick: () => (karteKinderLoeschen(`kartemarker`), karteSchreiben(`karte/gegner`, null)), children: `Alle Marker entfernen` }),
         ],
+      }),
+      jsx(`div`, {
+        class: `row`,
+        style: `gap:8px;margin-top:8px`,
+        children: allesWeg
+          ? [
+              jsx(`button`, { class: `btn grow`, style: `background:#b3261e;color:#fff`, onClick: () => (karteSchreiben(`karte/objekte`, null), karteSchreiben(`karte/zuege`, null), setAllesWeg(!1), zeigeMeldung(`Alle Objekte entfernt`, !1, `info`)), children: `Ja, alle Objekte löschen` }, `ja`),
+              jsx(`button`, { class: `btn ton`, onClick: () => setAllesWeg(!1), children: `Abbrechen` }, `nein`),
+            ]
+          : jsx(`button`, { class: `btn ton grow`, disabled: !Object.values(k.objekte ?? {}).some(Boolean) && !Object.values(k.zuege ?? {}).some(Boolean), onClick: () => setAllesWeg(!0), children: `Alle Objekte löschen` }),
       }),
       jsx(`button`, { class: `btn ton block`, style: `margin-top:8px;color:var(--bad)`, onClick: () => karteBeenden(), children: `Karte beenden (für alle)` }),
     ],
