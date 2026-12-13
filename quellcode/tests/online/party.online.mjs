@@ -1,0 +1,163 @@
+// Live-Test mit zwei Geräten gegen den Emulator: Meister gründet eine Party, ein Spieler tritt bei,
+// danach laufen Belohnung, Probe, Schaden, Bild und verdeckte Würfe über den Server.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { admin, leeren, kontoUid } from './hilfe.mjs';
+import { appStarten, warteBis } from './browser.mjs';
+
+let app, M, S, code;
+const party = (p = '') => admin('GET', `parties/${code}${p ? '/' + p : ''}`);
+
+before(async () => {
+  await leeren();
+  app = await appStarten();
+  M = await app.geraet('meister');
+  S = await app.geraet('spieler', true);
+});
+after(async () => {
+  for (const g of [M, S]) if (g?.fehler.length) console.log(g.fehler);
+  await app?.beenden();
+});
+
+test('Meister legt ein Konto an und gründet eine Party', async () => {
+  const p = M.page;
+  await p.goto(app.url);
+  await p.getByText('Als Meister').click();
+  await p.getByText('Mit E-Mail anmelden').click();
+  await p.getByText('Neues Konto', { exact: true }).click();
+  await p.getByPlaceholder('z. B. Tom').fill('Meisterin Test');
+  await p.locator('input[type=email]').fill('meister@test.de');
+  await p.locator('input[type=password]').fill('geheim123');
+  await p.getByRole('button', { name: 'Konto anlegen' }).click();
+  await p.keyboard.press('Escape');
+  await p.getByText('Angemeldet als').waitFor();
+  await p.getByRole('button', { name: 'Weiter', exact: true }).click();
+  await p.getByPlaceholder('z. B. Die Borbarad-Runde').fill('Emulator-Runde');
+  await p.getByRole('button', { name: 'Party gründen', exact: true }).click();
+  await p.getByText('4. Spieler einladen').waitFor();
+  code = await p.evaluate(() => JSON.parse(localStorage.getItem('dsa41.party'))?.code);
+  assert.match(code, /^[A-Z0-9]{4,}$/);
+  await M.foto('1-gegruendet');
+
+  const info = await warteBis(() => party('info').then((i) => i?.meisterUid && i), 'Party-Info auf dem Server');
+  assert.equal(info.name, 'Emulator-Runde');
+  assert.equal(info.meisterUid, await kontoUid('meister@test.de'), 'meisterUid gehört zum E-Mail-Konto');
+  await warteBis(() => admin('GET', `meisterschluessel/${code}`), 'Meisterschlüssel angelegt');
+  assert.deepEqual(M.fehler, []);
+});
+
+test('Spieler tritt mit seinem Helden bei, der Meister sieht ihn live', async () => {
+  const p = S.page;
+  await p.goto(app.url);
+  await p.getByText('Als Spieler').click();
+  await p.getByText('Neu erschaffen (Assistent)').click();
+  await p.waitForTimeout(400);
+  await p.evaluate(() => {
+    const l = JSON.parse(localStorage.getItem('dsa41.helden.v1'));
+    Object.assign(l[0], { name: 'Alrik Testmann', rasse: 'Mittelländer', kultur: 'Mittelreich', profession: 'Standard-Krieger' });
+    l[0].ers = { ...(l[0].ers ?? {}), fertig: true };
+    l[0].talente = { ...(l[0].talente ?? {}), Sinnenschärfe: { taw: 5 } };
+    localStorage.setItem('dsa41.helden.v1', JSON.stringify(l));
+  });
+  await p.reload();
+  await p.getByText('Mehr', { exact: true }).click();
+  await p.getByText('Party beitreten oder gründen').first().click();
+  await p.getByPlaceholder('z. B. K7MQ2RXA').fill(code);
+  await p.getByRole('button', { name: 'Beitreten', exact: true }).click();
+  const mitglieder = await warteBis(() => party('mitglieder').then((m) => m && Object.keys(m).length && m), 'Mitglied auf dem Server');
+  const [id, m] = Object.entries(mitglieder)[0];
+  assert.equal(m.held ?? m.name, 'Alrik Testmann');
+  assert.ok(m.uid, 'Mitglied trägt die uid des Geräts');
+  S.heldId = id;
+  await S.foto('2-beigetreten');
+  await M.page.getByText('Spieltisch', { exact: true }).click();
+  await M.page.getByText('Alrik Testmann').first().waitFor({ timeout: 15000 });
+  await M.foto('2-sieht-spieler');
+  assert.deepEqual(S.fehler, []);
+});
+
+const meisterKnopf = async (text) => {
+  const p = M.page;
+  if (!(await p.locator('.meister-karte').isVisible())) await p.locator('button', { hasText: /^Meister$/ }).last().click();
+  await p.locator('.meister-tasten button', { hasText: text }).click();
+};
+const heldLokal = () => S.page.evaluate(() => JSON.parse(localStorage.getItem('dsa41.helden.v1'))[0]);
+
+test('Belohnung: Meister vergibt AP, Spieler nimmt an', async () => {
+  await meisterKnopf('Belohnung');
+  await M.page.locator('.chip', { hasText: '+50' }).click();
+  await M.page.getByRole('button', { name: /^An 1 Held senden$/ }).click();
+  await warteBis(() => party(`belohnungen/${S.heldId}`), 'Belohnung auf dem Server');
+  const vorher = (await heldLokal()).ap?.gesamt ?? 0;
+  await S.page.getByText(/Belohnung vom Meister – ansehen/).click();
+  await S.page.getByRole('button', { name: 'Annehmen', exact: true }).click();
+  await warteBis(async () => ((await heldLokal()).ap?.gesamt ?? 0) === vorher + 50, 'AP beim Spieler gutgeschrieben');
+  await warteBis(async () => !(await party(`belohnungen/${S.heldId}`)), 'Belohnung auf dem Server abgeholt');
+  await warteBis(async () => Object.values((await party('verlauf')) ?? {}).some((v) => v.an === S.heldId && v.angenommen > 0), 'Verlauf zeigt „angenommen“');
+  await S.foto('3-belohnung');
+});
+
+test('Schaden: Meister sendet 5 TP ohne Rüstung, Spieler übernimmt', async () => {
+  await meisterKnopf('Schaden / Zustand');
+  const sheet = M.page.locator('.sheet', { hasText: 'Schaden / Zustand senden' });
+  for (let i = 0; i < 5; i++) await sheet.getByRole('button', { name: 'mehr', exact: true }).first().click();
+  await sheet.locator('[aria-label="RS"]').click();
+  await sheet.getByRole('button', { name: 'Senden', exact: true }).click();
+  const akt = await warteBis(() => party(`aktionen/${S.heldId}`), 'Aktion auf dem Server');
+  assert.equal(Object.values(akt)[0].tp, 5);
+  const post = S.page.locator('.meister-post');
+  await post.getByText('Treffer: 5 TP').waitFor();
+  await post.getByRole('button', { name: 'Übernehmen' }).click();
+  await warteBis(async () => (await heldLokal()).energie?.lep === 20, 'LeP 25 → 20 beim Spieler');
+  await warteBis(async () => (await party(`mitglieder/${S.heldId}`))?.lep === 20, 'neue LeP beim Server');
+  await M.page.locator('button', { hasText: /^Party$/ }).last().click();
+  await M.page.locator('td', { hasText: /^20$/ }).first().waitFor();
+  await M.foto('4-schaden');
+});
+
+test('Probe anfordern: Spieler würfelt, Meister sieht das Ergebnis', async () => {
+  await meisterKnopf('Probe anfordern');
+  const sheet = M.page.locator('.sheet', { hasText: 'Probe anfordern' });
+  await sheet.getByRole('button', { name: 'Eigenschaft', exact: true }).click();
+  await sheet.getByPlaceholder('z. B. MU').fill('MU');
+  await sheet.getByRole('button', { name: 'Anfordern', exact: true }).click();
+  const post = S.page.locator('.meister-post');
+  await post.getByText('Probe: MU').waitFor();
+  await S.page.evaluate(() => (Math.random = () => 0)); // erzwingt eine 1
+  await post.getByRole('button', { name: 'Würfeln' }).click();
+  await warteBis(async () => Object.values((await party('anfragen')) ?? {})[0]?.antworten?.[S.heldId], 'Antwort auf dem Server');
+  await M.page.locator('.anfrage', { hasText: 'Alrik Testmann:' }).filter({ hasNotText: 'wartet' }).waitFor();
+  await M.foto('5-probe');
+});
+
+test('Verdeckter Wurf: kommt nur beim Meister an', async () => {
+  const p = S.page;
+  await p.getByText('Talente', { exact: true }).last().click();
+  await p.getByText('Sinnenschärfe').first().click();
+  await p.getByText('Verdeckt würfeln – nur der Meister sieht das Ergebnis').click();
+  await p.getByRole('button', { name: 'Würfeln', exact: true }).last().click();
+  const v = await warteBis(() => admin('GET', `verdeckt/${code}`), 'verdeckter Wurf beim Server');
+  assert.equal(Object.keys(v).length, 1);
+  const offen = Object.values((await party('wuerfe')) ?? {});
+  assert.ok(!offen.some((w) => /Sinnenschärfe/.test(JSON.stringify(w))), 'nicht in den offenen Würfen');
+  await M.page.locator('button', { hasText: /^Protokoll$|^Würfe$/ }).last().click();
+  await M.page.getByText(/🔒/).first().waitFor();
+  await M.foto('6-verdeckt');
+});
+
+test('Bild teilen: öffnet sich beim Spieler', async () => {
+  await meisterKnopf('Bild teilen');
+  const sheet = M.page.locator('.sheet', { hasText: 'Bild teilen' });
+  await sheet.locator('input[type=file]').setInputFiles(new URL('../../public/portraits/barbar_m.webp', import.meta.url).pathname);
+  await sheet.getByPlaceholder('z. B. Karte der Gruft').fill('Testbild');
+  await sheet.getByRole('button', { name: 'Teilen', exact: true }).click();
+  await warteBis(() => party('bilder'), 'Bild auf dem Server');
+  // Neues Bild öffnet sich groß (.bild-rahmen), geschlossen bleibt es als Bubble
+  await S.page.locator('.bild-rahmen, .bild-bubble').first().waitFor({ timeout: 15000 });
+  await S.page.locator('.bild-rahmen', { hasText: 'Testbild' }).waitFor();
+  await S.foto('7-bild');
+});
+
+test('Keine Fehler auf beiden Geräten', () => {
+  assert.deepEqual([...M.fehler, ...S.fehler], []);
+});

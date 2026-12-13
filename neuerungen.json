@@ -1,5 +1,14 @@
 [
  {
+  "v": "1.84.0",
+  "d": "2026-12-13",
+  "p": [
+   "Behoben: Server-Regeln – ohne Meisterschlüssel konnte jeder Angemeldete die Party übernehmen. Meister: Regeln neu kopieren und in Firebase einfügen",
+   "Verbessert: Der Meisterschlüssel entsteht gleich beim Gründen der Party",
+   "Verbessert: Party, Konto und Online-Speicher werden jetzt bei jedem Update automatisch mit einem Test-Server geprüft"
+  ]
+ },
+ {
   "v": "1.83.0",
   "d": "2026-12-13",
   "p": [

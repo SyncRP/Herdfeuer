@@ -38218,7 +38218,7 @@ var FIREBASE_REGELN = `{
     "meisterwechsel": { "$code": { "$uid": { ".read": false, ".write": "auth != null && $uid === auth.uid && root.child('meisterschluessel').child($code).exists() && newData.val() === root.child('meisterschluessel').child($code).val()" } } },
     "parties": { "$code": {
       ".read": "auth != null",
-      "info": { ".write": "auth != null && (!data.exists() || !data.child('meisterUid').exists() || data.child('meisterUid').val() === auth.uid || root.child('meisterwechsel').child($code).child(auth.uid).val() === root.child('meisterschluessel').child($code).val())" },
+      "info": { ".write": "auth != null && (!data.exists() || !data.child('meisterUid').exists() || data.child('meisterUid').val() === auth.uid || (root.child('meisterschluessel').child($code).exists() && root.child('meisterwechsel').child($code).child(auth.uid).val() === root.child('meisterschluessel').child($code).val()))" },
       "regeln": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
       "mitglieder": { "$id": { ".write": "auth != null && (!data.exists() || !data.child('uid').exists() || data.child('uid').val() === auth.uid || root.child('parties').child($code).child('info/meisterUid').val() === auth.uid) && (!newData.exists() || newData.child('uid').val() === auth.uid)" } },
       "belohnungen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
@@ -38288,6 +38288,10 @@ async function Pd(e) {
     popupRedirectResolver: i.browserPopupRedirectResolver,
   })),
     (Ad.languageCode = `de`),
+    // 1.84: Testumgebung – Anmelde-Emulator nur auf diesem Rechner (tests/online)
+    e.emulatorAuth &&
+      /^(localhost|127\.0\.0\.1)$/.test(location.hostname) &&
+      i.connectAuthEmulator(Ad, e.emulatorAuth, { disableWarnings: !0 }),
     i.onAuthStateChanged(Ad, (e) => {
       ((anmeldung.value = e
         ? {
@@ -38469,13 +38473,17 @@ function Wd(e, t, n, r) {
 var Gd = class {
     url;
     token;
+    q = ``;
     constructor(e, t) {
-      ((this.url = e), (this.token = t), (this.url = e.replace(/\/+$/, ``)));
+      // 1.84: Adresse darf Parameter tragen (Emulator: http://127.0.0.1:9000/?ns=…)
+      let [u, q = ``] = e.split(`?`);
+      ((this.url = u.replace(/\/+$/, ``)), (this.token = t), (this.q = q));
     }
     async adr(e) {
       let t = await this.token(),
-        n = Ud(e).map(encodeURIComponent).join(`/`);
-      return `${this.url}/${n}.json${t ? `?auth=${encodeURIComponent(t)}` : ``}`;
+        n = Ud(e).map(encodeURIComponent).join(`/`),
+        p = [this.q, t ? `auth=${encodeURIComponent(t)}` : ``].filter(Boolean).join(`&`);
+      return `${this.url}/${n}.json${p ? `?${p}` : ``}`;
     }
     async senden(e, t, n) {
       let r = await fetch(await this.adr(t), {
@@ -39283,6 +39291,8 @@ async function partyGruenden(e, t) {
       rolle: `meister`,
       name: t.trim() || `Meister`,
     }),
+    // 1.84: Meisterschlüssel sofort anlegen (vorher erst beim Öffnen der Party-Seite)
+    await meisterRechtPruefen(),
     n
   );
 }
@@ -45219,7 +45229,7 @@ function PartyRegeln() {
         jsx(`div`, {
           class: `small`,
           style: `margin:0 0 10px;padding:8px 10px;border-radius:10px;background:var(--accent-soft)`,
-          children: `Server-Regeln aktualisieren (zuletzt geändert in Version 1.39: Zug beenden durch Spieler) – nur du als Meister darfst Regeln, Belohnungen und Bilder schreiben, jeder Spieler nur seinen eigenen Helden. Kopiere die Regeln einmal neu: Einstellungen → Konto & Online-Speicher → Server einrichten → Regeln kopieren, und füge sie in Firebase unter Realtime Database → Regeln ein.`,
+          children: `Server-Regeln aktualisieren (zuletzt geändert in Version 1.84: Party-Übernahme nur mit Meisterschlüssel) – nur du als Meister darfst Regeln, Belohnungen und Bilder schreiben, jeder Spieler nur seinen eigenen Helden. Kopiere die Regeln einmal neu: Einstellungen → Konto & Online-Speicher → Server einrichten → Regeln kopieren, und füge sie in Firebase unter Realtime Database → Regeln ein.`,
         }),
       o &&
         jsx(`button`, {
@@ -51807,6 +51817,8 @@ var Rm = document.getElementById(`app`);
 // Test-Schnittstelle (nur mit ?test in der Adresse)
 /[?&]test\b/.test(location.search) &&
   (globalThis.__herdfeuer = {
+    // 1.84: für die Online-Tests (tests/online) – Held ändern wie über die Oberfläche
+    heldAendern,
     anfrageWuerfeln,
     anfrageSfListe,
     wesenIni,

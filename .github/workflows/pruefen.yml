@@ -21,3 +21,20 @@ jobs:
       - name: Gebaute App entspricht dem Quellcode
         run: git diff --stat --exit-code -- ../index.html ../sw.js ../assets || (echo "::warning::Die gebaute App im Repository weicht vom Quellcode ab – bitte neu bauen." )
       - run: npm test
+      # Online-Funktionen (Party, Konto, Firebase-Regeln) gegen den Firebase-Emulator
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ hashFiles('quellcode/package-lock.json') }}
+      - name: Online-Tests (Firebase-Emulator)
+        run: npm run test:online
+      - name: Bildschirmfotos der Online-Tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: online-tests
+          path: quellcode/test-results/online-*.png

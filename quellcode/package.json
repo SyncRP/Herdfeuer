@@ -1,14 +1,16 @@
 {
   "name": "herdfeuer",
-  "version": "1.83.0",
+  "version": "1.84.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "test:online": "node tests/online/starten.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.24.0",
+    "firebase-tools": "^15.39.0",
     "playwright": "^1.63.0"
   },
   "dependencies": {

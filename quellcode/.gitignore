@@ -1,1 +1,5 @@
 node_modules/
+# Online-Tests (tests/online)
+test-results/online-*.png
+*-debug.log
+tests/online/database.rules.json
