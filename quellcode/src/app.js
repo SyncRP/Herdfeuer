@@ -40386,6 +40386,20 @@ function gegnerWunden(sp, ws, ko) {
   let s = gegnerSchwellen(ws, ko);
   return !s ? 0 : sp > s[2] ? 3 : sp > s[1] ? 2 : sp > s[0] ? 1 : 0;
 }
+// 1.83: Wunden wirken beim Gegner wie beim Helden ohne Trefferzone: je Wunde AT, PA, INI −2 und GS −1; ab 5 LeP kampfunfähig
+function gegnerEffektiv(g) {
+  let w = g?.wunden || 0,
+    lep = g?.lep ?? g?.lepMax ?? 0,
+    zahl = (v) => (typeof v == `number` ? v : v == null || v === `` ? null : +v);
+  return {
+    wunden: w,
+    at: zahl(g?.at) == null ? null : zahl(g.at) - 2 * w,
+    pa: zahl(g?.pa) == null ? null : zahl(g.pa) - 2 * w,
+    ini: typeof g?.ini == `number` ? g.ini - 2 * w : null,
+    gsMod: -w,
+    kampfunfaehig: !g?.aus && lep > 0 && lep <= 5,
+  };
+}
 function gegnerTreffer(g, tp, rsAbziehen = !0) {
   let sp = Math.max(0, tp - (rsAbziehen ? g.rs || 0 : 0)),
     w = gegnerWunden(sp, g.ws || 0, g.ko || 0),
@@ -40398,7 +40412,7 @@ function kampfReihe(mitglieder, kampf) {
   for (let [id, m] of Object.entries(mitglieder ?? {}))
     typeof m?.ini == `number` && r.push({ id, art: `held`, name: m.held, ini: m.ini, m });
   for (let [id, g] of Object.entries(kampf?.gegner ?? {}))
-    g && typeof g.ini == `number` && !g.aus && r.push({ id, art: `gegner`, name: g.name, ini: g.ini, g });
+    g && typeof g.ini == `number` && !g.aus && r.push({ id, art: `gegner`, name: g.name, ini: gegnerEffektiv(g).ini, g });
   return r.sort((a, b) => b.ini - a.ini || (a.art === b.art ? 0 : a.art === `held` ? -1 : 1) || a.name.localeCompare(b.name));
 }
 async function kampfSetzen(pfad, wert) {
@@ -40502,7 +40516,7 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
                     children: [
                       e.name,
                       meister && e.art === `gegner` &&
-                        jsx(`span`, { class: `small muted`, children: ` · LeP ${e.g.lep ?? e.g.lepMax}/${e.g.lepMax}${e.g.wunden ? ` · ${e.g.wunden} W.` : ``}` }),
+                        jsx(`span`, { class: `small muted`, children: ` · LeP ${e.g.lep ?? e.g.lepMax}/${e.g.lepMax}${e.g.wunden ? ` · ${e.g.wunden} W. (AT/PA −${2 * e.g.wunden})` : ``}${gegnerEffektiv(e.g).kampfunfaehig ? ` · kampfunfähig` : ``}` }),
                     ],
                   }),
                   jsx(`b`, { children: [`INI `, e.ini] }),
@@ -40531,7 +40545,11 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
                         jsx(`b`, { children: g.name }),
                         jsx(`div`, {
                           class: `small muted`,
-                          children: `LeP ${g.lep ?? g.lepMax}/${g.lepMax} · AT ${g.at ?? `–`} PA ${g.pa ?? `–`} · RS ${g.rs ?? 0} · WS ${g.ws ?? `–`} · INI ${g.ini ?? `–`}${g.tp ? ` · TP ${g.tp}` : ``}${g.wunden ? ` · ${g.wunden} Wunde(n)` : ``}${g.aus ? ` · außer Gefecht` : ``}`,
+                          children: (() => {
+                            let f = gegnerEffektiv(g),
+                              mitW = (basis, eff) => (basis == null || basis === `` ? `–` : f.wunden ? `${eff} (${basis})` : basis);
+                            return `LeP ${g.lep ?? g.lepMax}/${g.lepMax} · AT ${mitW(g.at, f.at)} PA ${mitW(g.pa, f.pa)} · RS ${g.rs ?? 0} · WS ${g.ws ?? `–`} · INI ${typeof g.ini == `number` ? mitW(g.ini, f.ini) : `–`}${g.tp ? ` · TP ${g.tp}` : ``}${f.wunden ? ` · ${f.wunden} Wunde(n): AT/PA/INI −${2 * f.wunden}, GS −${f.wunden}` : ``}${g.aus ? ` · außer Gefecht` : f.kampfunfaehig ? ` · kampfunfähig (≤ 5 LeP)` : ``}`;
+                          })(),
                         }),
                         g.notiz && jsx(`div`, { class: `small`, children: g.notiz }),
                       ],
@@ -40582,7 +40600,7 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
               jsx(Wl, { t: `RS abziehen`, s: `RS ${treffer.g.rs ?? 0}`, children: jsx(SchalterFeld, { checked: treffer.rs, onChange: (e) => setTreffer({ ...treffer, rs: e }), label: `RS abziehen` }) }),
               (() => {
                 let r = gegnerTreffer(treffer.g, treffer.tp, treffer.rs);
-                return jsx(`div`, { class: `small`, style: `margin-top:8px`, children: `${r._sp} SP → LeP ${r.lep}/${treffer.g.lepMax}${r._w ? `, ${r._w} Wunde(n) (WS ${treffer.g.ws})` : ``}${r.lep <= 0 ? ` – außer Gefecht` : ``}` });
+                return jsx(`div`, { class: `small`, style: `margin-top:8px`, children: `${r._sp} SP → LeP ${r.lep}/${treffer.g.lepMax}${r._w ? `, ${r._w} Wunde(n) (WS ${treffer.g.ws}) → AT/PA/INI je −${2 * r._w}` : ``}${r.lep <= 0 ? ` – außer Gefecht` : gegnerEffektiv(r).kampfunfaehig ? ` – kampfunfähig` : ``}` });
               })(),
               jsx(`button`, {
                 class: `btn block`,
@@ -51796,6 +51814,9 @@ var Rm = document.getElementById(`app`);
     wesenWs,
     gegnerWunden,
     gegnerSchwellen,
+    gegnerEffektiv,
+    gegnerTreffer,
+    kampfReihe,
     kampftalentWerte,
     nahkampfWerte,
     wesenKo,

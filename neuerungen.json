@@ -1,5 +1,14 @@
 [
  {
+  "v": "1.83.0",
+  "d": "2026-12-13",
+  "p": [
+   "Gegnerwunden wirken jetzt: je Wunde AT, PA und INI −2, GS −1 – die Gegnerzeile zeigt die wirksamen Werte (Grundwert in Klammern)",
+   "Die Zugreihenfolge berücksichtigt die INI-Abzüge durch Wunden",
+   "Gegner ab 5 LeP werden als „kampfunfähig“ markiert"
+  ]
+ },
+ {
   "v": "1.82.0",
   "d": "2026-12-13",
   "p": [

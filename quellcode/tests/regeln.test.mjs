@@ -341,3 +341,16 @@ test('1.82 Hausentscheide: Wunden (Held = Gegner), eBE-Aufteilung, TP/KK, Rüstu
   assert.deepEqual(r[3], [-1, 1, 1], 'TP/KK unter Schwelle senkt AT und PA');
   assert.deepEqual(r[4], [3, 2, 3], 'Rüstungsgewöhnung I nur für eingetragene Rüstung');
 });
+
+test('1.83: Gegnerwunden mit Wirkung (AT/PA/INI −2, GS −1, kampfunfähig ≤ 5 LeP)', async () => {
+  const r = await page.evaluate(() => {
+    const H = __herdfeuer;
+    const g = { name: 'Ork', lepMax: 30, lep: 30, at: 14, pa: 8, rs: 2, ws: 6, ko: 12, ini: 12 };
+    const t = H.gegnerTreffer(g, 16);           // 14 SP: über KO 12 → 2 Wunden
+    const f = H.gegnerEffektiv(t);
+    const schwach = H.gegnerEffektiv({ ...g, lep: 5 });
+    const reihe = H.kampfReihe({}, { gegner: { a: t, b: { name: 'Goblin', ini: 10 } } }).map((x) => x.name + ':' + x.ini);
+    return [t._sp, t.wunden, f.at, f.pa, f.ini, f.gsMod, f.kampfunfaehig, schwach.kampfunfaehig, reihe];
+  });
+  assert.deepEqual(r, [14, 2, 10, 4, 8, -2, false, true, ['Goblin:10', 'Ork:8']]);
+});
