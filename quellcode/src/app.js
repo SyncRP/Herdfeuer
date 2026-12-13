@@ -41709,7 +41709,7 @@ var HEX_GELAENDE = [
   HEX_TEX_G = { gras: 7, wald: 60, wasser: 17, sumpf: 28, sand: 17, strand: 21, schnee: 14, lava: 17, fels: 17, hoehle: 10, wand: 8.7, boden: 5.2, dielen: 5.2, kopfstein: 7, treppe: 4.7, weg: 14, acker: 21, dorf: 10, stadt: 12, hafen: 12, mauer: 28, feuer: 10, kristall: 14, gebirge: 26, bach: 17, ruine: 35, mosaik: 10 },
   HEX_OBJEKTE = [
     // Maßstab 1 Feld = 1 Schritt (≈ 1,73 Einheiten); Breite, Höhe in Einheiten
-    [`tor`, `Tor`, 13.86, 10.63],
+    [`tor`, `Tor`, 13.86, 11.54],
     [`tuer`, `Tür`, 3.64, 5.01],
     [`fallgatter`, `Fallgatter`, 5.54, 1.19],
     [`falltuer`, `Falltür`, 2.08, 2.08],

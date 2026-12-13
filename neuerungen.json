@@ -1,5 +1,13 @@
 [
  {
+  "v": "1.79.1",
+  "d": "2026-12-13",
+  "p": [
+   "Torhaus: Ober- und Unterkante laufen weich aus, Turmsockel folgen ihrer Form",
+   "Leiter sauber freigestellt – keine Erdreste mehr zwischen den Sprossen"
+  ]
+ },
+ {
   "v": "1.79.0",
   "d": "2026-12-13",
   "p": [
