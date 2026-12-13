@@ -41615,7 +41615,12 @@ var HEX_GELAENDE = [
     [`tor`, `Tor`, 2.7, 1.34],
     [`tuer`, `Tür`, 1.45, 1.44],
     [`falltuer`, `Falltür`, 2.5, 0.73],
+    [`treppe`, `Treppe`, 1.6, 1.6],
+    [`weg`, `Weg`, 1.25, 2.2],
+    [`mauer`, `Stadtmauer`, 3.6, 1.06],
   ],
+  // 1.67: Treppe, Weg und Stadtmauer sind Objekte; alte Kartenfelder damit werden weiter gezeichnet
+  HEX_NUR_ALT = [`treppe`, `weg`, `mauer`],
   HEX_S3 = Math.sqrt(3),
   HEX_SPIELER = [`#ffb300`, `#00b8d4`, `#ab47bc`, `#66bb6a`, `#ec407a`, `#8d6e63`, `#5c6bc0`, `#26a69a`],
   HEX_STIFT = [`#ffffff`, `#000000`, `#ff1744`, `#ffea00`, `#2979ff`, `#00e676`, `#8d6e63`],
@@ -42035,7 +42040,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
         modus === `felder` &&
         jsx(`div`, {
           class: `hex-palette`,
-          children: HEX_GELAENDE.map(([key, n, f]) =>
+          children: HEX_GELAENDE.filter(([key]) => !HEX_NUR_ALT.includes(key)).map(([key, n, f]) =>
             jsx(`button`, { class: `hex-gel` + (gel === key ? ` an` : ``) + (f ? `` : ` leer`) + (HEX_TEXTUR[key] ? ` tex` : ``), style: HEX_TEXTUR[key] ? { background: `${f} url(${HEX_TEXTUR[key]}) center / 160px` } : f ? { background: f } : {}, onClick: () => setGel(key), children: n }, key),
           ),
         }),
