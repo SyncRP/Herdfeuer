@@ -41593,15 +41593,29 @@ var HEX_GELAENDE = [
     [`sumpf`, `Sumpf`, `#5d6b3a`],
     [`sand`, `Sand`, `#e0c27a`],
     [`fels`, `Fels`, `#8d8d8d`],
+    [`hoehle`, `Höhlenfels`, `#3d4648`],
     [`wand`, `Wand`, `#2b2b2b`],
     [`boden`, `Boden`, `#b0906a`],
+    [`dielen`, `Dielen`, `#a07a50`],
+    [`kopfstein`, `Kopfstein`, `#c9c0ad`],
+    [`treppe`, `Treppe`, `#b9b3a4`],
     [`weg`, `Weg`, `#d4b483`],
+    [`acker`, `Acker`, `#d9b55a`],
+    [`dorf`, `Dorf`, `#9cba6a`],
+    [`mauer`, `Stadtmauer`, `#a9a497`],
     [`feuer`, `Feuer`, `#e64a19`],
   ],
   HEX_FARBE = Object.fromEntries(HEX_GELAENDE.map(([k, , f]) => [k, f])),
   // 1.65: Texturen (Aquarell) für Wiese, Wald, Wasser; 1 Kachel = 8 Einheiten (gut 4 Felder)
-  HEX_TEXTUR = { gras: `karte/gras.webp`, wald: `karte/wald.webp`, wasser: `karte/wasser.webp` },
+  HEX_TEXTUR = Object.fromEntries([`gras`, `wald`, `wasser`, `sand`, `fels`, `hoehle`, `wand`, `dielen`, `kopfstein`, `treppe`, `weg`, `acker`, `dorf`, `mauer`, `feuer`].map((g) => [g, `karte/${g}.webp`])),
   HEX_TEX_GROESSE = 8,
+  // 1.66: Kachelgröße je Gelände (Mauerwerk, Dielen, Treppe kleiner; Dorf größer)
+  HEX_TEX_G = { wand: 4, dielen: 4, kopfstein: 4, treppe: 3, fels: 6, hoehle: 6, sand: 6, mauer: 6, dorf: 10 },
+  HEX_OBJEKTE = [
+    [`tor`, `Tor`, 2.7, 1.34],
+    [`tuer`, `Tür`, 1.45, 1.44],
+    [`falltuer`, `Falltür`, 2.5, 0.73],
+  ],
   HEX_S3 = Math.sqrt(3),
   HEX_SPIELER = [`#ffb300`, `#00b8d4`, `#ab47bc`, `#66bb6a`, `#ec407a`, `#8d6e63`, `#5c6bc0`, `#26a69a`],
   HEX_STIFT = [`#ffffff`, `#000000`, `#ff1744`, `#ffea00`, `#2979ff`, `#00e676`, `#8d6e63`],
@@ -41785,6 +41799,8 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
     [view, setView] = useState(null),
     [voll, setVoll] = useState(!1),
     [gel, setGel] = useState(`wald`),
+    [objTyp, setObjTyp] = useState(`tuer`),
+    [objWahl, setObjWahl] = useState(null),
     [stift, setStift] = useState({ f: `#ffffff`, d: 0.15 }),
     [wahl, setWahl] = useState(null),
     [mass, setMass] = useState(null),
@@ -41807,6 +41823,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
     gegner = k.gegner ?? {},
     pings = d?.kartepings ?? {},
     felder = k.felder ?? {},
+    objekte = k.objekte ?? {},
     ganz = { x: welt.x - 0.5, y: welt.y - 0.5, b: welt.b + 1, h: welt.h + 1 },
     v = view ?? hexStartAnsicht(welt, s.heldId ? (d?.kartemarker ?? {})[s.heldId] : null),
     jetzt = Date.now(),
@@ -41855,6 +41872,13 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
         return (setMass({ ...mass, b: cr }), zeigen(`Abstand: ${hexAbstand(mass.a, cr)} Schritt`));
       }
       if (!imRaster(cr)) return;
+      if (modus === `objekte` && meister) {
+        let da = Object.entries(objekte).find(([, o]) => o && o.c === cr[0] && o.r === cr[1]);
+        if (da) return setObjWahl(objWahl === da[0] ? null : da[0]);
+        if (objWahl) return (karteSchreiben(`karte/objekte/${objWahl}`, { ...objekte[objWahl], c: cr[0], r: cr[1] }), setObjWahl(null));
+        let id = `o` + Date.now().toString(36);
+        return karteSchreiben(`karte/objekte/${id}`, { typ: objTyp, c: cr[0], r: cr[1], dreh: 0 });
+      }
       if (modus === `marker` && !meister && s.heldId) return setzeWen ? bewegeBegleiter(`${s.heldId}/${setzeWen}`, cr) : bewegeSpieler(s.heldId, cr);
       if (modus === `figuren` && meister) {
         let t = tokenBei(cr);
@@ -42004,7 +42028,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
       jsx(`div`, {
         class: `hex-modi`,
         children: meister
-          ? [knopf(`bewegen`, `✋ Schieben`), knopf(`figuren`, `♟ Figuren`), knopf(`felder`, `⬢ Gelände`), knopf(`freihand`, `✏️ Zeichnen`), knopf(`ping`, `📍 Ping`), knopf(`messen`, `📏 Messen`)]
+          ? [knopf(`bewegen`, `✋ Schieben`), knopf(`figuren`, `♟ Figuren`), knopf(`felder`, `⬢ Gelände`), knopf(`objekte`, `🚪 Objekte`), knopf(`freihand`, `✏️ Zeichnen`), knopf(`ping`, `📍 Ping`), knopf(`messen`, `📏 Messen`)]
           : [knopf(`marker`, `♟ Marker`, `Tippe ein Feld, um deinen Marker dorthin zu setzen`), knopf(`ping`, `📍 Ping`), knopf(`messen`, `📏 Messen`), knopf(`bewegen`, `✋ Schieben`)],
       }),
       meister &&
@@ -42014,6 +42038,30 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
           children: HEX_GELAENDE.map(([key, n, f]) =>
             jsx(`button`, { class: `hex-gel` + (gel === key ? ` an` : ``) + (f ? `` : ` leer`) + (HEX_TEXTUR[key] ? ` tex` : ``), style: HEX_TEXTUR[key] ? { background: `${f} url(${HEX_TEXTUR[key]}) center / 160px` } : f ? { background: f } : {}, onClick: () => setGel(key), children: n }, key),
           ),
+        }),
+      meister &&
+        modus === `objekte` &&
+        jsx(`div`, {
+          class: `hex-objpalette`,
+          children: [
+            jsx(`div`, {
+              class: `hex-palette`,
+              children: HEX_OBJEKTE.map(([key, n]) =>
+                jsx(`button`, { class: `hex-obj` + (objTyp === key && !objWahl ? ` an` : ``), onClick: () => (setObjTyp(key), setObjWahl(null)), children: [jsx(`img`, { src: `karte/obj_${key}.webp`, alt: `` }), jsx(`span`, { children: n })] }, key),
+              ),
+            }),
+            objWahl && objekte[objWahl]
+              ? jsx(`div`, {
+                  class: `row`,
+                  style: `gap:6px;margin:6px 0`,
+                  children: [
+                    jsx(`span`, { class: `small grow`, children: `Feld antippen zum Verschieben.` }),
+                    jsx(`button`, { class: `btn ton`, onClick: () => karteSchreiben(`karte/objekte/${objWahl}/dreh`, ((objekte[objWahl].dreh || 0) + 30) % 360), children: `↻ Drehen` }),
+                    jsx(`button`, { class: `btn ton`, onClick: () => (karteSchreiben(`karte/objekte/${objWahl}`, null), setObjWahl(null)), children: `Entfernen` }),
+                  ],
+                })
+              : jsx(`div`, { class: `small muted`, style: `margin:6px 2px`, children: `Feld antippen setzt das gewählte Objekt. Ein gesetztes Objekt antippen, um es zu drehen, zu verschieben oder zu entfernen.` }),
+          ],
         }),
       meister &&
         modus === `freihand` &&
@@ -42078,14 +42126,29 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
               jsx(`rect`, { x: welt.x, y: welt.y, width: welt.b, height: welt.h, class: `hex-grund` }),
               k.bild?.daten && jsx(`image`, { href: k.bild.daten, x: k.bild.x, y: k.bild.y, width: k.bild.b, opacity: k.bild.o ?? 1, preserveAspectRatio: `xMinYMin meet` }),
               jsx(`defs`, {
-                children: Object.entries(HEX_TEXTUR).map(([g, url]) =>
-                  jsx(`pattern`, { id: `hxt-` + g, patternUnits: `userSpaceOnUse`, x: 0, y: 0, width: HEX_TEX_GROESSE, height: HEX_TEX_GROESSE, children: jsx(`image`, { href: url, x: 0, y: 0, width: HEX_TEX_GROESSE, height: HEX_TEX_GROESSE, preserveAspectRatio: `none` }) }, g),
+                children: Object.entries(HEX_TEXTUR).filter(([g]) => Object.values(felder).includes(g)).map(([g, url]) =>
+                  jsx(`pattern`, { id: `hxt-` + g, patternUnits: `userSpaceOnUse`, x: 0, y: 0, width: HEX_TEX_G[g] ?? HEX_TEX_GROESSE, height: HEX_TEX_G[g] ?? HEX_TEX_GROESSE, children: jsx(`image`, { href: url, x: 0, y: 0, width: HEX_TEX_G[g] ?? HEX_TEX_GROESSE, height: HEX_TEX_G[g] ?? HEX_TEX_GROESSE, preserveAspectRatio: `none` }) }, g),
                 ),
               }),
               jsx(`g`, {
                 children: Object.entries(felder).map(([key, g]) => {
                   let [c, r] = key.split(`,`).map(Number);
                   return HEX_FARBE[g] ? jsx(`polygon`, { points: hexEcken(c, r, 1.01).map((p) => p.join(`,`)).join(` `), fill: HEX_TEXTUR[g] ? `url(#hxt-${g})` : HEX_FARBE[g], opacity: k.bild ? 0.6 : HEX_TEXTUR[g] ? 1 : 0.92 }, key) : null;
+                }),
+              }),
+              jsx(`g`, {
+                class: `hex-objekte`,
+                children: Object.entries(objekte).map(([id, o]) => {
+                  let t = o && HEX_OBJEKTE.find((x) => x[0] === o.typ);
+                  if (!t) return null;
+                  let [x, y] = hexMitte(o.c, o.r);
+                  return jsx(`g`, {
+                    transform: `rotate(${o.dreh || 0} ${x} ${y})`,
+                    children: [
+                      jsx(`image`, { href: `karte/obj_${o.typ}.webp`, x: x - t[2] / 2, y: y - t[3] / 2, width: t[2], height: t[3], preserveAspectRatio: `none` }),
+                      objWahl === id && jsx(`rect`, { x: x - t[2] / 2, y: y - t[3] / 2, width: t[2], height: t[3], fill: `none`, stroke: `#ffd54a`, "stroke-width": 0.08, "stroke-dasharray": `0.2 0.12` }),
+                    ],
+                  }, id);
                 }),
               }),
               jsx(`g`, {

@@ -2241,3 +2241,8 @@ button.hud-port:active .hud-bild { transform: scale(.95); }
 /* 1.64: Beschriftung unter Würfeln (z. B. Nachtruhe) */
 .w20:has(.w-lbl) { position: relative; margin-bottom: 16px; }
 .w20 .w-lbl { position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 10.5px; font-weight: 600; color: var(--muted); }
+/* 1.66: Objekte auf der Hexkarte */
+.hex-obj { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 6px; border-radius: 10px; border: 2px solid transparent; background: var(--surface2); color: var(--text); font-size: 12px; }
+.hex-obj img { height: 34px; width: 64px; object-fit: contain; }
+.hex-obj.an { border-color: var(--accent); }
+.hex-objekte image { filter: drop-shadow(0 0.05px 0.12px #000a); }

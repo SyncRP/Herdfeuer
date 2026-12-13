@@ -1,5 +1,14 @@
 [
   {
+    "v": "1.66.0",
+    "d": "2026-12-13",
+    "p": [
+      "Neu: Gemalte Texturen für Sand, Fels, Wand, Weg und Feuer.",
+      "Neu: Geländearten Höhlenfels, Dielen, Kopfstein, Treppe, Acker, Dorf und Stadtmauer.",
+      "Neu: Der Meister setzt Tor, Tür und Falltür als Objekte auf die Karte – drehbar, verschiebbar, entfernbar."
+    ]
+  },
+  {
     "v": "1.65.0",
     "d": "2026-12-13",
     "p": [
