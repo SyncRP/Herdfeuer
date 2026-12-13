@@ -40645,22 +40645,11 @@ function MeisterKarte({ mitglieder: mit }) {
           [`Bild teilen`, setBild, !1],
           [`Schaden / Zustand`, setSch, !ids.length],
           [`Probe anfordern`, setPro, !ids.length],
-        ].map(([t, f, d]) => jsx(`button`, { class: `btn ton`, disabled: d, onClick: () => (setAus({}), f(!0)), children: t }, t)),
+          // 1.77: alle Meister-Aktionen in einem kompakten Raster
+          [`🌙 Nachtruhe`, setNacht, !ids.length],
+          [`Alles auffüllen`, setVoll, !ids.length],
+        ].map(([t, f, d]) => jsx(`button`, { class: `btn ton klein`, disabled: d, onClick: () => (setAus({}), f(!0)), children: t }, t)),
       }),
-      ids.length > 0 &&
-        jsx(`button`, {
-          class: `btn ton block`,
-          style: `margin-top:8px`,
-          onClick: () => (setAus({}), setNacht(!0)),
-          children: `🌙 Nachtruhe ansetzen`,
-        }),
-      ids.length > 0 &&
-        jsx(`button`, {
-          class: `btn ton block`,
-          style: `margin-top:8px`,
-          onClick: () => (setAus({}), setVoll(!0)),
-          children: `Alles auffüllen`,
-        }),
       jsx(Sheet, {
         open: voll,
         onClose: () => setVoll(!1),
@@ -41055,6 +41044,97 @@ function reiterFolge(d) {
 function reiterRang(d, k) {
   return reiterFolge(d).indexOf(k);
 }
+// 1.77: Reiter direkt in der Leiste per Ziehen umsortieren (nur Meister); Schloss sperrt/entsperrt die Leiste
+var reiterEntsperrt = signal(!1);
+function TischReiterLeiste({ tabs, tab, meister, d, code }) {
+  let [zug, setZug] = useState(null),
+    leiste = useRef(null),
+    frei = meister && reiterEntsperrt.value,
+    reihe = zug ? zug.reihe : tabs.map((x) => x[0]),
+    nach = Object.fromEntries(tabs.map((x) => [x[0], x])),
+    speichern = async (sichtbar) => {
+      // sichtbare Reiter neu ordnen, ausgeblendete behalten ihren Platz
+      let folge = reiterFolge(d),
+        rest = [...sichtbar],
+        neu = folge.map((k) => (sichtbar.includes(k) ? rest.shift() : k));
+      try {
+        await partyServer.value.ergaenzen(code, `info`, { reiter: neu });
+      } catch (e) {
+        zeigeMeldung(`Reihenfolge nicht gespeichert: ` + fehlerText(e), !1, `fehler`);
+      }
+    },
+    platzBei = (x) => {
+      let kn = [...(leiste.current?.querySelectorAll(`[data-reiter]`) ?? [])],
+        i = kn.findIndex((b) => {
+          let r = b.getBoundingClientRect();
+          return x < r.left + r.width / 2;
+        });
+      return i < 0 ? kn.length - 1 : i;
+    };
+  return jsx(`div`, {
+    ref: leiste,
+    class: `tisch-reiter` + (frei ? ` frei` : ``),
+    role: `tablist`,
+    children: [
+      ...reihe.map((x) => {
+        let [, l, ic, punkt] = nach[x] ?? [];
+        return jsx(
+          `button`,
+          {
+            role: `tab`,
+            "data-reiter": x,
+            class: (tab === x ? `on` : ``) + (zug?.id === x ? ` zieht` : ``),
+            "aria-selected": tab === x,
+            onClick: () => !frei && (tischReiter.value = x),
+            onPointerDown: frei
+              ? (ev) => {
+                  ev.currentTarget.setPointerCapture?.(ev.pointerId);
+                  setZug({ id: x, reihe: tabs.map((y) => y[0]), bewegt: !1 });
+                }
+              : undefined,
+            onPointerMove: frei
+              ? (ev) => {
+                  if (!zug) return;
+                  let ziel = platzBei(ev.clientX),
+                    r = zug.reihe.filter((y) => y !== zug.id);
+                  r.splice(ziel, 0, zug.id);
+                  r.join() !== zug.reihe.join() && setZug({ ...zug, reihe: r, bewegt: !0 });
+                }
+              : undefined,
+            onPointerUp: frei
+              ? () => {
+                  if (!zug) return;
+                  zug.bewegt ? speichern(zug.reihe) : (tischReiter.value = x);
+                  setZug(null);
+                }
+              : undefined,
+            onPointerCancel: frei ? () => setZug(null) : undefined,
+            children: [jsx(`span`, { class: `tr-ic`, children: [ic, punkt && tab !== x && jsx(`i`, { class: `tr-punkt`, "aria-label": `neu` })] }), jsx(`span`, { children: l })],
+          },
+          x,
+        );
+      }),
+      meister &&
+        jsx(`button`, {
+          class: `tr-schloss` + (frei ? ` offen` : ``),
+          "aria-label": frei ? `Reiter sperren` : `Reiter verschieben`,
+          title: frei ? `Fertig – Reiter sperren` : `Reiter entsperren und per Ziehen anordnen`,
+          onClick: () => (reiterEntsperrt.value = !frei),
+          children: [
+            jsx(`span`, {
+              class: `tr-ic`,
+              children: jsx(`svg`, {
+                class: `i`,
+                viewBox: `0 0 24 24`,
+                children: [jsx(`rect`, { x: `5`, y: `11`, width: `14`, height: `10`, rx: `2` }), jsx(`path`, { d: frei ? `M8 11V7a4 4 0 0 1 7.5-2` : `M8 11V7a4 4 0 0 1 8 0v4` })],
+              }),
+            }),
+            jsx(`span`, { children: frei ? `Fertig` : `Sortieren` }),
+          ],
+        }),
+    ],
+  });
+}
 function ReiterReihenfolge() {
   let s = partySitzung.value,
     d = partyDaten.value,
@@ -41190,15 +41270,9 @@ function Spieltisch() {
         (tab === `wuerfe` && neuW > (gs.wuerfe || 0)) && setTimeout(() => tischGesehenSetzen(`wuerfe`, neuW));
         return jsx(Fragment, {
           children: [
-            jsx(`div`, {
-              class: `tisch-reiter`,
-              role: `tablist`,
-              children: tabs.map(([x, l, ic, punkt]) =>
-                jsx(`button`, { role: `tab`, class: tab === x ? `on` : ``, "aria-selected": tab === x, onClick: () => (tischReiter.value = x), children: [jsx(`span`, { class: `tr-ic`, children: [ic, punkt && tab !== x && jsx(`i`, { class: `tr-punkt`, "aria-label": `neu` })] }), jsx(`span`, { children: l })] }, x),
-              ),
-            }),
+            jsx(TischReiterLeiste, { tabs, tab, meister: meisterTisch, d: t, code: e.code }),
             tab === `kampf` && jsx(KampfKarte, { mitglieder: i, eigeneId: e.heldId }),
-            tab === `meister` && jsx(Fragment, { children: [jsx(MeisterKarte, { mitglieder: t?.mitglieder ?? {} }), jsx(SzenenKlaenge, {}), jsx(ReiterReihenfolge, {}), jsx(NscKarte, {})] }),
+            tab === `meister` && jsx(Fragment, { children: [jsx(MeisterKarte, { mitglieder: t?.mitglieder ?? {} }), jsx(SzenenKlaenge, {}), jsx(NscKarte, {})] }),
             tab === `chronik` && jsx(Fragment, { children: [jsx(SitzungsProtokoll, {}), jsx(BelohnungVerlauf, { zu: !1 })] }),
             tab === `schirm` && jsx(Meisterschirm, {}),
             tab === `karte` && jsx(Hexkarte, { mitglieder: t?.mitglieder ?? {} }),
@@ -50223,7 +50297,7 @@ function SzenenKlaenge() {
   return jsx(Klappkarte, {
     id: `klaenge`,
     start: !1,
-    titel: `Szenen-Klänge`,
+    titel: `Klänge`,
     info: laeuft ? `${laeuft} läuft` : `aus`,
     children: [
       jsx(`div`, { class: `small muted`, style: `margin-bottom:10px`, children: `Atmosphäre für den Spieltisch – spielt über dieses Gerät. Mehrere Klänge lassen sich mischen; beim ersten Abspielen wird der Klang geladen.` }),
@@ -50267,8 +50341,7 @@ function SzenenKlaenge() {
         }, f.id),
       ),
       jsx(`label`, {
-        class: `btn ton block`,
-        style: `margin-top:10px;text-align:center`,
+        class: `btn ton klein klang-hoch`,
         children: [
           `+ Musikdatei hinzufügen`,
           jsx(`input`, {

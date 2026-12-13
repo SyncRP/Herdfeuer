@@ -2266,5 +2266,25 @@ button.hud-port:active .hud-bild { transform: scale(.95); }
 
 /* 1.76.1: Aufräum-Knöpfe der Karte kompakt in zwei Zeilen */
 .karte-aufraeumen { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
-.karte-aufraeumen .btn.klein { min-height: 34px; padding: 6px 10px; font-size: 13px; }
+.btn.klein { min-height: 34px; padding: 6px 10px; font-size: 13px; }
 .karte-frage { grid-column: 1 / -1; display: flex; gap: 6px; }
+
+/* 1.77: kompakte Meister-Aktionen, Klänge, verschiebbare Reiter */
+.meister-tasten { grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.meister-tasten .btn.klein { padding: 6px 4px; line-height: 1.2; }
+.klang-raster { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.klang-kachel { padding: 5px 7px 6px; border-radius: 12px; }
+.klang-knopf { gap: 6px; font-size: 13px; padding: 2px 0 3px; }
+.klang-zeichen { font-size: 17px; }
+.klang-transport { margin-bottom: 8px; gap: 6px; }
+.klang-transport .btn { min-height: 34px; padding: 6px 10px; font-size: 13px; }
+.klang-h { margin: 12px 0 4px; }
+.klang-hoch { display: flex; justify-content: center; align-items: center; margin-top: 8px; cursor: pointer; }
+.tisch-reiter .tr-schloss { flex: 0 0 auto; min-width: 54px; opacity: .75; }
+.tisch-reiter .tr-schloss.offen { opacity: 1; color: var(--accent); }
+.tisch-reiter.frei { outline: 1px dashed var(--accent); outline-offset: -1px; }
+.tisch-reiter.frei button[data-reiter] { cursor: grab; touch-action: none; animation: reiterWackeln .5s ease-in-out infinite alternate; }
+.tisch-reiter.frei button.zieht { cursor: grabbing; background: var(--surface); color: var(--text); box-shadow: 0 4px 12px #0006; animation: none; }
+@keyframes reiterWackeln { from { transform: rotate(-1.2deg); } to { transform: rotate(1.2deg); } }
+@media (prefers-reduced-motion: reduce) { .tisch-reiter.frei button[data-reiter] { animation: none; } }
+@media (max-width: 420px) { .klang-raster { grid-template-columns: repeat(2, 1fr); } }

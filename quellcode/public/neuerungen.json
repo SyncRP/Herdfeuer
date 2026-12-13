@@ -1,5 +1,14 @@
 [
  {
+  "v": "1.77.0",
+  "d": "2026-12-13",
+  "p": [
+   "Meister-Aktionen kompakt in zwei Zeilen",
+   "„Szenen-Klänge“ heißt jetzt „Klänge“, Kacheln kompakter; Text und „Musikdatei hinzufügen“ überlappen nicht mehr",
+   "Reiter am Spieltisch direkt in der Leiste sortieren: Schloss antippen, Reiter ziehen, „Fertig“ sperrt die Leiste wieder (ersetzt „Reihenfolge der Reiter“)"
+  ]
+ },
+ {
   "v": "1.76.1",
   "d": "2026-12-13",
   "p": [
