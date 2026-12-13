@@ -310,3 +310,34 @@ test('1.81: Prüfungs-Korrekturen (Doppel-1, angeforderte Proben mit SF, Bestiar
   }, h);
   assert.deepEqual(r, [true, true, true, 8, '[9,"2W6"]', 5, 6, 1, 2]);
 });
+
+test('1.82 Hausentscheide: Wunden (Held = Gegner), eBE-Aufteilung, TP/KK, Rüstungsgewöhnung I', async () => {
+  const h = await held(`h.opt.TPKK = true; h.opt.WM = true; h.kampf.talente['Schwerter'] = { taw: 10, at: 5 };
+    h.kampf.nk = [{ id: 'w1', name: 'Testschwert', talent: 'Schwerter', tp: '1W6+4', tpkk: '16/3', fuehrung: '', wmAt: 0, wmPa: 0, ini: 0, gewicht: 0 }];
+    h.sf['Rüstungsgewöhnung I'] = {};`);
+  const r = await page.evaluate((h) => {
+    const H = __herdfeuer;
+    // Gegner mit WS 7 / KO 13 rechnet wie der Held: über 7 / 13 / 20
+    const g = [7, 8, 13, 14, 20, 21].map((sp) => H.gegnerWunden(sp, 7, 13));
+    const ohneKo = H.gegnerSchwellen(6, 0);
+    // eBE 3 bei ungeradem Wert: AT −1, PA −2
+    const nackt = H.kampftalentWerte(h, H.berechneWerte(h)).get('Schwerter');
+    const r3 = structuredClone(h); r3.kampf.ruestung = [{ id: 'r1', name: 'Test', an: true, rs: [0,0,0,0,0,0,0,0], be: 5, gewicht: 0 }];
+    const mit = H.kampftalentWerte(r3, H.berechneWerte(r3)).get('Schwerter');
+    // TP/KK: KK 13 unter Schwelle 16, Stufe 3 → AT und PA je −1
+    const w = H.nahkampfWerte(h, H.berechneWerte(h))[0];
+    // Rüstungsgewöhnung I nur für die eingetragene Rüstung
+    const rg = structuredClone(r3); rg.kampf.ruestung[0].be = 3;
+    const ohneRg = H.berechneWerte(rg).beEff;
+    rg.kampf.rg1Id = 'r1';
+    const mitRg = H.berechneWerte(rg).beEff;
+    rg.kampf.rg1Id = 'andere';
+    const falscheRg = H.berechneWerte(rg).beEff;
+    return [g, ohneKo, [nackt.at - mit.at, nackt.pa - mit.pa, mit.ebe], [w.tpkk, nackt.at - w.at, nackt.pa - w.pa], [ohneRg, mitRg, falscheRg]];
+  }, h);
+  assert.deepEqual(r[0], [0, 1, 1, 2, 2, 3], 'Gegner-Wunden wie beim Helden');
+  assert.deepEqual(r[1], [6, 12, 18], 'ohne KO: 2×/3×WS');
+  assert.deepEqual(r[2], [1, 2, 3], 'eBE 3 → AT −1, PA −2');
+  assert.deepEqual(r[3], [-1, 1, 1], 'TP/KK unter Schwelle senkt AT und PA');
+  assert.deepEqual(r[4], [3, 2, 3], 'Rüstungsgewöhnung I nur für eingetragene Rüstung');
+});

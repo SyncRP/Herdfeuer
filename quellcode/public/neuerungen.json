@@ -1,5 +1,14 @@
 [
  {
+  "v": "1.82.0",
+  "d": "2026-12-13",
+  "p": [
+   "Gegner bekommen Wunden jetzt genau wie Helden: über WS, über KO, über 1,5×KO (KO wird aus dem Bestiarium übernommen oder im Gegner eingetragen)",
+   "Rüstungsgewöhnung I gilt nur noch für die Rüstung, die du dafür festlegst (Schalter in der Rüstung)",
+   "Hausentscheide zu Wunden, eBE-Aufteilung und TP/KK sind jetzt durch Tests abgesichert"
+  ]
+ },
+ {
   "v": "1.81.1",
   "d": "2026-12-13",
   "p": [
