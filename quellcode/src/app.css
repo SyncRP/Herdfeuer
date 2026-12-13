@@ -2253,3 +2253,6 @@ button.hud-port:active .hud-bild { transform: scale(.95); }
 .hex-raster-punkt-hof { fill: none; stroke: #000; stroke-opacity: .35; stroke-width: 0.13; stroke-linecap: round; }
 .hex-obj.zug img { object-fit: cover; border-radius: 4px; }
 .hex-zug-obj { filter: drop-shadow(0 0.04px 0.1px #0009); }
+
+/* 1.72: Objekt beim Ziehen */
+.hex-obj-zieht { opacity: .8; filter: drop-shadow(0 0.15px 0.3px #000c); }

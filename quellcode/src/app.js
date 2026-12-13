@@ -42021,6 +42021,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
     [voll, setVoll] = useState(!1),
     [gel, setGel] = useState(`wald`),
     [objTyp, setObjTyp] = useState(null),
+    [ziehObj, setZiehObj] = useState(null),
     [objWahl, setObjWahl] = useState(null),
     [zugTyp, setZugTyp] = useState(null),
     [zugPunkte, setZugPunkte] = useState([]),
@@ -42093,6 +42094,35 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
       (karteSchreiben(`kartemarker/${id}`, { c: cr[0], r: cr[1], t: Date.now() }),
         dist !== null && zeigen(`${mitglieder?.[id]?.held || `Marker`}: ${dist} Schritt`));
     },
+    // 1.69.1: Treffer über die echte (gedrehte) Objektfläche, kleinstes Objekt zuerst
+    objektBei = (pt) =>
+      Object.entries(objekte)
+        .map(([id, o]) => {
+          let t = o && HEX_OBJEKTE.find((x) => x[0] === o.typ);
+          if (!t) return null;
+          let [mx, my] = o.x != null ? [o.x, o.y] : hexMitte(o.c, o.r),
+            w = (-(o.dreh || 0) * Math.PI) / 180,
+            dx = pt[0] - mx,
+            dy = pt[1] - my,
+            lx = dx * Math.cos(w) - dy * Math.sin(w),
+            ly = dx * Math.sin(w) + dy * Math.cos(w),
+            bw = Math.max(t[2], 1.2) / 2,
+            bh = Math.max(t[3], 1.2) / 2;
+          return Math.abs(lx) <= bw && Math.abs(ly) <= bh ? [id, o, t[2] * t[3], mx, my] : null;
+        })
+        .filter(Boolean)
+        .sort((a, b) => a[2] - b[2])[0],
+    // Tor/Tür rastet in eine Mauer ein (Position auf der Mauerlinie, Winkel der Mauer), sonst Feldmitte
+    platzBei = (typ, alt, pt) => {
+      let m = HEX_IN_MAUER.includes(typ) ? zugAufMauer(zuege, pt[0], pt[1]) : null;
+      if (m) {
+        let q = hexAusPunkt(m.x, m.y);
+        return { typ, c: q[0], r: q[1], x: +m.x.toFixed(3), y: +m.y.toFixed(3), dreh: m.dreh };
+      }
+      let cr = hexAusPunkt(pt[0], pt[1]),
+        { x, y, ...rest } = alt ?? {};
+      return { dreh: 0, ...rest, typ, c: cr[0], r: cr[1] };
+    },
     tippen = (pt) => {
       let cr = hexAusPunkt(pt[0], pt[1]);
       if (modus === `ping`) return imRaster(cr) && karteSchreiben(`kartepings/${meister ? `meister` : s.heldId}`, { c: cr[0], r: cr[1], t: Date.now() });
@@ -42107,33 +42137,8 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
         return setZugPunkte([...zugPunkte, cr]);
       }
       if (modus === `objekte` && meister) {
-        // 1.69.1: Treffer über die echte (gedrehte) Objektfläche, kleinstes Objekt zuerst
-        let da = Object.entries(objekte)
-            .map(([id, o]) => {
-              let t = o && HEX_OBJEKTE.find((x) => x[0] === o.typ);
-              if (!t) return null;
-              let [mx, my] = o.x != null ? [o.x, o.y] : hexMitte(o.c, o.r),
-                w = (-(o.dreh || 0) * Math.PI) / 180,
-                dx = pt[0] - mx,
-                dy = pt[1] - my,
-                lx = dx * Math.cos(w) - dy * Math.sin(w),
-                ly = dx * Math.sin(w) + dy * Math.cos(w),
-                bw = Math.max(t[2], 1.2) / 2,
-                bh = Math.max(t[3], 1.2) / 2;
-              return Math.abs(lx) <= bw && Math.abs(ly) <= bh ? [id, o, t[2] * t[3]] : null;
-            })
-            .filter(Boolean)
-            .sort((a, b) => a[2] - b[2])[0],
-          // Tor/Tür rastet in eine Mauer ein (Position auf der Mauerlinie, Winkel der Mauer)
-          platz = (typ, alt) => {
-            let m = HEX_IN_MAUER.includes(typ) ? zugAufMauer(zuege, pt[0], pt[1]) : null;
-            if (m) {
-              let q = hexAusPunkt(m.x, m.y);
-              return { typ, c: q[0], r: q[1], x: +m.x.toFixed(3), y: +m.y.toFixed(3), dreh: m.dreh };
-            }
-            let { x, y, ...rest } = alt ?? {};
-            return { dreh: 0, ...rest, typ, c: cr[0], r: cr[1] };
-          };
+        let da = objektBei(pt),
+          platz = (typ, alt) => platzBei(typ, alt, pt);
         if (objWahl && objekte[objWahl] && !(da && da[0] === objWahl)) return (karteSchreiben(`karte/objekte/${objWahl}`, platz(objekte[objWahl].typ, objekte[objWahl])), setObjWahl(null));
         if (da) return (setZugWahl(null), setObjWahl(objWahl === da[0] ? null : da[0]));
         if (objTyp && HEX_IN_MAUER.includes(objTyp) && zugAufMauer(zuege, pt[0], pt[1])) return (setZugWahl(null), karteSchreiben(`karte/objekte/o${Date.now().toString(36)}`, platz(objTyp)));
@@ -42190,7 +42195,10 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
         geste.current = { art: `pinch`, d: Math.hypot(a[0] - b[0], a[1] - b[1]), v: { ...v }, mitte: welt2({ clientX: (a[0] + b[0]) / 2, clientY: (a[1] + b[1]) / 2 }) };
         return setLive(null);
       }
-      let pt = welt2(ev);
+      let pt = welt2(ev),
+        // 1.72: Objekte per Drag & Drop verschieben (Meister, Objekte-Modus, kein Linienzug aktiv)
+        oz = modus === `objekte` && meister && !zugTyp ? objektBei(pt) : null;
+      if (oz) return (geste.current = { art: `objekt`, id: oz[0], sx: ev.clientX, sy: ev.clientY, pt, dx: oz[3] - pt[0], dy: oz[4] - pt[1], bewegt: !1 });
       geste.current = { art: malModus ? `malen` : `zug`, sx: ev.clientX, sy: ev.clientY, v: { ...v }, pt, bewegt: !1 };
       malModus && malen(pt, !0);
     },
@@ -42208,6 +42216,12 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
         return setView({ x: g.mitte[0] - (g.mitte[0] - g.v.x) * q, y: g.mitte[1] - (g.mitte[1] - g.v.y) * q, b: nb, h: g.v.h * q });
       }
       if (g.art === `malen`) return malen(welt2(ev));
+      if (g.art === `objekt`) {
+        if (!g.bewegt && Math.hypot(ev.clientX - g.sx, ev.clientY - g.sy) < 8) return;
+        g.bewegt = !0;
+        let q = welt2(ev);
+        return setZiehObj({ id: g.id, x: q[0] + g.dx, y: q[1] + g.dy });
+      }
       if (g.art === `zug`) {
         let dx = ev.clientX - g.sx,
           dy = ev.clientY - g.sy;
@@ -42225,6 +42239,15 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
       geste.current = null;
       if (!g) return;
       if (g.art === `zug` && !g.bewegt && modus !== `bewegen`) tippen(g.pt);
+      if (g.art === `objekt`) {
+        if (!g.bewegt) return tippen(g.pt);
+        let q = welt2(ev),
+          ziel = [q[0] + g.dx, q[1] + g.dy],
+          o = objekte[g.id];
+        setZiehObj(null);
+        if (!o || !imRaster(hexAusPunkt(ziel[0], ziel[1]))) return;
+        return (karteSchreiben(`karte/objekte/${g.id}`, platzBei(o.typ, o, ziel)), setZugWahl(null), setObjWahl(g.id));
+      }
       if (g.art === `malen` && modus === `freihand` && g.punkte?.length) {
         let p = g.punkte.length === 1 ? [g.punkte[0], [g.punkte[0][0] + 0.02, g.punkte[0][1]]] : g.punkte;
         (karteSchreiben(`karte/striche/s${Date.now().toString(36)}`, { f: stift.f, d: stift.d, t: Date.now(), p: p.slice(0, 800).map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(` `) }),
@@ -42344,7 +42367,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
                   class: `row`,
                   style: `gap:6px;margin:6px 0`,
                   children: [
-                    jsx(`span`, { class: `small grow`, children: `Feld antippen zum Verschieben.` }),
+                    jsx(`span`, { class: `small grow`, children: `Ziehen oder Zielfeld antippen zum Verschieben.` }),
                     jsx(`button`, { class: `btn ton`, onClick: () => karteSchreiben(`karte/objekte/${objWahl}/dreh`, ((objekte[objWahl].dreh || 0) + 30) % 360), children: `↻ Drehen` }),
                     jsx(`button`, { class: `btn ton`, onClick: () => (karteSchreiben(`karte/objekte/${objWahl}`, null), setObjWahl(null)), children: `Entfernen` }),
                   ],
@@ -42357,7 +42380,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
                       class: `small muted grow`,
                       children: objTyp
                         ? `Feld antippen setzt: ${HEX_OBJEKTE.find((x) => x[0] === objTyp)?.[1]}.${HEX_IN_MAUER.includes(objTyp) ? ` Auf eine Mauer tippen setzt es in die Mauer ein.` : ``} Nochmal auf das Objekt oben tippen hebt die Auswahl auf.`
-                        : `Objekt oben wählen und Feld antippen. Gesetzte Objekte oder Mauern antippen, um sie zu bearbeiten.`,
+                        : `Objekt oben wählen und Feld antippen. Gesetzte Objekte lassen sich mit dem Finger verschieben; antippen zum Drehen oder Entfernen.`,
                     }),
                   ],
                 }),
@@ -42482,8 +42505,10 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
                 children: Object.entries(objekte).map(([id, o]) => {
                   let t = o && HEX_OBJEKTE.find((x) => x[0] === o.typ);
                   if (!t) return null;
-                  let [x, y] = o.x != null ? [o.x, o.y] : hexMitte(o.c, o.r);
+                  let zieht = ziehObj && ziehObj.id === id,
+                    [x, y] = zieht ? [ziehObj.x, ziehObj.y] : o.x != null ? [o.x, o.y] : hexMitte(o.c, o.r);
                   return jsx(`g`, {
+                    class: zieht ? `hex-obj-zieht` : undefined,
                     transform: `rotate(${o.dreh || 0} ${x} ${y})`,
                     children: [
                       jsx(`image`, { href: `karte/obj_${o.typ}.webp`, x: x - t[2] / 2, y: y - t[3] / 2, width: t[2], height: t[3], preserveAspectRatio: `none` }),

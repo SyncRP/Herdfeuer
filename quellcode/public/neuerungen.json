@@ -1,5 +1,12 @@
 [
  {
+  "v": "1.72.0",
+  "d": "2026-12-13",
+  "p": [
+   "Objekte auf der Hexkarte lassen sich per Drag & Drop verschieben – sie rasten beim Loslassen auf das Feld ein, Tor und Tür auf eine Mauer"
+  ]
+ },
+ {
   "v": "1.71.0",
   "d": "2026-12-13",
   "p": [
