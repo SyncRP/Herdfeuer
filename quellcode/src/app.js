@@ -41598,7 +41598,7 @@ var HEX_GELAENDE = [
     [`fels`, `Fels`, `#8d8d8d`],
     [`hoehle`, `Höhlenfels`, `#3d4648`],
     [`wand`, `Wand`, `#2b2b2b`],
-    [`boden`, `Boden`, `#b0906a`],
+    [`boden`, `Holzboden`, `#b0906a`],
     [`dielen`, `Dielen`, `#a07a50`],
     [`kopfstein`, `Kopfstein`, `#c9c0ad`],
     [`treppe`, `Treppe`, `#b9b3a4`],
@@ -41656,7 +41656,8 @@ var HEX_GELAENDE = [
   },
   HEX_IN_MAUER = [`tor`, `tuer`, `fallgatter`],
   // 1.67: Treppe, Weg und Stadtmauer sind Objekte; alte Kartenfelder damit werden weiter gezeichnet
-  HEX_NUR_ALT = [`treppe`, `weg`, `mauer`],
+  // 1.73.1: Dielen = Holzboden (gleiche Textur); alte Dielen-Felder bleiben sichtbar
+  HEX_NUR_ALT = [`treppe`, `weg`, `mauer`, `dielen`],
   HEX_S3 = Math.sqrt(3),
   HEX_SPIELER = [`#ffb300`, `#00b8d4`, `#ab47bc`, `#66bb6a`, `#ec407a`, `#8d6e63`, `#5c6bc0`, `#26a69a`],
   HEX_STIFT = [`#ffffff`, `#000000`, `#ff1744`, `#ffea00`, `#2979ff`, `#00e676`, `#8d6e63`],
