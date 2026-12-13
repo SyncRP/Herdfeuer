@@ -1,5 +1,13 @@
 [
  {
+  "v": "1.79.0",
+  "d": "2026-12-13",
+  "p": [
+   "Neue Bilder für Tor (Torhaus mit Türmen), Tür, Wendeltreppe, Anlegestelle klein und groß",
+   "Neu: Leiter als Objekt und „Zaun ziehen“ als Linienzug wie Mauer und Weg"
+  ]
+ },
+ {
   "v": "1.78.0",
   "d": "2026-12-13",
   "p": [
