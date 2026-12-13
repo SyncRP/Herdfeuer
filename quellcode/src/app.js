@@ -20639,6 +20639,17 @@ function Wc(e) {
     : `?`;
 }
 var Gc = (e) => Math.round(((e.split(`,`)[1] ?? ``).length * 3) / 4);
+// 1.78: Anmeldestatus als farbiger Punkt am Profilbild oben links
+function kontoStatus() {
+  if (!firebaseKonfig.value) return [`lokal`, `Nur auf diesem Gerät gespeichert`];
+  let a = anmeldung.value;
+  if (!Dd.value) return [`pruef`, `Anmeldung wird geprüft`];
+  return a && !a.anonym ? [`an`, `Angemeldet als ${a.name || a.email || `Konto`}`] : [`gast`, `Nicht angemeldet`];
+}
+function AvatarMitStatus(p) {
+  let [st, txt] = kontoStatus();
+  return jsx(`span`, { class: `avatar-status`, title: txt, children: [jsx(Avatar, { ...p, label: `${p.label} – ${txt}` }), jsx(`i`, { class: `status-punkt ` + st, "aria-hidden": `true` })] });
+}
 function Avatar({ bild: e, name: t, groesse: n = 40, onClick: r, label: i }) {
   let a = {
       width: `${n}px`,
@@ -47715,6 +47726,25 @@ function menueGruppen() {
 }
 // 1.21: Notizen auf jeder Seite über einen schwebenden Knopf
 var notizOffen = signal(!1);
+// 1.78: Notizen als Pille unten rechts, immer sichtbar, über der Rechenweg-Pille (bzw. über der geöffneten Rechenweg-Leiste)
+function NotizPille() {
+  let [unten, setUnten] = useState(null);
+  useEffect(() => {
+    let t = setInterval(() => {
+      let l = document.querySelector(`.wurfleiste`),
+        h = l ? Math.round(window.innerHeight - l.getBoundingClientRect().top + 8) : null;
+      setUnten((u) => (u === h ? u : h));
+    }, 300);
+    return () => clearInterval(t);
+  }, []);
+  return jsx(`button`, {
+    class: `wurf-pille notiz-pille`,
+    style: unten ? { bottom: `${unten}px` } : undefined,
+    onClick: () => (notizOffen.value = !0),
+    "aria-label": `Notizen öffnen`,
+    children: [Icon.notiz, jsx(`span`, { children: `Notizen` })],
+  });
+}
 function BearbeitenKnopf() {
   return jsx(`button`, {
     class: `btn bearbeiten-knopf` + (bearbeitenModus.value ? `` : ` ton`),
@@ -47728,6 +47758,7 @@ function NotizKnopf() {
   return e
     ? jsx(Fragment, {
         children: [
+          jsx(NotizPille, {}),
           jsx(Sheet, {
             open: notizOffen.value,
             onClose: () => (notizOffen.value = !1),
@@ -48423,13 +48454,96 @@ function NotizSeite() {
   let e = aktHeld.value;
   return e
     ? jsx(
-        NotizBuch,
+        NotizMitSeiten,
         {
           h: e,
         },
         e.id,
       )
     : null;
+}
+// 1.78: weitere, benennbare Notizseiten (Held: h.notizSeiten, Meister: meisterNotiz.seiten); Seite 1 bleibt in den bisherigen Feldern
+function notizSeitenAendern(meister, heldId, fn) {
+  if (meister) {
+    let v = structuredClone(meisterNotiz.value ?? {});
+    (fn(v), (v.t = Date.now()), (meisterNotiz.value = v));
+    try {
+      localStorage.setItem(`dsa41.meisternotizen`, JSON.stringify(v));
+    } catch {}
+    return;
+  }
+  let t = alleHelden.value.find((x) => x.id === heldId);
+  if (!t) return;
+  let n = structuredClone(t);
+  (fn(n), (n.geaendert = Math.max(Date.now(), t.geaendert + 1)), (alleHelden.value = alleHelden.value.map((x) => (x.id === n.id ? n : x))), heldenSpeichern());
+}
+function NotizMitSeiten({ h }) {
+  let meister = !!h.__meister,
+    seiten = (meister ? h.seiten : h.notizSeiten) ?? [],
+    feld = meister ? `seiten` : `notizSeiten`,
+    hauptName = h.notizHauptName || (meister ? `Meister-Chronik` : `Chronik`),
+    [akt, setAkt] = useState(`haupt`),
+    [umbenennen, setUmbenennen] = useState(null),
+    [weg, setWeg] = useState(!1),
+    seite = seiten.find((x) => x.id === akt),
+    aktiv = seite ? akt : `haupt`,
+    aendern = (fn) => notizSeitenAendern(meister, h.id, fn),
+    name = (id) => (id === `haupt` ? hauptName : seiten.find((x) => x.id === id)?.name || `Seite`),
+    neu = () => {
+      let id = `s` + Date.now().toString(36);
+      (aendern((o) => (o[feld] = [...(o[feld] ?? []), { id, name: `Seite ${seiten.length + 2}`, html: ``, txt: `` }])), setAkt(id), setUmbenennen(id));
+    },
+    namenSetzen = (id, n) => {
+      n = n.trim().slice(0, 40);
+      n && aendern((o) => (id === `haupt` ? (o.notizHauptName = n) : (o[feld] = (o[feld] ?? []).map((x) => (x.id === id ? { ...x, name: n } : x)))));
+      setUmbenennen(null);
+    },
+    blatt = seite
+      ? { ...h, id: `${h.id}:${seite.id}`, __held: h.id, __seite: seite.id, __meister: meister, notizenHtml: seite.html ?? ``, notizen: seite.txt ?? ``, __titel: seite.name }
+      : { ...h, __titel: hauptName };
+  return jsx(Fragment, {
+    children: [
+      jsx(`div`, {
+        class: `nz-reiter`,
+        role: `tablist`,
+        "aria-label": `Notizseiten`,
+        children: [
+          ...[`haupt`, ...seiten.map((x) => x.id)].map((id) =>
+            umbenennen === id
+              ? jsx(`input`, {
+                  class: `nz-reiter-name`,
+                  defaultValue: name(id),
+                  "aria-label": `Name der Seite`,
+                  ref: (el) => el && !el.dataset.fokus && ((el.dataset.fokus = `1`), el.focus(), el.select()),
+                  onKeyDown: (ev) => (ev.key === `Enter` ? namenSetzen(id, ev.target.value) : ev.key === `Escape` && setUmbenennen(null)),
+                  onBlur: (ev) => namenSetzen(id, ev.target.value),
+                }, id + `-name`)
+              : jsx(`button`, {
+                  role: `tab`,
+                  class: `nz-reiter-knopf` + (aktiv === id ? ` an` : ``),
+                  "aria-selected": aktiv === id,
+                  title: aktiv === id ? `Nochmal antippen zum Umbenennen` : name(id),
+                  onClick: () => (aktiv === id ? setUmbenennen(id) : (setAkt(id), setWeg(!1))),
+                  children: name(id),
+                }, id),
+          ),
+          jsx(`button`, { class: `nz-reiter-knopf nz-reiter-neu`, "aria-label": `Neue Seite`, title: `Neue Seite`, onClick: neu, children: `+ Seite` }, `neu`),
+        ],
+      }),
+      seite &&
+        jsx(`div`, {
+          class: `nz-reiter-info`,
+          children: weg
+            ? [
+                jsx(`span`, { class: `grow`, children: `„${seite.name}“ wirklich löschen?` }),
+                jsx(`button`, { class: `btn klein`, style: `background:#b3261e;color:#fff`, onClick: () => (aendern((o) => (o[feld] = (o[feld] ?? []).filter((x) => x.id !== seite.id))), setAkt(`haupt`), setWeg(!1)), children: `Löschen` }),
+                jsx(`button`, { class: `btn ton klein`, onClick: () => setWeg(!1), children: `Abbrechen` }),
+              ]
+            : [jsx(`span`, { class: `grow muted`, children: `Reiter nochmal antippen zum Umbenennen` }), jsx(`button`, { class: `btn txt klein`, style: `color:var(--bad)`, onClick: () => setWeg(!0), children: `Seite löschen` })],
+        }),
+      jsx(NotizBuch, { h: blatt }, blatt.id),
+    ],
+  });
 }
 function NotizBuch({ h: e }) {
   // 1.41: Notizen mit Formatierung (Datum, Markieren, Schriftfarbe, Schriftart)
@@ -48446,6 +48560,7 @@ function NotizBuch({ h: e }) {
       if (el) letzt.current = [notizBereinigen(el.innerHTML), notizHtmlZuText(el)];
       if (!letzt.current) return;
       let [html, txt] = letzt.current;
+      if (e.__seite) return notizSeitenAendern(e.__meister, e.__held, (o) => (o[e.__meister ? `seiten` : `notizSeiten`] = (o[e.__meister ? `seiten` : `notizSeiten`] ?? []).map((x) => (x.id === e.__seite ? { ...x, html, txt } : x))));
       if (e.__meister) return meisterNotizSetzen(html, txt);
       let t = alleHelden.value.find((e) => e.id === _id.current);
       if (!t || ((t.notizenHtml ?? ``) === html && (t.notizen || ``) === txt)) return;
@@ -48498,7 +48613,7 @@ function NotizBuch({ h: e }) {
       (merken(), spaeter());
     };
   (useEffect(() => {
-    e.notizbuch?.length && !e.notizbuchUebernommen && heldAendern((e) => notizMigrieren(e));
+    !e.__seite && e.notizbuch?.length && !e.notizbuchUebernommen && heldAendern((e) => notizMigrieren(e));
   }, []),
     useEffect(() => {
       let el = r.current;
@@ -48536,7 +48651,7 @@ function NotizBuch({ h: e }) {
           jsx(`div`, {
             class: `grow`,
             children: [
-              jsx(`h2`, { children: e.__meister ? `Meister-Chronik` : `Chronik` }),
+              jsx(`h2`, { children: e.__titel || (e.__meister ? `Meister-Chronik` : `Chronik`) }),
               jsx(`div`, { class: `nz-unter`, children: e.__meister ? `Plot, NSC und Ideen – nur auf diesem Gerät` : `Reisetagebuch von ${e.name || `deinem Helden`}` }),
             ],
           }),
@@ -49061,7 +49176,7 @@ var appModus = signal(
   meisterSicht = signal(`tisch`),
   meisterMenue = signal(!1);
 function meisterNotizSetzen(html, txt) {
-  meisterNotiz.value = { notizenHtml: html, notizen: txt, t: Date.now() };
+  meisterNotiz.value = { ...(meisterNotiz.value ?? {}), notizenHtml: html, notizen: txt, t: Date.now() };
   try {
     localStorage.setItem(`dsa41.meisternotizen`, JSON.stringify(meisterNotiz.value));
   } catch {}
@@ -49208,11 +49323,14 @@ function StartSeite() {
   });
 }
 function MeisterNotizSheet() {
+  return jsx(Fragment, { children: [jsx(NotizPille, {}), jsx(MeisterNotizSheetInnen, {})] });
+}
+function MeisterNotizSheetInnen() {
   return jsx(Sheet, {
     open: notizOffen.value,
     onClose: () => (notizOffen.value = !1),
     voll: !0,
-    children: notizOffen.value && jsx(`div`, { class: `sheet-scroll`, children: jsx(NotizBuch, { h: { id: `meister`, __meister: !0, ...meisterNotiz.value } }, `meister`) }),
+    children: notizOffen.value && jsx(`div`, { class: `sheet-scroll`, children: jsx(NotizMitSeiten, { h: { id: `meister`, __meister: !0, ...meisterNotiz.value } }, `meister`) }),
   });
 }
 function MeisterHelden() {
@@ -49484,7 +49602,7 @@ function MeisterApp() {
         class: `topbar`,
         children: [
           // 1.63: Meister-Portrait oben links
-          jsx(Avatar, { bild: MEISTER_PORTRAIT, name: `Meister`, groesse: 36, label: `Profilmenü`, onClick: () => (meisterProfilOffen.value = !0) }),
+          jsx(AvatarMitStatus, { bild: MEISTER_PORTRAIT, name: `Meister`, groesse: 36, label: `Profilmenü`, onClick: () => (meisterProfilOffen.value = !0) }),
           jsx(`button`, {
             class: `held-btn`,
             onClick: () => (meisterProfilOffen.value = !0),
@@ -49497,7 +49615,6 @@ function MeisterApp() {
           jsx(`div`, {
             class: `kopf-knoepfe`,
             children: [
-              jsx(`button`, { class: `icon-btn`, "aria-label": `Meister-Notizen`, onClick: () => (notizOffen.value = !0), children: [Icon.notiz, jsx(`span`, { class: `kopf-lbl`, children: `Notizen` })] }),
             ],
           }),
         ],
@@ -50822,7 +50939,7 @@ function HauptApp() {
       jsx(`header`, {
         class: `topbar`,
         children: [
-          jsx(Avatar, {
+          jsx(AvatarMitStatus, {
             bild: n.bild || heldPortrait(n, c),
             name: n.name,
             groesse: 36,
@@ -50883,12 +51000,6 @@ function HauptApp() {
                   }),
                   jsx(`span`, { class: `kopf-lbl`, children: sicherungStand.value ? `Gesichert` : `Sichern` }),
                 ],
-              }),
-              jsx(`button`, {
-                class: `icon-btn`,
-                "aria-label": `Notizen`,
-                onClick: () => (notizOffen.value = !0),
-                children: [Icon.notiz, jsx(`span`, { class: `kopf-lbl`, children: `Notizen` })],
               }),
             ],
           }),

@@ -1,5 +1,14 @@
 [
  {
+  "v": "1.78.0",
+  "d": "2026-12-13",
+  "p": [
+   "Notizen: weitere Seiten anlegen („+ Seite“) und benennen (Reiter nochmal antippen), auch für den Meister",
+   "Farbiger Punkt am Profilbild zeigt den Anmeldestatus: grün angemeldet, orange nicht angemeldet, grau nur lokal",
+   "Notizen öffnest du jetzt über die Pille unten rechts über dem Rechenweg – immer sichtbar"
+  ]
+ },
+ {
   "v": "1.77.0",
   "d": "2026-12-13",
   "p": [
