@@ -86,7 +86,7 @@ const heldLokal = () => S.page.evaluate(() => JSON.parse(localStorage.getItem('d
 test('Belohnung: Meister vergibt AP, Spieler nimmt an', async () => {
   await meisterKnopf('Belohnung');
   await M.page.locator('.chip', { hasText: '+50' }).click();
-  await M.page.getByRole('button', { name: /^An 1 Held senden$/ }).click();
+  await M.page.getByRole('button', { name: 'An einen Helden senden', exact: true }).click();
   await warteBis(() => party(`belohnungen/${S.heldId}`), 'Belohnung auf dem Server');
   const vorher = (await heldLokal()).ap?.gesamt ?? 0;
   await S.page.getByText(/Belohnung vom Meister – ansehen/).click();

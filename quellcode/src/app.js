@@ -4804,7 +4804,7 @@ function Er() {
   }),
     (wr.value = e.getTime()),
     localStorage.setItem(Cr, String(e.getTime())),
-    zeigeMeldung(`${alleHelden.value.length} Held(en) gesichert`, !1));
+    zeigeMeldung(`${nHelden(alleHelden.value.length)} gesichert`, !1));
 }
 async function Dr(e) {
   let t;
@@ -4833,7 +4833,7 @@ function Or(e, t) {
   ((alleHelden.value = n),
     pr(e[e.length - 1].id),
     heldenSpeichern(),
-    zeigeMeldung(`${e.length} Held(en) geladen`, !1));
+    zeigeMeldung(`${nHelden(e.length)} geladen`, !1));
 }
 async function kr() {
   let e = navigator.storage?.persisted
@@ -40775,7 +40775,7 @@ function MeisterKarte({ mitglieder: mit }) {
                   try {
                     let id = `v` + Date.now().toString(36);
                     for (let h of wahl) await kampfSetzen(`aktionen/${h}/${id}`, { art: `auffuellen`, wunden: vollWunden, text: `Der Meister füllt alles auf`, t: Date.now() });
-                    (zeigeMeldung(`„Alles auffüllen“ an ${wahl.length} Held(en) gesendet`, !1, `ok`), sheetSchliessen());
+                    (zeigeMeldung(`„Alles auffüllen“ ${anHelden(wahl.length)} gesendet`, !1, `ok`), sheetSchliessen());
                   } catch (e) {
                     zeigeMeldung(e.message, !1);
                   }
@@ -40805,7 +40805,7 @@ function MeisterKarte({ mitglieder: mit }) {
                   try {
                     let id = `r` + Date.now().toString(36);
                     for (let h of wahl) await kampfSetzen(`aktionen/${h}/${id}`, { art: `rast`, text: `Der Meister ruft zur Nachtruhe`, umst: nUmst, stunden: nStd, t: Date.now() });
-                    (zeigeMeldung(`Nachtruhe an ${wahl.length} Held(en) gesendet`, !1, `ok`), sheetSchliessen());
+                    (zeigeMeldung(`Nachtruhe ${anHelden(wahl.length)} gesendet`, !1, `ok`), sheetSchliessen());
                   } catch (e) {
                     zeigeMeldung(e.message, !1);
                   }
@@ -40911,7 +40911,7 @@ function SchadenSenden({ an, mit, fertig, empf }) {
             let id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
               d = art === `schaden` ? { art, tp, tpA, rs, zone, text, t: Date.now() } : { art, name: name.trim(), zart, wirkung: wirk, text, t: Date.now() };
             for (let h of an) await kampfSetzen(`aktionen/${h}/${id}`, d);
-            (zeigeMeldung(`Gesendet an ${an.length} Held(en)`, !1), fertig());
+            (zeigeMeldung(`Gesendet ${anHelden(an.length)}`, !1), fertig());
           } catch (e) {
             zeigeMeldung(e.message, !1);
           }
@@ -41778,7 +41778,7 @@ function Lagebild({ mitglieder: mit, eigeneId: _eig }) {
             class: `card`,
             children: [
               jsx(`b`, { children: `Werte-Vergleich` }),
-              jsx(`div`, { class: `small muted`, style: `margin:2px 0 8px`, children: mitDetails.length < ids.length ? `${ids.length - mitDetails.length} Held(en) haben ihre Werte nicht freigegeben und fehlen hier.` : `Alle Helden haben ihre Werte freigegeben.` }),
+              jsx(`div`, { class: `small muted`, style: `margin:2px 0 8px`, children: mitDetails.length < ids.length ? `${ids.length - mitDetails.length === 1 ? `1 Held hat seine` : `${ids.length - mitDetails.length} Helden haben ihre`} Werte nicht freigegeben und ${ids.length - mitDetails.length === 1 ? `fehlt` : `fehlen`} hier.` : `Alle Helden haben ihre Werte freigegeben.` }),
               jsx(`input`, { class: `f`, value: suche, placeholder: `Talent, Zauber … suchen`, "aria-label": `Werte durchsuchen`, onInput: (e) => setSuche(e.target.value) }),
               jsx(`div`, {
                 class: `chips`,
@@ -42206,6 +42206,16 @@ function hexWelt(k) {
 function hexFarbeFuer(id, ids) {
   let i = ids.indexOf(id);
   return HEX_SPIELER[(i < 0 ? 0 : i) % HEX_SPIELER.length];
+}
+// 1.84.2: Zahl + Held richtig gebeugt („1 Held“, „3 Helden“, „an einen Helden“, „mit einem Helden“)
+function nHelden(n) {
+  return n === 1 ? `1 Held` : `${n} Helden`;
+}
+function anHelden(n) {
+  return n === 1 ? `an einen Helden` : `an ${n} Helden`;
+}
+function mitHelden(n) {
+  return n === 1 ? `mit einem Helden` : `mit ${n} Helden`;
 }
 function hexKuerzel(n) {
   return (
@@ -44136,11 +44146,8 @@ function Lf({ open: e, an: t, onClose: n, empf: _empf }) {
           }
         },
         children: [
-          `An `,
-          t.length,
-          ` Held`,
-          t.length === 1 ? `` : `en`,
-          ` senden`,
+          // 1.84.2: „An einen Helden senden“ statt „An 1 Held senden“
+          t.length === 1 ? `An einen Helden senden` : `An ${t.length} Helden senden`,
         ],
       }),
     ],
@@ -46172,7 +46179,7 @@ function xp() {
               d(
                 async () => (
                   await dp(),
-                  `${alleHelden.value.length} Held(en) abgeglichen.`
+                  `${nHelden(alleHelden.value.length)} abgeglichen.`
                 ),
               ),
             children: `Jetzt abgleichen`,
@@ -46197,7 +46204,7 @@ function xp() {
                 let e = await mp();
                 return (
                   await u(),
-                  `Sicherung mit ${e.anzahl} Held(en) erstellt.`
+                  `Sicherung ${mitHelden(e.anzahl)} erstellt.`
                 );
               }),
             children: `Sicherungspunkt erstellen`,
@@ -46224,7 +46231,7 @@ function xp() {
                         children: [
                           jsx(`div`, {
                             class: `t`,
-                            children: [vp(e.t), ` · `, e.anzahl, ` Held(en)`],
+                            children: [vp(e.t), ` · `, nHelden(e.anzahl)],
                           }),
                           jsx(`div`, {
                             class: `s`,
@@ -46241,7 +46248,7 @@ function xp() {
                           ) &&
                             d(
                               async () =>
-                                `${await gp(e.t)} Held(en) wiederhergestellt.`,
+                                `${nHelden(await gp(e.t))} wiederhergestellt.`,
                             );
                         },
                         children: `Laden`,
@@ -47590,8 +47597,8 @@ function HeldenVerwalten() {
               }),
               jsx(`div`, {
                 children: [
-                  i.length,
-                  ` Held(en): `,
+                  nHelden(i.length),
+                  `: `,
                   i.map((e) => e.name || `Unbenannt`).join(`, `),
                 ],
               }),
@@ -47820,7 +47827,7 @@ function menueGruppen() {
         [
           `helden`,
           `Helden verwalten & neuer Held`,
-          `${alleHelden.value.length} Held(en) · ${wr.value ? `zuletzt gesichert ${new Date(wr.value).toLocaleDateString(`de-DE`)}` : `Neuer Held, Sicherung, Import, Löschen`}`,
+          `${nHelden(alleHelden.value.length)} · ${wr.value ? `zuletzt gesichert ${new Date(wr.value).toLocaleDateString(`de-DE`)}` : `Neuer Held, Sicherung, Import, Löschen`}`,
         ],
         [
           `ers`,
