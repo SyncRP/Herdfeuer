@@ -1,5 +1,13 @@
 [
  {
+  "v": "1.87.1",
+  "d": "2026-12-14",
+  "p": [
+   "Verbessert: Höhleneingang und Höhlenabgang sind freigestellt (nur Felswand und Weg, unregelmäßiger Rand) und kleiner (6×6 Schritt)",
+   "Verbessert: Höhlenweg im Maßstab des Wegs (knapp 1½ Schritt breit) mit unregelmäßiger Felskante"
+  ]
+ },
+ {
   "v": "1.87.0",
   "d": "2026-12-14",
   "p": [

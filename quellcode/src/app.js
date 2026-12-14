@@ -41868,9 +41868,9 @@ var HEX_GELAENDE = [
     [`saeule`, `Säule`, 2.94, 4.24],
     [`portal`, `Portal`, 5.54, 5.54],
     [`felsen`, `Felsbrocken`, 6.06, 6.06],
-    // 1.86.1: Höhleneingang und -abgang als normale Objekte (8×8 Schritt, weicher Rand als Übergang)
-    [`hoehleneingang`, `Höhleneingang`, 13.9, 13.9],
-    [`hoehle_abgang`, `Höhlenabgang`, 13.9, 13.9],
+    // 1.87.1: Höhleneingang und -abgang freigestellt (Felswand + Weg), 6×6 Schritt; der Weg läuft unten weich aus
+    [`hoehleneingang`, `Höhleneingang`, 10.39, 10.39],
+    [`hoehle_abgang`, `Höhlenabgang`, 10.39, 10.39],
     // nur noch zur Anzeige alter Karten (1.86): Höhlenwege sind jetzt ein Linienzug
     [`hoehle_gerade`, `Höhlenweg gerade`, 14.69, 14.69, !0],
     [`hoehle_ecke`, `Höhlenweg 90°`, 14.69, 14.69, !0],
@@ -41884,7 +41884,8 @@ var HEX_GELAENDE = [
     weg: { n: `Weg`, h: 4.6, w: 7.92, b: 3, bild: `karte/zug_weg.webp`, e: 0.87, ecke: { bild: `karte/ecke_weg.webp`, x: 0.06, y: 0.09, b: 0.61, h: 0.61, C: [0.33, 0.36], u1: [0, 1], u2: [1, 0], w: 0.3, a: 0.34, fade: 0.09 } },
     strasse: { n: `Straße`, h: 5.2, w: 8.59, b: 5.2, bild: `karte/zug_strasse.webp`, e: 0.87, ecke: { bild: `karte/ecke_strasse.webp`, x: 0.026, y: 0.366, b: 0.608, h: 0.608, C: [0.33, 0.67], u1: [0, -1], u2: [1, 0], w: 0.38, a: 0.3, fade: 0.07 } },
     // 1.86.1: Höhlenweg wie Weg und Straße – Bahn aus dem geraden Höhlenweg, Eckstück = dieselbe Bahn als Viertelkreis gebogen
-    hoehlenweg: { n: `Höhlenweg`, h: 10, w: 11.33, b: 4, bild: `karte/zug_hoehlenweg.webp`, e: 0.87, ecke: { bild: `karte/ecke_hoehlenweg.webp`, x: 0, y: 0, b: 1, h: 1, C: [0.5029, 0.5029], u1: [0, 1], u2: [1, 0], w: 0.3953, a: 0.3615, fade: 0.0656 } },
+    // 1.87.1: im Maßstab des Wegs (Kern 2,4 = knapp 1½ Schritt), Felskante unregelmäßig
+    hoehlenweg: { n: `Höhlenweg`, h: 4, w: 6.8, b: 2.4, bild: `karte/zug_hoehlenweg.webp`, e: 0.87, ecke: { bild: `karte/ecke_hoehlenweg.webp`, x: 0, y: 0, b: 1, h: 1, C: [0.5043, 0.5043], u1: [0, 1], u2: [1, 0], w: 0.5896, a: 0.3913, fade: 0.0978 } },
     palisade: { n: `Palisade`, h: 1.97, w: 14, bild: `karte/zug_palisade.webp`, e: 0 },
     zaun: { n: `Zaun`, h: 1.69, w: 10.4, bild: `karte/zug_zaun.webp`, e: 0 },
     treppe: { n: `Treppe`, h: 3.5, w: 2.73, b: 3.5, bild: `karte/zug_treppe.webp`, e: 0.87, ecke: { bild: `karte/ecke_treppe.webp`, x: 0.436, y: 0, b: 0.564, h: 0.584, C: [0.74, 0.28], u1: [-1, 0], u2: [0, 1], w: 0.38, a: 0.3, fade: 0.06 } },

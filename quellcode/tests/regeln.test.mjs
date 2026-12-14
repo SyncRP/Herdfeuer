@@ -361,8 +361,8 @@ test('1.86.1: Höhlenweg als Linienzug mit Eckstück wie Weg und Straße', async
     const gerade = H.zugEcke(t, [[0, 0], [s3, 0], [2 * s3, 0]], 1);            // kein Knick
     const sanft = H.zugEcke(t, [[0, 0], [4 * s3, 0], [6 * s3, 6]], 1);          // 60° Richtungswechsel
     const scharf = H.zugEcke(t, [[0, 0], [4 * s3, 0], [2 * s3, 6]], 1);         // 120° Richtungswechsel
-    const kurz = H.zugEcke(t, [[0, 0], [0.5, 0], [0.5, 0.5], [3, 3]], 2);        // zu kurz → Gehrung
+    const kurz = H.zugEcke(t, [[0, 0], [0.2, 0], [0.2, 0.2], [0.4, 0.2], [5, 5]], 2);        // zu kurz → Gehrung
     return [t.n, t.b / t.h, gerade, !!sanft?.m, !!scharf?.m, kurz];
   });
-  assert.deepEqual(r, ['Höhlenweg', 0.4, null, true, true, null]);
+  assert.deepEqual(r, ['Höhlenweg', 0.6, null, true, true, null]);
 });

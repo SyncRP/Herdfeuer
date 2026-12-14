@@ -104,12 +104,19 @@ test('Höhleneingang als Objekt, Höhlenweg als Linienzug mit Knick', async () =
   assert.deepEqual([ein.c, ein.r, ein.x], [6, 3, undefined], 'normales Objekt auf dem Feld');
   // Linienzug: Punkte antippen, letzten Punkt erneut antippen beendet den Zug
   await p.locator('.hex-obj', { hasText: 'Höhlenweg ziehen' }).click();
-  for (const [c, r] of [[6, 8], [6, 13], [11, 13], [15, 9]]) await feldTippen(M, c, r);
-  await feldTippen(M, 15, 9);
+  for (const [c, r] of [[6, 7], [6, 12], [11, 12], [15, 8]]) await feldTippen(M, c, r);
+  await feldTippen(M, 15, 8);
   const z = await warteBis(async () => Object.values((await party('karte/zuege')) ?? {}).find((x) => x.typ === 'hoehlenweg'), 'Höhlenweg beim Server');
   assert.equal(z.p.length, 4);
   await warteBis(async () => (await p.locator('.hex-svg image[href*="ecke_hoehlenweg"]').count()) >= 1, 'Eckstück gezeichnet');
   await S.page.locator('.hex-svg polygon[fill="url(#zg-hoehlenweg)"]').first().waitFor();
+  // zum Vergleich: Höhlenabgang und ein normaler Weg
+  await p.locator('.hex-obj', { hasText: 'Höhlenabgang' }).click();
+  await feldTippen(M, 17, 3);
+  await p.locator('.hex-obj', { hasText: 'Weg ziehen' }).first().click();
+  for (const [c, r] of [[3, 16], [10, 16], [17, 14], [17, 14]]) await feldTippen(M, c, r);
+  await warteBis(async () => Object.keys((await party('karte/zuege')) ?? {}).length === 2, 'Weg beim Server');
+  await p.locator('.hex-obj', { hasText: 'Höhlenabgang' }).click(); // Auswahl lösen
   await p.locator('.hex-svg').screenshot({ path: 'test-results/online-karte-meister-3-hoehle.png' });
 });
 
