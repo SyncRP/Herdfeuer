@@ -100,8 +100,12 @@ test('Höhlenteile rasten aneinander ein und drehen in 90°-Schritten', async ()
   await p.getByRole('button', { name: 'verkleinern' }).click();
   await p.locator('.hex-obj', { hasText: 'Höhleneingang' }).click();
   await feldTippen(M, 11, 3);
+  await warteBis(async () => Object.keys((await party('karte/objekte')) ?? {}).length === 1, '1. Teil beim Server');
+  await warteBis(async () => (await M.page.locator('.hex-svg image[href*="obj_hoehle"]').count()) === 1, 'Teil auf dem Gerät des Meisters');
   await p.locator('.hex-obj', { hasText: 'Höhlenweg gerade' }).click();
   await feldTippen(M, 10, 12); // nur ungefähr unter den Eingang getippt
+  await warteBis(async () => Object.keys((await party('karte/objekte')) ?? {}).length === 2, '2. Teil beim Server');
+  await warteBis(async () => (await M.page.locator('.hex-svg image[href*="obj_hoehle"]').count()) === 2, 'Teil auf dem Gerät des Meisters');
   await p.locator('.hex-obj', { hasText: 'Höhlenweg 90°' }).click();
   await feldTippen(M, 19, 13); // ungefähr rechts neben das gerade Stück
   const o = await warteBis(async () => {
