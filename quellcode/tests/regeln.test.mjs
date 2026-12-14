@@ -355,19 +355,14 @@ test('1.83: Gegnerwunden mit Wirkung (AT/PA/INI −2, GS −1, kampfunfähig ≤
   assert.deepEqual(r, [14, 2, 10, 4, 8, -2, false, true, ['Goblin:10', 'Ork:8']]);
 });
 
-test('1.86: Höhlen-Kacheln rasten im Abstand von 8 Schritt ein', async () => {
+test('1.86.1: Höhlenweg als Linienzug mit Eckstück wie Weg und Straße', async () => {
   const r = await page.evaluate(() => {
-    const H = __herdfeuer, R = H.HOEHLE_RASTER;
-    const a = { typ: 'hoehleneingang', c: 10, r: 10 };          // Mitte (√3·10, 15)
-    const ax = Math.sqrt(3) * 10, ay = 15;
-    const objekte = { a, f: { typ: 'truhe', c: 0, r: 0 } };
-    const rechts = H.hoehleEinrasten(objekte, [ax + R * 0.9, ay + 1]);   // knapp daneben getippt
-    const unten = H.hoehleEinrasten(objekte, [ax - 0.5, ay + R * 1.1]);
-    const fern = H.hoehleEinrasten(objekte, [ax + R * 2, ay]);          // zu weit weg
-    const belegt = H.hoehleEinrasten({ ...objekte, b: { typ: 'hoehle_gerade', x: ax + R, y: ay } }, [ax + R * 1.7, ay + 0.5]);   // rechts ist belegt → schließt an die zweite Kachel an
-    const selbst = H.hoehleEinrasten({ a }, [ax + R, ay], 'a');         // beim Verschieben zählt die eigene Kachel nicht
-    const rund = (p) => p && [+(p.x - ax).toFixed(2), +(p.y - ay).toFixed(2)];
-    return [+R.toFixed(3), rund(rechts), rund(unten), fern, belegt && rund(belegt), selbst];
+    const H = __herdfeuer, t = H.HEX_ZUEGE.hoehlenweg, s3 = Math.sqrt(3);
+    const gerade = H.zugEcke(t, [[0, 0], [s3, 0], [2 * s3, 0]], 1);            // kein Knick
+    const sanft = H.zugEcke(t, [[0, 0], [4 * s3, 0], [6 * s3, 6]], 1);          // 60° Richtungswechsel
+    const scharf = H.zugEcke(t, [[0, 0], [4 * s3, 0], [2 * s3, 6]], 1);         // 120° Richtungswechsel
+    const kurz = H.zugEcke(t, [[0, 0], [0.5, 0], [0.5, 0.5], [3, 3]], 2);        // zu kurz → Gehrung
+    return [t.n, t.b / t.h, gerade, !!sanft?.m, !!scharf?.m, kurz];
   });
-  assert.deepEqual(r, [13.856, [13.86, 0], [0, 13.86], null, [27.71, 0], null]);
+  assert.deepEqual(r, ['Höhlenweg', 0.4, null, true, true, null]);
 });

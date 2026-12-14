@@ -25,7 +25,7 @@ export async function appStarten() {
     browser,
     /** Neues Gerät mit eingetragenem Server (Emulator). Fehler der Seite landen in geraet.fehler. */
     async geraet(name, dunkel = false) {
-      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: dunkel ? 'dark' : 'light', serviceWorkers: 'block' });
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: +(process.env.FOTO_SKALA || 1), colorScheme: dunkel ? 'dark' : 'light', serviceWorkers: 'block' });
       await ctx.addInitScript((k) => {
         if (!localStorage.getItem('dsa41.firebase')) localStorage.setItem('dsa41.firebase', JSON.stringify(k));
       }, APP_KONFIG);
