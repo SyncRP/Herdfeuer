@@ -158,6 +158,28 @@ test('Bild teilen: öffnet sich beim Spieler', async () => {
   await S.foto('7-bild');
 });
 
+test('Versionen: Meister sieht veraltete Spieler, Spieler sieht ältere eigene App', async () => {
+  await warteBis(() => party('info/v'), 'Meister schreibt seine Version in info/v');
+  const v = await party('info/v');
+  assert.match(v, /^\d+\.\d+\.\d+$/);
+  await warteBis(async () => (await party(`mitglieder/${S.heldId}/v`)) === v, 'Spieler meldet seine Version');
+  // Spieler mit alter App: Meister sieht den Hinweis
+  await admin('PUT', `parties/${code}/mitglieder/${S.heldId}/v`, '1.0.0');
+  await M.page.locator('.versions-hinweis', { hasText: 'Alrik Testmann 1.0.0' }).waitFor({ timeout: 15000 });
+  await M.foto('8-versionen-meister');
+  // Runde ist neuer als der Spieler: Spieler bekommt „Jetzt aktualisieren“
+  await admin('PUT', `parties/${code}/info/v`, '99.0.0');
+  // frisch laden: Bild und Probenfenster aus den vorigen Tests sind dann zu
+  await S.page.reload();
+  await S.page.getByRole('button', { name: 'Bild schließen' }).click({ timeout: 5000 }).catch(() => {});
+  await S.page.getByText('Spieltisch', { exact: true }).locator('visible=true').first().click();
+  await S.page.locator('.versions-hinweis', { hasText: 'älter als die der Runde (99.0.0)' }).waitFor({ timeout: 15000 });
+  await S.foto('8-versionen-spieler');
+  await admin('PUT', `parties/${code}/info/v`, v);
+  await admin('PUT', `parties/${code}/mitglieder/${S.heldId}/v`, v);
+  await M.page.locator('.versions-hinweis').waitFor({ state: 'detached', timeout: 15000 });
+});
+
 test('Keine Fehler auf beiden Geräten', () => {
   assert.deepEqual([...M.fehler, ...S.fehler], []);
 });

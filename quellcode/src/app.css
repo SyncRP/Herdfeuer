@@ -2375,3 +2375,10 @@ button.check-punkt:focus-visible { outline: 2px solid var(--accent); outline-off
 .seiten-reiter .seg { background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 0; gap: 0; box-shadow: none; }
 .seiten-reiter .seg button { background: none; border-radius: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; box-shadow: none; font-weight: 600; }
 .seiten-reiter .seg button.on { background: none; border-bottom-color: var(--accent); color: inherit; }
+
+/* 1.90: kontrollierte Updates */
+.update-laeuft { position: fixed; inset: 0; z-index: 9999; display: grid; place-content: center; justify-items: center; gap: 8px; text-align: center; background: color-mix(in srgb, var(--bg, #111) 88%, transparent); backdrop-filter: blur(4px); }
+.update-funke { width: 36px; height: 36px; border-radius: 50%; border: 3px solid var(--accent-soft); border-top-color: var(--accent); animation: update-dreh 0.9s linear infinite; }
+@keyframes update-dreh { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .update-funke { animation: none; } }
+.versions-hinweis { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }

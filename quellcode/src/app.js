@@ -4530,6 +4530,39 @@ function lr() {
     return [];
   }
 }
+// 1.90: Kontrollierte Updates – startet eine neue Version zum ersten Mal, wird der Heldenstand der
+// alten Version gesichert, bevor er geladen (und ggf. umgewandelt) wird. Online folgt ein Sicherungspunkt nach der Anmeldung.
+var VERSION_LAUF = `dsa41.version.lauf`,
+  SICHERUNG_UPDATE = `dsa41.sicherung.vorUpdate`,
+  SICHERUNG_ONLINE_OFFEN = `dsa41.sicherung.online.offen`,
+  appStartZeit = Date.now();
+(function vorUpdateSichern() {
+  try {
+    let alt = localStorage.getItem(VERSION_LAUF),
+      roh = localStorage.getItem(HELDEN_KEY);
+    if (alt && alt !== __APP_VERSION__ && roh && roh !== `[]`) {
+      let b = { von: alt, nach: __APP_VERSION__, t: Date.now(), daten: roh };
+      localStorage.setItem(SICHERUNG_UPDATE, JSON.stringify(b));
+      localStorage.setItem(SICHERUNG_ONLINE_OFFEN, JSON.stringify({ von: alt, nach: __APP_VERSION__ }));
+    }
+    localStorage.setItem(VERSION_LAUF, __APP_VERSION__);
+  } catch {}
+})();
+async function updateSicherungUebernehmen() {
+  let b = updateSicherungLesen();
+  if (!b || b.inListe) return;
+  try {
+    await sicherungAnlegen(`vor Update ${b.von} → ${b.nach}`, JSON.parse(b.daten));
+    localStorage.setItem(SICHERUNG_UPDATE, JSON.stringify({ ...b, inListe: !0, daten: void 0 }));
+  } catch {}
+}
+function updateSicherungLesen() {
+  try {
+    return JSON.parse(localStorage.getItem(SICHERUNG_UPDATE) || `null`);
+  } catch {
+    return null;
+  }
+}
 var alleHelden = signal(lr()),
   ur = signal(localStorage.getItem(cr)),
   aktHeld = computed(
@@ -4576,8 +4609,8 @@ async function sicherungenListe() {
     (await idbAktion(`sicherungen`, `readonly`, (e) => e.getAll())) ?? []
   ).sort((e, t) => t.t - e.t);
 }
-async function sicherungAnlegen(e = `automatisch`) {
-  let t = alleHelden.value;
+async function sicherungAnlegen(e = `automatisch`, liste) {
+  let t = liste ?? alleHelden.value;
   if (!t.length) return null;
   let n = {
     t: Date.now(),
@@ -4587,8 +4620,10 @@ async function sicherungAnlegen(e = `automatisch`) {
     helden: structuredClone(t),
   };
   await idbAktion(`sicherungen`, `readwrite`, (e) => e.put(n));
-  let r = await sicherungenListe();
-  for (let e of r.slice(SICHERUNG_MAX))
+  let r = await sicherungenListe(),
+    upd = (x) => String(x.art).startsWith(`vor Update`);
+  // 1.90: Sicherungen „vor Update“ zählen nicht zu den 30 automatischen; die letzten 3 bleiben
+  for (let e of [...r.filter((x) => !upd(x)).slice(SICHERUNG_MAX), ...r.filter(upd).slice(3)])
     await idbAktion(`sicherungen`, `readwrite`, (t) => t.delete(e.t));
   return (
     (sicherungStand.value = n.t),
@@ -39426,6 +39461,7 @@ function partyEigenenHeldSenden() {
         partyServer.value.setzen(e.code, `mitglieder/${e.heldId}`, {
           ...n,
           uid: t,
+          v: __APP_VERSION__,
         }),
       )
       .catch((e) => {
@@ -40748,6 +40784,34 @@ function GegnerForm({ g, set, k }) {
   });
 }
 // Meister-Karte: Auswahl der Spieler + Aktionen
+// 1.90: Versionen am Tisch – Meister schreibt seine Version in info/v; wer älter ist, bekommt einen Hinweis
+function VersionsHinweis({ d }) {
+  let s = partySitzung.value,
+    meister = istMeister.value,
+    mv = d?.info?.v,
+    mit = d?.mitglieder ?? {};
+  useEffect(() => {
+    meister && s && mv !== __APP_VERSION__ && versionVergleich(__APP_VERSION__, mv || `0`) > 0 && partyServer.value.setzen(s.code, `info/v`, __APP_VERSION__).catch(() => {});
+  }, [meister, s?.code, mv]);
+  if (!s) return null;
+  let alle = [mv, ...Object.values(mit).map((m) => m?.v)].filter(Boolean),
+    neueste = alle.reduce((a, b) => (versionVergleich(b, a) > 0 ? b : a), __APP_VERSION__);
+  if (meister) {
+    let alt = Object.values(mit).filter((m) => m && versionVergleich(neueste, m.v || `0`) > 0);
+    return alt.length
+      ? jsx(`div`, { class: `hinweis versions-hinweis`, children: [jsx(`b`, { children: `Unterschiedliche Versionen: ` }), alt.map((m) => `${m.held || `?`} ${m.v ? m.v : `(vor 1.90)`}`).join(`, `), ` – neueste ist ${neueste}. Die Spieler sollten Herdfeuer neu starten.`] })
+      : null;
+  }
+  return versionVergleich(neueste, __APP_VERSION__) > 0
+    ? jsx(`div`, {
+        class: `hinweis versions-hinweis`,
+        children: [
+          jsx(`span`, { children: `Deine App (${__APP_VERSION__}) ist älter als die der Runde (${neueste}).` }),
+          jsx(`button`, { class: `btn klein`, onClick: () => ((updateLaeuft.value = !0), swRegistrierung?.update().finally(() => setTimeout(jetztAktualisieren, 1500))), children: `Jetzt aktualisieren` }),
+        ],
+      })
+    : null;
+}
 function MeisterKarte({ mitglieder: mit }) {
   let ids = Object.keys(mit ?? {}).sort((a, b) => (mit[a].held || ``).localeCompare(mit[b].held || ``)),
     [aus, setAus] = useState({}),
@@ -41453,6 +41517,7 @@ function Spieltisch() {
         (tab === `wuerfe` && neuW > (gs.wuerfe || 0)) && setTimeout(() => tischGesehenSetzen(`wuerfe`, neuW));
         return jsx(Fragment, {
           children: [
+            jsx(VersionsHinweis, { d: t }),
             jsx(TischReiterLeiste, { tabs, tab, meister: meisterTisch, d: t, code: e.code }),
             tab === `kampf` && jsx(KampfKarte, { mitglieder: i, eigeneId: e.heldId }),
             tab === `meister` && jsx(Fragment, { children: [jsx(MeisterKarte, { mitglieder: t?.mitglieder ?? {} }), jsx(SzenenKlaenge, {}), jsx(NscKarte, {})] }),
@@ -45678,6 +45743,19 @@ function up() {
     }),
     effektAusfuehren(() => {
       (alleHelden.value, clearTimeout(np), (np = setTimeout(sp, 1500)));
+    }),
+    // 1.90: nach einem Update einmal einen Online-Sicherungspunkt „vor Update“ anlegen, sobald angemeldet
+    effektAusfuehren(() => {
+      let a = anmeldung.value;
+      if (!a || a.anonym || !firebaseKonfig.value || !Dd.value) return;
+      let offen;
+      try {
+        offen = JSON.parse(localStorage.getItem(SICHERUNG_ONLINE_OFFEN) || `null`);
+      } catch {}
+      if (!offen) return;
+      localStorage.removeItem(SICHERUNG_ONLINE_OFFEN);
+      let roh = localStorage.getItem(HELDEN_KEY);
+      mp(`vor Update ${offen.von} → ${offen.nach}`, roh || void 0).catch(() => localStorage.setItem(SICHERUNG_ONLINE_OFFEN, JSON.stringify(offen)));
     }));
 }
 async function dp() {
@@ -45712,21 +45790,24 @@ var fp = 20,
           : /Mac/.test(navigator.userAgent)
             ? `Mac`
             : `Browser`;
-async function mp() {
+async function mp(anlass, datenJson) {
+  // 1.90: anlass/datenJson für den Sicherungspunkt „vor Update“
   let e = op(),
     t = anmeldung.value.uid,
     n = Date.now(),
+    liste = datenJson ? JSON.parse(datenJson) : alleHelden.value,
     r = {
       t: n,
-      anzahl: alleHelden.value.length,
-      namen: alleHelden.value
+      anzahl: liste.length,
+      namen: liste
         .map((e) => e.name)
         .join(`, `)
         .slice(0, 200),
       geraet: pp(),
+      ...(anlass ? { anlass } : {}),
     };
   (await e.setzen(`users/${t}/sicherungen/${n}`, {
-    daten: JSON.stringify(alleHelden.value),
+    daten: datenJson ?? JSON.stringify(alleHelden.value),
   }),
     await e.setzen(`users/${t}/sicherungsliste/${n}`, r));
   let i = await hp();
@@ -46300,7 +46381,7 @@ function xp() {
                         children: [
                           jsx(`div`, {
                             class: `t`,
-                            children: [vp(e.t), ` · `, nHelden(e.anzahl)],
+                            children: [vp(e.t), ` · `, nHelden(e.anzahl), e.anlass ? ` · ${e.anlass}` : ``],
                           }),
                           jsx(`div`, {
                             class: `s`,
@@ -51792,6 +51873,8 @@ function NeuerungenSheet() {
             children: [
               jsx(NeuKopf, { titel: `Neu in Herdfeuer ${__APP_VERSION__}`, liste: l }),
               jsx(`div`, { class: `neu-scroll`, children: jsx(NeuerungenListe, { liste: l }) }),
+              updateSicherungLesen()?.nach === __APP_VERSION__ &&
+                jsx(`div`, { class: `small`, style: `margin-top:10px`, children: `Dein Stand aus Version ${updateSicherungLesen().von} ist gesichert – wiederherstellbar unter Einstellungen → Helden verwalten → Automatische Sicherung${anmeldung.value && !anmeldung.value.anonym ? ` und im Konto` : ``}.` }),
               jsx(`div`, { class: `small muted`, style: `margin-top:10px`, children: `Später nachlesen: Menü → Neuigkeiten & Updates.` }),
               jsx(`button`, { class: `btn block`, style: `margin-top:12px`, onClick: sheetSchliessen, children: `Los geht's` }),
             ],
@@ -51800,10 +51883,24 @@ function NeuerungenSheet() {
       }),
   });
 }
+// 1.90: Neue Version in den ersten 20 s nach dem Öffnen → sofort aktualisieren (nie im laufenden Kampf);
+// später in der Sitzung nur ein Hinweis, installiert wird beim nächsten Start (oder per „Jetzt installieren“).
+var UPDATE_STARTFENSTER = 2e4,
+  updateLaeuft = signal(!1);
+function UpdateLaeuft() {
+  return updateLaeuft.value
+    ? jsx(`div`, { class: `update-laeuft`, role: `status`, children: [jsx(`div`, { class: `update-funke`, "aria-hidden": `true` }), jsx(`b`, { children: `Herdfeuer wird aktualisiert …` }), jsx(`div`, { class: `small muted`, children: `Dein Stand ist gesichert.` })] })
+    : null;
+}
 function Im() {
+  updateSicherungUebernehmen();
   Fm = Nm({
     onNeedRefresh() {
       Pm.value = !0;
+      if (Date.now() - appStartZeit < UPDATE_STARTFENSTER && !partyDaten.value?.kampf?.aktiv) {
+        updateLaeuft.value = !0;
+        setTimeout(jetztAktualisieren, 900);
+      }
       neuerungenLaden()
         .then((l) => {
           let n = l.filter((e) => versionVergleich(e.v, __APP_VERSION__) > 0);
@@ -51831,7 +51928,7 @@ function Lm() {
         class: `update-hinweis neu-karte`,
         role: `status`,
         children: [
-          jsx(NeuKopf, { titel: neuerungenNeu.value ? `Herdfeuer ${neuerungenNeu.value[0].v} ist bereit` : `Eine neue Version von Herdfeuer ist bereit`, liste: neuerungenNeu.value }),
+          jsx(NeuKopf, { titel: neuerungenNeu.value ? `Herdfeuer ${neuerungenNeu.value[0].v} kommt beim nächsten Start` : `Eine neue Version kommt beim nächsten Start`, liste: neuerungenNeu.value }),
           neuerungenNeu.value && jsx(`div`, { class: `neu-scroll`, children: jsx(NeuerungenListe, { liste: neuerungenNeu.value }) }),
           jsx(`div`, {
             class: `neu-knoepfe`,
@@ -51839,7 +51936,7 @@ function Lm() {
               jsx(`button`, {
                 class: `btn`,
                 onClick: jetztAktualisieren,
-                children: `Jetzt aktualisieren`,
+                children: `Jetzt installieren`,
               }),
               jsx(`button`, {
                 class: `btn txt`,
@@ -51859,7 +51956,7 @@ var Rm = document.getElementById(`app`);
 ((Rm.textContent = ``),
   Ce(
     jsx(Fragment, {
-      children: [jsx(Wurzel, {}), jsx(Lm, {}), jsx(NeuigkeitenSheet, {})],
+      children: [jsx(Wurzel, {}), jsx(Lm, {}), jsx(UpdateLaeuft, {}), jsx(NeuigkeitenSheet, {})],
     }),
     Rm,
   ),
@@ -51900,6 +51997,8 @@ var Rm = document.getElementById(`app`);
     nahkampfWerte,
     wesenKo,
     updateHinweis: (l) => ((neuerungenNeu.value = l), (Pm.value = !0)),
+    sicherungenListe,
+    updateSicherungLesen,
     hexAbstand,
     hexAusPunkt,
     hexMitte,

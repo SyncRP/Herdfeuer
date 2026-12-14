@@ -391,3 +391,37 @@ test('1.89: Wundregeln im Bestiarium nach WdZ und ZBA', async () => {
   assert.deepEqual(r.golem, [20, 10, 13], 'Golem: WS = halbe KO (WdZ 199)');
   assert.deepEqual(r.ini, ['25+1W6', '15+1W6', '7+1W6']);
 });
+
+test('1.90: Sicherung vor dem Update (lokal) beim ersten Start einer neuen Version', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const p = await ctx.newPage();
+  const fehler = [];
+  p.on('pageerror', (e) => fehler.push(String(e)));
+  await p.goto(`http://localhost:${port}/?test`);
+  const held = [{ id: 'h-alt', name: 'Alrik Altstand', ers: { fertig: true } }];
+  await p.evaluate((h) => {
+    localStorage.setItem('dsa41.helden.v1', JSON.stringify(h));
+    localStorage.setItem('dsa41.version.lauf', '1.0.0');
+  }, held);
+  await p.reload();
+  await p.waitForFunction(async () => (await globalThis.__herdfeuer.sicherungenListe()).some((s) => String(s.art).startsWith('vor Update')));
+  const r = await p.evaluate(async () => ({
+    lauf: localStorage.getItem('dsa41.version.lauf'),
+    b: globalThis.__herdfeuer.updateSicherungLesen(),
+    liste: (await globalThis.__herdfeuer.sicherungenListe()).map((s) => ({ art: s.art, namen: s.namen })),
+  }));
+  assert.notEqual(r.lauf, '1.0.0');
+  assert.equal(r.b.von, '1.0.0');
+  assert.equal(r.b.nach, r.lauf);
+  assert.equal(r.b.inListe, true);
+  const s = r.liste.find((x) => x.art.startsWith('vor Update'));
+  assert.equal(s.art, `vor Update 1.0.0 → ${r.lauf}`);
+  assert.deepEqual(s.namen, ['Alrik Altstand']);
+  // Zweiter Start derselben Version: keine weitere Sicherung
+  await p.reload();
+  await p.waitForTimeout(400);
+  const n = await p.evaluate(async () => (await globalThis.__herdfeuer.sicherungenListe()).filter((s) => String(s.art).startsWith('vor Update')).length);
+  assert.equal(n, 1);
+  assert.deepEqual(fehler, []);
+  await ctx.close();
+});

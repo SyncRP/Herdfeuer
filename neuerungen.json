@@ -1,385 +1,395 @@
 [
- {
-  "v": "1.89.0",
-  "d": "2026-12-14",
-  "p": [
-   "Neu: Wundregel je Gegner – wie Helden, Tier (Wunde über KO, Fernkampf über KO/2, ZBA 10), ⅓ LeP (Wesen ohne feste KO) oder keine",
-   "Verbessert: Dämonen, Elementare, Geister, Zombies, Morfu und Riesenamöbe erleiden keine Wunden; Dämonen, Elementare, Geister und Untote werden bei niedriger LE nicht kampfunfähig (WdZ)",
-   "Verbessert: KO für alle Golems (WdZ 198/231), INI für Wilde Zwerge, Nachtalp (LeP÷20) und Maraske",
-   "Neu: Im Treffer-Fenster Schalter „Fernkampf / Gezielter Stich“ bei Tieren"
-  ]
- },
- {
-  "v": "1.88.0",
-  "d": "2026-12-14",
-  "p": [
-   "Verbessert: Menü für Spieler und Meister mit gleichem Aufbau – oben Held bzw. Party wechseln, dann Held, Runde, Einstellungen",
-   "Verbessert: Vor- und Nachteile & SF sowie Ausrüstung & Inventar sind je eine Seite mit zwei Reitern",
-   "Verbessert: Farbschema und Kamin stehen unter Einstellungen → Ansicht; Moduswechsel und Version in der Fußzeile des Menüs",
-   "Neu: Einstellungen-Seite für den Meister (Konto, Hilfe, Fehlerprotokoll, Ansicht)"
-  ]
- },
- {
-  "v": "1.87.1",
-  "d": "2026-12-14",
-  "p": [
-   "Verbessert: Höhleneingang und Höhlenabgang sind freigestellt (nur Felswand und Weg, unregelmäßiger Rand) und kleiner (6×6 Schritt)",
-   "Verbessert: Höhlenweg im Maßstab des Wegs (knapp 1½ Schritt breit) mit unregelmäßiger Felskante"
-  ]
- },
- {
-  "v": "1.87.0",
-  "d": "2026-12-14",
-  "p": [
-   "Neu: „Höhlenweg ziehen“ – der Höhlenweg ist jetzt ein Linienzug wie Weg und Straße, mit weich gebogenen Knicken",
-   "Verbessert: Höhleneingang und Höhlenabgang werden wie die anderen Objekte aufs Feld gesetzt und gehen mit weichem Rand in die Karte über",
-   "Entfernt: Einrasten der Höhlenteile aus 1.86 – bereits gelegte Höhlenweg-Stücke bleiben sichtbar"
-  ]
- },
- {
-  "v": "1.86.0",
-  "d": "2026-12-14",
-  "p": [
-   "Neu: Höhlenteile für die Hexkarte – Höhlenabgang, Höhlenweg gerade und Höhlenweg 90° (je 8×8 Schritt)",
-   "Neu: Höhlenteile rasten bündig an ein benachbartes Höhlenteil an und drehen sich in 90°-Schritten",
-   "Verbessert: Neues Bild für den Höhleneingang (von der Oberfläche, mit Wald)"
-  ]
- },
- {
-  "v": "1.85.0",
-  "d": "2026-12-14",
-  "p": [
-   "Verbessert: Party-Seite – deine Party mit Code, QR-Code und Einladen steht oben; Mitglieder und Meister-Schlüssel sind eingeklappt",
-   "Neu: Checkliste „Noch offen“ für den Meister (Server, Konto, Spieler) – ersetzt den Menüpunkt Einrichtungs-Assistent",
-   "Verbessert: „Konto“ (vorher „Konto & Online-Speicher“) zeigt Anmeldung und Sicherungen zuerst, der Server steht eingeklappt darunter; Server-Regeln nur im Meistermodus",
-   "Verbessert: Anmeldefenster und Assistent ohne doppelte Texte"
-  ]
- },
- {
-  "v": "1.84.2",
-  "d": "2026-12-14",
-  "p": [
-   "Behoben: „An einen Helden senden“ statt „An 1 Held senden“; auch Meldungen wie „1 Held gesichert“ und „an 3 Helden gesendet“ sind jetzt richtig gebeugt"
-  ]
- },
- {
-  "v": "1.84.1",
-  "d": "2026-12-14",
-  "p": [
-   "Behoben: Meister-Liste „Geteilte Bilder“ – Text und Knöpfe überdecken sich am Handy nicht mehr",
-   "Verbessert: Kampf (Initiative, Zugfolge, Gegner-Treffer) und Hexkarte (Marker, Pings, Figuren, Bild-Markierungen) werden jetzt bei jedem Update automatisch mit zwei Geräten getestet"
-  ]
- },
- {
-  "v": "1.84.0",
-  "d": "2026-12-13",
-  "p": [
-   "Behoben: Server-Regeln – ohne Meisterschlüssel konnte jeder Angemeldete die Party übernehmen. Meister: Regeln neu kopieren und in Firebase einfügen",
-   "Verbessert: Der Meisterschlüssel entsteht gleich beim Gründen der Party",
-   "Verbessert: Party, Konto und Online-Speicher werden jetzt bei jedem Update automatisch mit einem Test-Server geprüft"
-  ]
- },
- {
-  "v": "1.83.0",
-  "d": "2026-12-13",
-  "p": [
-   "Gegnerwunden wirken jetzt: je Wunde AT, PA und INI −2, GS −1 – die Gegnerzeile zeigt die wirksamen Werte (Grundwert in Klammern)",
-   "Die Zugreihenfolge berücksichtigt die INI-Abzüge durch Wunden",
-   "Gegner ab 5 LeP werden als „kampfunfähig“ markiert"
-  ]
- },
- {
-  "v": "1.82.0",
-  "d": "2026-12-13",
-  "p": [
-   "Gegner bekommen Wunden jetzt genau wie Helden: über WS, über KO, über 1,5×KO (KO wird aus dem Bestiarium übernommen oder im Gegner eingetragen)",
-   "Rüstungsgewöhnung I gilt nur noch für die Rüstung, die du dafür festlegst (Schalter in der Rüstung)",
-   "Hausentscheide zu Wunden, eBE-Aufteilung und TP/KK sind jetzt durch Tests abgesichert"
-  ]
- },
- {
-  "v": "1.81.1",
-  "d": "2026-12-13",
-  "p": [
-   "Angeforderte Proben: abfragbare Sonderfertigkeiten (z. B. Standfest) lassen sich wie bei der normalen Probe ankreuzen",
-   "Menü: Versionsangabe nur noch einmal (unter „Neuigkeiten & Updates“)"
-  ]
- },
- {
-  "v": "1.81.0",
-  "d": "2026-12-13",
-  "p": [
-   "Prüfung: „Karte beenden“ fragt jetzt nach; Zahlenfelder lassen sich frei eintippen; beim Verkleinern der Karte rücken Figuren und Objekte ins Raster",
-   "Notizen-Pille verdeckt nichts mehr (am Handy nur noch Symbol), Karten-Zoom sitzt links",
-   "Regeln: Doppel-1 gibt volle TaP*/ZfP*; Gegner-Wunden erst über der Schwelle; Bestiarium mit richtiger WS, RS und INI-Würfel; „INI würfeln“ für alle Gegner; Armwunden im FK-Rechenweg, nicht mehr beim Ausweichen; Begleiter mit Bestätigungswurf; angeforderte Proben mit Spezialisierung",
-   "NSC: Nachname und Beruf passen zum Geschlecht",
-   "Oberfläche: Karte besser lesbar, einheitlicher Auswahlstil, „Kampf starten“ als Hauptaktion, Bewegung reduzieren wird überall beachtet, keine doppelten Wurfmeldungen, Design Hell/Dunkel/System im Menü, Reiter „Chronik“ heißt „Protokoll“"
-  ]
- },
- {
-  "v": "1.80.0",
-  "d": "2026-12-13",
-  "p": [
-   "Neue Bilder für Brunnen und Zelt",
-   "Neu: „Palisade ziehen“ als Linienzug wie Mauer und Zaun"
-  ]
- },
- {
-  "v": "1.79.1",
-  "d": "2026-12-13",
-  "p": [
-   "Torhaus: Ober- und Unterkante laufen weich aus, Turmsockel folgen ihrer Form",
-   "Leiter sauber freigestellt – keine Erdreste mehr zwischen den Sprossen"
-  ]
- },
- {
-  "v": "1.79.0",
-  "d": "2026-12-13",
-  "p": [
-   "Neue Bilder für Tor (Torhaus mit Türmen), Tür, Wendeltreppe, Anlegestelle klein und groß",
-   "Neu: Leiter als Objekt und „Zaun ziehen“ als Linienzug wie Mauer und Weg"
-  ]
- },
- {
-  "v": "1.78.0",
-  "d": "2026-12-13",
-  "p": [
-   "Notizen: weitere Seiten anlegen („+ Seite“) und benennen (Reiter nochmal antippen), auch für den Meister",
-   "Farbiger Punkt am Profilbild zeigt den Anmeldestatus: grün angemeldet, orange nicht angemeldet, grau nur lokal",
-   "Notizen öffnest du jetzt über die Pille unten rechts über dem Rechenweg – immer sichtbar"
-  ]
- },
- {
-  "v": "1.77.0",
-  "d": "2026-12-13",
-  "p": [
-   "Meister-Aktionen kompakt in zwei Zeilen",
-   "„Szenen-Klänge“ heißt jetzt „Klänge“, Kacheln kompakter; Text und „Musikdatei hinzufügen“ überlappen nicht mehr",
-   "Reiter am Spieltisch direkt in der Leiste sortieren: Schloss antippen, Reiter ziehen, „Fertig“ sperrt die Leiste wieder (ersetzt „Reihenfolge der Reiter“)"
-  ]
- },
- {
-  "v": "1.76.1",
-  "d": "2026-12-13",
-  "p": [
-   "Karteneinstellungen: „Alle Marker entfernen“ ist nur noch aktiv, wenn Marker auf der Karte stehen, und entfernt jetzt auch Begleiter-Marker",
-   "Die vier Aufräum-Knöpfe sind kleiner und passen in zwei Zeilen"
-  ]
- },
- {
-  "v": "1.76.0",
-  "d": "2026-12-13",
-  "p": [
-   "Hexkarte: Ist oben ein Objekt gewählt, setzt ein Tipp immer ein neues Objekt – vorher wurde ein danebenliegendes Objekt (z. B. das Lagerfeuer) ausgewählt",
-   "Geländeauswahl: Dorf, Stadt und Hafen stehen getrennt unter „Übersichtskarte (Reise)“",
-   "Anmelden bzw. Konto steckt jetzt im Profilmenü (Tipp auf Portrait oder Namen) statt oben rechts"
-  ]
- },
- {
-  "v": "1.75.1",
-  "d": "2026-12-13",
-  "p": [
-   "Mauerwerk (Wand) läuft weicher in Nachbargelände aus – der Hexverlauf ist an der Kante nicht mehr zu sehen"
-  ]
- },
- {
-  "v": "1.75.0",
-  "d": "2026-12-13",
-  "p": [
-   "Gelände gehen mit weicher, natürlich ausgefranster Kante ineinander über; Ufer liegen über dem Wasser (in den Karteneinstellungen auf „Kanten“ umschaltbar)",
-   "Objekte haben weiche Ränder statt harter Bildkanten",
-   "Lagerfeuer zeigt nur noch die Feuerstelle; Wendeltreppe größer, Brunnen kleiner",
-   "„Gelände leeren“ und „Alle Marker entfernen“ fragen vorher nach",
-   "Jeder Spieler hat eine eigene, klar unterscheidbare Farbe für Marker und Ping; Rot bleibt dem Meister vorbehalten"
-  ]
- },
- {
-  "v": "1.74.0",
-  "d": "2026-12-13",
-  "p": [
-   "Neue Gelände: Kristallhöhle, Geröll / Gebirge, Bach / Fluss, Hafen, Ruine, Mosaik / Tempelboden",
-   "Neue Bilder für Wiese, Wald, Wasser, Sand, Fels, Wand, Kopfstein, Feuer und Dorf",
-   "Neues Objekt: Höhleneingang"
-  ]
- },
- {
-  "v": "1.73.1",
-  "d": "2026-12-13",
-  "p": [
-   "Brunnen: Dach wird nicht mehr abgeschnitten",
-   "Felsbrocken sauber freigestellt",
-   "Gelände „Boden“ heißt jetzt „Holzboden“; die doppelte Textur „Dielen“ ist aus der Auswahl entfernt"
-  ]
- },
- {
-  "v": "1.73.0",
-  "d": "2026-12-13",
-  "p": [
-   "Neue Kartenobjekte: Fallgatter, Fässer & Kisten, Tisch mit Bänken, Bett, Lagerfeuer, Zelt, Wagen, Brunnen, Boot, Altar, Statue, Säule, Portal, Felsbrocken, Falle",
-   "Neue Bilder für Wendeltreppe, Truhe, Schatz und Falltür",
-   "Alle Objekte im Maßstab 1 Feld = 1 Schritt; das Fallgatter lässt sich wie Tor und Tür in eine Mauer setzen"
-  ]
- },
- {
-  "v": "1.72.0",
-  "d": "2026-12-13",
-  "p": [
-   "Objekte auf der Hexkarte lassen sich per Drag & Drop verschieben – sie rasten beim Loslassen auf das Feld ein, Tor und Tür auf eine Mauer"
-  ]
- },
- {
-  "v": "1.71.0",
-  "d": "2026-12-13",
-  "p": [
-   "Neue Bilder für Weg und Treppe, neu: Straße ziehen",
-   "Ecken von Weg, Straße und Treppe nutzen eigene Eckstücke, die sich jedem Knickwinkel anpassen",
-   "„Alle Objekte löschen“ sitzt jetzt in den Karteneinstellungen"
-  ]
- },
- {
-  "v": "1.70.0",
-  "d": "2026-12-13",
-  "p": [
-   "Objekte auf der Hexkarte lassen sich wieder antippen, auswählen und entfernen – große Objekte überall auf ihrer Fläche",
-   "Geländetexturen im Maßstab 1 Feld = 1 Schritt (Dorf und Stadt bleiben Übersichtsgelände)",
-   "Neue Gelände: Strand, Schnee / Eis, Lava; neue Sumpf-Textur"
-  ]
- },
- {
-  "v": "1.69.0",
-  "d": "2026-12-13",
-  "p": [
-   "Hexkarte im Maßstab 1 Feld = 1 Schritt: Mauer, Treppe, Tor, Tür, Truhe und Wendeltreppe passend vergrößert",
-   "Weg wird jetzt wie Mauer und Treppe Feld für Feld gezogen; Ecken greifen nahtlos ineinander",
-   "Tor und Tür lassen sich in eine Mauer setzen – sie rasten ein und ersetzen das Mauerstück",
-   "Neu: Anlegestelle klein und groß, Gelände Stadt, Textur für Boden",
-   "Knopf „Alle Objekte löschen“; Objektauswahl lässt sich durch erneutes Tippen aufheben",
-   "Raster liegt jetzt unter den Objekten"
-  ]
- },
- {
-  "v": "1.68.0",
-  "d": "2026-12-13",
-  "p": [
-   "Neu: Objekte Wendeltreppe, Truhe und Schatz – freigestellt, ohne Papierrand.",
-   "Neu: „Mauer ziehen“ und „Treppe ziehen“: Feld für Feld setzen und ums Eck bauen; an jedem Knick sitzt ein Turm bzw. ein Podest.",
-   "Verbessert: Das Hexraster ist jetzt eine feine Tuschelinie, die das Gelände nicht mehr überdeckt. In den Karteneinstellungen gibt es zusätzlich Punkte, Kräftig oder Aus."
-  ]
- },
- {
-  "v": "1.67.1",
-  "d": "2026-12-13",
-  "p": [
-   "Neu: Sumpf hat auf der Karte jetzt eine gemalte Textur."
-  ]
- },
- {
-  "v": "1.67.0",
-  "d": "2026-12-13",
-  "p": [
-   "Geändert: Treppe, Weg und Stadtmauer sind jetzt Objekte, die der Meister setzen, drehen und verschieben kann (statt Geländearten)."
-  ]
- },
- {
-  "v": "1.66.0",
-  "d": "2026-12-13",
-  "p": [
-   "Neu: Gemalte Texturen für Sand, Fels, Wand, Weg und Feuer.",
-   "Neu: Geländearten Höhlenfels, Dielen, Kopfstein, Treppe, Acker, Dorf und Stadtmauer.",
-   "Neu: Der Meister setzt Tor, Tür und Falltür als Objekte auf die Karte – drehbar, verschiebbar, entfernbar."
-  ]
- },
- {
-  "v": "1.65.0",
-  "d": "2026-12-13",
-  "p": [
-   "Neu: Der Meister kann für gewählte Helden „Alles auffüllen“ senden – auf Wunsch mit Wundheilung.",
-   "Neu: Die Karte zeigt Wiese, Wald und Wasser als gemalte Texturen."
-  ]
- },
- {
-  "v": "1.64.0",
-  "d": "2026-12-13",
-  "p": [
-   "Behoben: Ruft der Meister die Nachtruhe aus, würfelt der Spieler wieder – LeP, AsP und KaP nach Regelwerk.",
-   "Neu: Meister setzt die Nachtruhe mit Schlafplatz/Wetter/Wache und Stunden an und wählt, wer schläft.",
-   "Verbessert: Nach der Nachtruhe siehst du jeden Würfel beschriftet (LeP-W6, KO-Probe, AsP-W6, IN-Probe).",
-   "Verbessert: Das Nachtruhe-Fenster zeigt, welche Würfe für deinen Helden anstehen; der Auftrag bleibt, bis du gewürfelt hast.",
-   "Verbessert: „Alles auffüllen“ gibt es für Spieler in einer Party nicht mehr."
-  ]
- },
- {
-  "v": "1.63.0",
-  "d": "2026-12-13",
-  "p": [
-   "Neu: Der Meister hat ein eigenes Portrait – oben links in der Meister-Ansicht, auf der Startseite und bei Nachrichten „Vom Meister“.",
-   "Behoben: Die Kerze im Kamin-Hintergrund ist jetzt immer zu sehen und taucht nicht mehr plötzlich auf."
-  ]
- },
- {
-  "v": "1.62.1",
-  "d": "2026-12-12",
-  "p": [
-   "Verbessert: Neuerungen erscheinen nur noch in einem Fenster – dem Update-Hinweis. Nachlesen jederzeit unter Menü → Neuigkeiten & Updates."
-  ]
- },
- {
-  "v": "1.62.0",
-  "d": "2026-12-12",
-  "p": [
-   "Neu: Menü → Neuigkeiten & Updates – alle Änderungen nachlesen, nach Updates suchen und installieren.",
-   "Verbessert: Nach dem Update kein zweites Fenster mehr, wenn du die Neuerungen schon im Hinweis gesehen hast.",
-   "Behoben: Das Neuerungsfenster nach dem Update lässt sich scrollen; Kopf und Knopf bleiben stehen."
-  ]
- },
- {
-  "v": "1.61.0",
-  "d": "2026-12-12",
-  "p": [
-   "Verbessert: Update-Anzeige übersichtlicher – jede Änderung ist als Neu, Verbessert oder Behoben markiert.",
-   "Verbessert: Ältere Updates seit deiner Version sind eingeklappt."
-  ]
- },
- {
-  "v": "1.60.1",
-  "d": "2026-12-12",
-  "p": [
-   "Verbessert: Update-Hinweis im Look der App mit grünem Rand wie die anderen Meldungen."
-  ]
- },
- {
-  "v": "1.60.0",
-  "d": "2026-12-12",
-  "p": [
-   "Behoben: Eigene verdeckte Würfe siehst du jetzt immer – auch nach Neustart. Andere Spieler sehen sie nicht.",
-   "Behoben: Im Spielermodus gibt es keine Meister-Werkzeuge mehr (Kampf leiten, Gegner/NSC, Karte), auch wenn du woanders Meister bist.",
-   "Behoben: „verbinde …“ bleibt nicht mehr hängen, wenn die Verbindung steht.",
-   "Behoben: Glücksstatistik zählt nur noch W20-Würfe, keine W6 oder Schadenssummen.",
-   "Behoben: Die Neuerungen erscheinen jetzt auch nach einem Update von älteren Versionen."
-  ]
- },
- {
-  "v": "1.59.0",
-  "d": "2026-12-12",
-  "p": [
-   "Verbessert: Spieler-Ansicht aufgeräumt: Meister-Funktionen gibt es nur noch in der Meister-Ansicht.",
-   "Neu: In einer Party legt der Meister Regeln, Nachtruhe und AP fest – beim Spieler gesperrt.",
-   "Neu: Meister sortiert die Spieltisch-Reiter für die ganze Party (Meister → Reihenfolge der Reiter).",
-   "Behoben: Online-Verbindung baut sich nach Abbrüchen selbst neu auf; „verbinde …“ nennt den Grund.",
-   "Verbessert: Verdeckte Würfe: Meister sieht einen Hinweis, wenn sie nicht ankommen; Punkt am Würfe-Reiter.",
-   "Neu: Nach jedem Update zeigt Herdfeuer, was neu ist."
-  ]
- },
- {
-  "v": "1.58.0",
-  "d": "2026-12-12",
-  "p": [
-   "Neu: Wunden-Pille antippen zeigt alle Auswirkungen der Wunden.",
-   "Behoben: Du bleibst angemeldet – die App überschreibt dein Konto beim Start nicht mehr.",
-   "Neu: Anmeldestatus oben rechts neben den Notizen.",
-   "Verbessert: Kopf-Wundpunkt neben dem Gesicht, „Alle Wunden löschen“ unter der Figur.",
-   "Neu: Neuer Spieltisch-Reiter „Chronik“ mit Sitzungs-Protokoll und Belohnungen.",
-   "Neu: „Server-Regeln kopieren“ direkt auf der Kontoseite."
-  ]
- }
+  {
+    "v": "1.90.0",
+    "d": "2026-12-14",
+    "p": [
+      "Neu: Vor jedem Update sichert Herdfeuer deine Helden – auf dem Gerät und, wenn angemeldet, im Konto.",
+      "Neu: Eine neue Version wird direkt beim Öffnen installiert; während einer Sitzung kommt nur ein Hinweis, sie folgt beim nächsten Start.",
+      "Neu: Am Spieltisch sieht der Meister, wer eine ältere Version nutzt; Spieler mit älterer App bekommen „Jetzt aktualisieren“.",
+      "Verbessert: Sicherungen „vor Update“ zeigen in der Liste, von welcher auf welche Version gewechselt wurde."
+    ]
+  },
+  {
+    "v": "1.89.0",
+    "d": "2026-12-14",
+    "p": [
+      "Neu: Wundregel je Gegner – wie Helden, Tier (Wunde über KO, Fernkampf über KO/2, ZBA 10), ⅓ LeP (Wesen ohne feste KO) oder keine",
+      "Verbessert: Dämonen, Elementare, Geister, Zombies, Morfu und Riesenamöbe erleiden keine Wunden; Dämonen, Elementare, Geister und Untote werden bei niedriger LE nicht kampfunfähig (WdZ)",
+      "Verbessert: KO für alle Golems (WdZ 198/231), INI für Wilde Zwerge, Nachtalp (LeP÷20) und Maraske",
+      "Neu: Im Treffer-Fenster Schalter „Fernkampf / Gezielter Stich“ bei Tieren"
+    ]
+  },
+  {
+    "v": "1.88.0",
+    "d": "2026-12-14",
+    "p": [
+      "Verbessert: Menü für Spieler und Meister mit gleichem Aufbau – oben Held bzw. Party wechseln, dann Held, Runde, Einstellungen",
+      "Verbessert: Vor- und Nachteile & SF sowie Ausrüstung & Inventar sind je eine Seite mit zwei Reitern",
+      "Verbessert: Farbschema und Kamin stehen unter Einstellungen → Ansicht; Moduswechsel und Version in der Fußzeile des Menüs",
+      "Neu: Einstellungen-Seite für den Meister (Konto, Hilfe, Fehlerprotokoll, Ansicht)"
+    ]
+  },
+  {
+    "v": "1.87.1",
+    "d": "2026-12-14",
+    "p": [
+      "Verbessert: Höhleneingang und Höhlenabgang sind freigestellt (nur Felswand und Weg, unregelmäßiger Rand) und kleiner (6×6 Schritt)",
+      "Verbessert: Höhlenweg im Maßstab des Wegs (knapp 1½ Schritt breit) mit unregelmäßiger Felskante"
+    ]
+  },
+  {
+    "v": "1.87.0",
+    "d": "2026-12-14",
+    "p": [
+      "Neu: „Höhlenweg ziehen“ – der Höhlenweg ist jetzt ein Linienzug wie Weg und Straße, mit weich gebogenen Knicken",
+      "Verbessert: Höhleneingang und Höhlenabgang werden wie die anderen Objekte aufs Feld gesetzt und gehen mit weichem Rand in die Karte über",
+      "Entfernt: Einrasten der Höhlenteile aus 1.86 – bereits gelegte Höhlenweg-Stücke bleiben sichtbar"
+    ]
+  },
+  {
+    "v": "1.86.0",
+    "d": "2026-12-14",
+    "p": [
+      "Neu: Höhlenteile für die Hexkarte – Höhlenabgang, Höhlenweg gerade und Höhlenweg 90° (je 8×8 Schritt)",
+      "Neu: Höhlenteile rasten bündig an ein benachbartes Höhlenteil an und drehen sich in 90°-Schritten",
+      "Verbessert: Neues Bild für den Höhleneingang (von der Oberfläche, mit Wald)"
+    ]
+  },
+  {
+    "v": "1.85.0",
+    "d": "2026-12-14",
+    "p": [
+      "Verbessert: Party-Seite – deine Party mit Code, QR-Code und Einladen steht oben; Mitglieder und Meister-Schlüssel sind eingeklappt",
+      "Neu: Checkliste „Noch offen“ für den Meister (Server, Konto, Spieler) – ersetzt den Menüpunkt Einrichtungs-Assistent",
+      "Verbessert: „Konto“ (vorher „Konto & Online-Speicher“) zeigt Anmeldung und Sicherungen zuerst, der Server steht eingeklappt darunter; Server-Regeln nur im Meistermodus",
+      "Verbessert: Anmeldefenster und Assistent ohne doppelte Texte"
+    ]
+  },
+  {
+    "v": "1.84.2",
+    "d": "2026-12-14",
+    "p": [
+      "Behoben: „An einen Helden senden“ statt „An 1 Held senden“; auch Meldungen wie „1 Held gesichert“ und „an 3 Helden gesendet“ sind jetzt richtig gebeugt"
+    ]
+  },
+  {
+    "v": "1.84.1",
+    "d": "2026-12-14",
+    "p": [
+      "Behoben: Meister-Liste „Geteilte Bilder“ – Text und Knöpfe überdecken sich am Handy nicht mehr",
+      "Verbessert: Kampf (Initiative, Zugfolge, Gegner-Treffer) und Hexkarte (Marker, Pings, Figuren, Bild-Markierungen) werden jetzt bei jedem Update automatisch mit zwei Geräten getestet"
+    ]
+  },
+  {
+    "v": "1.84.0",
+    "d": "2026-12-13",
+    "p": [
+      "Behoben: Server-Regeln – ohne Meisterschlüssel konnte jeder Angemeldete die Party übernehmen. Meister: Regeln neu kopieren und in Firebase einfügen",
+      "Verbessert: Der Meisterschlüssel entsteht gleich beim Gründen der Party",
+      "Verbessert: Party, Konto und Online-Speicher werden jetzt bei jedem Update automatisch mit einem Test-Server geprüft"
+    ]
+  },
+  {
+    "v": "1.83.0",
+    "d": "2026-12-13",
+    "p": [
+      "Gegnerwunden wirken jetzt: je Wunde AT, PA und INI −2, GS −1 – die Gegnerzeile zeigt die wirksamen Werte (Grundwert in Klammern)",
+      "Die Zugreihenfolge berücksichtigt die INI-Abzüge durch Wunden",
+      "Gegner ab 5 LeP werden als „kampfunfähig“ markiert"
+    ]
+  },
+  {
+    "v": "1.82.0",
+    "d": "2026-12-13",
+    "p": [
+      "Gegner bekommen Wunden jetzt genau wie Helden: über WS, über KO, über 1,5×KO (KO wird aus dem Bestiarium übernommen oder im Gegner eingetragen)",
+      "Rüstungsgewöhnung I gilt nur noch für die Rüstung, die du dafür festlegst (Schalter in der Rüstung)",
+      "Hausentscheide zu Wunden, eBE-Aufteilung und TP/KK sind jetzt durch Tests abgesichert"
+    ]
+  },
+  {
+    "v": "1.81.1",
+    "d": "2026-12-13",
+    "p": [
+      "Angeforderte Proben: abfragbare Sonderfertigkeiten (z. B. Standfest) lassen sich wie bei der normalen Probe ankreuzen",
+      "Menü: Versionsangabe nur noch einmal (unter „Neuigkeiten & Updates“)"
+    ]
+  },
+  {
+    "v": "1.81.0",
+    "d": "2026-12-13",
+    "p": [
+      "Prüfung: „Karte beenden“ fragt jetzt nach; Zahlenfelder lassen sich frei eintippen; beim Verkleinern der Karte rücken Figuren und Objekte ins Raster",
+      "Notizen-Pille verdeckt nichts mehr (am Handy nur noch Symbol), Karten-Zoom sitzt links",
+      "Regeln: Doppel-1 gibt volle TaP*/ZfP*; Gegner-Wunden erst über der Schwelle; Bestiarium mit richtiger WS, RS und INI-Würfel; „INI würfeln“ für alle Gegner; Armwunden im FK-Rechenweg, nicht mehr beim Ausweichen; Begleiter mit Bestätigungswurf; angeforderte Proben mit Spezialisierung",
+      "NSC: Nachname und Beruf passen zum Geschlecht",
+      "Oberfläche: Karte besser lesbar, einheitlicher Auswahlstil, „Kampf starten“ als Hauptaktion, Bewegung reduzieren wird überall beachtet, keine doppelten Wurfmeldungen, Design Hell/Dunkel/System im Menü, Reiter „Chronik“ heißt „Protokoll“"
+    ]
+  },
+  {
+    "v": "1.80.0",
+    "d": "2026-12-13",
+    "p": [
+      "Neue Bilder für Brunnen und Zelt",
+      "Neu: „Palisade ziehen“ als Linienzug wie Mauer und Zaun"
+    ]
+  },
+  {
+    "v": "1.79.1",
+    "d": "2026-12-13",
+    "p": [
+      "Torhaus: Ober- und Unterkante laufen weich aus, Turmsockel folgen ihrer Form",
+      "Leiter sauber freigestellt – keine Erdreste mehr zwischen den Sprossen"
+    ]
+  },
+  {
+    "v": "1.79.0",
+    "d": "2026-12-13",
+    "p": [
+      "Neue Bilder für Tor (Torhaus mit Türmen), Tür, Wendeltreppe, Anlegestelle klein und groß",
+      "Neu: Leiter als Objekt und „Zaun ziehen“ als Linienzug wie Mauer und Weg"
+    ]
+  },
+  {
+    "v": "1.78.0",
+    "d": "2026-12-13",
+    "p": [
+      "Notizen: weitere Seiten anlegen („+ Seite“) und benennen (Reiter nochmal antippen), auch für den Meister",
+      "Farbiger Punkt am Profilbild zeigt den Anmeldestatus: grün angemeldet, orange nicht angemeldet, grau nur lokal",
+      "Notizen öffnest du jetzt über die Pille unten rechts über dem Rechenweg – immer sichtbar"
+    ]
+  },
+  {
+    "v": "1.77.0",
+    "d": "2026-12-13",
+    "p": [
+      "Meister-Aktionen kompakt in zwei Zeilen",
+      "„Szenen-Klänge“ heißt jetzt „Klänge“, Kacheln kompakter; Text und „Musikdatei hinzufügen“ überlappen nicht mehr",
+      "Reiter am Spieltisch direkt in der Leiste sortieren: Schloss antippen, Reiter ziehen, „Fertig“ sperrt die Leiste wieder (ersetzt „Reihenfolge der Reiter“)"
+    ]
+  },
+  {
+    "v": "1.76.1",
+    "d": "2026-12-13",
+    "p": [
+      "Karteneinstellungen: „Alle Marker entfernen“ ist nur noch aktiv, wenn Marker auf der Karte stehen, und entfernt jetzt auch Begleiter-Marker",
+      "Die vier Aufräum-Knöpfe sind kleiner und passen in zwei Zeilen"
+    ]
+  },
+  {
+    "v": "1.76.0",
+    "d": "2026-12-13",
+    "p": [
+      "Hexkarte: Ist oben ein Objekt gewählt, setzt ein Tipp immer ein neues Objekt – vorher wurde ein danebenliegendes Objekt (z. B. das Lagerfeuer) ausgewählt",
+      "Geländeauswahl: Dorf, Stadt und Hafen stehen getrennt unter „Übersichtskarte (Reise)“",
+      "Anmelden bzw. Konto steckt jetzt im Profilmenü (Tipp auf Portrait oder Namen) statt oben rechts"
+    ]
+  },
+  {
+    "v": "1.75.1",
+    "d": "2026-12-13",
+    "p": [
+      "Mauerwerk (Wand) läuft weicher in Nachbargelände aus – der Hexverlauf ist an der Kante nicht mehr zu sehen"
+    ]
+  },
+  {
+    "v": "1.75.0",
+    "d": "2026-12-13",
+    "p": [
+      "Gelände gehen mit weicher, natürlich ausgefranster Kante ineinander über; Ufer liegen über dem Wasser (in den Karteneinstellungen auf „Kanten“ umschaltbar)",
+      "Objekte haben weiche Ränder statt harter Bildkanten",
+      "Lagerfeuer zeigt nur noch die Feuerstelle; Wendeltreppe größer, Brunnen kleiner",
+      "„Gelände leeren“ und „Alle Marker entfernen“ fragen vorher nach",
+      "Jeder Spieler hat eine eigene, klar unterscheidbare Farbe für Marker und Ping; Rot bleibt dem Meister vorbehalten"
+    ]
+  },
+  {
+    "v": "1.74.0",
+    "d": "2026-12-13",
+    "p": [
+      "Neue Gelände: Kristallhöhle, Geröll / Gebirge, Bach / Fluss, Hafen, Ruine, Mosaik / Tempelboden",
+      "Neue Bilder für Wiese, Wald, Wasser, Sand, Fels, Wand, Kopfstein, Feuer und Dorf",
+      "Neues Objekt: Höhleneingang"
+    ]
+  },
+  {
+    "v": "1.73.1",
+    "d": "2026-12-13",
+    "p": [
+      "Brunnen: Dach wird nicht mehr abgeschnitten",
+      "Felsbrocken sauber freigestellt",
+      "Gelände „Boden“ heißt jetzt „Holzboden“; die doppelte Textur „Dielen“ ist aus der Auswahl entfernt"
+    ]
+  },
+  {
+    "v": "1.73.0",
+    "d": "2026-12-13",
+    "p": [
+      "Neue Kartenobjekte: Fallgatter, Fässer & Kisten, Tisch mit Bänken, Bett, Lagerfeuer, Zelt, Wagen, Brunnen, Boot, Altar, Statue, Säule, Portal, Felsbrocken, Falle",
+      "Neue Bilder für Wendeltreppe, Truhe, Schatz und Falltür",
+      "Alle Objekte im Maßstab 1 Feld = 1 Schritt; das Fallgatter lässt sich wie Tor und Tür in eine Mauer setzen"
+    ]
+  },
+  {
+    "v": "1.72.0",
+    "d": "2026-12-13",
+    "p": [
+      "Objekte auf der Hexkarte lassen sich per Drag & Drop verschieben – sie rasten beim Loslassen auf das Feld ein, Tor und Tür auf eine Mauer"
+    ]
+  },
+  {
+    "v": "1.71.0",
+    "d": "2026-12-13",
+    "p": [
+      "Neue Bilder für Weg und Treppe, neu: Straße ziehen",
+      "Ecken von Weg, Straße und Treppe nutzen eigene Eckstücke, die sich jedem Knickwinkel anpassen",
+      "„Alle Objekte löschen“ sitzt jetzt in den Karteneinstellungen"
+    ]
+  },
+  {
+    "v": "1.70.0",
+    "d": "2026-12-13",
+    "p": [
+      "Objekte auf der Hexkarte lassen sich wieder antippen, auswählen und entfernen – große Objekte überall auf ihrer Fläche",
+      "Geländetexturen im Maßstab 1 Feld = 1 Schritt (Dorf und Stadt bleiben Übersichtsgelände)",
+      "Neue Gelände: Strand, Schnee / Eis, Lava; neue Sumpf-Textur"
+    ]
+  },
+  {
+    "v": "1.69.0",
+    "d": "2026-12-13",
+    "p": [
+      "Hexkarte im Maßstab 1 Feld = 1 Schritt: Mauer, Treppe, Tor, Tür, Truhe und Wendeltreppe passend vergrößert",
+      "Weg wird jetzt wie Mauer und Treppe Feld für Feld gezogen; Ecken greifen nahtlos ineinander",
+      "Tor und Tür lassen sich in eine Mauer setzen – sie rasten ein und ersetzen das Mauerstück",
+      "Neu: Anlegestelle klein und groß, Gelände Stadt, Textur für Boden",
+      "Knopf „Alle Objekte löschen“; Objektauswahl lässt sich durch erneutes Tippen aufheben",
+      "Raster liegt jetzt unter den Objekten"
+    ]
+  },
+  {
+    "v": "1.68.0",
+    "d": "2026-12-13",
+    "p": [
+      "Neu: Objekte Wendeltreppe, Truhe und Schatz – freigestellt, ohne Papierrand.",
+      "Neu: „Mauer ziehen“ und „Treppe ziehen“: Feld für Feld setzen und ums Eck bauen; an jedem Knick sitzt ein Turm bzw. ein Podest.",
+      "Verbessert: Das Hexraster ist jetzt eine feine Tuschelinie, die das Gelände nicht mehr überdeckt. In den Karteneinstellungen gibt es zusätzlich Punkte, Kräftig oder Aus."
+    ]
+  },
+  {
+    "v": "1.67.1",
+    "d": "2026-12-13",
+    "p": [
+      "Neu: Sumpf hat auf der Karte jetzt eine gemalte Textur."
+    ]
+  },
+  {
+    "v": "1.67.0",
+    "d": "2026-12-13",
+    "p": [
+      "Geändert: Treppe, Weg und Stadtmauer sind jetzt Objekte, die der Meister setzen, drehen und verschieben kann (statt Geländearten)."
+    ]
+  },
+  {
+    "v": "1.66.0",
+    "d": "2026-12-13",
+    "p": [
+      "Neu: Gemalte Texturen für Sand, Fels, Wand, Weg und Feuer.",
+      "Neu: Geländearten Höhlenfels, Dielen, Kopfstein, Treppe, Acker, Dorf und Stadtmauer.",
+      "Neu: Der Meister setzt Tor, Tür und Falltür als Objekte auf die Karte – drehbar, verschiebbar, entfernbar."
+    ]
+  },
+  {
+    "v": "1.65.0",
+    "d": "2026-12-13",
+    "p": [
+      "Neu: Der Meister kann für gewählte Helden „Alles auffüllen“ senden – auf Wunsch mit Wundheilung.",
+      "Neu: Die Karte zeigt Wiese, Wald und Wasser als gemalte Texturen."
+    ]
+  },
+  {
+    "v": "1.64.0",
+    "d": "2026-12-13",
+    "p": [
+      "Behoben: Ruft der Meister die Nachtruhe aus, würfelt der Spieler wieder – LeP, AsP und KaP nach Regelwerk.",
+      "Neu: Meister setzt die Nachtruhe mit Schlafplatz/Wetter/Wache und Stunden an und wählt, wer schläft.",
+      "Verbessert: Nach der Nachtruhe siehst du jeden Würfel beschriftet (LeP-W6, KO-Probe, AsP-W6, IN-Probe).",
+      "Verbessert: Das Nachtruhe-Fenster zeigt, welche Würfe für deinen Helden anstehen; der Auftrag bleibt, bis du gewürfelt hast.",
+      "Verbessert: „Alles auffüllen“ gibt es für Spieler in einer Party nicht mehr."
+    ]
+  },
+  {
+    "v": "1.63.0",
+    "d": "2026-12-13",
+    "p": [
+      "Neu: Der Meister hat ein eigenes Portrait – oben links in der Meister-Ansicht, auf der Startseite und bei Nachrichten „Vom Meister“.",
+      "Behoben: Die Kerze im Kamin-Hintergrund ist jetzt immer zu sehen und taucht nicht mehr plötzlich auf."
+    ]
+  },
+  {
+    "v": "1.62.1",
+    "d": "2026-12-12",
+    "p": [
+      "Verbessert: Neuerungen erscheinen nur noch in einem Fenster – dem Update-Hinweis. Nachlesen jederzeit unter Menü → Neuigkeiten & Updates."
+    ]
+  },
+  {
+    "v": "1.62.0",
+    "d": "2026-12-12",
+    "p": [
+      "Neu: Menü → Neuigkeiten & Updates – alle Änderungen nachlesen, nach Updates suchen und installieren.",
+      "Verbessert: Nach dem Update kein zweites Fenster mehr, wenn du die Neuerungen schon im Hinweis gesehen hast.",
+      "Behoben: Das Neuerungsfenster nach dem Update lässt sich scrollen; Kopf und Knopf bleiben stehen."
+    ]
+  },
+  {
+    "v": "1.61.0",
+    "d": "2026-12-12",
+    "p": [
+      "Verbessert: Update-Anzeige übersichtlicher – jede Änderung ist als Neu, Verbessert oder Behoben markiert.",
+      "Verbessert: Ältere Updates seit deiner Version sind eingeklappt."
+    ]
+  },
+  {
+    "v": "1.60.1",
+    "d": "2026-12-12",
+    "p": [
+      "Verbessert: Update-Hinweis im Look der App mit grünem Rand wie die anderen Meldungen."
+    ]
+  },
+  {
+    "v": "1.60.0",
+    "d": "2026-12-12",
+    "p": [
+      "Behoben: Eigene verdeckte Würfe siehst du jetzt immer – auch nach Neustart. Andere Spieler sehen sie nicht.",
+      "Behoben: Im Spielermodus gibt es keine Meister-Werkzeuge mehr (Kampf leiten, Gegner/NSC, Karte), auch wenn du woanders Meister bist.",
+      "Behoben: „verbinde …“ bleibt nicht mehr hängen, wenn die Verbindung steht.",
+      "Behoben: Glücksstatistik zählt nur noch W20-Würfe, keine W6 oder Schadenssummen.",
+      "Behoben: Die Neuerungen erscheinen jetzt auch nach einem Update von älteren Versionen."
+    ]
+  },
+  {
+    "v": "1.59.0",
+    "d": "2026-12-12",
+    "p": [
+      "Verbessert: Spieler-Ansicht aufgeräumt: Meister-Funktionen gibt es nur noch in der Meister-Ansicht.",
+      "Neu: In einer Party legt der Meister Regeln, Nachtruhe und AP fest – beim Spieler gesperrt.",
+      "Neu: Meister sortiert die Spieltisch-Reiter für die ganze Party (Meister → Reihenfolge der Reiter).",
+      "Behoben: Online-Verbindung baut sich nach Abbrüchen selbst neu auf; „verbinde …“ nennt den Grund.",
+      "Verbessert: Verdeckte Würfe: Meister sieht einen Hinweis, wenn sie nicht ankommen; Punkt am Würfe-Reiter.",
+      "Neu: Nach jedem Update zeigt Herdfeuer, was neu ist."
+    ]
+  },
+  {
+    "v": "1.58.0",
+    "d": "2026-12-12",
+    "p": [
+      "Neu: Wunden-Pille antippen zeigt alle Auswirkungen der Wunden.",
+      "Behoben: Du bleibst angemeldet – die App überschreibt dein Konto beim Start nicht mehr.",
+      "Neu: Anmeldestatus oben rechts neben den Notizen.",
+      "Verbessert: Kopf-Wundpunkt neben dem Gesicht, „Alle Wunden löschen“ unter der Figur.",
+      "Neu: Neuer Spieltisch-Reiter „Chronik“ mit Sitzungs-Protokoll und Belohnungen.",
+      "Neu: „Server-Regeln kopieren“ direkt auf der Kontoseite."
+    ]
+  }
 ]
