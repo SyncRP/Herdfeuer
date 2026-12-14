@@ -93,6 +93,43 @@ test('Meister zieht den Spielermarker und setzt einen Gegner', async () => {
   await S.foto('1-karte');
 });
 
+test('Höhlenteile rasten aneinander ein und drehen in 90°-Schritten', async () => {
+  const p = M.page;
+  await modus(M, 'Objekte');
+  await p.getByRole('button', { name: 'verkleinern' }).click();
+  await p.getByRole('button', { name: 'verkleinern' }).click();
+  await p.locator('.hex-obj', { hasText: 'Höhleneingang' }).click();
+  await feldTippen(M, 11, 3);
+  await p.locator('.hex-obj', { hasText: 'Höhlenweg gerade' }).click();
+  await feldTippen(M, 10, 12); // nur ungefähr unter den Eingang getippt
+  await p.locator('.hex-obj', { hasText: 'Höhlenweg 90°' }).click();
+  await feldTippen(M, 19, 13); // ungefähr rechts neben das gerade Stück
+  const o = await warteBis(async () => {
+    const x = Object.values((await party('karte/objekte')) ?? {});
+    return x.length === 3 && x;
+  }, 'drei Höhlenteile beim Server').catch(async (e) => {
+    await M.foto('3-hoehle-fehler');
+    console.log('OBJEKTE', JSON.stringify(await party('karte/objekte')));
+    throw e;
+  });
+  const [ein, ger, eck] = ['hoehleneingang', 'hoehle_gerade', 'hoehle_ecke'].map((t) => o.find((x) => x.typ === t));
+  const R = 8 * Math.sqrt(3), mitte = (x) => (x.x != null ? [x.x, x.y] : [Math.sqrt(3) * (x.c + 0.5 * (x.r & 1)), 1.5 * x.r]);
+  const [e, g, k] = [ein, ger, eck].map(mitte);
+  assert.ok(Math.abs(g[0] - e[0]) < 1e-3 && Math.abs(g[1] - e[1] - R) < 1e-3, `gerade schließt bündig unten an (${g} / ${e})`);
+  assert.ok(Math.abs(k[0] - g[0] - R) < 1e-3 && Math.abs(k[1] - g[1]) < 1e-3, '90°-Stück schließt bündig rechts an');
+  // 90°-Stück drehen: Auswahl abwählen, Teil antippen, Drehen
+  await p.locator('.hex-obj', { hasText: 'Höhlenweg 90°' }).click();
+  const ziel = await p.evaluate(([x, y]) => {
+    const el = document.querySelector('.hex-svg'), m = el.getScreenCTM(), q = el.createSVGPoint();
+    q.x = x; q.y = y; const r = q.matrixTransform(m); return [r.x, r.y];
+  }, k);
+  await p.mouse.click(ziel[0], ziel[1]);
+  await p.getByRole('button', { name: '↻ Drehen' }).click();
+  await warteBis(async () => Object.values(await party('karte/objekte')).find((x) => x.typ === 'hoehle_ecke')?.dreh === 90, 'um 90° gedreht');
+  await p.waitForTimeout(800);
+  await p.locator('.hex-svg').screenshot({ path: 'test-results/online-karte-meister-3-hoehle.png' });
+});
+
 test('Spieler markiert ein geteiltes Bild, der Meister sieht die Markierung', async () => {
   const mp = M.page, sp = S.page;
   await reiter(M, 'Meister');

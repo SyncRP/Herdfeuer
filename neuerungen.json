@@ -1,5 +1,14 @@
 [
  {
+  "v": "1.86.0",
+  "d": "2026-12-14",
+  "p": [
+   "Neu: Höhlenteile für die Hexkarte – Höhlenabgang, Höhlenweg gerade und Höhlenweg 90° (je 8×8 Schritt)",
+   "Neu: Höhlenteile rasten bündig an ein benachbartes Höhlenteil an und drehen sich in 90°-Schritten",
+   "Verbessert: Neues Bild für den Höhleneingang (von der Oberfläche, mit Wald)"
+  ]
+ },
+ {
   "v": "1.85.0",
   "d": "2026-12-14",
   "p": [

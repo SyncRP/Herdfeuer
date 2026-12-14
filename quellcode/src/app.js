@@ -41868,7 +41868,11 @@ var HEX_GELAENDE = [
     [`saeule`, `Säule`, 2.94, 4.24],
     [`portal`, `Portal`, 5.54, 5.54],
     [`felsen`, `Felsbrocken`, 6.06, 6.06],
-    [`hoehleneingang`, `Höhleneingang`, 13.9, 13.9],
+    // 1.86: Höhlen-Kacheln (8×8 Schritt, rasten bündig aneinander; Bild 6 % größer für den weichen Übergang)
+    [`hoehleneingang`, `Höhleneingang`, 14.69, 14.69],
+    [`hoehle_abgang`, `Höhlenabgang`, 14.69, 14.69],
+    [`hoehle_gerade`, `Höhlenweg gerade`, 14.69, 14.69],
+    [`hoehle_ecke`, `Höhlenweg 90°`, 14.69, 14.69],
     [`falle`, `Falle`, 1.65, 1.47],
   ],
   // 1.68: Mauern und Treppen als Linienzug mit Ecken (Turm bzw. Podest an jedem Knick)
@@ -41888,6 +41892,8 @@ var HEX_GELAENDE = [
   // 1.73.1: Dielen = Holzboden (gleiche Textur); alte Dielen-Felder bleiben sichtbar
   HEX_NUR_ALT = [`treppe`, `weg`, `mauer`, `dielen`],
   HEX_S3 = Math.sqrt(3),
+  HOEHLE_KACHELN = [`hoehleneingang`, `hoehle_abgang`, `hoehle_gerade`, `hoehle_ecke`],
+  HOEHLE_RASTER = 8 * Math.sqrt(3),
   // 1.75: klar unterscheidbar, kein Rot (Rot = Meister)
   HEX_SPIELER = [`#ffd600`, `#2979ff`, `#00c853`, `#aa00ff`, `#ff9100`, `#f5f5f5`, `#00e5ff`, `#8d6e63`],
   HEX_STIFT = [`#ffffff`, `#000000`, `#ff1744`, `#ffea00`, `#2979ff`, `#00e676`, `#8d6e63`],
@@ -41949,6 +41955,24 @@ function HexGelaende({ felder, welt, bild, weich }) {
       ...arten.map((g) => jsx(`rect`, { ...box, fill: HEX_TEXTUR[g] ? `url(#hxt-${g})` : HEX_FARBE[g], mask: `url(#hxm-${g})`, opacity: bild ? 0.6 : HEX_TEXTUR[g] ? 1 : 0.92 }, g)),
     ],
   });
+}
+// 1.86: Höhlen-Kacheln rasten an eine benachbarte Kachel an (oben, unten, links, rechts im Abstand von 8 Schritt).
+// Gibt den Mittelpunkt zurück oder null, wenn keine Kachel nah genug ist oder der Platz belegt ist.
+function hoehleEinrasten(objekte, pt, ohneId) {
+  let kacheln = Object.entries(objekte ?? {})
+      .filter(([id, o]) => o && id !== ohneId && HOEHLE_KACHELN.includes(o.typ))
+      .map(([, o]) => (o.x != null ? [o.x, o.y] : hexMitte(o.c, o.r))),
+    best = null;
+  for (let [mx, my] of kacheln)
+    for (let [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      let x = mx + dx * HOEHLE_RASTER,
+        y = my + dy * HOEHLE_RASTER,
+        d = Math.hypot(pt[0] - x, pt[1] - y);
+      if (d > HOEHLE_RASTER * 0.6 || (best && d >= best.d)) continue;
+      if (kacheln.some(([kx, ky]) => Math.hypot(kx - x, ky - y) < HOEHLE_RASTER * 0.3)) continue;
+      best = { x, y, d };
+    }
+  return best && { x: +best.x.toFixed(3), y: +best.y.toFixed(3) };
 }
 function hexMitte(c, r) {
   return [HEX_S3 * (c + 0.5 * (r & 1)), 1.5 * r];
@@ -42427,7 +42451,13 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
         .filter(Boolean)
         .sort((a, b) => a[2] - b[2])[0],
     // Tor/Tür rastet in eine Mauer ein (Position auf der Mauerlinie, Winkel der Mauer), sonst Feldmitte
-    platzBei = (typ, alt, pt) => {
+    platzBei = (typ, alt, pt, ohneId) => {
+      let hk = HOEHLE_KACHELN.includes(typ) ? hoehleEinrasten(objekte, pt, ohneId) : null;
+      if (hk) {
+        let q = hexAusPunkt(hk.x, hk.y),
+          { x, y, ...rest } = alt ?? {};
+        return { dreh: 0, ...rest, typ, c: q[0], r: q[1], x: hk.x, y: hk.y };
+      }
       let m = HEX_IN_MAUER.includes(typ) ? zugAufMauer(zuege, pt[0], pt[1]) : null;
       if (m) {
         let q = hexAusPunkt(m.x, m.y);
@@ -42453,7 +42483,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
       if (modus === `objekte` && meister) {
         let da = objektBei(pt),
           platz = (typ, alt) => platzBei(typ, alt, pt);
-        if (objWahl && objekte[objWahl] && !(da && da[0] === objWahl)) return (karteSchreiben(`karte/objekte/${objWahl}`, platz(objekte[objWahl].typ, objekte[objWahl])), setObjWahl(null));
+        if (objWahl && objekte[objWahl] && !(da && da[0] === objWahl)) return (karteSchreiben(`karte/objekte/${objWahl}`, platzBei(objekte[objWahl].typ, objekte[objWahl], pt, objWahl)), setObjWahl(null));
         // 1.76: Ist oben ein Objekt gewählt, setzt ein Tipp immer ein neues – auch neben/auf ein vorhandenes (Verschieben per Ziehen)
         if (da && !objTyp) return (setZugWahl(null), setObjWahl(objWahl === da[0] ? null : da[0]));
         if (objTyp && HEX_IN_MAUER.includes(objTyp) && zugAufMauer(zuege, pt[0], pt[1])) return (setZugWahl(null), karteSchreiben(`karte/objekte/o${Date.now().toString(36)}`, platz(objTyp)));
@@ -42561,7 +42591,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
           o = objekte[g.id];
         setZiehObj(null);
         if (!o || !imRaster(hexAusPunkt(ziel[0], ziel[1]))) return;
-        return (karteSchreiben(`karte/objekte/${g.id}`, platzBei(o.typ, o, ziel)), setZugWahl(null), setObjWahl(g.id));
+        return (karteSchreiben(`karte/objekte/${g.id}`, platzBei(o.typ, o, ziel, g.id)), setZugWahl(null), setObjWahl(g.id));
       }
       if (g.art === `malen` && modus === `freihand` && g.punkte?.length) {
         let p = g.punkte.length === 1 ? [g.punkte[0], [g.punkte[0][0] + 0.02, g.punkte[0][1]]] : g.punkte;
@@ -42687,7 +42717,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
                   style: `gap:6px;margin:6px 0`,
                   children: [
                     jsx(`span`, { class: `small grow`, children: `Ziehen oder Zielfeld antippen zum Verschieben.` }),
-                    jsx(`button`, { class: `btn ton`, onClick: () => karteSchreiben(`karte/objekte/${objWahl}/dreh`, ((objekte[objWahl].dreh || 0) + 30) % 360), children: `↻ Drehen` }),
+                    jsx(`button`, { class: `btn ton`, onClick: () => karteSchreiben(`karte/objekte/${objWahl}/dreh`, ((objekte[objWahl].dreh || 0) + (HOEHLE_KACHELN.includes(objekte[objWahl].typ) ? 90 : 30)) % 360), children: `↻ Drehen` }),
                     jsx(`button`, { class: `btn ton`, onClick: () => (karteSchreiben(`karte/objekte/${objWahl}`, null), setObjWahl(null)), children: `Entfernen` }),
                   ],
                 })
@@ -51859,6 +51889,8 @@ var Rm = document.getElementById(`app`);
   (globalThis.__herdfeuer = {
     // 1.84: für die Online-Tests (tests/online) – Held ändern wie über die Oberfläche
     heldAendern,
+    hoehleEinrasten,
+    HOEHLE_RASTER,
     anfrageWuerfeln,
     anfrageSfListe,
     wesenIni,
