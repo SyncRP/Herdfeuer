@@ -1,5 +1,15 @@
 [
  {
+  "v": "1.85.0",
+  "d": "2026-12-14",
+  "p": [
+   "Verbessert: Party-Seite – deine Party mit Code, QR-Code und Einladen steht oben; Mitglieder und Meister-Schlüssel sind eingeklappt",
+   "Neu: Checkliste „Noch offen“ für den Meister (Server, Konto, Spieler) – ersetzt den Menüpunkt Einrichtungs-Assistent",
+   "Verbessert: „Konto“ (vorher „Konto & Online-Speicher“) zeigt Anmeldung und Sicherungen zuerst, der Server steht eingeklappt darunter; Server-Regeln nur im Meistermodus",
+   "Verbessert: Anmeldefenster und Assistent ohne doppelte Texte"
+  ]
+ },
+ {
   "v": "1.84.2",
   "d": "2026-12-14",
   "p": [

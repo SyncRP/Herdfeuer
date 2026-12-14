@@ -24,7 +24,7 @@ after(async () => {
 async function anmeldeFenster(g) {
   await g.page.getByText('Mehr', { exact: true }).last().click();
   await g.page.getByText('Einstellungen', { exact: true }).first().click();
-  await g.page.getByText('Konto & Online-Speicher', { exact: true }).first().click();
+  await g.page.getByText('Konto', { exact: true }).first().click();
 }
 const anmeldeKnopf = (p) => p.locator('button.btn.block', { hasText: /^Anmelden$/ });
 

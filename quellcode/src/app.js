@@ -40300,7 +40300,7 @@ function WuerfeKarte() {
       }),
       e.rolle === `meister` &&
         verdecktStatus.value.s === `fehler` &&
-        jsx(`div`, { class: `hinweis`, style: `margin-bottom:8px`, children: [jsx(`b`, { children: `Verdeckte Würfe kommen nicht an: ` }), verdecktStatus.value.text || `keine Verbindung`, `. Meist ist dieses Konto nicht als Meister der Party eingetragen (Meister-Schlüssel) oder die Server-Regeln sind veraltet (Konto & Online-Speicher → „Server-Regeln kopieren“).`] }),
+        jsx(`div`, { class: `hinweis`, style: `margin-bottom:8px`, children: [jsx(`b`, { children: `Verdeckte Würfe kommen nicht an: ` }), verdecktStatus.value.text || `keine Verbindung`, `. Meist ist dieses Konto nicht als Meister der Party eingetragen (Meister-Schlüssel) oder die Server-Regeln sind veraltet (Konto → Server (Firebase) → „Server-Regeln kopieren“).`] }),
       i.length === 0 && jsx(`div`, { class: `small muted`, children: `Noch keine Würfe – sobald jemand würfelt, steht es hier.` }),
       personen.length > 1 &&
         jsx(`div`, {
@@ -44282,7 +44282,7 @@ async function bildTeilen(daten, titel, an) {
   } catch (t) {
     if (/401|Berechtigung/.test(String(t?.message)))
       throw Error(
-        `Der Server erlaubt das Teilen von Bildern noch nicht. Bitte die Firebase-Regeln erneuern: Einstellungen → Konto & Online-Speicher → Server einrichten → „Regeln kopieren“ und in Firebase unter Realtime Database → Regeln einfügen und veröffentlichen (neu seit 1.37: Bereich „bilder“).`,
+        `Der Server erlaubt das Teilen von Bildern noch nicht. Bitte die Firebase-Regeln erneuern: Konto → Server (Firebase) → „Server-Regeln kopieren“ und in Firebase unter Realtime Database → Regeln einfügen und veröffentlichen (neu seit 1.37: Bereich „bilder“).`,
       );
     throw t;
   }
@@ -44797,7 +44797,6 @@ function PartyVerbunden() {
     };
   return jsx(Fragment, {
     children: [
-      e?.rolle === `meister` && jsx(MeisterSchluesselAnzeige, {}),
       jsx(`div`, {
         class: `card`,
         children: [
@@ -44887,30 +44886,9 @@ function PartyVerbunden() {
             }),
         ],
       }),
+      e.rolle === `meister` && jsx(MeisterCheckliste, { spieler: r.length, onEinladen: () => d(!0) }),
       jsx(zf, {}),
-      jsx(`h2`, {
-        class: `sec`,
-        style: `margin:16px 4px 6px`,
-        children: [`Gruppe (`, r.length, `)`],
-      }),
-      r.length === 0 &&
-        jsx(`div`, {
-          class: `leer`,
-          children: `Noch keine Helden in der Party. Teile den Code mit deinen Spielern.`,
-        }),
-      r.map((t) =>
-        jsx(
-          PartyMitglied,
-          {
-            id: t,
-            m: n[t],
-            eigen: t === e.heldId,
-            wahl: i[t] !== !1,
-            onWahl: void 0,
-          },
-          t,
-        ),
-      ),
+      jsx(PartyRegeln, {}),
       !istMeister.value &&
         g &&
         jsx(`div`, {
@@ -44929,8 +44907,35 @@ function PartyVerbunden() {
             }),
           }),
         }),
-      istMeister.value &&
-        jsx(`div`, { class: `small muted`, style: `margin:10px 4px`, children: `Belohnungen verteilen, Bilder teilen und den Verlauf der Belohnungen findest du am Spieltisch unter „Meister“.` }),
+      jsx(Klappkarte, {
+        id: `party.mitglieder`,
+        titel: `Mitglieder (${r.length})`,
+        info: r.map((x) => n[x]?.held).filter(Boolean).join(`, `) || `noch niemand`,
+        start: r.length === 0,
+        children: [
+          r.length === 0 &&
+            jsx(`div`, {
+              class: `leer`,
+              children: `Noch keine Helden in der Party. Teile den Code mit deinen Spielern.`,
+            }),
+          r.map((t) =>
+            jsx(
+              PartyMitglied,
+              {
+                id: t,
+                m: n[t],
+                eigen: t === e.heldId,
+                wahl: i[t] !== !1,
+                onWahl: void 0,
+              },
+              t,
+            ),
+          ),
+          jsx(`div`, { class: `small muted`, style: `margin:8px 2px 0`, children: istMeister.value ? `Live-Werte, Belohnungen und Bilder findest du am Spieltisch.` : `Live-Werte der Gruppe siehst du am Spieltisch.` }),
+        ],
+      }),
+      e.rolle === `meister` && jsx(MeisterSchluesselAnzeige, {}),
+      jsx(`div`, { style: `margin-top:14px`, children: jsx(MeinePartys, {}) }),
       jsx(`button`, {
         class: `btn txt block`,
         style: `margin-top:16px;color:var(--bad)`,
@@ -45232,13 +45237,6 @@ function PartyRegeln() {
             : `Der Meister hat noch keine Regeln vorgegeben.`,
       }),
       o &&
-        partyServer.value.art !== `lokal` &&
-        jsx(`div`, {
-          class: `small`,
-          style: `margin:0 0 10px;padding:8px 10px;border-radius:10px;background:var(--accent-soft)`,
-          children: `Server-Regeln aktualisieren (zuletzt geändert in Version 1.84: Party-Übernahme nur mit Meisterschlüssel) – nur du als Meister darfst Regeln, Belohnungen und Bilder schreiben, jeder Spieler nur seinen eigenen Helden. Kopiere die Regeln einmal neu: Einstellungen → Konto & Online-Speicher → Server einrichten → Regeln kopieren, und füge sie in Firebase unter Realtime Database → Regeln ein.`,
-        }),
-      o &&
         jsx(`button`, {
           class: `btn ton block`,
           onClick: u,
@@ -45389,11 +45387,34 @@ function PartyRegeln() {
     ],
   });
 }
+// 1.85: Die eigene Party steht oben (Code, QR, Einladen); Seltenes ist eingeklappt oder steht unten.
 function PartySeite() {
-  return jsx(Fragment, {
+  return partySitzung.value ? jsx(PartyVerbunden, {}) : jsx(Fragment, { children: [jsx(MeinePartys, {}), jsx(PartyBeitreten, {})] });
+}
+// Checkliste für den Meister, bis die Runde startklar ist (ersetzt den Menüpunkt „Einrichtungs-Assistent“)
+function MeisterCheckliste({ spieler, onEinladen }) {
+  let srv = !!firebaseKonfig.value,
+    a = anmeldung.value,
+    konto = !!(a && !a.anonym),
+    punkte = [
+      [`Server`, srv, `Ohne Server läuft die Party nur auf diesem Gerät.`, () => (meisterSicht.value = `konto`)],
+      [`Konto`, konto, `Mit Konto öffnest du die Party auch auf anderen Geräten.`, () => (meisterSicht.value = `konto`)],
+      [`Spieler`, spieler > 0, `Noch niemand beigetreten – zeig den QR-Code.`, onEinladen],
+    ];
+  if (punkte.every((p) => p[1])) return null;
+  return jsx(`div`, {
+    class: `card checkliste`,
     children: [
-      jsx(MeinePartys, {}),
-      partySitzung.value ? jsx(Fragment, { children: [jsx(PartyRegeln, {}), jsx(PartyVerbunden, {})] }) : jsx(PartyBeitreten, {}),
+      jsx(`b`, { children: `Noch offen` }),
+      jsx(`div`, {
+        class: `checkliste-punkte`,
+        children: punkte.map(([t, ok, hilfe, tun]) =>
+          ok
+            ? jsx(`span`, { class: `check-punkt ok`, children: [`✓ `, t] }, t)
+            : jsx(`button`, { class: `check-punkt`, onClick: () => (tun(), window.scrollTo(0, 0)), title: hilfe, children: [`○ `, t] }, t),
+        ),
+      }),
+      jsx(`div`, { class: `small muted`, children: punkte.find((p) => !p[1])?.[2] }),
     ],
   });
 }
@@ -45702,14 +45723,14 @@ var vp = (e) =>
     hour: `2-digit`,
     minute: `2-digit`,
   });
-function yp() {
+function yp({ eingebettet = !1 } = {}) {
   let [e, t] = useState(``),
     [n, r] = useState(!1),
     [i, a] = useState(!1),
     o = firebaseKonfig.value,
     s = od(e);
   return jsx(`div`, {
-    class: `card`,
+    class: eingebettet ? `` : `card`,
     children: [
       jsx(`div`, {
         class: `row`,
@@ -45717,7 +45738,7 @@ function yp() {
           jsx(`div`, {
             class: `grow`,
             children: [
-              jsx(`b`, {
+              !eingebettet && jsx(`b`, {
                 children: `Server`,
               }),
               jsx(`div`, {
@@ -45755,14 +45776,15 @@ function yp() {
               ? `Assistent / Verbindungstest`
               : `Server einrichten (Assistent für den Meister)`,
           }),
-          jsx(Zd, { text: FIREBASE_REGELN, label: `Server-Regeln kopieren` }),
+          appModus.value === `meister` && jsx(Zd, { text: FIREBASE_REGELN, label: `Server-Regeln kopieren` }),
         ],
       }),
-      jsx(`div`, {
-        class: `small muted`,
-        style: `margin-top:6px`,
-        children: `Regeln einfügen: Firebase-Konsole → Realtime Database → Regeln → alles ersetzen → Veröffentlichen.`,
-      }),
+      appModus.value === `meister` &&
+        jsx(`div`, {
+          class: `small muted`,
+          style: `margin-top:6px`,
+          children: `Regeln einfügen: Firebase-Konsole → Realtime Database → Regeln → alles ersetzen → Veröffentlichen. Zuletzt geändert in Version 1.84 (Party-Übernahme nur mit Meisterschlüssel).`,
+        }),
       jsx($d, {
         open: i,
         onClose: () => a(!1),
@@ -46286,12 +46308,13 @@ function xp() {
     ],
   });
 }
-function KontoSeite() {
+// 1.85: Konto und Abgleich zuerst, der Server (einmalige Einrichtung) eingeklappt darunter.
+// ohneServer: im Anmeldefenster nur anmelden, sofern schon ein Server eingetragen ist.
+function KontoSeite({ ohneServer = !1 } = {}) {
   let e = firebaseKonfig.value,
     t = anmeldung.value;
   return jsx(Fragment, {
     children: [
-      jsx(yp, {}),
       e &&
         !Dd.value &&
         jsx(`div`, {
@@ -46311,6 +46334,14 @@ function KontoSeite() {
               children: `Deine Helden sind nur in diesem Browser gespeichert. Für einen Handywechsel: Menü ☰ → Helden verwalten → Gesamtsicherung, Datei aufs neue Handy kopieren und dort einlesen.`,
             }),
           ],
+        }),
+      !(ohneServer && e) &&
+        jsx(Klappkarte, {
+          id: `konto.server`,
+          titel: `Server (Firebase)`,
+          info: e ? `„${e.projectId}“` : `noch nicht eingerichtet`,
+          start: !e,
+          children: jsx(yp, { eingebettet: !0 }),
         }),
     ],
   });
@@ -46366,7 +46397,7 @@ var wp = [
     ],
     [
       `Einstellungen`,
-      `Im Menü ☰ unter „Einstellungen“: Ansicht & Farbschema, Optionale Regeln sowie Konto & Online-Speicher.`,
+      `Im Menü ☰ unter „Einstellungen“: Ansicht & Farbschema, Optionale Regeln sowie Konto (Anmeldung, Online-Speicher, Sicherungspunkte, Server).`,
     ],
   ],
   Tp = [
@@ -47719,7 +47750,7 @@ var SICHT_NAMEN = {
     helden: `Helden`,
     party: `Party`,
     ansicht: `Ansicht & Farbschema`,
-    konto: `Konto & Online-Speicher`,
+    konto: `Konto`,
     hilfe: `Hilfe & Begriffe`,
     fehler: `Fehlerprotokoll`,
     ausr: `Ausrüstung`,
@@ -47868,7 +47899,7 @@ function menueGruppen() {
                 ? `vereinfacht nach der Erschaffung`
                 : `alle Bereiche sichtbar`),
         ],
-        [`konto`, `Konto & Online-Speicher`, Cp()],
+        [`konto`, `Konto`, Cp()],
       ],
     ],
     [
@@ -48063,7 +48094,6 @@ function Einstellungen() {
         style: `margin:4px 0 8px;font-size:22px`,
         children: `Einstellungen`,
       }),
-      jsx(`div`, { class: `small muted`, style: `margin:0 4px 6px`, children: `Die Party findest du im Menü „Mehr“ und am Spieltisch.` }),
       e.map(([e, r]) =>
         jsx(
           `section`,
@@ -49280,7 +49310,7 @@ function Em() {
           style: `text-align:left`,
           children: [
             jsx(`h3`, {
-              children: `Konto & Online-Speicher`,
+              children: `Konto`,
             }),
             jsx(`p`, {
               class: `small muted`,
@@ -49398,7 +49428,8 @@ function Wurzel() {
   let start = appModus.value !== `meister` && !aktHeld.value;
   return jsx(Fragment, { children: [jsx(Hintergrund, { start }), appModus.value === `meister` ? jsx(MeisterApp, {}) : jsx(HauptApp, {}), appModus.value !== `meister` && aktHeld.value && jsx(ErholungGlobal, {}), jsx(UebergabeAutomatisch, {})] });
 }
-function StartAnmeldung() {
+// 1.85: kompakt = im Einrichtungs-Assistenten ohne den doppelten Erklärtext
+function StartAnmeldung({ kompakt = !1 } = {}) {
   let [konto, setKonto] = useState(!1),
     [laeuft, setLaeuft] = useState(!1),
     a = anmeldung.value,
@@ -49419,8 +49450,8 @@ function StartAnmeldung() {
         ? jsx(`div`, { class: `small`, children: [`Angemeldet als `, jsx(`b`, { children: a.name || a.email }), ` – Helden und Partys werden mit dem Konto abgeglichen.`] })
         : jsx(Fragment, {
             children: [
-              jsx(`div`, { class: `start-trenner`, children: jsx(`span`, { children: `Anmelden (freiwillig)` }) }),
-              jsx(`div`, { class: `small muted`, style: `margin:-2px 0 4px`, children: `Eine Anmeldung ist nicht nötig – alles wird auf diesem Gerät gespeichert. Mit Konto werden deine Helden zusätzlich online gesichert und lassen sich auf ein anderes Gerät übertragen.` }),
+              !kompakt && jsx(`div`, { class: `start-trenner`, children: jsx(`span`, { children: `Anmelden (freiwillig)` }) }),
+              !kompakt && jsx(`div`, { class: `small muted`, style: `margin:-2px 0 4px`, children: `Eine Anmeldung ist nicht nötig – alles wird auf diesem Gerät gespeichert. Mit Konto werden deine Helden zusätzlich online gesichert und lassen sich auf ein anderes Gerät übertragen.` }),
 
               jsx(`button`, { class: `btn ton block start-login`, onClick: () => setKonto(!0), children: [jsx(`span`, { "aria-hidden": `true`, style: `font-size:18px`, children: `✉` }), `Mit E-Mail anmelden`] }),
               !firebaseKonfig.value &&
@@ -49434,7 +49465,7 @@ function StartAnmeldung() {
           konto &&
           jsx(`div`, {
             style: `text-align:left`,
-            children: [jsx(`h3`, { children: `Anmelden` }), jsx(KontoSeite, {})],
+            children: [jsx(`h3`, { children: `Anmelden` }), jsx(KontoSeite, { ohneServer: !0 })],
           }),
       }),
     ],
@@ -49588,7 +49619,7 @@ function EinrichtungsAssistent({ onFertig }) {
   return jsx(Fragment, {
     children: [
       jsx(`h2`, { style: `margin:4px 4px 4px;font-size:22px`, children: `Einrichtung für den Meister` }),
-      jsx(`div`, { class: `small muted`, style: `margin:0 4px 12px`, children: `In fünf Schritten zur eigenen Party. Du kannst Schritte überspringen und später hierher zurückkommen (Menü „Mehr“ → Einrichtungs-Assistent).` }),
+      jsx(`div`, { class: `small muted`, style: `margin:0 4px 12px`, children: `In fünf Schritten zur eigenen Party. Überspringen ist jederzeit möglich – was noch fehlt, zeigt dir danach die Party-Seite.` }),
       jsx(`ol`, {
         class: `einricht-schritte`,
         children: EINRICHT_SCHRITTE.map((t, i) =>
@@ -49619,7 +49650,7 @@ function EinrichtungsAssistent({ onFertig }) {
               ? jsx(`div`, { class: `hinweis`, children: `Anmelden geht erst mit eingerichtetem Online-Speicher (Schritt 1).` })
               : a && !a.anonym
                 ? jsx(`div`, { class: `einricht-ok`, children: [`✓ Angemeldet als `, jsx(`b`, { children: a.name || a.email })] })
-                : jsx(StartAnmeldung, {}),
+                : jsx(StartAnmeldung, { kompakt: !0 }),
           ],
           [jsx(`button`, { class: `btn ton grow`, onClick: () => setNr(0), children: `Zurück` }), jsx(`button`, { class: `btn grow`, onClick: weiter, children: a && !a.anonym ? `Weiter` : `Überspringen` })],
         ),
@@ -49743,7 +49774,7 @@ function KontoZeile({ onOeffnen }) {
         class: `grow`,
         children: [
           jsx(`div`, { class: `t`, children: an ? `Angemeldet als ${voll}` : bereit ? `Anmelden` : `Anmeldung wird geprüft …` }),
-          jsx(`div`, { class: `s`, children: an ? `Konto & Online-Speicher verwalten` : `Nicht angemeldet – nur auf diesem Gerät` }),
+          jsx(`div`, { class: `s`, children: an ? `Konto, Online-Speicher und Sicherungen` : `Nicht angemeldet – nur auf diesem Gerät` }),
         ],
       }),
       jsx(`span`, { class: `muted`, children: `›` }),
@@ -49759,7 +49790,7 @@ function MeisterApp() {
     bel = 0,
     setze = (v) => ((meisterSicht.value = v), (meisterMenue.value = !1), window.scrollTo(0, 0)),
     reiter = [[`tisch`, `Spieltisch`, Icon.flamme]],
-    neben = { party: `Party`, konto: `Konto & Online-Speicher`, hilfe: `Hilfe & Begriffe`, fehler: `Fehlerprotokoll`, setup: ` ` };
+    neben = { party: `Party`, konto: `Konto`, hilfe: `Hilfe & Begriffe`, fehler: `Fehlerprotokoll`, setup: ` ` };
   return jsx(Fragment, {
     children: [
       jsx(SitzungsBeobachter, {}),
@@ -49850,9 +49881,9 @@ function MeisterApp() {
                 [[`party`, s ? `Party: ${d?.info?.name || s.code}` : `Party gründen oder öffnen`, SICHT_ICONS.party]].map(([k, l, ic]) =>
                   jsx(`button`, { class: `sb-item` + (sicht === k ? ` on` : ``), onClick: () => setze(k), children: [ic, jsx(`span`, { class: `grow`, children: l })] }, k),
                 ),
-                jsx(`button`, { class: `sb-item` + (sicht === `setup` ? ` on` : ``), onClick: () => setze(`setup`), children: [Icon.regler, jsx(`span`, { class: `grow`, children: [`Einrichtungs-Assistent`, jsx(`span`, { class: `small muted`, style: `display:block`, children: `Online-Speicher, Party, Spieler einladen` })] })] }),
+                // 1.85: kein eigener Menüpunkt mehr – der Assistent kommt beim ersten Start, danach zeigt die Party-Seite, was fehlt
                 jsx(`div`, { class: `sb-gruppe`, children: `Konto & Hilfe` }),
-                [[`konto`, `Konto & Online-Speicher`, SICHT_ICONS.konto], [`hilfe`, `Hilfe & Begriffe`, SICHT_ICONS.hilfe], [`fehler`, `Fehlerprotokoll`, SICHT_ICONS.fehler]].map(([k, l, ic]) =>
+                [[`konto`, `Konto`, SICHT_ICONS.konto], [`hilfe`, `Hilfe & Begriffe`, SICHT_ICONS.hilfe], [`fehler`, `Fehlerprotokoll`, SICHT_ICONS.fehler]].map(([k, l, ic]) =>
                   jsx(`button`, { class: `sb-item` + (sicht === k ? ` on` : ``), onClick: () => setze(k), children: [ic, jsx(`span`, { class: `grow`, children: l })] }, k),
                 ),
                 jsx(`div`, { class: `sb-gruppe`, children: `Modus` }),
@@ -50084,7 +50115,7 @@ async function heldUebergeben(h) {
 }
 async function heldEmpfangen(code) {
   let srv = partyServer.value;
-  if (srv?.art !== `firebase` || !srv.db) throw Error(`Zum Empfangen braucht die App den Online-Speicher der Runde (Konto & Online-Speicher).`);
+  if (srv?.art !== `firebase` || !srv.db) throw Error(`Zum Empfangen braucht die App den Online-Speicher der Runde (Menü → Konto).`);
   code = String(code || ``).trim().toUpperCase();
   let d = await srv.db.lesen(`uebergabe/${code}`);
   if (!d?.held) throw Error(`Unter diesem Code liegt kein Held (schon abgeholt oder Tippfehler?).`);
@@ -51086,12 +51117,14 @@ function MeisterRechtKarte() {
 function MeisterSchluesselAnzeige() {
   let r = meisterRecht.value;
   if (!r?.ok || !r.schluessel) return null;
-  return jsx(`div`, {
-    class: `card`,
+  return jsx(Klappkarte, {
+    id: `party.schluessel`,
+    titel: `Anderes Gerät als Meister`,
+    info: `Meister-Schlüssel`,
+    start: !1,
     children: [
-      jsx(`h3`, { style: `margin-top:0`, children: `Meister-Schlüssel` }),
-      jsx(`p`, { class: `small muted`, children: `Damit leitest du die Runde auch von einem anderen Gerät oder Browser. Nicht an Spieler weitergeben.` }),
-      jsx(`div`, { class: `row`, style: `align-items:center;gap:8px`, children: [jsx(`code`, { class: `einricht-code grow`, children: r.schluessel }), jsx(`button`, { class: `btn ton`, onClick: () => navigator.clipboard?.writeText(r.schluessel).then(() => zeigeMeldung(`Schlüssel kopiert`, !1, `ok`)), children: `Kopieren` })] }),
+      jsx(`p`, { class: `small muted`, style: `margin-top:0`, children: `Mit diesem Meister-Schlüssel leitest du die Runde auch von einem anderen Gerät oder Browser. Nicht an Spieler weitergeben.` }),
+      jsx(`div`, { class: `row`, style: `align-items:center;gap:8px`, children: [jsx(`code`, { class: `einricht-code schluessel-code grow`, children: r.schluessel }), jsx(`button`, { class: `btn ton`, onClick: () => navigator.clipboard?.writeText(r.schluessel).then(() => zeigeMeldung(`Schlüssel kopiert`, !1, `ok`)), children: `Kopieren` })] }),
     ],
   });
 }
