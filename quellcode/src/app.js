@@ -47749,10 +47749,10 @@ var offeneSicht = signal(Df ? `party` : null),
 var SICHT_NAMEN = {
     druck: `Druck`,
     ers: `Erschaffung`,
-    inv: `Inventar & Geld`,
+    inv: `Ausrüstung & Inventar`,
     zus: `Zustände & Reise`,
-    vn: `Vor- und Nachteile`,
-    sf: `Sonderfertigkeiten`,
+    vn: `Vor- und Nachteile & SF`,
+    sf: `Vor- und Nachteile & SF`,
     opt: `Optionale Regeln`,
     prot: `Protokoll`,
     helden: `Helden`,
@@ -47761,16 +47761,17 @@ var SICHT_NAMEN = {
     konto: `Konto`,
     hilfe: `Hilfe & Begriffe`,
     fehler: `Fehlerprotokoll`,
-    ausr: `Ausrüstung`,
+    ausr: `Ausrüstung & Inventar`,
     begl: `Begleiter`,
   },
   SICHT_GRUPPE = {
+    ausr: `Dein Held`,
     begl: `Dein Held`,
     vn: `Dein Held`,
     sf: `Dein Held`,
     inv: `Dein Held`,
     zus: `Dein Held`,
-    party: `Einstellungen`,
+    party: `Runde`,
     helden: `Einstellungen`,
     druck: `Einstellungen`,
     ers: `Einstellungen`,
@@ -47804,6 +47805,12 @@ function ZusatzSicht() {
               style: `margin:4px 4px 12px;font-size:22px`,
               children: SICHT_NAMEN[e],
             }),
+          // 1.88: zusammengelegte Seiten mit Reitern
+          [[`vn`, `sf`, `Vor- und Nachteile`, `Sonderfertigkeiten`], [`ausr`, `inv`, `Ausrüstung`, `Inventar & Geld`]].map(
+            ([k1, k2, t1, t2]) =>
+              (e === k1 || e === k2) &&
+              jsx(`div`, { class: `seiten-reiter`, children: jsx(G, { value: e, options: [[k1, t1], [k2, t2]], onChange: (v) => ((offeneSicht.value = v), window.scrollTo(0, 0)) }) }, k1),
+          ),
           e === `ers` &&
             jsx(ErschaffungSeite, {
               fertig: () => {
@@ -47839,19 +47846,14 @@ function menueGruppen() {
     [
       `Dein Held`,
       [
+        // 1.88: je zwei Seiten mit Reitern zusammengelegt
         [
           `ausr`,
-          `Ausrüstung`,
-          `${e.kampf.nk.length + e.kampf.fk.length} Waffen · ${e.kampf.ruestung.length} Rüstungsteile · Kampftalente`,
+          `Ausrüstung & Inventar`,
+          `${e.kampf.nk.length + e.kampf.fk.length} Waffen · ${e.kampf.ruestung.length} Rüstungsteile · ${e.verw.inventar.length} Gegenstände · ${t.D} D`,
         ],
-        [`vn`, `Vor- und Nachteile`, `${Object.keys(e.vn).length} gewählt`],
-        [`sf`, `Sonderfertigkeiten`, `${Object.keys(e.sf).length} erworben`],
+        [`vn`, `Vor- und Nachteile & SF`, `${Object.keys(e.vn).length} Vor-/Nachteile · ${Object.keys(e.sf).length} SF`],
         [`begl`, `Begleiter`, (e.begleiter ?? []).length ? (e.begleiter ?? []).map((b) => b.name).join(`, `) : `Tier, Dämon, Elementar …`],
-        [
-          `inv`,
-          `Inventar & Geld`,
-          `${e.verw.inventar.length} Gegenstände · ${t.D} D, ${t.S} S, ${t.H} H, ${t.K} K`,
-        ],
         [
           `zus`,
           `Zustände & Reise`,
@@ -48258,28 +48260,7 @@ function AnsichtSeite() {
     t = ausgeblendeteBereiche(e, heldWerte.value);
   return jsx(Fragment, {
     children: [
-      jsx(`div`, {
-        class: `card`,
-        children: [
-          jsx(`b`, {
-            children: `Farbschema`,
-          }),
-          jsx(`div`, {
-            class: `small muted`,
-            style: `margin:2px 0 10px`,
-            children: `Dunkel schont die Augen am abendlichen Spieltisch. „System“ folgt der Einstellung des Handys. Gilt für alle Helden auf diesem Gerät.`,
-          }),
-          jsx(G, {
-            value: farbModus.value,
-            options: [
-              [`hell`, `Hell`],
-              [`dunkel`, `Dunkel`],
-              [`system`, `System`],
-            ],
-            onChange: (e) => farbschemaSetzen(e),
-          }),
-        ],
-      }),
+      jsx(DarstellungKarte, {}),
       jsx(LeisteEinstellen, {}),
       jsx(`div`, {
         class: `card`,
@@ -48478,9 +48459,11 @@ function Schublade({
               }),
             ],
           }),
+          // 1.88: Profilkarte = Held wechseln (Charakter steht unter „Held“)
           jsx(`button`, {
             class: `sb-held`,
-            onClick: () => u(() => a(`held`)),
+            onClick: () => u(() => o(`helden`)),
+            "aria-label": `Held wechseln oder neu anlegen`,
             children: [
               jsx(Avatar, {
                 bild: s.bild || heldPortrait(s, heldWerte.value),
@@ -48490,18 +48473,11 @@ function Schublade({
               jsx(`div`, {
                 class: `grow`,
                 children: [
-                  jsx(`div`, {
-                    class: `t`,
-                    children: s.name || `Unbenannt`,
-                  }),
-                  jsx(`div`, {
-                    class: `small muted`,
-                    children:
-                      [s.rasse, s.profession].filter(Boolean).join(` · `) ||
-                      `Charakterbogen öffnen`,
-                  }),
+                  jsx(`div`, { class: `t`, children: s.name || `Unbenannt` }),
+                  jsx(`div`, { class: `small muted`, children: `Held wechseln` }),
                 ],
               }),
+              jsx(`span`, { class: `sb-wechsel`, "aria-hidden": `true`, children: `⇄` }),
             ],
           }),
           (!s.ers.fertig || _bel > 0) &&
@@ -48518,105 +48494,33 @@ function Schublade({
                   jsx(`button`, {
                     class: `sb-hinweis`,
                     onClick: () => u(() => o(`party`)),
-                    children: [jsx(`b`, { children: _bel }), jsx(`span`, { class: `grow`, children: [jsx(`strong`, { children: _bel === 1 ? `Belohnung vom Meister` : `Belohnungen vom Meister` }), jsx(`span`, { class: `small`, children: `In der Party annehmen` })] })],
+                    children: [jsx(`b`, { children: _bel }), jsx(`span`, { class: `grow`, children: [jsx(`strong`, { children: _bel === 1 ? `Belohnung vom Meister` : `Belohnungen vom Meister` }), jsx(`span`, { class: `small`, children: `ansehen und annehmen` })] })],
                   }),
               ],
             }),
-          n.length > 0 &&
-          jsx(`div`, {
-            class: `sb-gruppe`,
-            children: `Weitere Bereiche`,
-          }),
-          n.map(([e, t, n]) =>
-            jsx(
-              `button`,
-              {
-                class: `sb-item` + (r === e && !i ? ` on` : ``),
-                onClick: () => u(() => a(e)),
-                children: [
-                  n,
-                  jsx(`span`, {
-                    class: `grow`,
-                    children: t,
-                  }),
-                ],
-              },
-              e,
+          jsx(`div`, { class: `sb-gruppe`, children: `Held` }),
+          // Reiter, die nicht in der unteren Leiste stehen (außer Einstellungen), dann die Heldenseiten
+          n
+            .filter(([e]) => e !== `einst`)
+            .map(([e, t, n]) =>
+              jsx(`button`, { class: `sb-item` + (r === e && !i ? ` on` : ``), onClick: () => u(() => a(e)), children: [n, jsx(`span`, { class: `grow`, children: t })] }, e),
             ),
-          ),
-          c
-            .filter(([e]) => e === `Dein Held`)
-            .map(([e, t]) =>
-              jsx(
-                `div`,
-                {
-                  children: [
-                    jsx(`div`, {
-                      class: `sb-gruppe`,
-                      children: e,
-                    }),
-                    t.map(([e, t]) =>
-                      jsx(
-                        `button`,
-                        {
-                          class: `sb-item` + (i === e ? ` on` : ``),
-                          onClick: () => u(() => o(e)),
-                          children: [
-                            SICHT_ICONS[e] ?? Icon.pfeil,
-                            jsx(`span`, {
-                              class: `grow`,
-                              children: t,
-                            }),
-                            e === `party` &&
-                              l > 0 &&
-                              jsx(`span`, {
-                                class: `sb-badge`,
-                                children: l,
-                              }),
-                            e === `ers` &&
-                              !s.ers.fertig &&
-                              jsx(`span`, {
-                                class: `sb-badge`,
-                                children: `!`,
-                              }),
-                          ],
-                        },
-                        e,
-                      ),
-                    ),
-                  ],
-                },
-                e,
-              ),
-            ),
-          jsx(`div`, { class: `sb-gruppe`, children: `Party & Helden` }),
-          [[`party`, partySitzung.value ? `Party: ${partyDaten.value?.info?.name || partySitzung.value.code}` : `Party beitreten oder gründen`], [`helden`, `Helden verwalten & neuer Held`]].map(([e, t]) =>
+          (c.find(([e]) => e === `Dein Held`)?.[1] ?? []).map(([e, t]) =>
             jsx(`button`, {
-              class: `sb-item` + (i === e ? ` on` : ``),
+              class: `sb-item` + (i === e || (e === `vn` && i === `sf`) || (e === `ausr` && i === `inv`) ? ` on` : ``),
               onClick: () => u(() => o(e)),
-              children: [SICHT_ICONS[e], jsx(`span`, { class: `grow`, children: t }), e === `party` && _bel > 0 && jsx(`span`, { class: `sb-badge`, children: _bel })],
+              children: [SICHT_ICONS[e] ?? Icon.pfeil, jsx(`span`, { class: `grow`, children: t })],
             }, e),
           ),
+          jsx(`div`, { class: `sb-gruppe`, children: `Runde` }),
           jsx(`button`, {
-            class: `sb-item`,
-            onClick: () => u(() => modusSetzen(`meister`)),
-            children: [Icon.flamme, jsx(`span`, { class: `grow`, children: [`Als Meister leiten`, jsx(`span`, { class: `small muted`, style: `display:block`, children: `Spieltisch ohne eigenen Helden` })] })],
+            class: `sb-item` + (i === `party` ? ` on` : ``),
+            onClick: () => u(() => o(`party`)),
+            children: [SICHT_ICONS.party, jsx(`span`, { class: `grow`, children: partySitzung.value ? `Party: ${partyDaten.value?.info?.name || partySitzung.value.code}` : `Party beitreten oder gründen` }), (_bel > 0 || l > 0) && jsx(`span`, { class: `sb-badge`, children: _bel || l })],
           }),
-          jsx(`div`, {
-            class: `sb-gruppe`,
-            children: `Darstellung`,
-          }),
-          // 1.81: Hell / Dunkel / System statt Schalter – der Weg zurück zur Systemeinstellung bleibt erreichbar
-          jsx(`div`, {
-            class: `sb-item`,
-            children: [Icon.mond, jsx(`span`, { class: `grow`, children: `Design` }), jsx(G, { value: farbModus.value, options: [[`hell`, `Hell`], [`dunkel`, `Dunkel`], [`system`, `System`]], onChange: farbschemaSetzen })],
-          }),
-          jsx(`label`, {
-            class: `sb-item`,
-            children: [Icon.flamme, jsx(`span`, { class: `grow`, children: `Kamin im Hintergrund` }), jsx(SchalterFeld, { checked: hintergrundAn.value, onChange: hintergrundSetzen, label: `Kamin im Hintergrund` })],
-          }),
-          jsx(`div`, { class: `sb-gruppe`, children: `App` }),
-          jsx(NeuigkeitenEintrag, { zu: u }),
+          jsx(`div`, { class: `sb-trenner` }),
+          jsx(MenueEinstellungen, { an: r === `einst` && !i, onClick: () => u(() => a(`einst`)) }),
+          jsx(MenueFuss, { modus: `Als Meister leiten`, onModus: () => u(() => modusSetzen(`meister`)), zu: u }),
           jsx(`div`, { style: `height:calc(20px + env(safe-area-inset-bottom))` }),
         ],
       }),
@@ -49798,7 +49702,7 @@ function MeisterApp() {
     bel = 0,
     setze = (v) => ((meisterSicht.value = v), (meisterMenue.value = !1), window.scrollTo(0, 0)),
     reiter = [[`tisch`, `Spieltisch`, Icon.flamme]],
-    neben = { party: `Party`, konto: `Konto`, hilfe: `Hilfe & Begriffe`, fehler: `Fehlerprotokoll`, setup: ` ` };
+    neben = { party: `Party`, einst: `Einstellungen`, konto: `Konto`, hilfe: `Hilfe & Begriffe`, fehler: `Fehlerprotokoll`, setup: ` ` };
   return jsx(Fragment, {
     children: [
       jsx(SitzungsBeobachter, {}),
@@ -49847,12 +49751,13 @@ function MeisterApp() {
           neben[sicht] &&
             jsx(Fragment, {
               children: [
-                jsx(`button`, { class: `btn txt`, style: `padding-left:0`, onClick: () => setze(`tisch`), children: `‹ Zurück` }),
+                jsx(`button`, { class: `btn txt`, style: `padding-left:0`, onClick: () => setze([`konto`, `hilfe`, `fehler`].includes(sicht) ? `einst` : `tisch`), children: `‹ Zurück` }),
                 sicht !== `setup` && jsx(`h2`, { style: `margin:4px 4px 12px;font-size:22px`, children: neben[sicht] }),
               ],
             }),
           sicht === `tisch` && (s ? jsx(Spieltisch, {}) : jsx(MeisterOhneParty, {})),
           sicht === `party` && jsx(`div`, { class: `meister-spalte`, children: jsx(PartySeite, {}) }),
+          sicht === `einst` && jsx(MeisterEinstellungen, {}),
           sicht === `konto` && jsx(KontoSeite, {}),
           sicht === `setup` && jsx(EinrichtungsAssistent, { onFertig: (z) => setze(z) }),
           sicht === `hilfe` && jsx(HilfeSeite, {}),
@@ -49885,32 +49790,20 @@ function MeisterApp() {
                     jsx(`button`, { class: `icon-btn`, "aria-label": `Menü schließen`, onClick: () => (meisterMenue.value = !1), children: Icon.schliessen }),
                   ],
                 }),
-                jsx(`div`, { class: `sb-gruppe`, children: `Runde` }),
-                [[`party`, s ? `Party: ${d?.info?.name || s.code}` : `Party gründen oder öffnen`, SICHT_ICONS.party]].map(([k, l, ic]) =>
-                  jsx(`button`, { class: `sb-item` + (sicht === k ? ` on` : ``), onClick: () => setze(k), children: [ic, jsx(`span`, { class: `grow`, children: l })] }, k),
-                ),
-                // 1.85: kein eigener Menüpunkt mehr – der Assistent kommt beim ersten Start, danach zeigt die Party-Seite, was fehlt
-                jsx(`div`, { class: `sb-gruppe`, children: `Konto & Hilfe` }),
-                [[`konto`, `Konto`, SICHT_ICONS.konto], [`hilfe`, `Hilfe & Begriffe`, SICHT_ICONS.hilfe], [`fehler`, `Fehlerprotokoll`, SICHT_ICONS.fehler]].map(([k, l, ic]) =>
-                  jsx(`button`, { class: `sb-item` + (sicht === k ? ` on` : ``), onClick: () => setze(k), children: [ic, jsx(`span`, { class: `grow`, children: l })] }, k),
-                ),
-                jsx(`div`, { class: `sb-gruppe`, children: `Modus` }),
+                // 1.88: gleiches Gerüst wie beim Spieler – Profilkarte (Party), Einstellungen, Fußzeile
                 jsx(`button`, {
-                  class: `sb-item`,
-                  onClick: () => ((meisterMenue.value = !1), modusSetzen(`spieler`)),
-                  children: [Icon.held, jsx(`span`, { class: `grow`, children: [`Als Spieler spielen`, jsx(`span`, { class: `small muted`, style: `display:block`, children: alleHelden.value.length ? `zu deinen Helden wechseln` : `Helden anlegen` })] })],
+                  class: `sb-held`,
+                  onClick: () => setze(`party`),
+                  "aria-label": `Party wechseln oder gründen`,
+                  children: [
+                    jsx(Avatar, { bild: MEISTER_PORTRAIT, name: `Meister`, groesse: 44 }),
+                    jsx(`div`, { class: `grow`, children: [jsx(`div`, { class: `t`, children: s ? d?.info?.name || `Party ${s.code}` : `Keine Party geöffnet` }), jsx(`div`, { class: `small muted`, children: s ? `Party wechseln oder gründen` : `Party gründen oder öffnen` })] }),
+                    jsx(`span`, { class: `sb-wechsel`, "aria-hidden": `true`, children: `⇄` }),
+                  ],
                 }),
-                jsx(`div`, { class: `sb-gruppe`, children: `Darstellung` }),
-                jsx(`div`, {
-                  class: `sb-item`,
-                  children: [Icon.mond, jsx(`span`, { class: `grow`, children: `Design` }), jsx(G, { value: farbModus.value, options: [[`hell`, `Hell`], [`dunkel`, `Dunkel`], [`system`, `System`]], onChange: farbschemaSetzen })],
-                }),
-                jsx(`label`, {
-                  class: `sb-item`,
-                  children: [Icon.flamme, jsx(`span`, { class: `grow`, children: `Kamin im Hintergrund` }), jsx(SchalterFeld, { checked: hintergrundAn.value, onChange: hintergrundSetzen, label: `Kamin im Hintergrund` })],
-                }),
-                jsx(`div`, { class: `sb-gruppe`, children: `App` }),
-                jsx(NeuigkeitenEintrag, { zu: (f) => ((meisterMenue.value = !1), setTimeout(f, 60)) }),
+                jsx(`div`, { class: `sb-trenner` }),
+                jsx(MenueEinstellungen, { an: [`einst`, `konto`, `hilfe`, `fehler`].includes(sicht), onClick: () => setze(`einst`) }),
+                jsx(MenueFuss, { modus: `Als Spieler spielen`, onModus: () => ((meisterMenue.value = !1), modusSetzen(`spieler`)), zu: (f) => ((meisterMenue.value = !1), setTimeout(f, 60)) }),
                 jsx(`div`, { style: `height:calc(20px + env(safe-area-inset-bottom))` }),
               ],
             }),
@@ -51751,6 +51644,82 @@ function NeuigkeitenSheet() {
   });
 }
 var ICON_NEU = jsx(`svg`, { class: `i`, viewBox: `0 0 24 24`, children: [jsx(`path`, { d: `M12 3l1.8 4.6L18.5 9l-4.7 1.5L12 15l-1.8-4.5L5.5 9l4.7-1.4zM18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8zM6 15l.6 1.4L8 17l-1.4.6L6 19l-.6-1.4L4 17l1.4-.6z` })] });
+// 1.88: gemeinsames Menügerüst für Spieler und Meister
+// Darstellung (Farbschema + Kamin) – in „Ansicht & Farbschema“ (Spieler) und in den Meister-Einstellungen
+function DarstellungKarte() {
+  return jsx(`div`, {
+    class: `card`,
+    children: [
+      jsx(`b`, { children: `Farbschema` }),
+      jsx(`div`, { class: `small muted`, style: `margin:2px 0 10px`, children: `Dunkel schont die Augen am abendlichen Spieltisch. „System“ folgt der Einstellung des Geräts. Gilt für alle Helden auf diesem Gerät.` }),
+      jsx(G, { value: farbModus.value, options: [[`hell`, `Hell`], [`dunkel`, `Dunkel`], [`system`, `System`]], onChange: (e) => farbschemaSetzen(e) }),
+      jsx(Wl, { t: `Kamin im Hintergrund`, s: `Flackerndes Kaminfeuer hinter den Karten`, children: jsx(SchalterFeld, { checked: hintergrundAn.value, onChange: hintergrundSetzen, label: `Kamin im Hintergrund` }) }),
+    ],
+  });
+}
+// Punkt am Menüeintrag „Einstellungen“: Online-Speicher ist eingerichtet, aber niemand angemeldet
+function einstellungenHinweis() {
+  let a = anmeldung.value;
+  return !!firebaseKonfig.value && (!a || a.anonym);
+}
+function MenueEinstellungen({ an, onClick }) {
+  return jsx(`button`, {
+    class: `sb-item sb-einst` + (an ? ` on` : ``),
+    onClick,
+    children: [
+      Icon.regler,
+      jsx(`span`, { class: `grow`, children: [`Einstellungen`, jsx(`span`, { class: `small muted`, style: `display:block`, children: `Konto, Ansicht, Regeln, Hilfe` })] }),
+      einstellungenHinweis() && jsx(`span`, { class: `sb-punkt`, "aria-label": `nicht angemeldet` }),
+    ],
+  });
+}
+// Fußzeile: Moduswechsel und Version (öffnet „Neuigkeiten & Updates“)
+function MenueFuss({ modus, onModus, zu }) {
+  return jsx(`div`, {
+    class: `sb-fuss`,
+    children: [
+      jsx(`button`, { class: `sb-fuss-knopf`, onClick: onModus, children: [jsx(`span`, { "aria-hidden": `true`, children: `⇄` }), modus] }),
+      jsx(`button`, {
+        class: `sb-fuss-knopf`,
+        onClick: () => {
+          let f = () => (neuigkeitenOffen.value = !0);
+          zu ? zu(f) : f();
+        },
+        "aria-label": `Neuigkeiten & Updates, Version ${__APP_VERSION__}`,
+        children: [Pm.value ? `Update bereit` : `Version ${__APP_VERSION__}`, Pm.value && jsx(`span`, { class: `sb-badge`, children: `neu` })],
+      }),
+    ],
+  });
+}
+// Meister: Einstellungen als eigene Seite (gleiche Liste wie beim Spieler, ohne Heldenteile)
+function MeisterEinstellungen() {
+  let punkte = [
+    [`konto`, `Konto`, Cp()],
+    [`hilfe`, `Hilfe & Begriffe`, `So funktioniert die App, Abkürzungen erklärt`],
+    [`fehler`, `Fehlerprotokoll`, `Fehler ansehen und melden`],
+  ];
+  return jsx(Fragment, {
+    children: [
+      jsx(`section`, {
+        class: `einst-gruppe`,
+        children: [
+          jsx(`h3`, { class: `einst-titel`, children: `Konto & Hilfe` }),
+          jsx(`div`, {
+            class: `list`,
+            children: punkte.map(([k, t, u]) =>
+              jsx(`button`, {
+                class: `item einst-item`,
+                onClick: () => ((meisterSicht.value = k), window.scrollTo(0, 0)),
+                children: [jsx(`span`, { class: `einst-ico`, children: SICHT_ICONS[k] ?? Icon.pfeil }), jsx(`div`, { class: `grow`, children: [jsx(`div`, { children: t }), jsx(`div`, { class: `small muted`, children: u })] }), jsx(`span`, { class: `muted`, children: `›` })],
+              }, k),
+            ),
+          }),
+        ],
+      }),
+      jsx(`section`, { class: `einst-gruppe`, children: [jsx(`h3`, { class: `einst-titel`, children: `Ansicht` }), jsx(DarstellungKarte, {})] }),
+    ],
+  });
+}
 function NeuigkeitenEintrag({ zu }) {
   return jsx(`button`, {
     class: `sb-item`,

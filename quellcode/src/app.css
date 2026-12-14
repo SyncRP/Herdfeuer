@@ -2360,3 +2360,18 @@ button.check-punkt { cursor: pointer; border-color: var(--accent); }
 button.check-punkt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .check-punkt.ok { color: var(--ok); border-color: transparent; background: var(--accent-soft); }
 .schluessel-code { font-size: 18px; letter-spacing: .08em; white-space: nowrap; text-align: left; margin: 0; }
+
+/* 1.88: gemeinsames Menügerüst (Spieler und Meister) */
+.sb-wechsel { font-size: 18px; color: var(--muted, inherit); opacity: .7; padding: 0 4px; }
+.sb-trenner { height: 1px; background: var(--line); margin: 12px 12px 6px; }
+.sb-einst { position: relative; }
+.sb-punkt { width: 9px; height: 9px; border-radius: 50%; background: var(--warn, #e0a020); flex: none; }
+.sb-fuss { display: flex; gap: 6px; flex-wrap: wrap; justify-content: space-between; margin: 10px 12px 0; padding-top: 10px; border-top: 1px solid var(--line); }
+.sb-fuss-knopf { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; color: inherit; font: inherit; font-size: 13px; opacity: .8; padding: 8px 6px; border-radius: 8px; cursor: pointer; }
+.sb-fuss-knopf:hover, .sb-fuss-knopf:focus-visible { opacity: 1; background: var(--accent-soft); }
+.sb-fuss-knopf:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.seiten-reiter { margin: 0 0 12px; }
+/* Seiten-Reiter (zusammengelegte Seiten) als Unterstreichung, damit sie sich von Filtern darunter abheben */
+.seiten-reiter .seg { background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 0; gap: 0; box-shadow: none; }
+.seiten-reiter .seg button { background: none; border-radius: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; box-shadow: none; font-weight: 600; }
+.seiten-reiter .seg button.on { background: none; border-bottom-color: var(--accent); color: inherit; }
