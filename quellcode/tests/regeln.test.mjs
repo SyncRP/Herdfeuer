@@ -366,3 +366,28 @@ test('1.86.1: Höhlenweg als Linienzug mit Eckstück wie Weg und Straße', async
   });
   assert.deepEqual(r, ['Höhlenweg', 0.6, null, true, true, null]);
 });
+
+test('1.89: Wundregeln im Bestiarium nach WdZ und ZBA', async () => {
+  const r = await page.evaluate(() => {
+    const H = __herdfeuer, w = (n) => H.WESEN.find((x) => x.n === n), g = (n) => H.wesenZuGegner(w(n));
+    const regel = ['Shruuf', 'Geist der Luft', 'Irrlicht', 'Zombie', 'Skelett', 'Riesenamöbe', 'Adler (Berg-/Seeadler)', 'Grubenwurm (50 Jahre)', 'Ork (erfahren)', 'Steingolem (mittel)'].map((n) => n + ':' + H.wesenWundregel(w(n)));
+    // Tier: Wunde nur über voller KO, Fernkampf über KO/2
+    const auer = { ...g('Auerochse'), rs: 0 };                       // KO 18
+    const tier = [H.gegnerTreffer(auer, 18)._w, H.gegnerTreffer(auer, 19)._w, H.gegnerTreffer(auer, 40)._w, H.gegnerTreffer(auer, 10, true, true)._w];
+    // ohne feste KO: über ⅓ LeP (Grubenwurm 50 Jahre: LeP 35 → über 11,67)
+    const wurm = { ...g('Grubenwurm (50 Jahre)'), rs: 0 };
+    const drittel = [wurm.lepMax, H.gegnerTreffer(wurm, 11)._w, H.gegnerTreffer(wurm, 12)._w, H.gegnerTreffer(wurm, 30)._w];
+    // keine Wunden, nicht kampfunfähig bei niedriger LE
+    const shruuf = g('Shruuf');
+    const keine = [H.gegnerTreffer({ ...shruuf, rs: 0 }, 45)._w, H.gegnerEffektiv({ ...shruuf, lep: 3 }).kampfunfaehig];
+    const golem = [g('Steingolem (mittel)').ko, g('Steingolem (mittel)').ws, g('Ogerstatue').ws];
+    const ini = [H.wesenIni(w('Nachtalp')).join('+'), H.wesenIni(w('Wilder Zwerg (Veteran)')).join('+'), H.wesenIni(w('Maraske (Maraskantarantel)')).join('+')];
+    return { regel, tier, drittel, keine, golem, ini };
+  });
+  assert.deepEqual(r.regel, ['Shruuf:keine', 'Geist der Luft:keine', 'Irrlicht:keine', 'Zombie:keine', 'Skelett:held', 'Riesenamöbe:keine', 'Adler (Berg-/Seeadler):tier', 'Grubenwurm (50 Jahre):drittel', 'Ork (erfahren):drittel', 'Steingolem (mittel):held']);
+  assert.deepEqual(r.tier, [0, 1, 1, 1], 'Tier: über KO 18 eine Wunde je Treffer, Fernkampf über KO/2');
+  assert.deepEqual(r.drittel, [35, 0, 1, 1], 'ohne KO: über ⅓ LeP genau eine Wunde');
+  assert.deepEqual(r.keine, [0, false], 'Dämon: keine Wunden, nicht kampfunfähig');
+  assert.deepEqual(r.golem, [20, 10, 13], 'Golem: WS = halbe KO (WdZ 199)');
+  assert.deepEqual(r.ini, ['25+1W6', '15+1W6', '7+1W6']);
+});

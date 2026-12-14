@@ -47,6 +47,7 @@ test('Meister legt einen Wolf aus dem Bestiarium an', async () => {
   await p.locator('.wesen-kopf', { has: p.locator('b', { hasText: /^Wolf$/ }) }).first().click();
   await p.locator('.wesen-eintrag.auf').getByRole('button', { name: 'Übernehmen' }).click();
   await p.evaluate(() => (Math.random = () => 0)); // Gegner-INI: Basis + 1
+  await M.foto('2a-gegner-form');
   await p.getByRole('button', { name: 'Anlegen', exact: true }).click();
   const g = await warteBis(async () => Object.entries((await kampf())?.gegner ?? {})[0], 'Gegner beim Server');
   [gegnerId] = g;
@@ -105,20 +106,24 @@ test('Kampf starten, Züge weitergeben, neue Kampfrunde', async () => {
 test('Treffer am Wolf: SP, Wunde und INI-Abzug wie nach Regel', async () => {
   const mp = M.page;
   const w = M.wolf;
-  const tp = (w.rs || 0) + w.ws + 1; // SP = WS + 1 → genau eine Wunde
+  // genau eine Wunde nach der Wundregel des Wesens (1.89: Tiere über KO, ZBA S. 10)
+  const grenze = w.wr === 'tier' ? w.ko : w.wr === 'drittel' ? Math.floor(w.lepMax / 3) : w.ws;
+  const tp = (w.rs || 0) + grenze + 1;
   const zeile = mp.locator('.gegner-zeile', { hasText: 'Wolf' });
   await zeile.getByRole('button', { name: 'Treffer', exact: true }).click();
   const sheet = mp.locator('.sheet', { hasText: 'Treffer: Wolf' });
   for (let i = 0; i < tp; i++) await sheet.getByRole('button', { name: 'mehr', exact: true }).first().click();
+  await M.foto('4a-treffer-dialog');
   await sheet.getByRole('button', { name: 'Eintragen', exact: true }).click();
   const erwartet = await mp.evaluate(([g, tp]) => __herdfeuer.gegnerTreffer(g, tp, true), [w, tp]);
-  assert.equal(erwartet._sp, w.ws + 1, 'RS wird abgezogen');
-  assert.equal(erwartet._w, 1, 'SP über WS = 1 Wunde');
+  assert.equal(erwartet._sp, grenze + 1, 'RS wird abgezogen');
+  assert.equal(erwartet._w, 1, 'SP über der Grenze = 1 Wunde');
   const g = await warteBis(async () => {
     const x = (await kampf())?.gegner?.[gegnerId];
     return x?.wunden === 1 && x;
   }, 'Wunde beim Server');
-  assert.equal(g.lep, w.lepMax - (w.ws + 1));
+  assert.equal(g.lep, w.lepMax - (grenze + 1));
+  assert.equal(w.wr, 'tier', 'Wolf ist ein Tier (ZBA)');
   // Spieler sieht die um 2 gesenkte INI des Wolfs
   await S.page.locator('.zugfolge li', { hasText: 'Wolf' }).getByText(`INI ${w.ini - 2}`).waitFor();
   await mp.locator('.gegner-zeile', { hasText: 'Wolf' }).getByText(/AT/).first().waitFor();

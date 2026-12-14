@@ -1,5 +1,15 @@
 [
  {
+  "v": "1.89.0",
+  "d": "2026-12-14",
+  "p": [
+   "Neu: Wundregel je Gegner – wie Helden, Tier (Wunde über KO, Fernkampf über KO/2, ZBA 10), ⅓ LeP (Wesen ohne feste KO) oder keine",
+   "Verbessert: Dämonen, Elementare, Geister, Zombies, Morfu und Riesenamöbe erleiden keine Wunden; Dämonen, Elementare, Geister und Untote werden bei niedriger LE nicht kampfunfähig (WdZ)",
+   "Verbessert: KO für alle Golems (WdZ 198/231), INI für Wilde Zwerge, Nachtalp (LeP÷20) und Maraske",
+   "Neu: Im Treffer-Fenster Schalter „Fernkampf / Gezielter Stich“ bei Tieren"
+  ]
+ },
+ {
   "v": "1.88.0",
   "d": "2026-12-14",
   "p": [
