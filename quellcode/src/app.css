@@ -1698,7 +1698,10 @@ h2.sec { margin: 18px 2px 8px; }
 .hud-zustand { flex-wrap: wrap; gap: 6px; }
 
 /* 1.37: geteilte Bilder */
-.bild-item { display: flex; align-items: center; gap: 10px; }
+.bild-item { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+/* 1.84.1: Text bekommt Platz, Knöpfe rutschen am Handy in eine eigene Zeile statt den Text zu überdecken */
+.bild-item > .grow { flex: 1 1 150px; }
+.bild-item > .btn { flex: none; }
 .bild-mini { width: 52px; height: 52px; object-fit: cover; border-radius: 10px; flex: none; }
 .bild-vorschau { display: block; max-width: 100%; max-height: 40vh; margin: 12px auto 0; border-radius: 12px; }
 .bild-bubble { position: fixed; right: 14px; bottom: calc(150px + env(safe-area-inset-bottom)); z-index: 60; width: 64px; height: 64px; padding: 0; border-radius: 50%; border: 3px solid var(--accent); overflow: visible; background: var(--surface); box-shadow: 0 4px 14px #0008; cursor: pointer; }

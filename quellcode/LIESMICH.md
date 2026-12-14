@@ -21,6 +21,9 @@ wird hier weiterentwickelt.
   - `tests/online/regeln.online.mjs` prüft die Firebase-Regeln (`FIREBASE_REGELN` in `src/app.js`) für Meister, Spieler, Fremde und Gäste.
   - `tests/online/party.online.mjs` spielt mit zwei Browsern Meister ↔ Spieler durch: Party gründen, beitreten, Belohnung, Schaden, Probe, verdeckter Wurf, Bild.
   - `tests/online/konto.online.mjs` prüft Konto, automatischen Online-Speicher zwischen zwei Geräten und Sicherungspunkte.
+  - `tests/online/kampf.online.mjs`: Initiative, Zugfolge, KR-Wechsel, Gegner aus dem Bestiarium mit Treffer/Wunde.
+  - `tests/online/karte.online.mjs`: Hexkarte teilen, Gelände, Spielermarker, Pings, Figuren ziehen, Gegner setzen, Bild-Markierungen, Karte beenden.
+  - Gemeinsame Abläufe (Party gründen, beitreten, Reiter wechseln) stehen in `tests/online/ablauf.mjs`.
   - Einzelne Datei: `npm run test:online -- party`. Bildschirmfotos landen in `test-results/online-*.png`.
   - Die App spricht den Emulator an, wenn in `dsa41.firebase` `emulatorAuth` gesetzt ist und sie auf `localhost` läuft (siehe `APP_KONFIG` in `tests/online/hilfe.mjs`).
 

@@ -1,5 +1,13 @@
 [
  {
+  "v": "1.84.1",
+  "d": "2026-12-14",
+  "p": [
+   "Behoben: Meister-Liste „Geteilte Bilder“ – Text und Knöpfe überdecken sich am Handy nicht mehr",
+   "Verbessert: Kampf (Initiative, Zugfolge, Gegner-Treffer) und Hexkarte (Marker, Pings, Figuren, Bild-Markierungen) werden jetzt bei jedem Update automatisch mit zwei Geräten getestet"
+  ]
+ },
+ {
   "v": "1.84.0",
   "d": "2026-12-13",
   "p": [

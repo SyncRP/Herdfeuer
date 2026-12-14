@@ -1,0 +1,137 @@
+// Kampf live mit zwei Geräten: Initiative, Zugfolge, Kampfrunden und Gegner aus dem Bestiarium.
+// DSA 4.1: Reihenfolge nach INI absteigend; Wunden senken beim Gegner AT/PA/INI um je 2 (Hausentscheid 1.82/1.83).
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { admin, leeren } from './hilfe.mjs';
+import { appStarten, warteBis } from './browser.mjs';
+import { meisterGruendet, spielerTrittBei, reiter } from './ablauf.mjs';
+
+let app, M, S, code, heldId, gegnerId;
+const kampf = () => admin('GET', `parties/${code}/kampf`);
+
+before(async () => {
+  await leeren();
+  app = await appStarten();
+  M = await app.geraet('kampf-meister');
+  S = await app.geraet('kampf-spieler', true);
+  code = await meisterGruendet(app, M);
+  heldId = await spielerTrittBei(app, S, code);
+});
+after(async () => {
+  for (const g of [M, S]) if (g?.fehler.length) console.log(g.fehler);
+  await app?.beenden();
+});
+
+test('Spieler würfelt Initiative, der Wert landet beim Server', async () => {
+  const p = S.page;
+  await p.getByText('Kampf', { exact: true }).last().click();
+  await p.evaluate(() => (Math.random = () => 0.999)); // 1W6 = 6
+  await p.getByRole('button', { name: 'Kampf beginnen – Initiative würfeln' }).click();
+  const ini = await warteBis(async () => {
+    const m = await admin('GET', `parties/${code}/mitglieder/${heldId}`);
+    return typeof m?.ini === 'number' && m.ini;
+  }, 'INI des Helden beim Server');
+  // Lokal und auf dem Server derselbe Wert
+  const lokal = await p.evaluate(() => JSON.parse(localStorage.getItem('dsa41.helden.v1'))[0]);
+  assert.match(JSON.stringify(lokal), new RegExp(`"ini":${ini}\\b`));
+  S.ini = ini;
+  await S.foto('1-ini');
+});
+
+test('Meister legt einen Wolf aus dem Bestiarium an', async () => {
+  const p = M.page;
+  await reiter(M, 'Kampf');
+  await p.getByRole('button', { name: '+ Gegner / NSC' }).click();
+  await p.getByRole('button', { name: /^Aus dem Bestiarium wählen/ }).click();
+  await p.getByPlaceholder('Suchen, z. B. Wolf, Shruuf, Dschinn …').fill('Wolf');
+  await p.locator('.wesen-kopf', { has: p.locator('b', { hasText: /^Wolf$/ }) }).first().click();
+  await p.locator('.wesen-eintrag.auf').getByRole('button', { name: 'Übernehmen' }).click();
+  await p.evaluate(() => (Math.random = () => 0)); // Gegner-INI: Basis + 1
+  await p.getByRole('button', { name: 'Anlegen', exact: true }).click();
+  const g = await warteBis(async () => Object.entries((await kampf())?.gegner ?? {})[0], 'Gegner beim Server');
+  [gegnerId] = g;
+  const wolf = g[1];
+  assert.equal(wolf.name, 'Wolf');
+  assert.ok(wolf.lepMax > 0 && wolf.ws > 0, `Wolf hat LeP und Wundschwelle (${JSON.stringify(wolf)})`);
+  assert.equal(wolf.lep, wolf.lepMax);
+  assert.equal(typeof wolf.ini, 'number');
+  M.wolf = wolf;
+  await M.foto('2-wolf');
+});
+
+test('Zugfolge nach INI, Spieler sieht dieselbe Reihenfolge', async () => {
+  const k = await kampf();
+  const m = await admin('GET', `parties/${code}/mitglieder`);
+  const reihe = await M.page.evaluate(([m, k]) => __herdfeuer.kampfReihe(m, k).map((e) => e.name), [m, k]);
+  // Erwartung von Hand: höhere INI zuerst, bei Gleichstand der Held
+  const erwartet = S.ini >= M.wolf.ini ? ['Alrik Testmann', 'Wolf'] : ['Wolf', 'Alrik Testmann'];
+  assert.deepEqual(reihe, erwartet);
+  const liste = async (g) => (await g.page.locator('.zugfolge li').allTextContents()).map((t) => (/Wolf/.test(t) ? 'Wolf' : 'Alrik Testmann'));
+  await reiter(S, 'Kampf');
+  await warteBis(async () => JSON.stringify(await liste(S)) === JSON.stringify(erwartet), 'Reihenfolge beim Spieler');
+  assert.deepEqual(await liste(M), erwartet);
+});
+
+test('Kampf starten, Züge weitergeben, neue Kampfrunde', async () => {
+  const mp = M.page, sp = S.page;
+  await mp.getByRole('button', { name: 'Kampf starten', exact: true }).click();
+  let k = await warteBis(async () => (await kampf())?.aktiv && kampf(), 'Kampf aktiv');
+  assert.equal(k.kr, 1);
+  if (k.dran === gegnerId) {
+    // Wolf zuerst: der Meister beendet den Zug des Wolfs
+    await mp.getByRole('button', { name: /^Zug von Wolf beenden/ }).click();
+    k = await warteBis(async () => (await kampf())?.dran === heldId && kampf(), 'Held ist dran');
+  }
+  assert.equal(k.dran, heldId);
+  const banner = sp.locator('.zug-banner');
+  await banner.getByText('Kampfrunde 1').waitFor();
+  await S.foto('3-dran');
+  await banner.getByRole('button', { name: 'Zug beenden' }).click();
+  await warteBis(async () => (await kampf())?.dran !== heldId, 'Zug weitergegeben');
+  await banner.waitFor({ state: 'detached' });
+  // Danach entweder Wolf in derselben KR oder (Wolf war schon) neue KR
+  k = await kampf();
+  if (k.dran === gegnerId && k.kr === 1) {
+    await mp.getByRole('button', { name: /^Zug von Wolf beenden/ }).click();
+    k = await warteBis(async () => (await kampf())?.kr === 2 && kampf(), 'KR 2');
+  }
+  assert.equal(k.kr, 2);
+  await mp.getByText('Kampf – KR 2').waitFor();
+  await sp.getByText('Kampf – KR 2').waitFor();
+  // Spieler darf nicht weitergeben, wenn er nicht dran ist (Server lehnt ab, App meldet es)
+  if (k.dran !== heldId) assert.equal(await sp.locator('.zug-banner').count(), 0);
+});
+
+test('Treffer am Wolf: SP, Wunde und INI-Abzug wie nach Regel', async () => {
+  const mp = M.page;
+  const w = M.wolf;
+  const tp = (w.rs || 0) + w.ws + 1; // SP = WS + 1 → genau eine Wunde
+  const zeile = mp.locator('.gegner-zeile', { hasText: 'Wolf' });
+  await zeile.getByRole('button', { name: 'Treffer', exact: true }).click();
+  const sheet = mp.locator('.sheet', { hasText: 'Treffer: Wolf' });
+  for (let i = 0; i < tp; i++) await sheet.getByRole('button', { name: 'mehr', exact: true }).first().click();
+  await sheet.getByRole('button', { name: 'Eintragen', exact: true }).click();
+  const erwartet = await mp.evaluate(([g, tp]) => __herdfeuer.gegnerTreffer(g, tp, true), [w, tp]);
+  assert.equal(erwartet._sp, w.ws + 1, 'RS wird abgezogen');
+  assert.equal(erwartet._w, 1, 'SP über WS = 1 Wunde');
+  const g = await warteBis(async () => {
+    const x = (await kampf())?.gegner?.[gegnerId];
+    return x?.wunden === 1 && x;
+  }, 'Wunde beim Server');
+  assert.equal(g.lep, w.lepMax - (w.ws + 1));
+  // Spieler sieht die um 2 gesenkte INI des Wolfs
+  await S.page.locator('.zugfolge li', { hasText: 'Wolf' }).getByText(`INI ${w.ini - 2}`).waitFor();
+  await mp.locator('.gegner-zeile', { hasText: 'Wolf' }).getByText(/AT/).first().waitFor();
+  await M.foto('4-treffer');
+  await S.foto('4-treffer');
+});
+
+test('Kampf beenden', async () => {
+  await M.page.getByRole('button', { name: 'Kampf beenden', exact: true }).click();
+  await warteBis(async () => (await kampf())?.aktiv === false, 'Kampf beendet');
+  await S.page.getByText('Zugreihenfolge', { exact: true }).waitFor();
+});
+
+test('Keine Fehler auf beiden Geräten', () => {
+  assert.deepEqual([...M.fehler, ...S.fehler], []);
+});
