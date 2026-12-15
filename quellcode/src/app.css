@@ -2412,3 +2412,9 @@ button.check-punkt:focus-visible { outline: 2px solid var(--accent); outline-off
 .foto-seite button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .imp-waffe { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .imp-waffe b { font-weight: 600; }
+
+/* 1.93: zweite Profession */
+.prof2 { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.prof2-seg button { font-size: 0.88em; }
+.prof2-summe { margin-top: 8px; }
+.prof2-warn { margin-top: 6px; color: var(--warn); }

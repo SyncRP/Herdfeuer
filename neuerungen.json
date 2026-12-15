@@ -1,5 +1,15 @@
 [
   {
+    "v": "1.93.0",
+    "d": "2026-12-15",
+    "p": [
+      "Neu: Zweite Profession bei der Erschaffung: Breitgefächerte Bildung (7 GP + Profession), Veteran (3 GP + Profession) oder frei mit Kosten von Hand.",
+      "Neu: Die zusätzlichen AP für Talente werden zum Talentbudget gerechnet; mit BB oder Veteran dürfen 8 statt 5 Talente neu aktiviert werden.",
+      "Neu: Beim Einlesen wird eine zweite Profession erkannt (Helden-Software, Excel, PDF, Foto) und im Assistenten abgefragt.",
+      "Verbessert: Excel-Bögen liefern Rasse, Kultur und Profession aus beschrifteten Zellen."
+    ]
+  },
+  {
     "v": "1.92.0",
     "d": "2026-12-15",
     "p": [

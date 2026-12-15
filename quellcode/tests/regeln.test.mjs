@@ -492,3 +492,29 @@ test('1.92: Waffen und Rüstungen einlesen (Excel, Text, XML)', async () => {
   assert.equal(r.txR[0]?.n, 'Lederharnisch', JSON.stringify(r.txR));
   assert.deepEqual(r.xmlW, ['Säbel:nk', 'Kurzbogen:fk']);
 });
+
+test('1.93: Zweite Profession – GP, AP-Bonus, Aktivierungen und Einlesen', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    const pd = H.professionDaten;
+    const namen = [...pd.keys()];
+    const p1 = namen.find((n) => pd.get(n).gp > 0 && !pd.get(n).typ);
+    const p2 = namen.find((n) => n !== p1 && pd.get(n).gp > 0 && !pd.get(n).typ);
+    const basis = { profession: p1 };
+    const breit = H.prof2Werte({ ...basis, prof2: { art: 'breit', name: p2 } });
+    const vet = H.prof2Werte({ ...basis, prof2: { art: 'veteran' } });
+    const frei = H.prof2Werte({ ...basis, prof2: { art: 'frei', name: p2, gp: 12, ap: 400 } });
+    const keine = H.prof2Werte(basis);
+    const xml = H.impXml(`<helden><held name="Z"><basis><ausbildung art="Hauptprofession" name="${p1}"/><ausbildung art="BGB" name="${p2}"/></basis></held></helden>`);
+    const hx = H.heldAusImport(xml);
+    const tx = H.impText(`Profession: ${p1}\nVorteile: Veteran, Zäher Hund`, 'Foto');
+    const ht = H.heldAusImport(tx);
+    return { g1: pd.get(p1).gp, g2: pd.get(p2).gp, breit, vet, frei, keine, hx: hx.prof2, ht: ht.prof2, p2 };
+  });
+  assert.deepEqual(r.breit, { gp: r.g2 + 7, ap: (r.g2 + 7) * 50, akt: 8 });
+  assert.deepEqual(r.vet, { gp: r.g1 + 3, ap: (r.g1 + 3) * 50, akt: 8 });
+  assert.deepEqual(r.frei, { gp: 12, ap: 400, akt: 5 });
+  assert.deepEqual(r.keine, { gp: 0, ap: 0, akt: 5 });
+  assert.deepEqual(r.hx, { art: 'breit', name: r.p2 });
+  assert.deepEqual(r.ht, { art: 'veteran' });
+});

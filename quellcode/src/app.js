@@ -15044,6 +15044,7 @@ function Gs(e) {
       rasse: rassenDaten.get(e.rasse)?.gp ?? 0,
       kultur: hn.get(e.kultur)?.gp ?? 0,
       prof: professionDaten.get(e.profession)?.gp ?? 0,
+      prof2: prof2Werte(e).gp,
       korr: e.ers.korrGP,
       eig: Ws(e),
       so: e.ers.soKauf,
@@ -15059,6 +15060,7 @@ function Gs(e) {
       r.rasse -
       r.kultur -
       r.prof -
+      r.prof2 -
       r.korr -
       r.eig -
       r.so -
@@ -15069,8 +15071,20 @@ function Gs(e) {
     r
   );
 }
-var Ks = (e) => (e.startwert.KL + e.startwert.IN) * 20,
-  qs = (e, t) => Ks(t) - e.ap.ausgegeben - Vs(e).ap,
+// 1.93: Zweite Profession (WdH S. 248 Breitgefächerte Bildung, S. 257 Veteran; „frei“ = Hausregel mit Werten von Hand)
+var PROF2_ARTEN = { breit: `Breitgefächerte Bildung`, veteran: `Veteran`, frei: `Frei (Hausregel)` };
+function prof2Werte(h) {
+  let p = h?.prof2;
+  if (!p?.art) return { gp: 0, ap: 0, akt: 5 };
+  if (p.art === `frei`) return { gp: Number(p.gp) || 0, ap: Number(p.ap) || 0, akt: 5 };
+  let basis = professionDaten.get(p.art === `veteran` ? p.name || h.profession : p.name)?.gp ?? 0,
+    plus = p.art === `breit` ? 7 : 3;
+  return { gp: basis + plus, ap: (basis + plus) * 50, akt: 8 };
+}
+var prof2Text = (h) => (h?.prof2?.art ? [h.prof2.art === `veteran` ? `Veteran` : h.prof2.name, h.prof2.art === `frei` ? `Hausregel` : PROF2_ARTEN[h.prof2.art]].filter(Boolean).join(` · `) : ``),
+  professionMitZweiter = (h) => (h?.prof2?.art ? `${h.profession}${h.prof2.art === `veteran` ? ` (Veteran)` : h.prof2.name ? ` / ${h.prof2.name}` : ``}` : h?.profession);
+var Ks = (e, h) => (e.startwert.KL + e.startwert.IN) * 20 + prof2Werte(h).ap,
+  qs = (e, t) => Ks(t, e) - e.ap.ausgegeben - Vs(e).ap,
   Js = (e, t) => (e.ers.fertig ? t.apFrei : qs(e, t));
 function Ys(e) {
   let t = professionDaten.get(e.profession),
@@ -15209,14 +15223,14 @@ function Qs(e, t) {
         t: `Profession nur für Männer`,
       }),
     n.push(
-      e.ers.neuAkt > 5
+      e.ers.neuAkt > prof2Werte(e).akt
         ? {
             s: `fehler`,
-            t: `${e.ers.neuAkt} Talente neu aktiviert (höchstens 5)`,
+            t: `${e.ers.neuAkt} Talente neu aktiviert (höchstens ${prof2Werte(e).akt})`,
           }
         : {
             s: `ok`,
-            t: `neu aktivierte Talente ${e.ers.neuAkt} / 5`,
+            t: `neu aktivierte Talente ${e.ers.neuAkt} / ${prof2Werte(e).akt}`,
           },
     ));
   let l = c.text.indexOf(`Kultur`);
@@ -15471,7 +15485,7 @@ function ac(e, t) {
 }
 function oc(e) {
   let t = structuredClone(e),
-    n = Ks(berechneWerte(t)),
+    n = Ks(berechneWerte(t), t),
     r = Vs(t).ap;
   return (
     (t.ap.gesamt += n),
@@ -21786,6 +21800,7 @@ function il() {
                 t.profession = e;
               }),
           }),
+          e.profession && jsx(Prof2Wahl, {}),
           jsx(`div`, {
             class: `row`,
             style: `margin-top:14px`,
@@ -33104,6 +33119,57 @@ function pu() {
     ],
   }), jsx(`details`, { class: `ers-erkl small muted`, children: [jsx(`summary`, { children: `Was bedeuten die Zahlen?` }), jsx(`div`, { children: `Punkte übrig: Generierungspunkte (GP) für Rasse, Kultur, Profession, Eigenschaften und Vorteile – am Ende sollte 0 übrig sein. AP für Talente: Abenteuerpunkte, mit denen du in der Erschaffung Talente und Sonderfertigkeiten steigerst. Fehler: Regelverstöße, die der Schritt „Abschluss“ auflistet.` })] })] });
 }
+function Prof2Wahl() {
+  let h = aktHeld.value,
+    p = h.prof2 ?? {},
+    art = p.art ?? ``,
+    w = prof2Werte(h),
+    setz = (fn) => heldAendern((t) => ((t.prof2 = { ...(t.prof2 ?? {}) }), fn(t.prof2), t.prof2.art || (t.prof2 = null))),
+    basisName = (n) => n.split(` – `)[0],
+    varianten = nn.filter((e) => basisName(e.name) === basisName(h.profession || ``)),
+    hinweis = [];
+  art === `breit` && p.name && professionDaten.get(p.name)?.typ && hinweis.push(`Zauberer und Geweihte nur als erste Profession (WdH S. 248).`);
+  art === `breit` && p.name === h.profession && hinweis.push(`Für dieselbe Profession ist „Veteran“ gedacht.`);
+  art === `breit` && p.name && (() => { let f = Zs({ profession: p.name }, heldWerte.value).fehl; f.length && hinweis.push(`Voraussetzung nicht erfüllt: ${f.join(`, `)}`); })();
+  return jsx(`div`, {
+    class: `prof2`,
+    children: [
+      jsx(`label`, { class: `fl`, children: `Zweite Profession` }),
+      jsx(`div`, {
+        class: `seg prof2-seg`,
+        role: `group`,
+        "aria-label": `Zweite Profession`,
+        children: [[``, `Keine`], [`breit`, `Breitgef. Bildung`], [`veteran`, `Veteran`], [`frei`, `Frei`]].map(([k, l]) =>
+          jsx(`button`, { type: `button`, class: art === k ? `on` : ``, "aria-pressed": art === k, onClick: () => setz((q) => (q.art = k || void 0)), children: l }, k),
+        ),
+      }),
+      art === `breit` &&
+        jsx(Lr, { label: `Profession 2`, value: p.name ?? ``, leerText: `– Profession wählen –`, optionen: nn.map((e) => ({ name: e.name, gruppe: e.gruppe, info: `${e.gp} GP` })), onChange: (v) => setz((q) => (q.name = v)) }),
+      art === `veteran` &&
+        varianten.length > 1 &&
+        jsx(Lr, { label: `Variante (optional)`, value: p.name ?? ``, leerText: `dieselbe wie oben`, optionen: varianten.map((e) => ({ name: e.name, info: `${e.gp} GP` })), onChange: (v) => setz((q) => (q.name = v)) }),
+      art === `frei` &&
+        jsx(Fragment, {
+          children: [
+            jsx(Lr, { label: `Profession 2`, value: p.name ?? ``, leerText: `– Profession wählen –`, optionen: nn.map((e) => ({ name: e.name, gruppe: e.gruppe, info: `${e.gp} GP` })), onChange: (v) => setz((q) => (q.name = v)) }),
+            jsx(`div`, {
+              class: `imp-drei prof2-frei`,
+              children: [
+                jsx(`div`, { children: [jsx(`label`, { class: `fl`, children: `Kosten (GP)` }), jsx(`input`, { class: `f`, type: `number`, inputmode: `numeric`, value: p.gp ?? ``, onInput: (e) => setz((q) => (q.gp = e.target.value === `` ? void 0 : Number(e.target.value))) })] }),
+                jsx(`div`, { children: [jsx(`label`, { class: `fl`, children: `AP für Talente` }), jsx(`input`, { class: `f`, type: `number`, inputmode: `numeric`, value: p.ap ?? ``, onInput: (e) => setz((q) => (q.ap = e.target.value === `` ? void 0 : Number(e.target.value))) })] }),
+              ],
+            }),
+          ],
+        }),
+      art &&
+        jsx(`div`, {
+          class: `small prof2-summe`,
+          children: art === `frei` ? `Kostet ${w.gp} GP · ${w.ap} AP zusätzlich für Talente (von Hand).` : [`Kostet ${w.gp} GP (${art === `breit` ? `7` : `3`} + GP der Profession) · ${w.ap} AP zusätzlich für Talente · bis zu ${w.akt} Talente neu aktivieren.`],
+        }),
+      hinweis.map((t) => jsx(`div`, { class: `small prof2-warn`, children: t }, t)),
+    ],
+  });
+}
 function mu() {
   let e = Gs(aktHeld.value);
   return jsx(`table`, {
@@ -33115,6 +33181,7 @@ function mu() {
           [`Rasse`, -e.rasse],
           [`Kultur`, -e.kultur],
           [`Profession`, -e.prof],
+          [`2. Profession`, -e.prof2],
           [`Korrektur`, -e.korr],
           [`Eigenschaften`, -e.eig],
           [`SO-Punkte gekauft`, -e.so],
@@ -33409,6 +33476,7 @@ function hu({ art: e }) {
               }),
           ],
         }),
+      t.profession && jsx(Prof2Wahl, {}),
       jsx(du, {
         l: `Sozialstatus (höchstens ${Ys(t)})`,
         v: Number(t.so) || 0,
@@ -34149,7 +34217,7 @@ function bu({ fertig: e }) {
       jsx(fu, {
         children: [
           `Mit „Abschließen“ ist die Erschaffung beendet: Die Start-AP (`,
-          Ks(n),
+          Ks(n, t),
           `) gelten als erhalten, übrige Talent-AP bleiben als freie AP stehen, und beim Steigern gelten die normalen Regeln.`,
         ],
       }),
@@ -34241,7 +34309,7 @@ function xu(e, t, n) {
         r = qs(e, n);
       return (
         r < 0 && t.push(`Die Talent-AP sind um ${-r} überzogen.`),
-        e.ers.neuAkt > 5 && t.push(`Es sind mehr als 5 Talente neu aktiviert.`),
+        e.ers.neuAkt > prof2Werte(e).akt && t.push(`Es sind mehr als ${prof2Werte(e).akt} Talente neu aktiviert.`),
         t.join(` `)
       );
     }
@@ -34567,8 +34635,8 @@ function ErschaffungSeite({ fertig: e }) {
                 jsx(fu, {
                   children: [
                     `Talente steigerst du direkt mit + und − (die kleine Zahl am + sind die AP für den nächsten Punkt). Bezahlt wird aus den Talent-AP ((KL + IN) × 20 = `,
-                    Ks(n),
-                    `). Höchstens 5 Talente dürfen neu aktiviert werden (bisher `,
+                    Ks(n, t),
+                    `). Höchstens ${prof2Werte(t).akt} Talente dürfen neu aktiviert werden (bisher `,
                     t.ers.neuAkt,
                     `).`,
                   ],
@@ -35482,7 +35550,7 @@ function Bogen41() {
                     bgFeld(`Spieler`, e.spieler),
                     bgFeld(`Rasse`, e.rasse),
                     bgFeld(`Kultur`, e.kultur),
-                    bgFeld(`Profession`, e.profession),
+                    bgFeld(`Profession`, professionMitZweiter(e)),
                     bgFeld(`Geschlecht`, e.geschlecht),
                     bgFeld(`Alter`, e.alter),
                     bgFeld(`Größe`, e.groesse),
@@ -35978,7 +36046,7 @@ function pdfWerte(e, t) {
     r([`Spieler`, `Spielername`], e.spieler),
     r(`Rasse`, e.rasse),
     r(`Kultur`, e.kultur),
-    r(`Profession`, e.profession),
+    r(`Profession`, professionMitZweiter(e)),
     r(`Geschlecht`, e.geschlecht),
     r(`Alter`, e.alter),
     r(`Größe`, e.groesse),
@@ -43513,6 +43581,12 @@ function impKat(text, arten, ausruestung) {
   }
   return best;
 }
+function impProf2Vorteil(r, text) {
+  let k = impNorm(text);
+  if (/^breitgef/.test(k)) return ((r.prof2Art = `breit`), !0);
+  if (/^veteran/.test(k)) return ((r.prof2Art = `veteran`), !0);
+  return !1;
+}
 function impTp(text) {
   let m = /(\d?)\s*[Ww]\s*(6|20)\s*(?:([+-])\s*(\d{1,2}))?/.exec(String(text ?? ``));
   return m ? `${m[1] || 1}W${m[2]}${m[3] ? m[3] + m[4] : ``}` : null;
@@ -43629,6 +43703,14 @@ function impTabellen(blaetter) {
         /^(KaP|Karmaenergie)\s*:?$/i.test(s) && r.kap === null && (r.kap = rechts());
         /^(MR|Magieresistenz)\s*:?$/i.test(s) && r.mr === null && (r.mr = rechts());
         /^Name\s*:?$/i.test(s) && !r.name && typeof row[c + 1] == `string` && (r.name = row[c + 1].trim());
+        // 1.93: Herkunft und zweite Profession aus beschrifteten Zellen (Text rechts daneben)
+        {
+          let txt = () => row.slice(c + 1, c + 4).find((x) => typeof x == `string` && x.trim())?.trim() ?? ``;
+          /^Rasse\s*:?$/i.test(s) && !r.rasse && (r.rasse = txt());
+          /^Kultur\s*:?$/i.test(s) && !r.kultur && (r.kultur = txt());
+          /^(Profession|Ausbildung)\s*:?$/i.test(s) && !r.profession && (r.profession = txt());
+          /^(2\.\s*Profession|Zweite Profession|Zweitprofession)\s*:?$/i.test(s) && txt() && ((r.profession2 = txt()), r.prof2Art || (r.prof2Art = `breit`));
+        }
         let f = impFinde(s, [`tal`, `kt`, `zau`]);
         if (f) {
           // Wertspalte: Überschrift TaW/ZfW oberhalb im selben Block
@@ -43649,6 +43731,7 @@ function impTabellen(blaetter) {
             r.kt[f[1]] = { taw: v, at: ap ? Number(ap[1]) : null, pa: ap ? Number(ap[2]) : null };
           } else r[f[0]][f[1]] = v;
         } else {
+          if (impProf2Vorteil(r, s)) continue;
           let g = impFinde(s, [`vn`, `sf`]);
           g && impNorm(s.split(/[(:\[]/)[0]) === impNorm(g[1]) && (r[g[0]][g[1]] = !0);
         }
@@ -43675,6 +43758,9 @@ function impText(text, quelle) {
     (m = /^(?:Rasse)\s*:?\s*(.+)$/i.exec(z)) && !r.rasse && (r.rasse = m[1].trim());
     (m = /^(?:Kultur)\s*:?\s*(.+)$/i.exec(z)) && !r.kultur && (r.kultur = m[1].trim());
     (m = /^(?:Profession|Ausbildung)\s*:?\s*(.+)$/i.exec(z)) && !r.profession && (r.profession = m[1].trim());
+    (m = /^(?:2\.\s*Profession|Zweite Profession|Zweitprofession)\s*:?\s*(.+)$/i.exec(z)) && ((r.profession2 = m[1].trim()), r.prof2Art || (r.prof2Art = `breit`));
+    /Breitgef[äa]cherte\s+Bildung/i.test(z) && (r.prof2Art = `breit`);
+    /(?:^|[\s,;:])Veteran(?:[\s,;.]|$)/.test(z) && !/Söldner-Veteran/i.test(z) && (r.prof2Art = `veteran`);
     (m = /(?:Abenteuerpunkte|AP gesamt|AP)\s*:?\s*(\d{2,6})/i.exec(z)) && r.ap === null && (r.ap = Number(m[1]));
     // Name am Zeilenanfang, Wert = letzte Zahl der Zeile
     let teile = z.split(/\s+/);
@@ -43720,6 +43806,11 @@ function impXml(text) {
   r.rasse = b?.querySelector(`rasse`)?.getAttribute(`name`) || ``;
   r.kultur = b?.querySelector(`kultur`)?.getAttribute(`name`) || ``;
   r.profession = b?.querySelector(`ausbildung[art="Hauptprofession"], ausbildung`)?.getAttribute(`name`) || ``;
+  // 1.93: zweite Ausbildung (Breitgefächerte Bildung) aus der Helden-Software
+  {
+    let alle = [...(b?.querySelectorAll(`ausbildung`) ?? [])].filter((a) => a.getAttribute(`name`) && a.getAttribute(`name`) !== r.profession);
+    alle[0] && ((r.profession2 = alle[0].getAttribute(`name`)), (r.prof2Art = `breit`));
+  }
   let ap = b?.querySelector(`abenteuerpunkte`)?.getAttribute(`value`);
   ap && (r.ap = Number(ap));
   let namen = { mut: `MU`, klugheit: `KL`, intuition: `IN`, charisma: `CH`, fingerfertigkeit: `FF`, gewandtheit: `GE`, konstitution: `KO`, koerperkraft: `KK` };
@@ -43754,6 +43845,7 @@ function impXml(text) {
       f = direkt ? [`vn`, direkt] : impFinde(nm, [`vn`]),
       w = (v.getAttribute(`value`) || ``).trim();
     if (!f) {
+      if (impProf2Vorteil(r, nm)) continue;
       r.hinweise.push(`Vor-/Nachteil nicht erkannt: ${nm}`);
       continue;
     }
@@ -43881,6 +43973,11 @@ function heldAusImport(r, auswahl = {}) {
     }
   if (an(`sf`)) for (let k of Object.keys(r.sf)) h.sf[k] = {};
   if (an(`zau`)) for (let [k, v] of Object.entries(r.zau)) h.zauber[k] = { zfw: v };
+  // 1.93: zweite Profession
+  if (r.prof2Art) {
+    let p2 = impFinden(professionDaten, r.profession2);
+    h.prof2 = { art: r.prof2Art, ...(p2 ? { name: p2 } : {}) };
+  }
   // 1.92: Waffen und Rüstungen – Katalogwerte, Werte vom Bogen gehen vor
   if (an(`waffen`)) {
     let gel = (t) => !!(r.kt?.[t] ?? h.kampf.talente[t]);
@@ -43905,7 +44002,7 @@ function heldAusImport(r, auswahl = {}) {
       h.kampf.ruestung.push(n);
     }
   // 1.91: was gelesen wurde, für die Rückfragen nach dem Einlesen
-  h.ers.imp = { waffen: (r.waffen ?? []).length, vnStufe: Object.keys(r.vn).filter((k) => r.vn[k]?.stufe), quelle: r.quelle, t: Date.now(), gelesen: { rasse: r.rasse || ``, kultur: r.kultur || ``, profession: r.profession || `` }, bogen: { lep: r.lep, asp: r.asp, kap: r.kap }, ap: r.ap, erledigt: {} };
+  h.ers.imp = { waffen: (r.waffen ?? []).length, vnStufe: Object.keys(r.vn).filter((k) => r.vn[k]?.stufe), quelle: r.quelle, t: Date.now(), gelesen: { rasse: r.rasse || ``, kultur: r.kultur || ``, profession: r.profession || ``, profession2: r.profession2 || `` }, bogen: { lep: r.lep, asp: r.asp, kap: r.kap }, ap: r.ap, erledigt: {} };
   let w = berechneWerte(h);
   if (an(`kt`))
     for (let [k, v] of Object.entries(r.kt)) {
@@ -44066,7 +44163,7 @@ function importOffen(h) {
     { st, zi } = impVnOffen(h),
     b = i.bogen ?? {},
     o = [];
-  !e.herkunft && (!h.rasse || !h.kultur || !h.profession) && o.push(`herkunft`);
+  !e.herkunft && (!h.rasse || !h.kultur || !h.profession || (h.prof2 && h.prof2.art !== `veteran` && !h.prof2.name)) && o.push(`herkunft`);
   !e.grund && (!h.geschlecht || !h.so || !h.ers.mutter || !(h.alter || h.groesse || h.gewicht)) && o.push(`grund`);
   !e.details && (st.length || impSpezTalente(h).length || zi.some((k) => !(h.vn[k]?.ziel ?? ``).trim()) || (h.magiebegabt && !eigeneReps(h).length) || (h.geweiht && !h.liturgiekenntnis?.gottheit)) && o.push(`details`);
   !e.waffen && o.push(`waffen`);
@@ -44110,6 +44207,8 @@ function ImportNachfrage() {
         gelesen(`kultur`),
         jsx(Lr, { label: `Profession`, value: h.profession, optionen: nn.map((e) => ({ name: e.name, gruppe: e.gruppe })), onChange: (v) => aend((t) => (t.profession = v)) }),
         gelesen(`profession`),
+        (h.prof2 || i.gelesen?.profession2) && jsx(Prof2Wahl, {}),
+        i.gelesen?.profession2 && !h.prof2?.name && h.prof2?.art !== `veteran` && jsx(`div`, { class: `small muted imp-gelesen`, children: [`Zweite Profession laut Bogen: „`, i.gelesen.profession2, `“`] }),
       ],
     });
   else if (schritt === `grund`)
@@ -52576,6 +52675,8 @@ var Rm = document.getElementById(`app`);
     impText,
     impXml,
     impKat,
+    prof2Werte,
+    professionDaten,
     partyGleich,
     nscErzeugen,
     SCHIRM,
