@@ -2401,3 +2401,14 @@ button.check-punkt:focus-visible { outline: 2px solid var(--accent); outline-off
 .imp-tabelle tr.abw td:nth-child(2) { color: var(--accent); font-weight: 600; }
 .imp-offen { border-left: 3px solid var(--accent); }
 .imp-spez { margin: 12px 0 4px; padding-top: 12px; border-top: 1px solid var(--line); }
+
+/* 1.92: mehrere Fotos eines Bogens */
+.foto-seiten { margin-top: 10px; display: grid; gap: 8px; }
+.foto-reihe { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+.foto-seite { position: relative; flex: 0 0 64px; height: 88px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: var(--surface-2, var(--line)); }
+.foto-seite img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.foto-seite span { position: absolute; left: 4px; bottom: 4px; min-width: 18px; padding: 0 4px; border-radius: 9px; background: rgba(0, 0, 0, 0.65); color: #fff; font-size: 11px; text-align: center; line-height: 18px; }
+.foto-seite button { position: absolute; top: 2px; right: 2px; width: 22px; height: 22px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 14px; line-height: 22px; padding: 0; cursor: pointer; }
+.foto-seite button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.imp-waffe { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.imp-waffe b { font-weight: 600; }

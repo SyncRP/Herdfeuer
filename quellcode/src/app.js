@@ -43478,6 +43478,51 @@ function impIndex() {
   for (let [a, n] of x) a === `zau` && add(impNorm(n.split(/[\s,!]/)[0]), [a, n]);
   return (_impIndex = { idx, liste: [...idx.entries()] });
 }
+// 1.92: Waffen und Rüstungen aus dem Arsenal-Katalog erkennen
+var _impKat = null;
+function impKatIndex() {
+  if (_impKat) return _impKat;
+  let idx = new Map(),
+    add = (k, v) => k.length >= 4 && !idx.has(k) && idx.set(k, v);
+  for (let [art, liste] of [[`nk`, El.nk], [`fk`, El.fk], [`rue`, El.ruestungen]])
+    for (let e of liste ?? []) {
+      let n = e.name;
+      add(impNorm(n), [art, e]);
+      // „(Lang-)Schwert“ → „Langschwert“ und „Schwert“
+      /\(/.test(n) && (add(impNorm(n.replace(/\(([^)]*)-?\)/g, `$1`)), [art, e]), add(impNorm(n.replace(/\([^)]*\)/g, ``)), [art, e]));
+      /,/.test(n) && add(impNorm(n.split(`,`)[0]), [art, e]);
+    }
+  return (_impKat = { idx, liste: [...idx.entries()] });
+}
+function impKat(text, arten, ausruestung) {
+  let k = impNorm(String(text ?? ``).split(/[(:\[]/)[0]);
+  if (k.length < 4) return null;
+  // Talentnamen gehen vor (z. B. „Dolche“ ist ein Talent, „Dolch“ eine Waffe)
+  let tal = impIndex().idx.get(k);
+  if (!ausruestung && tal && (tal[0] === `tal` || tal[0] === `kt`)) return null;
+  let { idx, liste } = impKatIndex(),
+    t = idx.get(k);
+  if (t && (!arten || arten.includes(t[0]))) return t;
+  if (k.length < 8) return null;
+  let best = null,
+    bd = 2;
+  for (let [n, v] of liste) {
+    if ((arten && !arten.includes(v[0])) || Math.abs(n.length - k.length) > 1) continue;
+    let d = impLev(k, n);
+    d < bd && ((bd = d), (best = v));
+  }
+  return best;
+}
+function impTp(text) {
+  let m = /(\d?)\s*[Ww]\s*(6|20)\s*(?:([+-])\s*(\d{1,2}))?/.exec(String(text ?? ``));
+  return m ? `${m[1] || 1}W${m[2]}${m[3] ? m[3] + m[4] : ``}` : null;
+}
+function impWaffeMerken(r, name, kat, werte = {}) {
+  let n = String(name ?? ``).trim();
+  if (!n) return;
+  if (kat?.[0] === `rue`) return r.ruestung.some((e) => e.n === n) || r.ruestung.push({ n, kat: kat[1]?.name ?? null });
+  r.waffen.some((e) => e.n === n) || r.waffen.push({ n, art: kat?.[0] ?? werte.art ?? `nk`, kat: kat?.[1]?.name ?? null, ...werte, ...(kat ? { art: kat[0] } : {}) });
+}
 // Text einer Zelle/Zeile einem bekannten Namen zuordnen
 function impFinde(text, arten) {
   let roh = String(text ?? ``).split(/[(:\[]/)[0],
@@ -43498,7 +43543,7 @@ function impFinde(text, arten) {
   return bd <= (k.length > 10 ? 2 : 1) ? best : null;
 }
 function impLeer() {
-  return { name: ``, geschlecht: ``, rasse: ``, kultur: ``, profession: ``, eig: {}, lep: null, asp: null, kap: null, mr: null, ap: null, tal: {}, kt: {}, zau: {}, vn: {}, sf: {}, hinweise: [], quelle: `` };
+  return { name: ``, geschlecht: ``, rasse: ``, kultur: ``, profession: ``, eig: {}, lep: null, asp: null, kap: null, mr: null, ap: null, tal: {}, kt: {}, zau: {}, vn: {}, sf: {}, waffen: [], ruestung: [], hinweise: [], quelle: `` };
 }
 function impZahl(v) {
   if (typeof v == `number` && isFinite(v)) return Math.round(v);
@@ -43510,8 +43555,50 @@ function impTabellen(blaetter) {
   let r = impLeer();
   r.quelle = `Excel`;
   for (let { name: bn, zeilen: z } of blaetter) {
+    let kopf = null;
     for (let i = 0; i < z.length; i++) {
       let row = z[i] ?? [];
+      // 1.92: Waffen-/Rüstungstabellen über ihre Kopfzeile erkennen (TP, TP/KK, INI, WM, BF bzw. RS, BE)
+      {
+        let nz = row.map((c) => impNorm(c)),
+          hat = (x) => nz.indexOf(x);
+        if (hat(`tp`) >= 0 && (hat(`tpkk`) >= 0 || hat(`ini`) >= 0 || hat(`wm`) >= 0 || hat(`bf`) >= 0 || hat(`rw`) >= 0 || hat(`reichweite`) >= 0 || hat(`reichweiten`) >= 0)) {
+          kopf = { art: hat(`rw`) >= 0 || hat(`reichweite`) >= 0 || hat(`reichweiten`) >= 0 ? `fk` : `nk`, tp: hat(`tp`), tpkk: hat(`tpkk`), ini: hat(`ini`), wm: hat(`wm`), bf: hat(`bf`) };
+          continue;
+        }
+        if (hat(`rs`) >= 0 && (hat(`be`) >= 0 || hat(`gbe`) >= 0)) {
+          kopf = { art: `rue`, rs: hat(`rs`) };
+          continue;
+        }
+        if (kopf && row.every((c) => c === null || c === ``)) kopf = null;
+        else if (kopf) {
+          let grenze = kopf.art === `rue` ? kopf.rs : kopf.tp,
+            nameC = row.findIndex((c, q) => q < grenze && typeof c == `string` && c.trim() && !/^\d/.test(c.trim()));
+          if (nameC >= 0) {
+            let nm = row[nameC].trim(),
+              kat = impKat(nm, kopf.art === `rue` ? [`rue`] : [`nk`, `fk`], !0);
+            let treffer = kopf.art === `rue` ? !!kat || impZahl(row[kopf.rs]) !== null : !!kat || !!impTp(row[kopf.tp]);
+            // Zeile ohne Waffe/Rüstung beendet die Tabelle – dann normal weiterlesen (z. B. Talente)
+            if (!treffer) kopf = null;
+            else if (kopf.art === `rue`) impWaffeMerken(r, nm, kat ?? [`rue`, null]);
+            else {
+              let tp = impTp(row[kopf.tp]),
+                wm = kopf.wm >= 0 ? /(-?\d)\s*\/\s*(-?\d)/.exec(String(row[kopf.wm] ?? ``)) : null,
+                tk = kopf.tpkk >= 0 ? /(\d{1,2})\s*\/\s*(\d)/.exec(String(row[kopf.tpkk] ?? ``)) : null;
+              (kat || tp) &&
+                impWaffeMerken(r, nm, kat, {
+                  art: kopf.art,
+                  ...(tp ? { tp } : {}),
+                  ...(tk ? { tpkk: `${tk[1]}/${tk[2]}` } : {}),
+                  ...(kopf.ini >= 0 && impZahl(row[kopf.ini]) !== null ? { ini: impZahl(row[kopf.ini]) } : {}),
+                  ...(wm ? { wmAt: Number(wm[1]), wmPa: Number(wm[2]) } : {}),
+                  ...(kopf.bf >= 0 && impZahl(row[kopf.bf]) !== null ? { bf: impZahl(row[kopf.bf]) } : {}),
+                });
+            }
+            if (treffer) continue;
+          }
+        }
+      }
       // Eigenschaften: Zeile mit mindestens 6 Kürzeln
       let lab = row.map((c) => String(c ?? ``).trim().toUpperCase());
       if (EIGENSCHAFTEN.filter((e) => lab.includes(e)).length >= 6 && Object.keys(r.eig).length < 8)
@@ -43591,6 +43678,20 @@ function impText(text, quelle) {
     (m = /(?:Abenteuerpunkte|AP gesamt|AP)\s*:?\s*(\d{2,6})/i.exec(z)) && r.ap === null && (r.ap = Number(m[1]));
     // Name am Zeilenanfang, Wert = letzte Zahl der Zeile
     let teile = z.split(/\s+/);
+    // 1.92: Waffe/Rüstung am Zeilenanfang (Katalogname), TP und TP/KK aus dem Rest der Zeile
+    {
+      let kat = null,
+        n = Math.min(4, teile.length);
+      for (; n >= 1; n--) if (!/\d/.test(teile.slice(0, n).join(` `)) && (kat = impKat(teile.slice(0, n).join(` `)))) break;
+      if (kat) {
+        let rest = teile.slice(n).join(` `),
+          tp = impTp(rest),
+          wpos = rest.search(/[Ww]\s*(6|20)/),
+          tk = tp ? /(\d{1,2})\s*\/\s*(\d)(?!\d)/.exec(rest.slice(wpos + 2)) : null;
+        impWaffeMerken(r, teile.slice(0, n).join(` `), kat, { ...(tp ? { tp } : {}), ...(tk ? { tpkk: `${tk[1]}/${tk[2]}` } : {}) });
+        continue;
+      }
+    }
     for (let n = Math.min(4, teile.length); n >= 1; n--) {
       if (/\d/.test(teile.slice(0, n).join(` `))) continue;
       let f = impFinde(teile.slice(0, n).join(` `));
@@ -43662,6 +43763,12 @@ function impXml(text) {
     let f = impFinde(s.getAttribute(`name`), [`sf`]);
     f ? (r.sf[f[1]] = !0) : r.hinweise.push(`Sonderfertigkeit nicht erkannt: ${s.getAttribute(`name`)}`);
   }
+  // 1.92: Ausrüstung – jedes Element mit Namen außerhalb von Talenten, Zaubern, Vor-/Nachteilen und SF
+  for (let g of held.querySelectorAll(`[name]`)) {
+    if (g.closest(`talentliste, zauberliste, vt, sf, basis, eigenschaften, kampf`)) continue;
+    let kat = impKat(g.getAttribute(`name`), null, !0);
+    kat && impWaffeMerken(r, g.getAttribute(`name`).trim(), kat);
+  }
   for (let e of held.querySelectorAll(`eigenschaften > eigenschaft`)) {
     let n = impNorm(e.getAttribute(`name`)),
       v = Number(e.getAttribute(`value`) || 0) + Number(e.getAttribute(`mod`) || 0);
@@ -43698,22 +43805,40 @@ async function impPdfText(buf, fortschritt) {
   }
   return alle.join(`\n`);
 }
-async function impOcr(bild, fortschritt) {
-  let T = await import(`./tesseract.esm.min.js`),
-    lib = T.default ?? T;
+// 1.92: mehrere Bilder (Seiten) mit einem Erkennungs-Durchlauf lesen
+async function impOcr(bilder, fortschritt) {
+  let liste = Array.isArray(bilder) ? bilder : [bilder],
+    T = await import(`./tesseract.esm.min.js`),
+    lib = T.default ?? T,
+    seite = 0;
   fortschritt?.(`Texterkennung wird geladen (beim ersten Mal ca. 15 MB, Internet nötig) …`);
   let w = await lib.createWorker(`deu`, 1, {
     workerPath: new URL(`./tesseract-worker.min.js`, import.meta.url).href,
-    logger: (m) => m.status === `recognizing text` && fortschritt?.(`Texterkennung ${Math.round(m.progress * 100)} % …`),
+    logger: (m) => m.status === `recognizing text` && fortschritt?.(`${liste.length > 1 ? `Seite ${seite} von ${liste.length}: ` : ``}Texterkennung ${Math.round(m.progress * 100)} % …`),
   });
   try {
-    let { data } = await w.recognize(bild);
-    return data.text;
+    let texte = [];
+    for (let b of liste) {
+      seite++;
+      texte.push((await w.recognize(b)).data.text);
+    }
+    return texte.join(`\n`);
   } finally {
     await w.terminate();
   }
 }
+var impIstBild = (d) => (d.type || ``).startsWith(`image/`) || /\.(jpe?g|png|webp|heic)$/i.test(d.name || ``);
 async function heldEinlesen(datei, fortschritt) {
+  // 1.92: mehrere Fotos = mehrere Seiten eines Bogens
+  if (Array.isArray(datei)) {
+    if (datei.length === 1) datei = datei[0];
+    else {
+      if (!datei.every(impIstBild)) throw Error(`Mehrere Dateien gehen nur als Fotos (je Seite ein Foto). Excel, XML und PDF bitte einzeln wählen.`);
+      let r = impText(await impOcr(datei, fortschritt), `Foto`);
+      r.quelle = `Fotos (${datei.length} Seiten)`;
+      return r;
+    }
+  }
   let n = (datei.name || ``).toLowerCase(),
     typ = datei.type || ``;
   if (/\.(xlsx|xlsm|xls|ods)$/.test(n) || typ.includes(`spreadsheet`) || typ.includes(`excel`)) {
@@ -43756,8 +43881,31 @@ function heldAusImport(r, auswahl = {}) {
     }
   if (an(`sf`)) for (let k of Object.keys(r.sf)) h.sf[k] = {};
   if (an(`zau`)) for (let [k, v] of Object.entries(r.zau)) h.zauber[k] = { zfw: v };
+  // 1.92: Waffen und Rüstungen – Katalogwerte, Werte vom Bogen gehen vor
+  if (an(`waffen`)) {
+    let gel = (t) => !!(r.kt?.[t] ?? h.kampf.talente[t]);
+    for (let wf of r.waffen ?? []) {
+      let kat = wf.kat ? (wf.art === `fk` ? El.fk : El.nk).find((e) => e.name === wf.kat) : null,
+        n = wf.art === `fk` ? eu() : $l();
+      kat && (wf.art === `fk` ? Fl(n, kat, gel) : Pl(n, kat, gel));
+      n.name = wf.n;
+      for (let k of [`tp`, `tpkk`, `ini`, `wmAt`, `wmPa`, `bf`]) wf[k] !== void 0 && (n[k] = wf[k]);
+      n.notiz = [`Eingelesen`, n.notiz].filter(Boolean).join(` · `);
+      wf.art === `fk` ? h.kampf.fk.push(n) : h.kampf.nk.push(n);
+    }
+    h.kampf.nk[0] && (h.kampf.waffe = h.kampf.nk[0].id);
+  }
+  if (an(`ruestung`))
+    for (let ru of r.ruestung ?? []) {
+      let kat = ru.kat ? El.ruestungen.find((e) => e.name === ru.kat) : null,
+        n = tu();
+      kat && Rl(n, kat);
+      n.name = ru.n;
+      kat || (n.notiz = `Eingelesen – Werte bitte eintragen`);
+      h.kampf.ruestung.push(n);
+    }
   // 1.91: was gelesen wurde, für die Rückfragen nach dem Einlesen
-  h.ers.imp = { vnStufe: Object.keys(r.vn).filter((k) => r.vn[k]?.stufe), quelle: r.quelle, t: Date.now(), gelesen: { rasse: r.rasse || ``, kultur: r.kultur || ``, profession: r.profession || `` }, bogen: { lep: r.lep, asp: r.asp, kap: r.kap }, ap: r.ap, erledigt: {} };
+  h.ers.imp = { waffen: (r.waffen ?? []).length, vnStufe: Object.keys(r.vn).filter((k) => r.vn[k]?.stufe), quelle: r.quelle, t: Date.now(), gelesen: { rasse: r.rasse || ``, kultur: r.kultur || ``, profession: r.profession || `` }, bogen: { lep: r.lep, asp: r.asp, kap: r.kap }, ap: r.ap, erledigt: {} };
   let w = berechneWerte(h);
   if (an(`kt`))
     for (let [k, v] of Object.entries(r.kt)) {
@@ -43775,7 +43923,7 @@ function heldAusImport(r, auswahl = {}) {
 }
 // --- 1.91: Rückfragen nach dem Einlesen (Schritt für Schritt, jeder Schritt überspringbar) ---
 var importNachfrage = signal(null),
-  IMP_SCHRITTE = { herkunft: `Herkunft`, grund: `Grunddaten`, details: `Stufen und Details`, werte: `Werte` };
+  IMP_SCHRITTE = { herkunft: `Herkunft`, grund: `Grunddaten`, details: `Stufen und Details`, waffen: `Waffen und Rüstung`, werte: `Werte` };
 function impVnOffen(h) {
   let st = [],
     zi = [];
@@ -43848,6 +43996,68 @@ function ImpSpez() {
     ],
   });
 }
+// 1.92: Waffen und Rüstung prüfen und ergänzen – Details (WM, BF, Notizen) bleiben auf der Kampfseite
+function ImpWaffen() {
+  let h = aktHeld.value,
+    [eigen, setEigen] = useState(``),
+    [eigenTp, setEigenTp] = useState(``),
+    gel = (t) => !!h.kampf.talente[t],
+    plusKat = (name) => {
+      if (!name) return;
+      let nk = El.nk.find((e) => e.name === name),
+        fk = !nk && El.fk.find((e) => e.name === name);
+      heldAendern(
+        (d) => {
+          let n = nk ? $l() : eu();
+          nk ? Pl(n, nk, (t) => !!d.kampf.talente[t]) : Fl(n, fk, (t) => !!d.kampf.talente[t]);
+          (nk ? d.kampf.nk : d.kampf.fk).push(n);
+          nk && !d.kampf.waffe && (d.kampf.waffe = n.id);
+        },
+        { art: `Waffe`, text: `${name} aus dem Arsenal hinzugefügt` },
+      );
+    },
+    plusRue = (name) => {
+      let k = El.ruestungen.find((e) => e.name === name);
+      k && heldAendern((d) => { let n = tu(); Rl(n, k); d.kampf.ruestung.push(n); }, { art: `Rüstung`, text: `${name} aus dem Arsenal hinzugefügt` });
+    },
+    plusEigen = () => {
+      let n = eigen.trim();
+      if (!n) return;
+      heldAendern((d) => {
+        let w = $l();
+        w.name = n;
+        impTp(eigenTp) && (w.tp = impTp(eigenTp));
+        w.notiz = `Eingelesen – Werte bitte auf der Kampfseite prüfen`;
+        d.kampf.nk.push(w);
+        d.kampf.waffe || (d.kampf.waffe = w.id);
+      });
+      (setEigen(``), setEigenTp(``));
+    },
+    weg = (liste, id) => heldAendern((d) => ((d.kampf[liste] = d.kampf[liste].filter((e) => e.id !== id)), liste === `nk` && d.kampf.waffe === id && (d.kampf.waffe = d.kampf.nk[0]?.id ?? null))),
+    zeile = (liste, e, info) =>
+      jsx(`div`, { class: `imp-waffe`, children: [jsx(`div`, { class: `grow`, children: [jsx(`b`, { children: e.name || `ohne Namen` }), jsx(`div`, { class: `small muted`, children: info })] }), jsx(`button`, { type: `button`, class: `btn txt klein`, "aria-label": `${e.name} entfernen`, onClick: () => weg(liste, e.id), children: `Entfernen` })] }, e.id),
+    leer = !h.kampf.nk.length && !h.kampf.fk.length && !h.kampf.ruestung.length;
+  return jsx(Fragment, {
+    children: [
+      jsx(`p`, { class: `small`, children: leer ? `Auf dem Bogen wurden keine Waffen oder Rüstungen erkannt. Trag sie hier ein – Werte kommen aus dem Arsenal.` : `Das wurde vom Bogen übernommen. Werte aus dem Arsenal, Abweichungen vom Bogen haben Vorrang. Feinheiten (WM, BF, Notizen) änderst du später auf der Kampfseite.` }),
+      h.kampf.nk.map((e) => zeile(`nk`, e, [e.talent, `${e.tp} TP`, e.tpkk && `TP/KK ${e.tpkk}`, `INI ${e.ini >= 0 ? `+` : ``}${e.ini}`, `WM ${e.wmAt}/${e.wmPa}`].filter(Boolean).join(` · `))),
+      h.kampf.fk.map((e) => zeile(`fk`, e, [e.talent, `${e.tp} TP`, e.reichweiten && `RW ${e.reichweiten}`].filter(Boolean).join(` · `))),
+      h.kampf.ruestung.map((e) => zeile(`ruestung`, e, `RS ${e.rs.join(`/`)} · BE ${e.be}`)),
+      jsx(Lr, { label: `Waffe aus dem Arsenal`, value: ``, optionen: [...El.nk.map((e) => ({ name: e.name, gruppe: `Nahkampf` })), ...El.fk.map((e) => ({ name: e.name, gruppe: `Fernkampf` }))], onChange: plusKat, leerText: `– Waffe hinzufügen –` }),
+      jsx(Lr, { label: `Rüstung aus dem Arsenal`, value: ``, optionen: El.ruestungen.map((e) => ({ name: e.name })), onChange: plusRue, leerText: `– Rüstungsteil hinzufügen –` }),
+      jsx(`label`, { class: `fl`, children: `Eigene Waffe (nicht im Arsenal)` }),
+      jsx(`div`, {
+        class: `row`,
+        style: `gap:8px`,
+        children: [
+          jsx(`input`, { class: `f grow`, value: eigen, placeholder: `Name`, "aria-label": `Name der eigenen Waffe`, onInput: (e) => setEigen(e.target.value) }),
+          jsx(`input`, { class: `f imp-zahl`, value: eigenTp, placeholder: `1W6+4`, "aria-label": `TP der eigenen Waffe`, onInput: (e) => setEigenTp(e.target.value) }),
+          jsx(`button`, { type: `button`, class: `btn ton`, disabled: !eigen.trim(), onClick: plusEigen, children: `Hinzufügen` }),
+        ],
+      }),
+    ],
+  });
+}
 // Welche Schritte für diesen Helden noch offen sind
 function importOffen(h) {
   let i = h?.ers?.imp;
@@ -43859,6 +44069,7 @@ function importOffen(h) {
   !e.herkunft && (!h.rasse || !h.kultur || !h.profession) && o.push(`herkunft`);
   !e.grund && (!h.geschlecht || !h.so || !h.ers.mutter || !(h.alter || h.groesse || h.gewicht)) && o.push(`grund`);
   !e.details && (st.length || impSpezTalente(h).length || zi.some((k) => !(h.vn[k]?.ziel ?? ``).trim()) || (h.magiebegabt && !eigeneReps(h).length) || (h.geweiht && !h.liturgiekenntnis?.gottheit)) && o.push(`details`);
+  !e.waffen && o.push(`waffen`);
   !e.werte && ((b.lep ?? 0) > 0 || (b.asp ?? 0) > 0 || (b.kap ?? 0) > 0 || i.ap != null) && o.push(`werte`);
   return o;
 }
@@ -43962,6 +44173,7 @@ function ImportNachfrage() {
           jsx(Lr, { label: `Gottheit`, value: h.liturgiekenntnis?.gottheit, optionen: GOETTER.map((name) => ({ name })), onChange: (v) => aend((t) => (t.liturgiekenntnis.gottheit = v)) }),
       ],
     });
+  else if (schritt === `waffen`) inhalt = jsx(ImpWaffen, {});
   else if (schritt === `werte`) {
     let b = i.bogen ?? {},
       zeilen = [[`lep`, `LeP`, w.lepMax], [`asp`, `AsP`, w.aspMax], [`kap`, `KaP`, w.kapMax]].filter(([k]) => (b[k] ?? 0) > 0 && (k !== `asp` || h.magiebegabt) && (k !== `kap` || h.geweiht));
@@ -44041,7 +44253,7 @@ function ImportOffenKarte() {
         class: `row`,
         style: `gap:8px;margin-top:10px`,
         children: [
-          jsx(`button`, { class: `btn ton grow`, onClick: () => heldAendern((t) => (t.ers.imp.erledigt = { herkunft: !0, grund: !0, details: !0, werte: !0 })), children: `Ausblenden` }),
+          jsx(`button`, { class: `btn ton grow`, onClick: () => heldAendern((t) => (t.ers.imp.erledigt = { herkunft: !0, grund: !0, details: !0, waffen: !0, werte: !0 })), children: `Ausblenden` }),
           jsx(`button`, { class: `btn grow`, onClick: () => (importNachfrage.value = o), children: `Jetzt klären` }),
         ],
       }),
@@ -44052,14 +44264,29 @@ var startWahl = signal(!1);
 function heldStarten() {
   startWahl.value = !0;
 }
+function FotoSeite({ datei, nr, onWeg }) {
+  let [url, setUrl] = useState(``);
+  useEffect(() => {
+    let u = URL.createObjectURL(datei);
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [datei]);
+  return jsx(`div`, {
+    class: `foto-seite`,
+    children: [url && jsx(`img`, { src: url, alt: `Seite ${nr}` }), jsx(`span`, { children: nr }), jsx(`button`, { type: `button`, "aria-label": `Seite ${nr} entfernen`, onClick: onWeg, children: `×` })],
+  });
+}
 function StartWahl() {
   let [lauf, setLauf] = useState(``),
     [erg, setErg] = useState(null),
     [fehler, setFehler] = useState(``),
     [aus, setAus] = useState({}),
-    zu = () => ((startWahl.value = !1), setErg(null), setFehler(``), setLauf(``)),
+    // 1.92: fotografierte Seiten sammeln, dann gemeinsam einlesen
+    [seiten, setSeiten] = useState([]),
+    zu = () => ((startWahl.value = !1), setErg(null), setFehler(``), setLauf(``), setSeiten([])),
     einlesen = async (f) => {
-      if (!f) return;
+      if (!f || (Array.isArray(f) && !f.length)) return;
+      setSeiten([]);
       (setFehler(``), setLauf(`Wird gelesen …`));
       try {
         let r = await heldEinlesen(f, setLauf),
@@ -44072,7 +44299,7 @@ function StartWahl() {
       setLauf(``);
     };
   if (!startWahl.value) return null;
-  let anz = erg && { eig: Object.keys(erg.eig).length, tal: Object.keys(erg.tal).length, kt: Object.keys(erg.kt).length, zau: Object.keys(erg.zau).length, vn: Object.keys(erg.vn).length, sf: Object.keys(erg.sf).length },
+  let anz = erg && { eig: Object.keys(erg.eig).length, tal: Object.keys(erg.tal).length, kt: Object.keys(erg.kt).length, zau: Object.keys(erg.zau).length, vn: Object.keys(erg.vn).length, sf: Object.keys(erg.sf).length, waffen: erg.waffen?.length ?? 0, ruestung: erg.ruestung?.length ?? 0 },
     zeile = (k, t, l) => jsx(Wl, { t: `${t} (${anz[k]})`, s: l, children: jsx(SchalterFeld, { checked: aus[k] !== !1 && anz[k] > 0, onChange: (e) => setAus({ ...aus, [k]: e }), label: t }) });
   return jsx(Sheet, {
     open: !0,
@@ -44088,7 +44315,7 @@ function StartWahl() {
               onClick: () => (zu(), mr(`Neuer Held`), setTimeout(() => (offeneSicht.value = `ers`), 30)),
               children: `Neu erschaffen (Assistent)`,
             }),
-            jsx(`div`, { class: `small muted`, style: `margin:14px 0 6px`, children: `Oder einen bestehenden Helden einlesen: dein Excel-Heldenbogen (.xlsx), ein Export der Helden-Software (.xml), ein PDF-Heldenbogen oder ein Foto des Bogens. Fotos und eingescannte PDFs werden per Texterkennung gelesen – das ist ungenauer und braucht beim ersten Mal Internet.` }),
+            jsx(`div`, { class: `small muted`, style: `margin:14px 0 6px`, children: `Oder einen bestehenden Helden einlesen: dein Excel-Heldenbogen (.xlsx), ein Export der Helden-Software (.xml), ein PDF-Heldenbogen oder Fotos der Bogenseiten (je Seite ein Foto). Fotos und eingescannte PDFs werden per Texterkennung gelesen – das ist ungenauer und braucht beim ersten Mal Internet.` }),
             jsx(`label`, {
               class: `btn ton block`,
               style: `display:block;text-align:center;position:relative`,
@@ -44097,17 +44324,27 @@ function StartWahl() {
                 jsx(`input`, {
                   type: `file`,
                   accept: `.xlsx,.xlsm,.xls,.ods,.xml,.pdf,image/*`,
+                  multiple: !0,
                   style: `display:none`,
                   disabled: !!lauf,
-                  onChange: (e) => einlesen(e.target.files?.[0]),
+                  onChange: (e) => einlesen([...(e.target.files ?? [])]),
                 }),
               ],
             }),
             jsx(`label`, {
               class: `btn txt block`,
               style: `display:block;text-align:center;position:relative;margin-top:6px`,
-              children: [`📷 Foto aufnehmen`, jsx(`input`, { type: `file`, accept: `image/*`, capture: `environment`, style: `display:none`, disabled: !!lauf, onChange: (e) => einlesen(e.target.files?.[0]) })],
+              children: [seiten.length ? `📷 Seite ${seiten.length + 1} fotografieren` : `📷 Foto aufnehmen`, jsx(`input`, { type: `file`, accept: `image/*`, capture: `environment`, style: `display:none`, disabled: !!lauf, onChange: (e) => (e.target.files?.[0] && setSeiten([...seiten, e.target.files[0]]), (e.target.value = ``)) })],
             }),
+            seiten.length > 0 &&
+              jsx(`div`, {
+                class: `foto-seiten`,
+                children: [
+                  jsx(`div`, { class: `foto-reihe`, children: seiten.map((f, i) => jsx(FotoSeite, { datei: f, nr: i + 1, onWeg: () => setSeiten(seiten.filter((_, j) => j !== i)) }, i)) }),
+                  jsx(`div`, { class: `small muted`, children: `Ein Foto je Seite des Bogens. Fotografiere alle Seiten, dann einlesen.` }),
+                  jsx(`button`, { class: `btn block`, disabled: !!lauf, onClick: () => einlesen(seiten), children: lauf || `${seiten.length} ${seiten.length === 1 ? `Seite` : `Seiten`} einlesen` }),
+                ],
+              }),
             fehler && jsx(`div`, { class: `warn`, style: `margin-top:10px`, children: fehler }),
           ],
         }),
@@ -44124,6 +44361,8 @@ function StartWahl() {
             zeile(`zau`, `Zauber`, Object.entries(erg.zau).slice(0, 5).map(([k, v]) => `${k} ${v}`).join(`, `) + (anz.zau > 5 ? ` …` : ``)),
             zeile(`vn`, `Vor-/Nachteile`, Object.keys(erg.vn).slice(0, 5).join(`, `)),
             zeile(`sf`, `Sonderfertigkeiten`, Object.keys(erg.sf).slice(0, 5).join(`, `)),
+            zeile(`waffen`, `Waffen`, erg.waffen.slice(0, 5).map((w) => w.n + (w.tp ? ` ${w.tp}` : ``)).join(`, `)),
+            zeile(`ruestung`, `Rüstung`, erg.ruestung.slice(0, 5).map((w) => w.n).join(`, `)),
             erg.hinweise.length > 0 && jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: `${erg.hinweise.length} Einträge nicht erkannt – stehen danach in den Notizen.` }),
             jsx(`div`, {
               class: `row`,
@@ -52333,6 +52572,10 @@ var Rm = document.getElementById(`app`);
     impText,
     impXml,
     heldAusImport,
+    impTabellen,
+    impText,
+    impXml,
+    impKat,
     partyGleich,
     nscErzeugen,
     SCHIRM,

@@ -1,5 +1,14 @@
 [
   {
+    "v": "1.92.0",
+    "d": "2026-12-15",
+    "p": [
+      "Neu: Mehrseitige Bögen per Foto – Seite für Seite fotografieren oder mehrere Bilder wählen, alles wird zusammen eingelesen.",
+      "Neu: Waffen und Rüstungen werden beim Einlesen übernommen (Excel, Helden-Software, PDF, Foto) – Werte aus dem Arsenal, Abweichungen vom Bogen gehen vor.",
+      "Neu: Schritt „Waffen und Rüstung“ im Assistenten nach dem Einlesen: prüfen, entfernen, aus dem Arsenal oder als eigene Waffe ergänzen."
+    ]
+  },
+  {
     "v": "1.91.1",
     "d": "2026-12-15",
     "p": [

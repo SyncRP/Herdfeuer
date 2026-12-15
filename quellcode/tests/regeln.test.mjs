@@ -436,11 +436,11 @@ test('1.91: Rückfragen nach dem Einlesen – offene Schritte und Werte vom Boge
     h.kultur = 'Mittelreich';
     h.zukauf.lep = 0;
     H.impWerteAngleichen(h);
-    return { offen1, lepVorher, lepNachher: H.berechneWerte(h).lepMax, stufe: h.vn['Astrale Regeneration'].stufe, kultur: h.kultur, gelesen: h.ers.imp.gelesen.kultur, offen2: H.importOffen({ ...h, ers: { ...h.ers, imp: { ...h.ers.imp, erledigt: { herkunft: true, grund: true, details: true, werte: true } } } }) };
+    return { offen1, lepVorher, lepNachher: H.berechneWerte(h).lepMax, stufe: h.vn['Astrale Regeneration'].stufe, kultur: h.kultur, gelesen: h.ers.imp.gelesen.kultur, offen2: H.importOffen({ ...h, ers: { ...h.ers, imp: { ...h.ers.imp, erledigt: { herkunft: true, grund: true, details: true, waffen: true, werte: true } } } }) };
   });
   assert.equal(r.lepVorher, 40, 'LeP vom Bogen über Zukauf');
   assert.equal(r.lepNachher, 40, 'nach geänderter Kultur wieder an den Bogen angeglichen');
-  assert.deepEqual(r.offen1, ['herkunft', 'grund', 'details', 'werte']);
+  assert.deepEqual(r.offen1, ['herkunft', 'grund', 'details', 'waffen', 'werte']);
   assert.equal(r.stufe, 2, 'Stufe aus der Datei übernommen');
   assert.equal(r.gelesen, 'Gibtsnicht');
   assert.deepEqual(r.offen2, []);
@@ -454,5 +454,41 @@ test('1.91.1: Talentspezialisierung im Einlese-Assistenten (ab TaW 7)', async ()
     h.geschlecht = 'weiblich'; h.so = '7'; h.ers.mutter = 'Garethi'; h.alter = '20';
     return { offen: H.importOffen(h) };
   });
-  assert.deepEqual(r.offen, ['herkunft', 'details'], 'Talent mit TaW 9 öffnet den Schritt „Stufen und Details“');
+  assert.deepEqual(r.offen, ['herkunft', 'details', 'waffen'], 'Talent mit TaW 9 öffnet den Schritt „Stufen und Details“');
+});
+
+test('1.92: Waffen und Rüstungen einlesen (Excel, Text, XML)', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    const xl = H.impTabellen([{ name: 'Kampf', zeilen: [
+      ['Name', 'Alrik'],
+      [],
+      ['Waffe', 'Talent', 'TP', 'TP/KK', 'INI', 'WM', 'BF'],
+      ['Langschwert', 'Schwerter', '1W6+5', '12/4', 0, '0/0', 1],
+      ['Ochsenherde-Spezial', 'Hiebwaffen', '2W6+1', '13/3', -1, '0/-1', 3],
+      [],
+      ['Rüstung', 'RS', 'BE'],
+      ['Kettenhemd, ½ Arm', 3, 3],
+      [],
+      ['Talent', 'TaW'],
+      ['Klettern', 5],
+    ] }]);
+    const tx = H.impText('Eigenschaften MU 12\nLangbogen 1W6+6\nDolch 1W6+1 12/5\nDolche 8\nLederharnisch', 'Foto');
+    const xml = H.impXml('<helden><held name="X"><basis/><gegenstaende><gegenstand name="Säbel"/><gegenstand name="Kurzbogen"/><gegenstand name="Seil"/></gegenstaende><talentliste><talent name="Dolche" value="7"/></talentliste></held></helden>');
+    const h = H.heldAusImport(xl);
+    return { xlW: xl.waffen, xlR: xl.ruestung, xlTal: xl.tal, txW: tx.waffen, txR: tx.ruestung, txKt: tx.kt, xmlW: xml.waffen.map((w) => w.n + ':' + w.art), nk: h.kampf.nk.map((w) => [w.name, w.tp, w.tpkk, w.talent]), rue: h.kampf.ruestung.map((w) => [w.name, w.rs.join('/')]) };
+  });
+  assert.equal(r.xlW.length, 2, JSON.stringify(r.xlW));
+  assert.equal(r.xlW[0].kat, '(Lang-)Schwert', 'Langschwert im Arsenal gefunden');
+  assert.equal(r.xlW[0].tp, '1W6+5', 'Wert vom Bogen');
+  assert.equal(r.xlW[1].kat, null, 'eigene Waffe ohne Katalog');
+  assert.equal(r.xlW[1].tpkk, '13/3');
+  assert.equal(r.xlR[0]?.kat, 'Kettenhemd, ½ Arm', JSON.stringify(r.xlR));
+  assert.equal(r.xlTal.Klettern, 5, 'Talente nach der Waffentabelle werden weiter gelesen');
+  assert.deepEqual(r.nk[0], ['Langschwert', '1W6+5', '12/4', 'Schwerter']);
+  assert.equal(r.nk[1][1], '2W6+1');
+  assert.deepEqual(r.txW.map((w) => [w.n, w.art, w.tp ?? null, w.tpkk ?? null]), [['Langbogen', 'fk', '1W6+6', null], ['Dolch', 'nk', '1W6+1', '12/5']], JSON.stringify(r.txW));
+  assert.equal(r.txKt.Dolche?.taw, 8, 'Talent „Dolche“ bleibt Talent');
+  assert.equal(r.txR[0]?.n, 'Lederharnisch', JSON.stringify(r.txR));
+  assert.deepEqual(r.xmlW, ['Säbel:nk', 'Kurzbogen:fk']);
 });
