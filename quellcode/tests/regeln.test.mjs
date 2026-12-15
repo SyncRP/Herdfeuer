@@ -445,3 +445,14 @@ test('1.91: Rückfragen nach dem Einlesen – offene Schritte und Werte vom Boge
   assert.equal(r.gelesen, 'Gibtsnicht');
   assert.deepEqual(r.offen2, []);
 });
+
+test('1.91.1: Talentspezialisierung im Einlese-Assistenten (ab TaW 7)', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    const imp = { name: 'Spez', quelle: 'Test', rasse: 'Mittelländer', kultur: 'Mittelreich', profession: '', eig: {}, lep: null, asp: null, kap: null, mr: null, ap: null, tal: { Athletik: 9, Klettern: 3 }, kt: {}, zau: {}, vn: {}, sf: {}, hinweise: [] };
+    const h = H.heldAusImport(imp);
+    h.geschlecht = 'weiblich'; h.so = '7'; h.ers.mutter = 'Garethi'; h.alter = '20';
+    return { offen: H.importOffen(h) };
+  });
+  assert.deepEqual(r.offen, ['herkunft', 'details'], 'Talent mit TaW 9 öffnet den Schritt „Stufen und Details“');
+});

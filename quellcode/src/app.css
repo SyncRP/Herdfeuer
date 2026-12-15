@@ -2400,3 +2400,4 @@ button.check-punkt:focus-visible { outline: 2px solid var(--accent); outline-off
 .imp-tabelle thead th { font-weight: 500; color: var(--muted); font-size: 0.85em; }
 .imp-tabelle tr.abw td:nth-child(2) { color: var(--accent); font-weight: 600; }
 .imp-offen { border-left: 3px solid var(--accent); }
+.imp-spez { margin: 12px 0 4px; padding-top: 12px; border-top: 1px solid var(--line); }

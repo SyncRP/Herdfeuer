@@ -43787,6 +43787,67 @@ function impVnOffen(h) {
   }
   return { st, zi };
 }
+// Talente, die eine Spezialisierung tragen können (TaW ab 7, WdS S. 43)
+function impSpezTalente(h) {
+  return Object.entries(h.talente ?? {}).filter(([k, v]) => (v?.taw ?? 0) >= 7 && talentDaten.has(k)).map(([k]) => k).sort((a, b) => a.localeCompare(b, `de`));
+}
+// 1.91.1: Talentspezialisierungen vom Bogen eintragen – ohne AP-Kosten, die stecken schon in den AP des Bogens
+function ImpSpez() {
+  let h = aktHeld.value,
+    tal = impSpezTalente(h),
+    [t, setT] = useState(``),
+    [n, setN] = useState(``);
+  if (!tal.length) return null;
+  let liste = Object.entries(h.talente).filter(([, v]) => spezListe(v).length),
+    plus = (name) => {
+      let x = name.trim();
+      if (!t || !x) return;
+      heldAendern((d) => {
+        let v = d.talente[t],
+          l = spezListe(v);
+        l.some((e) => e.n.toLowerCase() === x.toLowerCase()) || ((v.spezL = [...l, { n: x, ap: 0 }]), (v.spez = v.spezL.map((e) => e.n).join(`, `)));
+      });
+      setN(``);
+    },
+    weg = (k, i) =>
+      heldAendern((d) => {
+        let v = d.talente[k],
+          l = spezListe(v).filter((_, j) => j !== i);
+        ((v.spezL = l), (v.spez = l.map((e) => e.n).join(`, `) || void 0));
+      }),
+    w = t ? (h.talente[t]?.taw ?? 0) : 0,
+    anz = t ? spezListe(h.talente[t]).length : 0,
+    vorschlag = (SPEZ_VORSCHLAEGE[t] ?? []).filter((e) => !spezListe(h.talente[t]).some((s) => s.n === e));
+  return jsx(`div`, {
+    class: `imp-spez`,
+    children: [
+      jsx(`p`, { class: `small`, children: `Talentspezialisierungen vom Bogen (+2 bei passender Probe). Sie kosten hier keine AP – die stecken schon in den AP des Bogens.` }),
+      liste.length > 0 &&
+        jsx(`div`, {
+          class: `chips`,
+          children: liste.flatMap(([k, v]) => spezListe(v).map((e, i) => jsx(`button`, { type: `button`, class: `chip on`, title: `Entfernen`, onClick: () => weg(k, i), children: [k, `: `, e.n, ` ×`] }, k + e.n))),
+        }),
+      jsx(Lr, { label: `Talent`, value: t, optionen: tal.map((name) => ({ name, gruppe: talentDaten.get(name)?.gruppe })), onChange: setT, leerText: `– Talent wählen –` }),
+      t &&
+        jsx(Fragment, {
+          children: [
+            vorschlag.length > 0 && jsx(`div`, { class: `chips`, style: `margin-top:8px`, children: vorschlag.map((e) => jsx(`button`, { type: `button`, class: `chip`, onClick: () => plus(e), children: e }, e)) }),
+            jsx(`div`, {
+              class: `row`,
+              style: `gap:8px;margin-top:8px`,
+              children: [
+                jsx(`input`, { class: `f grow`, value: n, placeholder: `Eigene Spezialisierung`, "aria-label": `Spezialisierung für ${t}`, onInput: (e) => setN(e.target.value), onKeyDown: (e) => e.key === `Enter` && plus(n) }),
+                jsx(`button`, { type: `button`, class: `btn ton`, disabled: !n.trim(), onClick: () => plus(n), children: `Hinzufügen` }),
+              ],
+            }),
+            w < 7 * Math.max(1, anz) && anz > 0
+              ? jsx(`div`, { class: `small`, style: `color:var(--warn);margin-top:6px`, children: `Für ${anz} Spezialisierungen braucht ${t} laut Regel TaW ${7 * anz} (jetzt ${w}) – bitte mit dem Bogen abgleichen.` })
+              : w < 7 * (anz + 1) && jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `Für die ${anz + 1}. Spezialisierung braucht ${t} laut Regel TaW ${7 * (anz + 1)} (jetzt ${w}).` }),
+          ],
+        }),
+    ],
+  });
+}
 // Welche Schritte für diesen Helden noch offen sind
 function importOffen(h) {
   let i = h?.ers?.imp;
@@ -43797,7 +43858,7 @@ function importOffen(h) {
     o = [];
   !e.herkunft && (!h.rasse || !h.kultur || !h.profession) && o.push(`herkunft`);
   !e.grund && (!h.geschlecht || !h.so || !h.ers.mutter || !(h.alter || h.groesse || h.gewicht)) && o.push(`grund`);
-  !e.details && (st.length || zi.some((k) => !(h.vn[k]?.ziel ?? ``).trim()) || (h.magiebegabt && !eigeneReps(h).length) || (h.geweiht && !h.liturgiekenntnis?.gottheit)) && o.push(`details`);
+  !e.details && (st.length || impSpezTalente(h).length || zi.some((k) => !(h.vn[k]?.ziel ?? ``).trim()) || (h.magiebegabt && !eigeneReps(h).length) || (h.geweiht && !h.liturgiekenntnis?.gottheit)) && o.push(`details`);
   !e.werte && ((b.lep ?? 0) > 0 || (b.asp ?? 0) > 0 || (b.kap ?? 0) > 0 || i.ap != null) && o.push(`werte`);
   return o;
 }
@@ -43883,6 +43944,7 @@ function ImportNachfrage() {
               ),
             ],
           }),
+        jsx(ImpSpez, {}),
         h.magiebegabt &&
           jsx(Fragment, {
             children: [
