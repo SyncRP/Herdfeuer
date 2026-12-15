@@ -2382,3 +2382,21 @@ button.check-punkt:focus-visible { outline: 2px solid var(--accent); outline-off
 @keyframes update-dreh { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .update-funke { animation: none; } }
 .versions-hinweis { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+
+/* 1.91: Rückfragen nach dem Einlesen */
+.imp-kopf { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.imp-punkte { display: flex; gap: 6px; }
+.imp-punkte i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.imp-punkte i.ok { background: var(--accent-soft); }
+.imp-punkte i.jetzt { background: var(--accent); }
+.imp-gelesen { margin-top: 4px; }
+.imp-drei { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.imp-zeile { align-items: center; gap: 10px; margin-top: 6px; }
+.f.imp-zahl { flex: 0 0 76px; width: 76px; text-align: center; }
+.imp-zeile > span { min-width: 0; }
+.imp-tabelle { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.imp-tabelle th, .imp-tabelle td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--line); }
+.imp-tabelle th:first-child { text-align: left; }
+.imp-tabelle thead th { font-weight: 500; color: var(--muted); font-size: 0.85em; }
+.imp-tabelle tr.abw td:nth-child(2) { color: var(--accent); font-weight: 600; }
+.imp-offen { border-left: 3px solid var(--accent); }

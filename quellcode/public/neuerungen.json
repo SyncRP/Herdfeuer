@@ -1,5 +1,16 @@
 [
   {
+    "v": "1.91.0",
+    "d": "2026-12-15",
+    "p": [
+      "Neu: Nach dem Einlesen eines Charakterbogens fragt ein kurzer Assistent nach, was fehlt: Herkunft, Grunddaten, Stufen und Details, Werte.",
+      "Neu: Nicht erkannte Rasse, Kultur oder Profession wählst du direkt aus der Liste – mit dem Text, der auf dem Bogen stand.",
+      "Neu: LeP, AsP und KaP werden nach geänderter Herkunft wieder an den Bogen angeglichen; freie AP lassen sich eintragen.",
+      "Neu: Übersprungene Punkte stehen als Karte auf der Statusseite.",
+      "Verbessert: Helden-Software-Dateien übernehmen Stufen und Ziele von Vor- und Nachteilen (z. B. „Begabung für [Talent]“)."
+    ]
+  },
+  {
     "v": "1.90.0",
     "d": "2026-12-14",
     "p": [

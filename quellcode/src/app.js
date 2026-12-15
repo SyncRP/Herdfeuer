@@ -20568,6 +20568,7 @@ function StatusSeite() {
   return jsx(`div`, {
     class: `hud-seite`,
     children: [
+      jsx(ImportOffenKarte, {}),
       jsx(HudZustand, { onErholung: (k) => t(k || `nacht`) }),
       jsx(HudWerte, {}),
       jsx(HudProben, {}),
@@ -43646,8 +43647,16 @@ function impXml(text) {
     f ? (r.zau[f[1]] = Number(z.getAttribute(`value`) || 0)) : r.hinweise.push(`Zauber nicht erkannt: ${z.getAttribute(`name`)}`);
   }
   for (let v of held.querySelectorAll(`vt > vorteil`)) {
-    let f = impFinde(v.getAttribute(`name`), [`vn`]);
-    f ? (r.vn[f[1]] = !0) : r.hinweise.push(`Vor-/Nachteil nicht erkannt: ${v.getAttribute(`name`)}`);
+    let nm = v.getAttribute(`name`) || ``,
+      // 1.91: „Begabung für [Talent]“ direkt zuordnen; value = Stufe (Zahl) oder Ziel (Text)
+      direkt = [...vnDaten.keys()].find((k) => impNorm(k) === impNorm(nm)),
+      f = direkt ? [`vn`, direkt] : impFinde(nm, [`vn`]),
+      w = (v.getAttribute(`value`) || ``).trim();
+    if (!f) {
+      r.hinweise.push(`Vor-/Nachteil nicht erkannt: ${nm}`);
+      continue;
+    }
+    r.vn[f[1]] = /^\d{1,2}$/.test(w) ? { stufe: Number(w) } : w ? { ziel: w } : !0;
   }
   for (let s of held.querySelectorAll(`sf > sonderfertigkeit`)) {
     let f = impFinde(s.getAttribute(`name`), [`sf`]);
@@ -43740,9 +43749,15 @@ function heldAusImport(r, auswahl = {}) {
   if (an(`tal`)) for (let [k, v] of Object.entries(r.tal)) h.talente[k] = { ...(h.talente[k] ?? {}), taw: v };
   (Object.keys(r.zau).length || (r.asp ?? 0) > 0) && (h.magiebegabt = !0);
   (r.kap ?? 0) > 0 && (h.geweiht = !0);
-  if (an(`vn`)) for (let k of Object.keys(r.vn)) h.vn[k] = vnDaten.get(k)?.stufig ? { stufe: 1 } : {};
+  if (an(`vn`))
+    for (let [k, v] of Object.entries(r.vn)) {
+      let o = typeof v == `object` ? v : {};
+      h.vn[k] = vnDaten.get(k)?.stufig ? { stufe: o.stufe ?? 1, ...(o.ziel ? { ziel: o.ziel } : {}) } : { ...o };
+    }
   if (an(`sf`)) for (let k of Object.keys(r.sf)) h.sf[k] = {};
   if (an(`zau`)) for (let [k, v] of Object.entries(r.zau)) h.zauber[k] = { zfw: v };
+  // 1.91: was gelesen wurde, für die Rückfragen nach dem Einlesen
+  h.ers.imp = { vnStufe: Object.keys(r.vn).filter((k) => r.vn[k]?.stufe), quelle: r.quelle, t: Date.now(), gelesen: { rasse: r.rasse || ``, kultur: r.kultur || ``, profession: r.profession || `` }, bogen: { lep: r.lep, asp: r.asp, kap: r.kap }, ap: r.ap, erledigt: {} };
   let w = berechneWerte(h);
   if (an(`kt`))
     for (let [k, v] of Object.entries(r.kt)) {
@@ -43757,6 +43772,219 @@ function heldAusImport(r, auswahl = {}) {
   ((h.ers.fertig = !0), (h.ers.schritt = 2), (h.energie = { lep: null, aup: null, asp: null, kap: null }));
   h.notizen = [`Eingelesen aus ${r.quelle} am ${new Date().toLocaleDateString(`de-DE`)} – bitte Werte prüfen.`, ...notiz, ...r.hinweise].join(`\n`);
   return h;
+}
+// --- 1.91: Rückfragen nach dem Einlesen (Schritt für Schritt, jeder Schritt überspringbar) ---
+var importNachfrage = signal(null),
+  IMP_SCHRITTE = { herkunft: `Herkunft`, grund: `Grunddaten`, details: `Stufen und Details`, werte: `Werte` };
+function impVnOffen(h) {
+  let st = [],
+    zi = [];
+  for (let [k, v] of Object.entries(h.vn ?? {})) {
+    let d = vnDaten.get(k);
+    if (!d) continue;
+    d.stufig && !(h.ers.imp?.vnStufe ?? []).includes(k) && st.push(k);
+    /\[(Talent|Talentgruppe|Zauber|Merkmal)\]/.test(k) && zi.push(k);
+  }
+  return { st, zi };
+}
+// Welche Schritte für diesen Helden noch offen sind
+function importOffen(h) {
+  let i = h?.ers?.imp;
+  if (!i) return [];
+  let e = i.erledigt ?? {},
+    { st, zi } = impVnOffen(h),
+    b = i.bogen ?? {},
+    o = [];
+  !e.herkunft && (!h.rasse || !h.kultur || !h.profession) && o.push(`herkunft`);
+  !e.grund && (!h.geschlecht || !h.so || !h.ers.mutter || !(h.alter || h.groesse || h.gewicht)) && o.push(`grund`);
+  !e.details && (st.length || zi.some((k) => !(h.vn[k]?.ziel ?? ``).trim()) || (h.magiebegabt && !eigeneReps(h).length) || (h.geweiht && !h.liturgiekenntnis?.gottheit)) && o.push(`details`);
+  !e.werte && ((b.lep ?? 0) > 0 || (b.asp ?? 0) > 0 || (b.kap ?? 0) > 0 || i.ap != null) && o.push(`werte`);
+  return o;
+}
+// LeP/AsP/KaP so zukaufen, dass die Summe dem Bogen entspricht (nach geänderter Herkunft neu gerechnet)
+function impWerteAngleichen(h) {
+  let b = h.ers.imp?.bogen ?? {},
+    w = berechneWerte(h);
+  for (let [k, m] of [[`lep`, `lepMax`], [`asp`, `aspMax`], [`kap`, `kapMax`]]) {
+    if (!((b[k] ?? 0) > 0) || (k === `asp` && !h.magiebegabt) || (k === `kap` && !h.geweiht)) continue;
+    h.zukauf[k] = (h.zukauf[k] ?? 0) + (b[k] - (w[m] ?? 0));
+  }
+}
+function ImportNachfrage() {
+  let liste = importNachfrage.value,
+    h = aktHeld.value,
+    w = heldWerte.value,
+    [nr, setNr] = useState(0),
+    [werteVomBogen, setWerteVomBogen] = useState(!0),
+    [frei, setFrei] = useState(null);
+  useEffect(() => (setNr(0), setWerteVomBogen(!0), setFrei(null)), [liste]);
+  if (!liste || !h?.ers?.imp) return null;
+  let schritt = liste[nr],
+    i = h.ers.imp,
+    zu = () => (importNachfrage.value = null),
+    aend = (fn) => heldAendern(fn),
+    erledigt = (k) => aend((t) => (t.ers.imp.erledigt = { ...(t.ers.imp.erledigt ?? {}), [k]: !0 })),
+    weiter = () => (nr + 1 < liste.length ? setNr(nr + 1) : (zu(), zeigeMeldung(importOffen(aktHeld.value).length ? `Übersprungenes steht auf der Statusseite` : `${h.name} ist fertig eingelesen`, !1))),
+    gelesen = (k) => i.gelesen?.[k] && !h[k] && jsx(`div`, { class: `small muted imp-gelesen`, children: [`Auf dem Bogen stand „`, i.gelesen[k], `“ – das hat die App keinem Eintrag zuordnen können.`] }),
+    { st, zi } = impVnOffen(h),
+    inhalt = null;
+  if (schritt === `herkunft`)
+    inhalt = jsx(Fragment, {
+      children: [
+        jsx(`p`, { class: `small`, children: `Mit Rasse, Kultur und Profession rechnet die App Grundwerte, Talente und Vorschläge. Wähle aus, was zum Helden passt.` }),
+        jsx(Lr, { label: `Rasse`, value: h.rasse, optionen: [...rassenDaten.keys()].map((name) => ({ name })), onChange: (v) => aend((t) => (t.rasse = v)) }),
+        gelesen(`rasse`),
+        jsx(Lr, { label: `Kultur`, value: h.kultur, optionen: [...hn.keys()].map((name) => ({ name })), onChange: (v) => aend((t) => (t.kultur = v)) }),
+        gelesen(`kultur`),
+        jsx(Lr, { label: `Profession`, value: h.profession, optionen: nn.map((e) => ({ name: e.name, gruppe: e.gruppe })), onChange: (v) => aend((t) => (t.profession = v)) }),
+        gelesen(`profession`),
+      ],
+    });
+  else if (schritt === `grund`)
+    inhalt = jsx(Fragment, {
+      children: [
+        jsx(`label`, { class: `fl`, children: `Geschlecht` }),
+        jsx(`div`, { class: `seg`, children: [`männlich`, `weiblich`].map((g) => jsx(`button`, { type: `button`, class: h.geschlecht === g ? `on` : ``, "aria-pressed": h.geschlecht === g, onClick: () => aend((t) => (t.geschlecht = g)), children: g })) }),
+        jsx(`label`, { class: `fl`, children: `Sozialstatus (SO)` }),
+        jsx(`input`, { class: `f`, type: `number`, inputmode: `numeric`, min: 1, max: 21, value: h.so, onInput: (e) => aend((t) => (t.so = e.target.value)) }),
+        jsx(Lr, { label: `Muttersprache`, value: h.ers.mutter, optionen: Rs.sprachen.map((name) => ({ name })), onChange: (v) => aend((t) => (t.ers.mutter = v)) }),
+        jsx(`div`, {
+          class: `imp-drei`,
+          children: [[`alter`, `Alter`, `Jahre`], [`groesse`, `Größe`, `Halbfinger`], [`gewicht`, `Gewicht`, `Stein`]].map(([k, l, ph]) =>
+            jsx(`div`, { children: [jsx(`label`, { class: `fl`, children: l }), jsx(`input`, { class: `f`, value: h[k], placeholder: ph, onInput: (e) => aend((t) => (t[k] = e.target.value)) })] }),
+          ),
+        }),
+      ],
+    });
+  else if (schritt === `details`)
+    inhalt = jsx(Fragment, {
+      children: [
+        st.length > 0 &&
+          jsx(Fragment, {
+            children: [
+              jsx(`p`, { class: `small`, children: `Beim Einlesen bekommen gestufte Vor- und Nachteile Stufe 1. Trag die Stufe vom Bogen ein.` }),
+              st.map((k) =>
+                jsx(`div`, {
+                  class: `row imp-zeile`,
+                  children: [
+                    jsx(`span`, { class: `grow`, children: k }),
+                    jsx(`input`, { class: `f imp-zahl`, type: `number`, inputmode: `numeric`, min: 1, max: 20, "aria-label": `Stufe ${k}`, value: h.vn[k]?.stufe ?? 1, onInput: (e) => aend((t) => (t.vn[k] = { ...(t.vn[k] ?? {}), stufe: Math.max(1, Number(e.target.value) || 1) })) }),
+                  ],
+                }),
+              ),
+            ],
+          }),
+        zi.length > 0 &&
+          jsx(Fragment, {
+            children: [
+              jsx(`p`, { class: `small`, children: `Wofür gilt der Vor- oder Nachteil?` }),
+              zi.map((k) =>
+                jsx(`div`, { children: [jsx(`label`, { class: `fl`, children: k }), jsx(`input`, { class: `f`, value: h.vn[k]?.ziel ?? ``, placeholder: /Zauber/.test(k) ? `z. B. Balsam Salabunde` : /Merkmal/.test(k) ? `z. B. Hellsicht` : `z. B. Klettern`, onInput: (e) => aend((t) => (t.vn[k] = { ...(t.vn[k] ?? {}), ziel: e.target.value })) })] }),
+              ),
+            ],
+          }),
+        h.magiebegabt &&
+          jsx(Fragment, {
+            children: [
+              jsx(`label`, { class: `fl`, children: `Repräsentation` }),
+              jsx(`div`, {
+                class: `chips`,
+                children: xa.map((r) => {
+                  let an = eigeneReps(h).includes(r);
+                  return jsx(`button`, { type: `button`, class: `chip` + (an ? ` on` : ``), "aria-pressed": an, onClick: () => aend((t) => ((t.magie.reps = an ? eigeneReps(t).filter((x) => x !== r) : [...eigeneReps(t), r]), t)), children: Sa[r] });
+                }),
+              }),
+            ],
+          }),
+        h.geweiht &&
+          jsx(Lr, { label: `Gottheit`, value: h.liturgiekenntnis?.gottheit, optionen: GOETTER.map((name) => ({ name })), onChange: (v) => aend((t) => (t.liturgiekenntnis.gottheit = v)) }),
+      ],
+    });
+  else if (schritt === `werte`) {
+    let b = i.bogen ?? {},
+      zeilen = [[`lep`, `LeP`, w.lepMax], [`asp`, `AsP`, w.aspMax], [`kap`, `KaP`, w.kapMax]].filter(([k]) => (b[k] ?? 0) > 0 && (k !== `asp` || h.magiebegabt) && (k !== `kap` || h.geweiht));
+    inhalt = jsx(Fragment, {
+      children: [
+        zeilen.length > 0 &&
+          jsx(Fragment, {
+            children: [
+              jsx(`p`, { class: `small`, children: `Die App rechnet Grundwerte aus Eigenschaften und Herkunft. Was auf dem Bogen höher oder niedriger steht, wird als Zukauf eingetragen.` }),
+              jsx(`table`, {
+                class: `imp-tabelle`,
+                children: [
+                  jsx(`thead`, { children: jsx(`tr`, { children: [jsx(`th`, {}), jsx(`th`, { children: `Bogen` }), jsx(`th`, { children: `App` }), jsx(`th`, { children: `davon Zukauf` })] }) }),
+                  jsx(`tbody`, { children: zeilen.map(([k, l, m]) => jsx(`tr`, { class: b[k] !== m ? `abw` : ``, children: [jsx(`th`, { children: l }), jsx(`td`, { children: b[k] }), jsx(`td`, { children: m }), jsx(`td`, { children: h.zukauf[k] ?? 0 })] })) }),
+                ],
+              }),
+              jsx(`div`, {
+                class: `seg`,
+                style: `margin-top:10px`,
+                children: [
+                  jsx(`button`, { type: `button`, class: werteVomBogen ? `on` : ``, "aria-pressed": werteVomBogen, onClick: () => setWerteVomBogen(!0), children: `Werte vom Bogen` }),
+                  jsx(`button`, { type: `button`, class: werteVomBogen ? `` : `on`, "aria-pressed": !werteVomBogen, onClick: () => setWerteVomBogen(!1), children: `Ohne Zukauf` }),
+                ],
+              }),
+            ],
+          }),
+        i.ap != null &&
+          jsx(Fragment, {
+            children: [
+              jsx(`label`, { class: `fl`, children: `Abenteuerpunkte gesamt: ${h.ap.gesamt} – davon noch frei` }),
+              jsx(`input`, { class: `f`, type: `number`, inputmode: `numeric`, min: 0, max: h.ap.gesamt, value: frei ?? h.ap.gesamt - h.ap.ausgegeben, onInput: (e) => setFrei(Math.max(0, Math.min(h.ap.gesamt, Number(e.target.value) || 0))) }),
+            ],
+          }),
+      ],
+    });
+  }
+  let fertigSchritt = () => {
+    schritt === `werte` &&
+      aend((t) => {
+        if ((t.ers.imp.bogen?.lep ?? 0) > 0 || (t.ers.imp.bogen?.asp ?? 0) > 0 || (t.ers.imp.bogen?.kap ?? 0) > 0) {
+          for (let k of [`lep`, `asp`, `kap`]) (t.ers.imp.bogen?.[k] ?? 0) > 0 && (t.zukauf[k] = 0);
+          werteVomBogen && impWerteAngleichen(t);
+        }
+        frei !== null && (t.ap.ausgegeben = t.ap.gesamt - frei);
+      });
+    (erledigt(schritt), weiter());
+  };
+  return jsx(Sheet, {
+    open: !0,
+    onClose: zu,
+    children: [
+      jsx(`div`, { class: `imp-kopf`, children: [jsx(`span`, { class: `small muted`, children: `Nach dem Einlesen · ${nr + 1} von ${liste.length}` }), jsx(`div`, { class: `imp-punkte`, "aria-hidden": `true`, children: liste.map((_, j) => jsx(`i`, { class: j < nr ? `ok` : j === nr ? `jetzt` : `` })) })] }),
+      jsx(`h3`, { children: IMP_SCHRITTE[schritt] }),
+      inhalt,
+      jsx(`div`, {
+        class: `row`,
+        style: `gap:8px;margin-top:16px`,
+        children: [
+          jsx(`button`, { class: `btn ton grow`, onClick: weiter, children: `Überspringen` }),
+          jsx(`button`, { class: `btn grow`, onClick: fertigSchritt, children: nr + 1 < liste.length ? `Weiter` : `Fertig` }),
+        ],
+      }),
+    ],
+  });
+}
+// Hinweis auf der Statusseite, solange Übersprungenes offen ist
+function ImportOffenKarte() {
+  let h = aktHeld.value,
+    o = importOffen(h);
+  if (!o.length || importNachfrage.value) return null;
+  return jsx(`div`, {
+    class: `card imp-offen`,
+    children: [
+      jsx(`b`, { children: `Nach dem Einlesen noch offen` }),
+      jsx(`div`, { class: `small`, children: o.map((k) => IMP_SCHRITTE[k]).join(`, `) }),
+      jsx(`div`, {
+        class: `row`,
+        style: `gap:8px;margin-top:10px`,
+        children: [
+          jsx(`button`, { class: `btn ton grow`, onClick: () => heldAendern((t) => (t.ers.imp.erledigt = { herkunft: !0, grund: !0, details: !0, werte: !0 })), children: `Ausblenden` }),
+          jsx(`button`, { class: `btn grow`, onClick: () => (importNachfrage.value = o), children: `Jetzt klären` }),
+        ],
+      }),
+    ],
+  });
 }
 var startWahl = signal(!1);
 function heldStarten() {
@@ -43844,7 +44072,8 @@ function StartWahl() {
                   class: `btn grow`,
                   onClick: () => {
                     let h = heldAusImport(erg, aus);
-                    ((alleHelden.value = [...alleHelden.value, h]), pr(h.id), heldenSpeichern(), zeigeMeldung(`${h.name} eingelesen – bitte Werte prüfen`, !1), zu());
+                    ((alleHelden.value = [...alleHelden.value, h]), pr(h.id), heldenSpeichern(), zu());
+                    importOffen(h).length ? setTimeout(() => (importNachfrage.value = importOffen(h)), 60) : zeigeMeldung(`${h.name} eingelesen – bitte Werte prüfen`, !1);
                   },
                   children: `Helden anlegen`,
                 }),
@@ -51956,7 +52185,7 @@ var Rm = document.getElementById(`app`);
 ((Rm.textContent = ``),
   Ce(
     jsx(Fragment, {
-      children: [jsx(Wurzel, {}), jsx(Lm, {}), jsx(UpdateLaeuft, {}), jsx(NeuigkeitenSheet, {})],
+      children: [jsx(Wurzel, {}), jsx(Lm, {}), jsx(UpdateLaeuft, {}), jsx(NeuigkeitenSheet, {}), jsx(ImportNachfrage, {})],
     }),
     Rm,
   ),
@@ -51998,6 +52227,9 @@ var Rm = document.getElementById(`app`);
     wesenKo,
     updateHinweis: (l) => ((neuerungenNeu.value = l), (Pm.value = !0)),
     sicherungenListe,
+    heldAusImport,
+    importOffen,
+    impWerteAngleichen,
     updateSicherungLesen,
     hexAbstand,
     hexAusPunkt,

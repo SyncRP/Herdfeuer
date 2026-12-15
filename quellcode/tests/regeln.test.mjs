@@ -425,3 +425,23 @@ test('1.90: Sicherung vor dem Update (lokal) beim ersten Start einer neuen Versi
   assert.deepEqual(fehler, []);
   await ctx.close();
 });
+
+test('1.91: Rückfragen nach dem Einlesen – offene Schritte und Werte vom Bogen', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    const imp = { name: 'Imp', quelle: 'Test', geschlecht: '', rasse: 'Mittelländer', kultur: 'Gibtsnicht', profession: '', eig: { MU: 12, KL: 12, IN: 12, CH: 12, FF: 12, GE: 12, KO: 12, KK: 12 }, lep: 40, asp: null, kap: null, mr: null, ap: 1000, tal: {}, kt: {}, zau: {}, vn: { 'Astrale Regeneration': { stufe: 2 }, 'Begabung für [Talent]': true }, sf: {}, hinweise: [] };
+    const h = H.heldAusImport(imp);
+    const offen1 = H.importOffen(h);
+    const lepVorher = H.berechneWerte(h).lepMax;
+    h.kultur = 'Mittelreich';
+    h.zukauf.lep = 0;
+    H.impWerteAngleichen(h);
+    return { offen1, lepVorher, lepNachher: H.berechneWerte(h).lepMax, stufe: h.vn['Astrale Regeneration'].stufe, kultur: h.kultur, gelesen: h.ers.imp.gelesen.kultur, offen2: H.importOffen({ ...h, ers: { ...h.ers, imp: { ...h.ers.imp, erledigt: { herkunft: true, grund: true, details: true, werte: true } } } }) };
+  });
+  assert.equal(r.lepVorher, 40, 'LeP vom Bogen über Zukauf');
+  assert.equal(r.lepNachher, 40, 'nach geänderter Kultur wieder an den Bogen angeglichen');
+  assert.deepEqual(r.offen1, ['herkunft', 'grund', 'details', 'werte']);
+  assert.equal(r.stufe, 2, 'Stufe aus der Datei übernommen');
+  assert.equal(r.gelesen, 'Gibtsnicht');
+  assert.deepEqual(r.offen2, []);
+});
