@@ -1,0 +1,4297 @@
+// Herdfeuer – Oberfläche: party (seit 1.93.4 aus app.js ausgelagert)
+import {
+  AV_FEIERTAGE,
+  AV_MONATE,
+  AV_WOCHE,
+  Af,
+  Df,
+  EIGEN_VERDECKT_KEY,
+  FIREBASE_REGELN,
+  Fragment,
+  GEGNER_VORLAGEN_KEY,
+  Gd,
+  Icon,
+  Id,
+  If,
+  MEISTER_PORTRAIT,
+  Nd,
+  Of,
+  PARTYS_KEY,
+  Qd,
+  REGEL_FELDER,
+  REGEL_GRUPPEN,
+  REITER_NAMEN,
+  REITER_STANDARD,
+  TISCH_CHRONIK,
+  TISCH_HEX,
+  TISCH_KAL,
+  Ud,
+  WUERFE_MAX,
+  Xd,
+  Xu,
+  __APP_VERSION__,
+  aktHeld,
+  alleHelden,
+  anmeldung,
+  appModus,
+  br,
+  c,
+  cf,
+  dd,
+  ef,
+  eigeneVerdeckt,
+  erholungGlobal,
+  fehlerText,
+  firebaseKonfig,
+  heldAendern,
+  heldWerte,
+  id,
+  istMeister,
+  jetztAktualisieren,
+  jsx,
+  ku,
+  letzterWurf,
+  md,
+  meisterRecht,
+  meisterSicht,
+  mm,
+  modusSetzen,
+  nachtAuftrag,
+  of,
+  offeneSicht,
+  partyCodeNorm,
+  partyDaten,
+  partyEigenenHeldSenden,
+  partyListe,
+  partyServer,
+  partySitzung,
+  pr,
+  qu,
+  rd,
+  regelStandard,
+  reiterEntsperrt,
+  rf,
+  sheetSchliessen,
+  swRegistrierung,
+  td,
+  tischGesehen,
+  tischGesehenSetzen,
+  tischReiter,
+  ud,
+  ul,
+  updateLaeuft,
+  useEffect,
+  useRef,
+  useState,
+  verdecktNaechster,
+  verdecktStatus,
+  verdecktWuerfe,
+  versionVergleich,
+  wurfLabel,
+  xd,
+  zeigeMeldung,
+  zeitKurz,
+} from '../app.js';
+import {
+  WESEN,
+} from '../daten/bestiarium.js';
+import {
+  eigenschaftsProbe,
+  fa,
+  mitVorzeichen,
+} from '../kern/proben.js';
+import {
+  Bn,
+  EIGENSCHAFTEN,
+  Kn,
+  OPT_REGELN,
+  ZONEN,
+  berechneWerte,
+  regelAn,
+  talentDaten,
+  zauberDaten,
+} from '../kern/werte.js';
+import {
+  WUNDREGELN,
+  gegnerIniWurf,
+  gegnerTrefferWunden,
+  wesenZuGegner,
+  wundregelText,
+} from '../kern/wesen.js';
+import {
+  G,
+  Klappkarte,
+  ModWahl,
+  SchalterFeld,
+  Sheet,
+  talentProbe,
+  va,
+  wurfArt,
+  yi,
+} from './bausteine.js';
+import {
+  BilderMeister,
+} from './bilder.js';
+import {
+  Q,
+  heldKlasse,
+  portraitPfad,
+} from './held.js';
+import {
+  Wl,
+} from './kampf.js';
+import {
+  Hexkarte,
+  anHelden,
+} from './karte.js';
+import {
+  BegleiterParty,
+  Kalender,
+  Lagebild,
+  MeisterRechtKarte,
+  MeisterSchluesselAnzeige,
+  Meisterschirm,
+  NscKarte,
+  SitzungsProtokoll,
+  SzenenKlaenge,
+  WesenWahl,
+  istW20Wurf,
+  meisterRechtPruefen,
+  wurfStatistik,
+} from './meister.js';
+import {
+  BelohnungVerlauf,
+  Lf,
+  TischHud,
+  zf,
+} from './start.js';
+import {
+  Avatar,
+} from './status.js';
+
+function partyCodeNeu(e = Math.random) {
+  let t = ``;
+  for (let n = 0; n < 8; n++) t += qu[Math.floor(e() * 32)];
+  return t;
+}
+
+function partyStatus(e, t) {
+  return {
+    name: e.spieler || ``,
+    held: e.name || `Unbenannt`,
+    rasse: e.rasse || ``,
+    profession: e.profession || ``,
+    lep: t.lep,
+    lepMax: t.lepMax,
+    aup: t.aup,
+    aupMax: t.aupMax,
+    asp: t.asp,
+    aspMax: t.aspMax,
+    kap: t.kap,
+    kapMax: t.kapMax,
+    wunden: t.wunden,
+    zustand: t.zustand || ``,
+    zustaende: (e.verw?.zustaende ?? [])
+      .filter((e) => e.aktiv)
+      .map((e) => e.name)
+      .slice(0, 8),
+    apFrei: t.apFrei,
+    apGesamt: e.ap.gesamt,
+    geld: {
+      ...e.verw.geld,
+    },
+    kultur: e.kultur || ``,
+    geschlecht: e.geschlecht || ``,
+    alter: e.alter || ``,
+    groesse: e.groesse || ``,
+    gewicht: e.gewicht || ``,
+    haar: e.haar || ``,
+    augen: e.augen || ``,
+    wundenZonen: regelAn(e, `Wunden`) ? [...e.wunden] : [],
+    zonen: regelAn(e, `Zonen`),
+    ini: typeof e.kampf?.kr?.ini === `number` ? e.kampf.kr.ini : null,
+    klasse: heldKlasse(e, t),
+    ...((e.begleiter ?? []).some((b) => !b.versteckt) ? { begleiter: e.begleiter.filter((b) => !b.versteckt).map((b) => ({ id: b.id, n: b.name, art: b.art, lep: b.lep, lepMax: b.lepMax, at: b.at?.[0]?.at ?? null, pa: b.pa ?? null, rs: b.rs ?? null })) } : {}),
+    ...(e.verw?.partyWerte ? { details: heldDetails(e) } : {}),
+    ...(e.bildMini
+      ? {
+          bild: e.bildMini,
+        }
+      : {}),
+    t: Date.now(),
+  };
+}
+
+function $u(e) {
+  return (
+    !e.ap &&
+    !e.geld.D &&
+    !e.geld.S &&
+    !e.geld.H &&
+    !e.geld.K &&
+    e.items.filter((e) => e.name.trim()).length === 0 &&
+    e.se.filter((e) => e.name.trim()).length === 0
+  );
+}
+
+function ed(e) {
+  let t = [];
+  e.ap && t.push(`${e.ap} AP`);
+  let n = [`D`, `S`, `H`, `K`]
+    .filter((t) => e.geld[t])
+    .map((t) => `${e.geld[t]} ${t}`);
+  n.length && t.push(n.join(` `));
+  for (let n of e.items)
+    n.name.trim() &&
+      t.push(`${n.anzahl > 1 ? n.anzahl + `× ` : ``}${n.name.trim()}`);
+  for (let n of e.se) n.name.trim() && t.push(`SE ${n.name.trim()}`);
+  return t.join(`, `) || `nichts`;
+}
+
+function nd(e, t) {
+  let n = [],
+    r = Math.trunc(t.ap || 0);
+  r && (e.ap.gesamt = Math.max(0, e.ap.gesamt + r));
+  for (let n of [`D`, `S`, `H`, `K`])
+    e.verw.geld[n] = Math.max(
+      0,
+      (e.verw.geld[n] || 0) + Math.trunc(t.geld[n] || 0),
+    );
+  for (let n of t.items ?? []) {
+    let r = n.name.trim();
+    if (!r) continue;
+    let i = e.verw.inventar.find(
+      (e) => e.name.toLowerCase() === r.toLowerCase() && e.ort === `Rucksack`,
+    );
+    i
+      ? (i.anzahl += Math.max(1, n.anzahl || 1))
+      : e.verw.inventar.push({
+          id: Kn(),
+          name: r,
+          anzahl: Math.max(1, n.anzahl || 1),
+          gewicht: n.gewicht || 0,
+          wert: n.wert || 0,
+          ort: `Rucksack`,
+          notiz: `Belohnung (${t.von})`,
+        });
+  }
+  for (let r of t.se ?? []) {
+    let t = r.name.trim();
+    if (t) {
+      if (r.art === `Eigenschaft`) {
+        let r = t.toUpperCase();
+        if (!td.includes(r)) {
+          n.push(`SE ${t}: unbekannte Eigenschaft`);
+          continue;
+        }
+        e.verw.se.eig[r] = (e.verw.se.eig[r] ?? 0) + 1;
+      } else if (r.art === `Talent`)
+        e.talente[t]
+          ? (e.talente[t] = {
+              ...e.talente[t],
+              se: (e.talente[t].se ?? 0) + 1,
+            })
+          : n.push(`SE ${t}: Talent ist nicht aktiviert`);
+      else if (r.art === `Kampftalent`) {
+        let r = e.kampf.talente[t];
+        r
+          ? (r.se = (r.se ?? 0) + 1)
+          : n.push(`SE ${t}: Kampftalent nicht vorhanden`);
+      } else
+        r.art === `Zauber`
+          ? e.zauber[t]
+            ? (e.zauber[t] = {
+                ...e.zauber[t],
+                se: (e.zauber[t].se ?? 0) + 1,
+              })
+            : n.push(`SE ${t}: Zauber nicht beherrscht`)
+          : r.art === `Liturgiekenntnis` &&
+            (e.liturgiekenntnis.se = (e.liturgiekenntnis.se ?? 0) + 1);
+    }
+  }
+  return {
+    text: `Belohnung von ${t.von || `Meister`}${t.text ? ` (${t.text})` : ``}: ${ed(t)}`,
+    hinweise: n,
+  };
+}
+
+function ad(e) {
+  let t =
+    /^https:\/\/([a-z0-9-]+?)(-default-rtdb)?\.(firebaseio\.com|[a-z0-9-]+\.firebasedatabase\.app)/i.exec(
+      e.trim(),
+    );
+  return t ? t[1] : ``;
+}
+
+function od(e) {
+  let t = (t) =>
+      (
+        RegExp(`["']?${t}["']?\\s*[:=]\\s*["']([^"']+)["']`).exec(e)?.[1] ?? ``
+      ).trim(),
+    n = t(`apiKey`),
+    r = t(`databaseURL`).replace(/\/+$/, ``),
+    i = t(`projectId`),
+    a = t(`authDomain`);
+  return (
+    (i ||= ad(r)),
+    !a && i && (a = `${i}.firebaseapp.com`),
+    !n || !/^https:\/\//.test(r) || !i
+      ? null
+      : {
+          apiKey: n,
+          authDomain: a,
+          projectId: i,
+          databaseURL: r,
+          appId: t(`appId`) || void 0,
+        }
+  );
+}
+
+function sd() {
+  try {
+    let e = JSON.parse(localStorage.getItem(rd) || `null`);
+    if (e?.apiKey && e?.databaseURL) return e;
+    let t = JSON.parse(localStorage.getItem(id) || `null`);
+    if (t?.url && t?.apiKey)
+      return od(`apiKey: "${t.apiKey}", databaseURL: "${t.url}"`);
+  } catch {}
+  return null;
+}
+
+function ld(e) {
+  ((firebaseKonfig.value = e),
+    e
+      ? localStorage.setItem(rd, JSON.stringify(e))
+      : localStorage.removeItem(rd),
+    localStorage.removeItem(id));
+}
+
+function fd(e) {
+  let t = {
+    a: e.apiKey,
+    d: e.databaseURL,
+    p: e.projectId,
+  };
+  return (
+    e.authDomain !== `${e.projectId}.firebaseapp.com` && (t.h = e.authDomain),
+    e.appId && (t.i = e.appId),
+    ud(JSON.stringify(t))
+  );
+}
+
+function pd(e) {
+  try {
+    let t = JSON.parse(dd(e));
+    return typeof t?.a != `string` ||
+      typeof t?.d != `string` ||
+      !/^https:\/\//.test(t.d) ||
+      typeof t?.p != `string`
+      ? null
+      : {
+          apiKey: t.a,
+          databaseURL: t.d,
+          projectId: t.p,
+          authDomain: t.h || `${t.p}.firebaseapp.com`,
+          appId: t.i || void 0,
+        };
+  } catch {
+    return null;
+  }
+}
+
+function Sd(e) {
+  let t = ku(0, `M`);
+  (t.addData(e), t.make());
+  let n = t.getModuleCount(),
+    r = ``;
+  for (let e = 0; e < n; e++)
+    for (let i = 0; i < n; i++) t.isDark(e, i) && (r += `M${i} ${e}h1v1h-1z`);
+  return {
+    n,
+    d: r,
+  };
+}
+
+function Cd({ text: e, groesse: t = 260 }) {
+  let { n, d: r } = Sd(e);
+  return jsx(`svg`, {
+    viewBox: `-4 -4 ${n + 8} ${n + 8}`,
+    width: t,
+    height: t,
+    role: `img`,
+    "aria-label": `QR-Code der Einladung`,
+    style: `background:#fff;border-radius:12px;display:block;margin:0 auto`,
+    "shape-rendering": `crispEdges`,
+    children: jsx(`path`, {
+      d: r,
+      fill: `#000`,
+    }),
+  });
+}
+
+function wd(e) {
+  let t = /[?&]party=([A-Za-z0-9-]+)/.exec(e),
+    n = partyCodeNorm(t ? t[1] : e);
+  if (!Xu(n)) return null;
+  let r = /[?&]s=([A-Za-z0-9_-]+)/.exec(e);
+  return {
+    code: n,
+    cfg: r ? pd(r[1]) : null,
+  };
+}
+
+function Td({ onCode: e, onAbbruch: t }) {
+  let n = useRef(null),
+    [r, i] = useState(``),
+    [a, o] = useState(`Halte die Kamera auf den QR-Code des Meisters.`);
+  return (
+    useEffect(() => {
+      let t = null,
+        r = !1,
+        a = 0,
+        s = document.createElement(`canvas`),
+        l = s.getContext(`2d`, {
+          willReadFrequently: !0,
+        });
+      return (
+        (async () => {
+          try {
+            if (!navigator.mediaDevices?.getUserMedia)
+              throw Error(
+                `Dieses Gerät erlaubt hier keinen Kamerazugriff (nur über https).`,
+              );
+            if (
+              ((t = await navigator.mediaDevices.getUserMedia({
+                video: {
+                  facingMode: `environment`,
+                },
+                audio: !1,
+              })),
+              r)
+            )
+              return;
+            let i = n.current;
+            ((i.srcObject = t), await i.play());
+            let u = window.BarcodeDetector,
+              d = u
+                ? new u({
+                    formats: [`qr_code`],
+                  })
+                : null,
+              f = d
+                ? null
+                : (
+                    await xd(
+                      async () => {
+                        let { default: e } = await import(`./jsQR.js`).then(
+                          (e) => c(e.default),
+                        );
+                        return {
+                          default: e,
+                        };
+                      },
+                      [],
+                      import.meta.url,
+                    )
+                  ).default,
+              p = async () => {
+                if (!r) {
+                  try {
+                    let t = null;
+                    if (i.readyState >= 2) {
+                      if (d) t = (await d.detect(i))[0]?.rawValue ?? null;
+                      else if (f && l) {
+                        let e = Math.min(640, i.videoWidth),
+                          n = Math.round((i.videoHeight / i.videoWidth) * e);
+                        ((s.width = e),
+                          (s.height = n),
+                          l.drawImage(i, 0, 0, e, n),
+                          (t =
+                            f(l.getImageData(0, 0, e, n).data, e, n)?.data ??
+                            null));
+                      }
+                    }
+                    if (t) {
+                      let n = wd(t);
+                      if (n) {
+                        ((r = !0), e(n));
+                        return;
+                      }
+                      o(`Das ist kein Party-Code dieser App.`);
+                    }
+                  } catch {}
+                  a = window.setTimeout(p, 200);
+                }
+              };
+            p();
+          } catch (e) {
+            i(
+              e?.name === `NotAllowedError`
+                ? `Kamerazugriff wurde nicht erlaubt. Du kannst ihn in den Website-Einstellungen freigeben oder den Code abtippen.`
+                : e?.message || String(e),
+            );
+          }
+        })(),
+        () => {
+          ((r = !0), clearTimeout(a), t?.getTracks().forEach((e) => e.stop()));
+        }
+      );
+    }, []),
+    jsx(`div`, {
+      children: [
+        r
+          ? jsx(`div`, {
+              class: `hinweis`,
+              children: r,
+            })
+          : jsx(Fragment, {
+              children: [
+                jsx(`div`, {
+                  style: `position:relative;border-radius:16px;overflow:hidden;background:#000;aspect-ratio:1`,
+                  children: [
+                    jsx(`video`, {
+                      ref: n,
+                      playsInline: !0,
+                      muted: !0,
+                      style: `width:100%;height:100%;object-fit:cover`,
+                    }),
+                    jsx(`div`, {
+                      style: `position:absolute;inset:18%;border:3px solid rgba(255,255,255,.85);border-radius:16px`,
+                    }),
+                  ],
+                }),
+                jsx(`p`, {
+                  class: `small muted`,
+                  style: `text-align:center`,
+                  children: a,
+                }),
+              ],
+            }),
+        jsx(`button`, {
+          class: `btn ton block`,
+          onClick: t,
+          children: `Abbrechen`,
+        }),
+      ],
+    })
+  );
+}
+
+// 1.45.5: Fehlermeldungen je Anmeldeart
+function anmeldeFehler(art, f) {
+  let c = f?.code ?? ``;
+  if (c === `auth/operation-not-allowed` || c === `auth/admin-restricted-operation`)
+    return Error(
+      art === `google`
+        ? `Die Anmeldung mit Google ist in Firebase noch nicht eingeschaltet. So geht's: Firebase-Konsole → dein Projekt → Authentication → Anmeldemethode → „Google“ → Aktivieren, Support-E-Mail auswählen → Speichern. Danach hier erneut versuchen.`
+        : `Die Anmeldung mit E-Mail und Passwort ist in Firebase noch nicht eingeschaltet. So geht's: Firebase-Konsole → dein Projekt → Authentication → Anmeldemethode → „E-Mail/Passwort“ → Aktivieren → Speichern.`,
+    );
+  if (c === `auth/unauthorized-domain`)
+    return Error(`Diese Web-Adresse (${location.hostname}) ist in Firebase nicht freigegeben. Firebase-Konsole → Authentication → Einstellungen → Autorisierte Domains → „Domain hinzufügen“ → ${location.hostname} eintragen.`);
+  return f;
+}
+
+async function Ld() {
+  try {
+    await LdRoh();
+  } catch (f) {
+    throw anmeldeFehler(`google`, f);
+  }
+}
+
+async function Rd(e, t) {
+  try {
+    await RdRoh(e, t);
+  } catch (f) {
+    throw anmeldeFehler(`email`, f);
+  }
+}
+
+async function zd(e, t, n) {
+  try {
+    await zdRoh(e, t, n);
+  } catch (f) {
+    throw anmeldeFehler(`email`, f);
+  }
+}
+
+async function LdRoh() {
+  let { auth: e, m: t } = await Id(),
+    n = new t.GoogleAuthProvider();
+  n.setCustomParameters({
+    prompt: `select_account`,
+  });
+  let r = e.currentUser;
+  try {
+    r?.isAnonymous
+      ? await t.linkWithPopup(r, n).catch(async (r) => {
+          if (r?.code === `auth/credential-already-in-use`)
+            await t.signInWithPopup(e, n);
+          else throw r;
+        })
+      : await t.signInWithPopup(e, n);
+  } catch (r) {
+    if (
+      r?.code === `auth/popup-blocked` ||
+      r?.code === `auth/operation-not-supported-in-this-environment`
+    )
+      await t.signInWithRedirect(e, n);
+    else throw r;
+  }
+}
+
+async function RdRoh(e, t) {
+  let { auth: n, m: r } = await Id();
+  await r.signInWithEmailAndPassword(n, e.trim(), t);
+}
+
+async function zdRoh(e, t, n) {
+  let { auth: r, m: i } = await Id(),
+    a = r.currentUser,
+    o = a?.isAnonymous
+      ? await i.linkWithCredential(
+          a,
+          i.EmailAuthProvider.credential(e.trim(), t),
+        )
+      : await i.createUserWithEmailAndPassword(r, e.trim(), t);
+  (n.trim() &&
+    (await i.updateProfile(o.user, {
+      displayName: n.trim(),
+    })),
+    await o.user.reload(),
+    (anmeldung.value = {
+      uid: o.user.uid,
+      name: n.trim(),
+      email: o.user.email ?? ``,
+      anonym: !1,
+      anbieter: `password`,
+    }));
+}
+
+async function Bd(e) {
+  let { auth: t, m: n } = await Id();
+  await n.sendPasswordResetEmail(t, e.trim());
+}
+
+async function Vd() {
+  let { auth: e, m: t } = await Id();
+  await t.signOut(e);
+}
+
+async function Hd(e = !0) {
+  let { auth: t, m: n } = await Id();
+  if (!t.currentUser) {
+    if (!e) throw Error(`Nicht angemeldet.`);
+    await n.signInAnonymously(t);
+  }
+  return t.currentUser.getIdToken();
+}
+
+function Wd(e, t, n, r) {
+  let i = Ud(t),
+    a = (e, t) => {
+      if (t === i.length) {
+        if (r) {
+          let t =
+            e && typeof e == `object`
+              ? {
+                  ...e,
+                }
+              : {};
+          for (let [e, r] of Object.entries(n ?? {}))
+            r === null ? delete t[e] : (t[e] = r);
+          return Object.keys(t).length ? t : null;
+        }
+        return n ?? null;
+      }
+      let o =
+          e && typeof e == `object`
+            ? {
+                ...e,
+              }
+            : {},
+        s = a(o[i[t]], t + 1);
+      return (
+        s == null ? delete o[i[t]] : (o[i[t]] = s),
+        Object.keys(o).length ? o : null
+      );
+    };
+  return a(e, 0);
+}
+
+async function Yd() {
+  let e = firebaseKonfig.value,
+    t = [];
+  if (!e)
+    return [
+      {
+        name: `Konfiguration`,
+        ok: !1,
+        text: `Noch keine Konfiguration eingetragen.`,
+      },
+    ];
+  t.push({
+    name: `Konfiguration`,
+    ok: !0,
+    text: `Projekt ${e.projectId}`,
+  });
+  let n = ``;
+  try {
+    ((n = await Hd(!0)),
+      t.push({
+        name: `Anmeldung`,
+        ok: !0,
+        text: `Anmeldung am Server klappt.`,
+      }));
+  } catch (e) {
+    let n = e?.code ?? ``;
+    return (
+      t.push({
+        name: `Anmeldung`,
+        ok: !1,
+        text:
+          n === `auth/operation-not-allowed` ||
+          n === `auth/admin-restricted-operation`
+            ? `Die Anmeldemethode „Anonym“ ist nicht aktiviert (Authentication → Anmeldemethode).`
+            : Nd(e),
+      }),
+      t
+    );
+  }
+  let r = new Gd(e.databaseURL, async () => n),
+    i = `parties/TEST${Date.now().toString(36).toUpperCase()}`;
+  try {
+    await r.setzen(`${i}/info`, {
+      name: `Verbindungstest`,
+      meister: `Test`,
+      erstellt: Date.now(),
+    });
+    let e = await r.lesen(`${i}/info/name`);
+    (await r.setzen(i, null),
+      t.push({
+        name: `Datenbank`,
+        ok: e === `Verbindungstest`,
+        text:
+          e === `Verbindungstest`
+            ? `Schreiben und Lesen klappt.`
+            : `Gelesener Wert stimmt nicht.`,
+      }));
+  } catch (e) {
+    let n = String(e?.message || e);
+    t.push({
+      name: `Datenbank`,
+      ok: !1,
+      text: /401/.test(n)
+        ? `Keine Berechtigung – die Regeln der Datenbank sind noch nicht eingetragen.`
+        : /404/.test(n)
+          ? `Datenbank nicht gefunden – stimmt die databaseURL? Ist die Realtime Database angelegt?`
+          : /fetch|network/i.test(n)
+            ? `Datenbank nicht erreichbar – Internetverbindung und databaseURL prüfen.`
+            : n,
+    });
+  }
+  return t;
+}
+
+function Zd({ text: e, label: t }) {
+  let [n, r] = useState(!1);
+  return jsx(`button`, {
+    class: `btn ton`,
+    onClick: () => {
+      navigator.clipboard?.writeText(e).then(() => {
+        (r(!0), setTimeout(() => r(!1), 1500));
+      });
+    },
+    children: n ? `Kopiert ✓` : t,
+  });
+}
+
+function $d({ open: e, onClose: t, onFertig: n }) {
+  let [r, i] = useState(firebaseKonfig.value ? 4 : 0),
+    [a, o] = useState(``),
+    [s, c] = useState(null),
+    [l, u] = useState(!1),
+    d = od(a),
+    f = location.hostname,
+    p = async () => {
+      (u(!0), c(null));
+      try {
+        c(await Yd());
+      } finally {
+        u(!1);
+      }
+    },
+    m = !!s && s.every((e) => e.ok),
+    h = jsx(`button`, {
+      class: `btn grow`,
+      onClick: () => i(r + 1),
+      children: `Erledigt – weiter`,
+    });
+  return jsx(Sheet, {
+    open: e,
+    onClose: t,
+    children: [
+      jsx(`h3`, {
+        children: `Server einrichten (Meister)`,
+      }),
+      jsx(`div`, {
+        class: `chips`,
+        style: `margin:4px 0 12px`,
+        children: Qd.map((e, t) =>
+          jsx(
+            `button`,
+            {
+              class: `chip`,
+              style:
+                t === r
+                  ? `background:var(--accent);color:#fff`
+                  : t < r
+                    ? `opacity:.7`
+                    : ``,
+              onClick: () => i(t),
+              children: [t < r ? `✓ ` : `${t + 1}. `, e],
+            },
+            e,
+          ),
+        ),
+      }),
+      r === 0 &&
+        jsx(Fragment, {
+          children: [
+            jsx(`p`, {
+              children: `Einmalig für die ganze Gruppe. Du brauchst ein Google-Konto; Firebase ist für eine Spielrunde kostenlos (kostenloser „Spark-Tarif“).`,
+            }),
+            jsx(`ol`, {
+              class: `small`,
+              style: `padding-left:18px`,
+              children: [
+                jsx(`li`, {
+                  children: `Firebase-Konsole öffnen und mit deinem Google-Konto anmelden.`,
+                }),
+                jsx(`li`, {
+                  children: [
+                    `„Projekt erstellen“ (bzw. „Firebase-Projekt erstellen“), Name z. B. `,
+                    jsx(`b`, {
+                      children: `Herdfeuer`,
+                    }),
+                    `. Google Analytics brauchst du nicht – ausschalten.`,
+                  ],
+                }),
+                jsx(`li`, {
+                  children: `Hinweise zu KI-Funktionen oder Gemini kannst du überspringen.`,
+                }),
+              ],
+            }),
+            jsx(`div`, {
+              class: `row`,
+              children: [
+                jsx(`a`, {
+                  class: `btn ton grow`,
+                  style: `text-decoration:none;text-align:center`,
+                  href: Xd,
+                  target: `_blank`,
+                  rel: `noopener`,
+                  children: `Firebase-Konsole öffnen`,
+                }),
+                h,
+              ],
+            }),
+          ],
+        }),
+      r === 1 &&
+        jsx(Fragment, {
+          children: [
+            jsx(`ol`, {
+              class: `small`,
+              style: `padding-left:18px`,
+              children: [
+                jsx(`li`, {
+                  children: [
+                    `Links im Menü unter „Produktkategorien“: `,
+                    jsx(`b`, {
+                      children: `Datenbanken und Speicher → Realtime Database`,
+                    }),
+                    ` (nicht Firestore) → „Datenbank erstellen“.`,
+                  ],
+                }),
+                jsx(`li`, {
+                  children: [
+                    `Standort: `,
+                    jsx(`b`, {
+                      children: `Belgien (europe-west1)`,
+                    }),
+                    ` – die Daten bleiben in der EU. Lässt sich später nicht ändern.`,
+                  ],
+                }),
+                jsx(`li`, {
+                  children: [
+                    `„Im `,
+                    jsx(`b`, {
+                      children: `gesperrten Modus`,
+                    }),
+                    ` starten“ → Aktivieren.`,
+                  ],
+                }),
+                jsx(`li`, {
+                  children: [
+                    `Oben erscheint die Adresse der Datenbank, z. B. `,
+                    jsx(`code`, {
+                      children: `https://herdfeuer-default-rtdb.europe-west1.firebasedatabase.app`,
+                    }),
+                    `. Danach steht die Realtime Database auch links unter „Projektverknüpfungen“.`,
+                  ],
+                }),
+              ],
+            }),
+            jsx(`div`, {
+              class: `row`,
+              children: h,
+            }),
+          ],
+        }),
+      r === 2 &&
+        jsx(Fragment, {
+          children: [
+            jsx(`p`, {
+              class: `small`,
+              children: [
+                `In der Realtime Database oben den Reiter `,
+                jsx(`b`, {
+                  children: `Regeln`,
+                }),
+                ` öffnen, alles ersetzen durch den Text unten und auf `,
+                jsx(`b`, {
+                  children: `Veröffentlichen`,
+                }),
+                ` tippen. Damit sieht jeder nur seine eigenen Helden; Party-Daten nur, wer den Code kennt.`,
+              ],
+            }),
+            jsx(`textarea`, {
+              class: `f`,
+              readOnly: !0,
+              rows: 7,
+              style: `font-family:monospace;font-size:11px`,
+              value: FIREBASE_REGELN,
+            }),
+            jsx(`div`, {
+              class: `row`,
+              style: `margin-top:8px`,
+              children: [
+                jsx(Zd, {
+                  text: FIREBASE_REGELN,
+                  label: `Regeln kopieren`,
+                }),
+                h,
+              ],
+            }),
+          ],
+        }),
+      r === 3 &&
+        jsx(Fragment, {
+          children: [
+            jsx(`ol`, {
+              class: `small`,
+              style: `padding-left:18px`,
+              children: [
+                jsx(`li`, {
+                  children: [
+                    `Links im Menü: `,
+                    jsx(`b`, {
+                      children: `Sicherheit → Authentication`,
+                    }),
+                    ` → „Jetzt starten“.`,
+                  ],
+                }),
+                jsx(`li`, {
+                  children: [
+                    `Reiter `,
+                    jsx(`b`, {
+                      children: `Anmeldemethode`,
+                    }),
+                    ` – nacheinander aktivieren und jeweils speichern: `,
+                    jsx(`b`, {
+                      children: `Anonym`,
+                    }),
+                    ` (für die Party ohne Konto), `,
+                    jsx(`b`, {
+                      children: `E-Mail/Passwort`,
+                    }),
+                    ` (nur den ersten Schalter).`,
+                  ],
+                }),
+                jsx(`li`, {
+                  children: [
+                    `Reiter `,
+                    jsx(`b`, {
+                      children: `Einstellungen → Autorisierte Domains`,
+                    }),
+                    ` → „Domain hinzufügen“: `,
+                    jsx(`b`, {
+                      children: f,
+                    }),
+                    ` – sonst klappt die Anmeldung nicht.`,
+                  ],
+                }),
+              ],
+            }),
+            jsx(`div`, {
+              class: `row`,
+              children: [
+                jsx(Zd, {
+                  text: f,
+                  label: `Domain kopieren`,
+                }),
+                h,
+              ],
+            }),
+          ],
+        }),
+      r === 4 &&
+        jsx(Fragment, {
+          children: [
+            jsx(`ol`, {
+              class: `small`,
+              style: `padding-left:18px`,
+              children: [
+                jsx(`li`, {
+                  children: [
+                    `Links oben: `,
+                    jsx(`b`, {
+                      children: `Einstellungen → Allgemein`,
+                    }),
+                    ` (früher „Projekteinstellungen“).`,
+                  ],
+                }),
+                jsx(`li`, {
+                  children: [
+                    `Ganz nach unten zu „Meine Apps“ scrollen, das Web-Symbol `,
+                    jsx(`b`, {
+                      children: `</>`,
+                    }),
+                    ` antippen → App-Name `,
+                    jsx(`b`, {
+                      children: `Herdfeuer`,
+                    }),
+                    ` → „App registrieren“. „Firebase Hosting“ `,
+                    jsx(`b`, {
+                      children: `nicht`,
+                    }),
+                    ` ankreuzen.`,
+                  ],
+                }),
+                jsx(`li`, {
+                  children: [
+                    `Den angezeigten Block `,
+                    jsx(`code`, {
+                      children: [`const firebaseConfig = `, `{ … }`],
+                    }),
+                    ` von `,
+                    jsx(`code`, {
+                      children: `const`,
+                    }),
+                    ` bis `,
+                    jsx(`code`, {
+                      children: `};`,
+                    }),
+                    ` kopieren und hier einfügen. Darin muss eine Zeile `,
+                    jsx(`b`, {
+                      children: `databaseURL`,
+                    }),
+                    ` stehen. Die weiteren Schritte bei Firebase („SDK hinzufügen“ usw.) brauchst du nicht – „Weiter zur Konsole“.`,
+                  ],
+                }),
+                jsx(`li`, {
+                  children: `Später findest du den Block wieder unter Einstellungen → Allgemein → Meine Apps → „SDK-Einrichtung und -Konfiguration“ → „Config“.`,
+                }),
+              ],
+            }),
+            firebaseKonfig.value &&
+              !a &&
+              jsx(`div`, {
+                class: `hinweis`,
+                children: [
+                  `Eingetragen: Projekt `,
+                  firebaseKonfig.value.projectId,
+                  `. Zum Ändern neuen Block einfügen.`,
+                ],
+              }),
+            jsx(`textarea`, {
+              class: `f`,
+              rows: 6,
+              placeholder: `const firebaseConfig = {
+  apiKey: "AIza…",
+  …
+};`,
+              value: a,
+              onInput: (e) => o(e.target.value),
+              style: `font-family:monospace;font-size:12px`,
+            }),
+            a &&
+              !d &&
+              jsx(`div`, {
+                class: `hinweis`,
+                children: `Darin fehlen apiKey oder databaseURL. Steht im Block keine databaseURL, wurde die Realtime Database (Schritt 2) noch nicht angelegt – dann Block neu kopieren.`,
+              }),
+            jsx(`div`, {
+              class: `row`,
+              style: `margin-top:8px`,
+              children: jsx(`button`, {
+                class: `btn grow`,
+                disabled: !d && !firebaseKonfig.value,
+                onClick: () => {
+                  (d && ld(d), o(``), i(5), setTimeout(p, 300));
+                },
+                children: `Übernehmen und testen`,
+              }),
+            }),
+          ],
+        }),
+      r === 5 &&
+        jsx(Fragment, {
+          children: [
+            l &&
+              jsx(`div`, {
+                class: `leer`,
+                children: `Teste die Verbindung …`,
+              }),
+            s &&
+              jsx(`div`, {
+                class: `list`,
+                children: s.map((e) =>
+                  jsx(
+                    `div`,
+                    {
+                      class: `item`,
+                      children: [
+                        jsx(`span`, {
+                          style: `color:var(--${e.ok ? `ok` : `bad`});font-weight:700;width:22px`,
+                          children: e.ok ? `✓` : `✗`,
+                        }),
+                        jsx(`div`, {
+                          class: `grow`,
+                          children: [
+                            jsx(`div`, {
+                              class: `t`,
+                              children: e.name,
+                            }),
+                            jsx(`div`, {
+                              class: `s`,
+                              children: e.text,
+                            }),
+                          ],
+                        }),
+                      ],
+                    },
+                    e.name,
+                  ),
+                ),
+              }),
+            m &&
+              jsx(`div`, {
+                class: `hinweis`,
+                style: `margin-top:10px`,
+                children: `Fertig! Gründe jetzt die Party und zeig deinen Spielern den QR-Code – sie müssen nichts eintragen.`,
+              }),
+            jsx(`div`, {
+              class: `row`,
+              style: `margin-top:10px`,
+              children: [
+                jsx(`button`, {
+                  class: `btn ton grow`,
+                  disabled: l,
+                  onClick: p,
+                  children: `Erneut testen`,
+                }),
+                jsx(`button`, {
+                  class: `btn grow`,
+                  disabled: !m,
+                  onClick: () => {
+                    (t(), n?.());
+                  },
+                  children: `Weiter zur Party`,
+                }),
+              ],
+            }),
+          ],
+        }),
+    ],
+  });
+}
+
+// 1.21: Kennung des Geräts beim Party-Server (für die Schreibrechte)
+async function meineUid() {
+  if (!firebaseKonfig.value) return ``;
+  try {
+    await Hd(!0);
+    let { auth: e } = await Id();
+    return e.currentUser?.uid ?? ``;
+  } catch {
+    return ``;
+  }
+}
+
+async function meisterKennungSichern(e) {
+  try {
+    let t = await meineUid();
+    if (!t) return;
+    let n = await partyServer.value.lesen(e, `info`);
+    n &&
+      !n.meisterUid &&
+      (await partyServer.value.ergaenzen(e, `info`, { meisterUid: t }));
+  } catch {}
+}
+
+function partyGleich(a, b) {
+  return !!a && !!b && a.code === b.code && a.rolle === b.rolle && (a.heldId ?? ``) === (b.heldId ?? ``);
+}
+
+function partyListeSpeichern(l) {
+  ((partyListe.value = l), localStorage.setItem(PARTYS_KEY, JSON.stringify(l)));
+}
+
+function lfAktiv(e) {
+  (partySitzung.value === e || partyGleich(partySitzung.value, e)) && e
+    ? null
+    : ((partySitzung.value = e),
+      e ? localStorage.setItem(ef, JSON.stringify(e)) : localStorage.removeItem(ef),
+      cf());
+}
+
+function lf(e) {
+  (e && partyListeSpeichern([e, ...partyListe.value.filter((t) => !partyGleich(t, e) && !(t.code === e.code && t.rolle === e.rolle && t.rolle === `meister`))]),
+    lfAktiv(e));
+}
+
+function partyFuerHeld(id) {
+  return partyListe.value.find((e) => e.heldId && e.heldId === id) ?? null;
+}
+
+async function partyGruenden(e, t) {
+  let n = partyCodeNeu();
+  return (
+    await partyServer.value.setzen(n, `info`, {
+      name: e.trim() || `Heldengruppe`,
+      meister: t.trim() || `Meister`,
+      meisterUid: await meineUid(),
+      erstellt: Date.now(),
+    }),
+    lf({
+      code: n,
+      rolle: `meister`,
+      name: t.trim() || `Meister`,
+    }),
+    // 1.84: Meisterschlüssel sofort anlegen (vorher erst beim Öffnen der Party-Seite)
+    await meisterRechtPruefen(),
+    n
+  );
+}
+
+async function partyBeitreten(e, t, n) {
+  let r = partyCodeNorm(e);
+  if (!(await partyServer.value.lesen(r, `info`)))
+    throw Error(
+      `Party ${r} nicht gefunden${partyServer.value.art === `lokal` ? ` (ohne Server nur auf diesem Gerät)` : ``}.`,
+    );
+  (lf({
+    code: r,
+    rolle: t,
+    heldId: n,
+    name: t === `meister` ? `Meister` : ``,
+  }),
+    t === `spieler` && partyEigenenHeldSenden());
+}
+
+async function partyVerlassen() {
+  let e = partySitzung.value;
+  e && partyListeSpeichern(partyListe.value.filter((t) => !partyGleich(t, e)));
+  if (e?.rolle === `spieler` && e.heldId)
+    try {
+      await partyServer.value.setzen(e.code, `mitglieder/${e.heldId}`, null);
+    } catch {}
+  lf(null);
+}
+
+async function pf(e) {
+  let t = partySitzung.value;
+  t &&
+    (await partyServer.value.setzen(t.code, `mitglieder/${e}`, null),
+    await partyServer.value.setzen(t.code, `belohnungen/${e}`, null));
+}
+
+async function belohnungSenden(e, t) {
+  let n = partySitzung.value;
+  if (!n) throw Error(`Keine Party verbunden.`);
+  let r = partyDaten.value?.mitglieder ?? {};
+  for (let i of e) {
+    let e = t.id + `-` + i.slice(0, 6),
+      a = {
+        ...t,
+        id: e,
+        von: n.name || `Meister`,
+        t: Date.now(),
+      };
+    (await partyServer.value.setzen(n.code, `belohnungen/${i}/${e}`, a),
+      await partyServer.value.setzen(n.code, `verlauf/${e}`, {
+        an: i,
+        anName: r[i]?.held ?? i,
+        text: ed(a) + (t.text ? ` – ${t.text}` : ``),
+        t: a.t,
+      }));
+  }
+}
+
+async function gf(e) {
+  let t = partySitzung.value;
+  if (!t?.heldId) return [];
+  let n = [];
+  if (
+    !br(t.heldId, (t) => {
+      let r = nd(t, e);
+      return ((n = r.hinweise), r.text);
+    })
+  )
+    throw Error(
+      `Der Held dieser Party ist auf diesem Gerät nicht mehr vorhanden.`,
+    );
+  return (
+    await partyServer.value.setzen(
+      t.code,
+      `belohnungen/${t.heldId}/${e.id}`,
+      null,
+    ),
+    await partyServer.value.ergaenzen(t.code, `verlauf/${e.id}`, {
+      angenommen: Date.now(),
+    }),
+    partyEigenenHeldSenden(),
+    n
+  );
+}
+
+async function _f(e) {
+  let t = partySitzung.value;
+  t?.heldId &&
+    (await partyServer.value.setzen(
+      t.code,
+      `belohnungen/${t.heldId}/${e.id}`,
+      null,
+    ),
+    await partyServer.value.ergaenzen(t.code, `verlauf/${e.id}`, {
+      angenommen: -Date.now(),
+    }));
+}
+
+// 1.37.1: Firebase speichert leere Listen/Objekte nicht – beim Empfang ergänzen
+function partyNorm(e) {
+  if (!e || typeof e !== `object`) return e;
+  for (let t of Object.values(e.mitglieder ?? {}))
+    t && ((t.zustaende ??= []), (t.geld ??= {}), (t.wunden ??= 0));
+  for (let t of Object.values(e.belohnungen ?? {}))
+    for (let n of Object.values(t ?? {}))
+      n && typeof n === `object` && ((n.items ??= []), (n.se ??= []), (n.geld ??= {}));
+  for (let t of Object.values(e.bilder ?? {})) t && (t.an ??= null);
+  for (let t of Object.values(e.anfragen ?? {})) t && ((t.an ??= null), (t.antworten ??= {}));
+  for (let t of Object.values(e.mitglieder ?? {})) if (t?.details) for (let k of [`talente`, `kampf`, `zauber`, `liturgien`, `sf`, `vn`, `inventar`, `waffen`]) t.details[k] ??= [];
+  for (let t of Object.values(e.verlauf ?? {}))
+    t && typeof t === `object` && ((t.items ??= []), (t.se ??= []), (t.geld ??= {}));
+  return e;
+}
+
+function kf(e) {
+  e.cfg &&
+    (firebaseKonfig.value
+      ? md(firebaseKonfig.value, e.cfg) || (Of.value = e.cfg)
+      : ld(e.cfg));
+}
+
+function jf() {
+  let e = rf.value,
+    t =
+      e.s === `online`
+        ? `var(--ok)`
+        : e.s === `fehler`
+          ? `var(--bad)`
+          : `var(--warn)`,
+    n =
+      e.s === `online`
+        ? of.value === `lokal`
+          ? `nur dieses Gerät`
+          : `live verbunden`
+        : e.s === `verbinde`
+          ? `verbinde …`
+          : e.s === `fehler`
+            ? `Fehler`
+            : `getrennt`;
+  return jsx(`span`, {
+    class: `small`,
+    title: e.text,
+    children: [
+      jsx(`span`, {
+        style: {
+          display: `inline-block`,
+          width: `9px`,
+          height: `9px`,
+          borderRadius: `50%`,
+          background: t,
+          marginRight: `6px`,
+        },
+      }),
+      n,
+      e.text && e.s !== `online` ? ` – ${e.text}` : ``,
+    ],
+  });
+}
+
+function PartyBeitreten() {
+  let e = aktHeld.value,
+    [t, n] = useState(!1),
+    [r, i] = useState(!1),
+    [a, o] = useState(``),
+    [s, c] = useState(``),
+    [l, u] = useState(Df),
+    _mm = appModus.value === `meister`,
+    [d, f] = useState(_mm ? `meister` : `spieler`),
+    [p, m] = useState(e?.id ?? ``),
+    [h, g] = useState(``),
+    [_, v] = useState(!1),
+    y = async (e) => {
+      (g(``), v(!0));
+      try {
+        await e();
+      } catch (e) {
+        g(fehlerText(e));
+      } finally {
+        v(!1);
+      }
+    };
+  return jsx(Fragment, {
+    children: [
+      jsx(`div`, {
+        class: `card`,
+        children: jsx(`div`, {
+          class: `row`,
+          children: [
+            jsx(`div`, {
+              class: `grow`,
+              children: [
+                jsx(`b`, {
+                  children: `Verbindung`,
+                }),
+                jsx(`div`, {
+                  class: `small muted`,
+                  children: firebaseKonfig.value
+                    ? `Server ${firebaseKonfig.value.projectId}${anmeldung.value && !anmeldung.value.anonym ? ` · angemeldet als ${anmeldung.value.name || anmeldung.value.email}` : ``}`
+                    : `kein Server – Party nur auf diesem Gerät`,
+                }),
+              ],
+            }),
+            jsx(`button`, {
+              class: `btn ton`,
+              onClick: () => {
+                _mm ? (meisterSicht.value = `konto`) : (offeneSicht.value = `konto`);
+              },
+              children: `Konto`,
+            }),
+          ],
+        }),
+      }),
+      Of.value &&
+        jsx(`div`, {
+          class: `hinweis`,
+          children: [
+            `Die Einladung nutzt einen anderen Server (Projekt „`,
+            Of.value.projectId,
+            `“) als dein eingetragener.`,
+            jsx(`div`, {
+              class: `row`,
+              style: `margin-top:8px`,
+              children: [
+                jsx(`button`, {
+                  class: `btn ton grow`,
+                  onClick: () => {
+                    Of.value = null;
+                  },
+                  children: `Behalten`,
+                }),
+                jsx(`button`, {
+                  class: `btn grow`,
+                  onClick: () => {
+                    (ld(Of.value), (Of.value = null));
+                  },
+                  children: `Server übernehmen`,
+                }),
+              ],
+            }),
+          ],
+        }),
+      jsx(`div`, {
+        class: `card`,
+        children: [
+          jsx(`h2`, {
+            children: _mm ? `Bestehende Party öffnen` : `Party beitreten`,
+          }),
+          jsx(`p`, {
+            class: `small muted`,
+            children: _mm ? `Du leitest schon eine Party, z. B. auf einem anderen Gerät? Code eingeben oder QR-Code scannen.` : `Am einfachsten: den QR-Code des Meisters scannen – Server und Code werden automatisch übernommen.`,
+          }),
+          jsx(`label`, {
+            class: `fl`,
+            children: `Party-Code (vom Meister)`,
+          }),
+          jsx(`div`, {
+            class: `row`,
+            style: `gap:8px`,
+            children: [
+              jsx(`input`, {
+                class: `f grow`,
+                placeholder: `z. B. K7MQ2RXA`,
+                value: l,
+                onInput: (e) => u(partyCodeNorm(e.target.value)),
+                style: `letter-spacing:.15em;font-weight:600`,
+              }),
+              jsx(`button`, {
+                class: `btn ton`,
+                onClick: () => n(!0),
+                "aria-label": `QR-Code scannen`,
+                children: `QR scannen`,
+              }),
+            ],
+          }),
+          jsx(`div`, {
+            style: `height:10px`,
+          }),
+
+          d === `spieler` &&
+            jsx(Fragment, {
+              children: [
+                jsx(`label`, {
+                  class: `fl`,
+                  children: `Mit diesem Helden`,
+                }),
+                jsx(`select`, {
+                  class: `f`,
+                  value: p,
+                  onChange: (e) => m(e.target.value),
+                  children: alleHelden.value.map((e) =>
+                    jsx(
+                      `option`,
+                      {
+                        value: e.id,
+                        children: [
+                          e.name || `Unbenannt`,
+                          e.profession ? ` (${e.profession})` : ``,
+                        ],
+                      },
+                      e.id,
+                    ),
+                  ),
+                }),
+              ],
+            }),
+          jsx(`button`, {
+            class: `btn block`,
+            style: `margin-top:14px`,
+            disabled: _ || !Xu(l) || (d === `spieler` && !p),
+            onClick: () =>
+              y(() => partyBeitreten(l, d, d === `spieler` ? p : void 0)),
+            children: _mm ? `Als Meister öffnen` : `Beitreten`,
+          }),
+        ],
+      }),
+      !_mm &&
+        jsx(`button`, {
+          class: `btn ton block`,
+          style: `margin-bottom:12px`,
+          onClick: () => modusSetzen(`meister`),
+          children: `Du leitest die Runde? Als Meister wechseln`,
+        }),
+      _mm &&
+      jsx(`div`, {
+        class: `card`,
+        style: `order:-1`,
+        children: [
+          jsx(`h2`, {
+            children: `Neue Party gründen`,
+          }),
+          firebaseKonfig.value
+            ? jsx(`div`, {
+                class: `small muted`,
+                children: [
+                  `Server: `,
+                  firebaseKonfig.value.projectId,
+                  ` · `,
+                  jsx(`button`, {
+                    class: `btn txt`,
+                    style: `padding:0`,
+                    onClick: () => i(!0),
+                    children: `Assistent / Verbindungstest`,
+                  }),
+                ],
+              })
+            : jsx(`div`, {
+                class: `hinweis`,
+                children: [
+                  `Damit deine Spieler mit eigenen Handys teilnehmen, richte zuerst einmalig den Server ein (ca. 10 Minuten).`,
+                  jsx(`button`, {
+                    class: `btn block`,
+                    style: `margin-top:8px`,
+                    onClick: () => i(!0),
+                    children: `Server einrichten (Assistent)`,
+                  }),
+                ],
+              }),
+          jsx(`label`, {
+            class: `fl`,
+            children: `Name der Gruppe`,
+          }),
+          jsx(`input`, {
+            class: `f`,
+            placeholder: `z. B. Die Borbarad-Runde`,
+            value: a,
+            onInput: (e) => o(e.target.value),
+          }),
+          jsx(`label`, {
+            class: `fl`,
+            children: `Dein Name als Meister`,
+          }),
+          jsx(`input`, {
+            class: `f`,
+            placeholder: `Meister`,
+            value: s,
+            onInput: (e) => c(e.target.value),
+          }),
+          jsx(`button`, {
+            class: `btn block`,
+            style: `margin-top:14px`,
+            disabled: _,
+            onClick: () => y(() => partyGruenden(a, s)),
+            children: `Party gründen`,
+          }),
+        ],
+      }),
+      h &&
+        jsx(`div`, {
+          class: `hinweis`,
+          children: h,
+        }),
+      jsx($d, {
+        open: r,
+        onClose: () => i(!1),
+      }),
+      jsx(Sheet, {
+        open: t,
+        onClose: () => n(!1),
+        children: [
+          jsx(`h3`, {
+            children: `QR-Code scannen`,
+          }),
+          t &&
+            jsx(Td, {
+              onCode: (e) => {
+                (u(e.code), kf(e), sheetSchliessen());
+              },
+              onAbbruch: () => sheetSchliessen(),
+            }),
+        ],
+      }),
+    ],
+  });
+}
+
+function PartyBalken({ n: e, v: t, m: n, c: r }) {
+  return n
+    ? jsx(`div`, {
+        style: {
+          "--c": r,
+          flex: `1 1 0`,
+          minWidth: `60px`,
+        },
+        children: [
+          jsx(`div`, {
+            class: `small`,
+            children: [
+              jsx(`span`, {
+                class: `muted`,
+                children: e,
+              }),
+              ` `,
+              jsx(`b`, {
+                children: t,
+              }),
+              jsx(`span`, {
+                class: `muted`,
+                children: [`/`, n],
+              }),
+            ],
+          }),
+          jsx(`div`, {
+            class: `bar`,
+            children: jsx(`i`, {
+              style: {
+                width: `${Math.max(0, Math.min(100, (t / Math.max(1, n)) * 100))}%`,
+              },
+            }),
+          }),
+        ],
+      })
+    : null;
+}
+
+function PartyMitglied({ id: e, m: t, eigen: n, wahl: r, onWahl: i }) {
+  let a = Date.now() - t.t > 6e5;
+  return jsx(`div`, {
+    class: `card`,
+    style: n ? `outline:2px solid var(--accent-soft)` : ``,
+    children: [
+      jsx(`div`, {
+        class: `row`,
+        children: [
+          i &&
+            jsx(`input`, {
+              type: `checkbox`,
+              checked: r,
+              onChange: (e) => i(e.target.checked),
+              style: `width:20px;height:20px`,
+              "aria-label": `${t.held} auswählen`,
+            }),
+          jsx(Avatar, {
+            bild: t.bild || portraitPfad(t.klasse, t.geschlecht),
+            name: t.held,
+            groesse: 40,
+          }),
+          jsx(`div`, {
+            class: `grow`,
+            children: [
+              jsx(`b`, {
+                children: t.held,
+              }),
+              n &&
+                jsx(`span`, {
+                  class: `small muted`,
+                  children: ` · du`,
+                }),
+              jsx(`div`, {
+                class: `small muted`,
+                children: [t.profession, t.name && `Spieler: ${t.name}`]
+                  .filter(Boolean)
+                  .join(` · `),
+              }),
+            ],
+          }),
+          jsx(`div`, {
+            class: `small muted`,
+            style: `text-align:right`,
+            children: [
+              `AP `,
+              t.apFrei,
+              ` frei`,
+              jsx(`br`, {}),
+              a ? `Stand ${zeitKurz(t.t)}` : `aktuell`,
+            ],
+          }),
+        ],
+      }),
+      jsx(`div`, {
+        class: `row`,
+        style: `margin-top:8px;gap:12px;flex-wrap:wrap`,
+        children: [
+          jsx(PartyBalken, {
+            n: `LeP`,
+            v: t.lep,
+            m: t.lepMax,
+            c: `var(--lep)`,
+          }),
+          jsx(PartyBalken, {
+            n: `AuP`,
+            v: t.aup,
+            m: t.aupMax,
+            c: `var(--aup)`,
+          }),
+          jsx(PartyBalken, {
+            n: `AsP`,
+            v: t.asp,
+            m: t.aspMax,
+            c: `var(--asp)`,
+          }),
+          jsx(PartyBalken, {
+            n: `KaP`,
+            v: t.kap,
+            m: t.kapMax,
+            c: `var(--kap)`,
+          }),
+        ],
+      }),
+      (t.wunden > 0 || t.zustand || (t.zustaende ?? []).length > 0) &&
+        jsx(`div`, {
+          class: `chips`,
+          style: `margin-top:8px`,
+          children: [
+            t.wunden > 0 &&
+              jsx(`span`, {
+                class: `chip`,
+                style: `color:var(--bad)`,
+                children: [t.wunden, ` Wunde`, t.wunden > 1 ? `n` : ``],
+              }),
+            t.zustand &&
+              jsx(`span`, {
+                class: `chip`,
+                children: t.zustand,
+              }),
+            (t.zustaende ?? []).map((e) =>
+              jsx(
+                `span`,
+                {
+                  class: `chip`,
+                  children: e,
+                },
+                e,
+              ),
+            ),
+          ],
+        }),
+      jsx(`div`, {
+        class: `small muted`,
+        style: `margin-top:6px`,
+        children: [
+          t.geld.D,
+          ` D · `,
+          t.geld.S,
+          ` S · `,
+          t.geld.H,
+          ` H · `,
+          t.geld.K,
+          ` K`,
+          istMeister.value &&
+            jsx(`button`, {
+              class: `btn txt`,
+              style: `float:right;padding:0`,
+              onClick: () => {
+                confirm(`${t.held} aus der Party entfernen?`) && pf(e);
+              },
+              children: `entfernen`,
+            }),
+        ],
+      }),
+    ],
+  });
+}
+
+// --- 1.16: Reiter Spieltisch ---
+function SpielMeta(e) {
+  let t = [
+    e.rasse,
+    e.kultur,
+    e.geschlecht && e.geschlecht !== `offen` ? e.geschlecht : ``,
+    e.alter ? `${e.alter} Jahre` : ``,
+    e.groesse ? `${String(e.groesse).replace(`.`, `,`)} Schritt` : ``,
+    e.gewicht ? `${e.gewicht} Stein` : ``,
+    e.haar ? `Haar ${e.haar}` : ``,
+    e.augen ? `Augen ${e.augen}` : ``,
+  ].filter(Boolean);
+  return t;
+}
+
+function SpielKarte(p) {
+  // 1.48: Meister klappt die Karte auf und sieht alle freigegebenen Werte
+  let [auf, setAuf] = useState(!1),
+    m = p.m;
+  if (!istMeister.value) return jsx(SpielKarteBasis, p);
+  return jsx(`div`, {
+    class: `spielkarte-klapp` + (auf ? ` auf` : ``),
+    children: [
+      jsx(`div`, {
+        role: `button`,
+        tabIndex: 0,
+        "aria-expanded": auf,
+        "aria-label": `${m?.held || `Held`}: Werte ${auf ? `zuklappen` : `aufklappen`}`,
+        onClick: () => setAuf(!auf),
+        onKeyDown: (e) => (e.key === `Enter` || e.key === ` `) && (e.preventDefault(), setAuf(!auf)),
+        children: [jsx(SpielKarteBasis, p), jsx(`div`, { class: `klapp-hinweis small`, children: auf ? `▴ Werte zuklappen` : m?.details ? `▾ Alle Werte anzeigen` : `▾ Mehr anzeigen` })],
+      }),
+      auf &&
+        jsx(`div`, {
+          class: `card werte-erweitert`,
+          children: m?.details
+            ? jsx(WerteVoll, { m })
+            : jsx(`div`, { class: `small muted`, children: `${m?.held || `Dieser Held`} hat seine Werte nicht freigegeben. Der Spieler kann das unter Party → „Meister darf meine Werte sehen“ einschalten.` }),
+        }),
+    ],
+  });
+}
+
+function WerteVoll({ m }) {
+  let d = m.details,
+    eig = Object.entries(d.eig ?? {}),
+    block = (t, l) =>
+      l?.length > 0 &&
+      jsx(`section`, {
+        class: `werte-block`,
+        children: [jsx(`h4`, { children: [t, jsx(`span`, { class: `muted`, children: ` ${l.length}` })] }), jsx(`div`, { class: `werte-chips`, children: l.map((x, i) => jsx(`span`, { children: x }, i)) })],
+      });
+  return jsx(Fragment, {
+    children: [
+      eig.length > 0 &&
+        jsx(`section`, {
+          class: `werte-block`,
+          children: [jsx(`h4`, { children: `Eigenschaften` }), jsx(`div`, { class: `werte-eig`, children: eig.map(([k, v]) => jsx(`div`, { children: [jsx(`span`, { children: k }), jsx(`b`, { children: v })] }, k)) })],
+        }),
+      block(`Vor- und Nachteile`, d.vn),
+      block(`Sonderfertigkeiten`, d.sf),
+      block(`Kampftalente`, d.kampf),
+      block(`Waffen`, d.waffen),
+      block(`Talente`, d.talente),
+      block(`Zauber`, d.zauber),
+      block(`Liturgien`, d.liturgien),
+      block(`Inventar`, d.inventar),
+    ],
+  });
+}
+
+function SpielKarteBasis({ m: e, eigen: t, platz: n }) {
+  let r = Date.now() - e.t > 6e5,
+    i = (e.wundenZonen ?? []).map((e, t) => [t, e]).filter(([, e]) => e > 0),
+    a = (e.zustand || ``).split(` · `)[0];
+  return jsx(`div`, {
+    class: `card spiel-karte` + (t ? ` eigen` : ``),
+    children: [
+      jsx(`div`, {
+        class: `row`,
+        style: `align-items:flex-start;gap:12px`,
+        children: [
+          jsx(Avatar, {
+            bild: e.bild || portraitPfad(e.klasse, e.geschlecht),
+            name: e.held,
+            groesse: 64,
+          }),
+          jsx(`div`, {
+            class: `grow`,
+            children: [
+              jsx(`div`, {
+                class: `spiel-name`,
+                children: [
+                  e.held,
+                  t &&
+                    jsx(`span`, {
+                      class: `small muted`,
+                      children: ` · du`,
+                    }),
+                ],
+              }),
+              e.name &&
+                jsx(`div`, {
+                  class: `small muted`,
+                  children: [`Spieler: `, e.name],
+                }),
+              jsx(`div`, {
+                class: `spiel-meta`,
+                children: SpielMeta(e).join(` · `) || `keine Angaben`,
+              }),
+            ],
+          }),
+          typeof e.ini == `number` &&
+            jsx(`div`, {
+              class: `spiel-ini`,
+              title: `Initiative`,
+              children: [
+                jsx(`div`, {
+                  class: `small`,
+                  children: n ? `${n}.` : `INI`,
+                }),
+                jsx(`b`, {
+                  children: e.ini,
+                }),
+              ],
+            }),
+        ],
+      }),
+      jsx(`div`, {
+        class: `row`,
+        style: `margin-top:10px;gap:12px;flex-wrap:wrap`,
+        children: [
+          jsx(PartyBalken, {
+            n: `LeP`,
+            v: e.lep,
+            m: e.lepMax,
+            c: `var(--lep)`,
+          }),
+          jsx(PartyBalken, {
+            n: `AuP`,
+            v: e.aup,
+            m: e.aupMax,
+            c: `var(--aup)`,
+          }),
+          jsx(PartyBalken, {
+            n: `AsP`,
+            v: e.asp,
+            m: e.aspMax,
+            c: `var(--asp)`,
+          }),
+          jsx(PartyBalken, {
+            n: `KaP`,
+            v: e.kap,
+            m: e.kapMax,
+            c: `var(--kap)`,
+          }),
+        ],
+      }),
+      jsx(`div`, {
+        class: `chips`,
+        style: `margin-top:8px`,
+        children: [
+          jsx(`span`, {
+            class: `chip` + (a && a !== `in Ordnung` ? ` warn` : ``),
+            children: (a || `in Ordnung`).replace(/^in Ordnung · /, ``),
+          }),
+          e.zonen === !1
+            ? e.wunden > 0 &&
+              jsx(`span`, {
+                class: `chip`,
+                style: `color:var(--bad)`,
+                children: [e.wunden, ` Wunde`, e.wunden > 1 ? `n` : ``],
+              })
+            : i.map(([e, t]) =>
+                jsx(
+                  `span`,
+                  {
+                    class: `chip`,
+                    style: `color:var(--bad)`,
+                    children: [ZONEN[e], ` `, t],
+                  },
+                  `w` + e,
+                ),
+              ),
+          (e.zustaende ?? []).map((e) =>
+            jsx(
+              `span`,
+              {
+                class: `chip`,
+                children: e,
+              },
+              e,
+            ),
+          ),
+        ],
+      }),
+      jsx(BegleiterParty, { m: e }),
+      r &&
+        jsx(`div`, {
+          class: `small muted`,
+          style: `margin-top:4px`,
+          children: [`Stand `, zeitKurz(e.t)],
+        }),
+    ],
+  });
+}
+
+function wurfId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+}
+
+function wurfEintrag(e, t) {
+  let n = aktHeld.value;
+  return JSON.parse(
+    JSON.stringify({
+      t: Date.now(),
+      von: t.rolle === `meister` ? `Meister` : n?.name || `Held`,
+      held: t.heldId || ``,
+      titel: e.titel || ``,
+      text: e.text || ``,
+      art: wurfArt(e),
+      w20: istW20Wurf(e),
+      wuerfel: (e.wuerfel || []).map((e) => e?.w ?? e).filter((e) => typeof e == `number`).slice(0, 12),
+      schritte: (e.schritte || []).slice(0, 18).map((e) => [String(e?.text ?? e?.[0] ?? ``), String(e?.wert ?? e?.[1] ?? ``)]),
+    }),
+  );
+}
+
+async function wuerfeKuerzen(e, t) {
+  try {
+    let n = await meineUid(),
+      r = istMeister.value,
+      i = Object.entries((t ? verdecktWuerfe.value : partyDaten.value?.wuerfe) ?? {})
+        .sort((e, t) => (t[1]?.t ?? 0) - (e[1]?.t ?? 0))
+        .slice(WUERFE_MAX);
+    for (let [a, o] of i)
+      (r || o?.uid === n) &&
+        (t ? await partyServer.value.verdecktSetzen(e, a, null) : await partyServer.value.setzen(e, `wuerfe/${a}`, null));
+  } catch {}
+}
+
+function wurfTeilen(e) {
+  let t = partySitzung.value;
+  if (!t || !e || (!e.text && !e.titel)) return;
+  let n = verdecktNaechster.value && t.rolle !== `meister`,
+    r = wurfId(),
+    i = wurfEintrag(e, t);
+  ((verdecktNaechster.value = !1),
+    n &&
+      (i.verdeckt = !0,
+      (eigeneVerdeckt.value = Object.fromEntries(
+        Object.entries({ ...eigeneVerdeckt.value, [r]: { ...i, code: t.code } })
+          .sort((e, t) => t[1].t - e[1].t)
+          .slice(0, 3 * WUERFE_MAX),
+      )),
+      (() => {
+        try {
+          localStorage.setItem(EIGEN_VERDECKT_KEY, JSON.stringify(eigeneVerdeckt.value));
+        } catch {}
+      })()),
+    meineUid()
+      .then((e) => ((i.uid = e), n ? partyServer.value.verdecktSetzen(t.code, r, i) : partyServer.value.setzen(t.code, `wuerfe/${r}`, i)))
+      .then(() => wuerfeKuerzen(t.code, !1))
+      .catch((e) => {
+        rf.value = { s: `fehler`, text: `Wurf nicht geteilt: ` + (e?.message || String(e)) };
+      }));
+}
+
+function VerdecktSchalter() {
+  let e = partySitzung.value;
+  return !e || e.rolle === `meister`
+    ? null
+    : jsx(`label`, {
+        class: `row small verdeckt-schalter`,
+        children: [
+          jsx(`input`, {
+            type: `checkbox`,
+            checked: verdecktNaechster.value,
+            onChange: (e) => (verdecktNaechster.value = e.currentTarget.checked),
+          }),
+          jsx(`span`, { children: `Verdeckt würfeln – nur der Meister sieht das Ergebnis` }),
+        ],
+      });
+}
+
+function WuerfeKarte() {
+  let e = partySitzung.value,
+    t = partyDaten.value,
+    [n, r] = useState(null),
+    [wer, setWer] = useState(``);
+  if (!e) return null;
+  let i = Object.entries({
+    ...(t?.wuerfe ?? {}),
+    ...(e.rolle === `meister` ? (verdecktWuerfe.value ?? {}) : Object.fromEntries(Object.entries(eigeneVerdeckt.value).filter(([, x]) => !x.code || x.code === e.code))),
+  })
+    .filter(([, e]) => e && e.t)
+    .sort((e, t) => t[1].t - e[1].t)
+    .slice(0, WUERFE_MAX),
+    personen = [...new Set(i.map(([, x]) => x.von).filter(Boolean))],
+    gefiltert = wer ? i.filter(([, x]) => x.von === wer) : i,
+    a = (e) => new Date(e).toLocaleTimeString(`de-DE`, { hour: `2-digit`, minute: `2-digit` });
+  let statZeile = (name, liste) => {
+    let st = wurfStatistik(liste);
+    return jsx(`tr`, { children: [jsx(`th`, { scope: `row`, children: name }), jsx(`td`, { children: st.n }), jsx(`td`, { children: st.schnitt === null ? `–` : st.schnitt.toLocaleString(`de-DE`, { maximumFractionDigits: 1 }) }), jsx(`td`, { class: st.einsen ? `lage-z best` : ``, children: st.einsen }), jsx(`td`, { class: st.zwanziger ? `lage-z schwach` : ``, children: st.zwanziger })] }, name);
+  };
+  return jsx(`div`, {
+    class: `card`,
+    children: [
+      jsx(`b`, { children: `Letzte Würfe` }),
+      jsx(`div`, {
+        class: `small muted`,
+        style: `margin:2px 0 8px`,
+        children:
+          e.rolle === `meister`
+            ? `Die letzten ${WUERFE_MAX} Würfe der Runde. Mit Schloss: verdeckt, nur du siehst sie.`
+            : `Die letzten ${WUERFE_MAX} Würfe der Runde. Mit Schloss: deine verdeckten Würfe, nur du und der Meister sehen sie.`,
+      }),
+      e.rolle === `meister` &&
+        verdecktStatus.value.s === `fehler` &&
+        jsx(`div`, { class: `hinweis`, style: `margin-bottom:8px`, children: [jsx(`b`, { children: `Verdeckte Würfe kommen nicht an: ` }), verdecktStatus.value.text || `keine Verbindung`, `. Meist ist dieses Konto nicht als Meister der Party eingetragen (Meister-Schlüssel) oder die Server-Regeln sind veraltet (Konto → Server (Firebase) → „Server-Regeln kopieren“).`] }),
+      i.length === 0 && jsx(`div`, { class: `small muted`, children: `Noch keine Würfe – sobald jemand würfelt, steht es hier.` }),
+      personen.length > 1 &&
+        jsx(`div`, {
+          class: `chips`,
+          style: `margin-bottom:8px`,
+          children: [jsx(`button`, { class: `chip` + (!wer ? ` on` : ``), onClick: () => setWer(``), children: `Alle` }), ...personen.map((p) => jsx(`button`, { class: `chip` + (wer === p ? ` on` : ``), onClick: () => setWer(p), children: p }, p))],
+        }),
+      i.length > 0 &&
+        jsx(`details`, {
+          class: `wurf-statistik`,
+          children: [
+            jsx(`summary`, { children: `Glücksstatistik` }),
+            jsx(`div`, {
+              class: `lage-scroll`,
+              style: `margin-top:8px`,
+              children: jsx(`table`, {
+                class: `lage-tab`,
+                children: [
+                  jsx(`thead`, { children: jsx(`tr`, { children: [jsx(`th`, {}), jsx(`th`, { children: `Würfe` }), jsx(`th`, { children: `Ø W20` }), jsx(`th`, { children: `Einsen` }), jsx(`th`, { children: `Zwanziger` })] }) }),
+                  jsx(`tbody`, { children: [...personen.map((p) => statZeile(p, i.filter(([, x]) => x.von === p))), personen.length > 1 && statZeile(`Gesamt`, i)] }),
+                ],
+              }),
+            }),
+            jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `Über die letzten ${i.length} Würfe. Bei W20 ist niedrig gut: Einsen = Glück, Zwanziger = Pech.` }),
+          ],
+        }),
+      jsx(`div`, {
+        class: `wuerfe-liste`,
+        children: gefiltert.map(([e, t]) =>
+          jsx(
+            `div`,
+            {
+              class: `wurf-eintrag ` + (t.art || ``),
+              children: [
+                jsx(`button`, {
+                  class: `wurf-kopf`,
+                  onClick: () => r(n === e ? null : e),
+                  "aria-expanded": n === e,
+                  children: [
+                    jsx(`span`, { class: `wurf-zeit`, children: a(t.t) }),
+                    jsx(`span`, {
+                      class: `grow`,
+                      children: [
+                        jsx(`b`, { children: [t.verdeckt ? `🔒 ` : ``, t.von] }),
+                        jsx(`div`, { class: `small`, children: t.text || t.titel }),
+                      ],
+                    }),
+                    jsx(`span`, { class: `wurf-art`, children: wurfLabel[t.art] ?? `` }),
+                  ],
+                }),
+                n === e &&
+                  jsx(`div`, {
+                    class: `schritte`,
+                    children: [
+                      t.wuerfel?.length > 0 &&
+                        jsx(`div`, { children: [jsx(`span`, { children: `Würfel` }), jsx(`span`, { children: t.wuerfel.join(` · `) })] }),
+                      ...(t.schritte ?? []).map(([e, t], n) =>
+                        jsx(`div`, { children: [jsx(`span`, { children: e }), jsx(`span`, { children: t })] }, n),
+                      ),
+                    ],
+                  }),
+              ],
+            },
+            e,
+          ),
+        ),
+      }),
+    ],
+  });
+}
+
+function gegnerVorlagen() {
+  try {
+    return JSON.parse(localStorage.getItem(GEGNER_VORLAGEN_KEY) || `[]`);
+  } catch {
+    return [];
+  }
+}
+
+function gegnerVorlageSpeichern(g) {
+  let l = gegnerVorlagen().filter((e) => e.name !== g.name);
+  l.unshift({ name: g.name, lepMax: g.lepMax, at: g.at, pa: g.pa, rs: g.rs, ws: g.ws, ko: g.ko, iniBasis: g.iniBasis, iniWurf: g.iniWurf, tp: g.tp, notiz: g.notiz });
+  localStorage.setItem(GEGNER_VORLAGEN_KEY, JSON.stringify(l.slice(0, 30)));
+}
+
+// 1.83: Wunden wirken beim Gegner wie beim Helden ohne Trefferzone: je Wunde AT, PA, INI −2 und GS −1; ab 5 LeP kampfunfähig
+function gegnerEffektiv(g) {
+  let w = g?.wunden || 0,
+    lep = g?.lep ?? g?.lepMax ?? 0,
+    zahl = (v) => (typeof v == `number` ? v : v == null || v === `` ? null : +v);
+  return {
+    wunden: w,
+    at: zahl(g?.at) == null ? null : zahl(g.at) - 2 * w,
+    pa: zahl(g?.pa) == null ? null : zahl(g.pa) - 2 * w,
+    ini: typeof g?.ini == `number` ? g.ini - 2 * w : null,
+    gsMod: -w,
+    // 1.89: Wesen ohne Abzüge durch niedrige LE werden nicht kampfunfähig
+    kampfunfaehig: !g?.nieLE && !g?.aus && lep > 0 && lep <= 5,
+  };
+}
+
+function gegnerTreffer(g, tp, rsAbziehen = !0, fern = !1) {
+  let sp = Math.max(0, tp - (rsAbziehen ? g.rs || 0 : 0)),
+    w = gegnerTrefferWunden(g, sp, fern),
+    lep = (g.lep ?? g.lepMax) - sp;
+  return { ...g, lep, wunden: (g.wunden || 0) + w, aus: lep <= 0 || g.aus, _sp: sp, _w: w };
+}
+
+// Zugreihenfolge aus Helden (INI aus dem Heldenbogen) und Gegnern
+function kampfReihe(mitglieder, kampf) {
+  let r = [];
+  for (let [id, m] of Object.entries(mitglieder ?? {}))
+    typeof m?.ini == `number` && r.push({ id, art: `held`, name: m.held, ini: m.ini, m });
+  for (let [id, g] of Object.entries(kampf?.gegner ?? {}))
+    g && typeof g.ini == `number` && !g.aus && r.push({ id, art: `gegner`, name: g.name, ini: gegnerEffektiv(g).ini, g });
+  return r.sort((a, b) => b.ini - a.ini || (a.art === b.art ? 0 : a.art === `held` ? -1 : 1) || a.name.localeCompare(b.name));
+}
+
+async function kampfSetzen(pfad, wert) {
+  let e = partySitzung.value;
+  if (!e || e.rolle !== `meister`) throw Error(`Nur der Meister.`);
+  try {
+    await partyServer.value.setzen(e.code, pfad, wert);
+  } catch (t) {
+    if (/401|Berechtigung/.test(String(t?.message)))
+      throw Error(meisterRecht.value && !meisterRecht.value.ok ? `Der Server erkennt dieses Gerät nicht als Meister – bitte oben im Spieltisch den Meister-Schlüssel eingeben.` : `Der Server erlaubt das nicht. Sind die Firebase-Regeln aktuell? Sonst ist dieses Gerät nicht als Meister eingetragen.`);
+    throw t;
+  }
+}
+
+// 1.39: Zug beenden – Meister jederzeit, Spieler wenn sein Held dran ist
+function zugNaechster(mit, k) {
+  let reihe = kampfReihe(mit, k);
+  if (!reihe.length) return null;
+  let i = reihe.findIndex((e) => e.id === k?.dran);
+  return i < 0 || i + 1 >= reihe.length ? { dran: reihe[0].id, kr: (k?.kr || 1) + (i < 0 ? 0 : 1) } : { dran: reihe[i + 1].id, kr: k?.kr || 1 };
+}
+
+async function zugBeenden() {
+  let s = partySitzung.value,
+    d = partyDaten.value,
+    k = d?.kampf;
+  if (!s || !k?.aktiv) throw Error(`Kein laufender Kampf.`);
+  if (s.rolle !== `meister` && k.dran !== s.heldId) throw Error(`Du bist gerade nicht dran.`);
+  let n = zugNaechster(d.mitglieder, k);
+  if (!n) return;
+  try {
+    await partyServer.value.ergaenzen(s.code, `kampf`, n);
+  } catch (t) {
+    if (/401|Berechtigung/.test(String(t?.message)))
+      throw Error(`Der Server erlaubt das noch nicht – bitte die Firebase-Regeln erneuern (neu seit 1.39: Zug beenden durch Spieler).`);
+    throw t;
+  }
+}
+
+function ZugBanner() {
+  let s = partySitzung.value,
+    k = partyDaten.value?.kampf;
+  if (!s || s.rolle === `meister` || !k?.aktiv || k.dran !== s.heldId) return null;
+  return jsx(`div`, {
+    class: `zug-banner`,
+    children: [
+      jsx(`div`, { class: `grow`, children: [jsx(`b`, { children: `Du bist dran` }), jsx(`div`, { class: `small`, children: `Kampfrunde ${k.kr || 1} – nach deiner Aktion den Zug beenden.` })] }),
+      jsx(`button`, { class: `btn`, onClick: () => zugBeenden().catch(mm()), children: `Zug beenden` }),
+    ],
+  });
+}
+
+function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
+  let s = partySitzung.value,
+    meister = istMeister.value,
+    k = partyDaten.value?.kampf ?? null,
+    reihe = kampfReihe(mit, k),
+    [neu, setNeu] = useState(null),
+    [treffer, setTreffer] = useState(null);
+  if (!meister && !k?.aktiv && !reihe.length) return null;
+  let dranIdx = Math.max(0, reihe.findIndex((e) => e.id === k?.dran)),
+    weiter = () => zugBeenden().catch(mm()),
+    gegner = Object.entries(k?.gegner ?? {}).filter(([, g]) => g);
+  return jsx(`div`, {
+    class: `card`,
+    children: [
+      jsx(`div`, {
+        class: `row`,
+        style: `align-items:center`,
+        children: [
+          jsx(`b`, { class: `grow`, children: k?.aktiv ? `Kampf – KR ${k.kr || 1}` : `Zugreihenfolge` }),
+          meister &&
+            jsx(`button`, {
+              // 1.81: „Kampf starten“ ist die Hauptaktion (gelb gefüllt)
+              class: k?.aktiv ? `btn ton` : `btn`,
+              onClick: () =>
+                kampfSetzen(`kampf`, k?.aktiv ? { ...k, aktiv: !1 } : { ...(k ?? {}), aktiv: !0, kr: 1, dran: reihe[0]?.id ?? null }).catch(mm()),
+              children: k?.aktiv ? `Kampf beenden` : `Kampf starten`,
+            }),
+        ],
+      }),
+      jsx(`div`, {
+        class: `small muted`,
+        style: `margin:2px 0 8px`,
+        children: meister
+          ? `Helden erscheinen, sobald sie ihre Initiative gewürfelt haben. Gegner legst du unten an.`
+          : `Nach Initiative, höchste zuerst. Wer noch nicht gewürfelt hat, fehlt hier.`,
+      }),
+      reihe.length > 0 &&
+        jsx(`ol`, {
+          class: `zugfolge`,
+          children: reihe.map((e, i) =>
+            jsx(
+              `li`,
+              {
+                class: (e.id === eig ? `eigen` : ``) + (k?.aktiv && i === dranIdx ? ` dran` : ``) + (e.art === `gegner` ? ` gegner` : ``),
+                children: [
+                  jsx(`span`, { class: `nr`, children: k?.aktiv && i === dranIdx ? `▶` : i + 1 }),
+                  e.art === `held`
+                    ? jsx(Avatar, { bild: e.m.bild || portraitPfad(e.m.klasse, e.m.geschlecht), name: e.name, groesse: 32 })
+                    : jsx(`span`, { class: `gegner-punkt`, children: `☠` }),
+                  jsx(`span`, {
+                    class: `grow`,
+                    children: [
+                      e.name,
+                      meister && e.art === `gegner` &&
+                        jsx(`span`, { class: `small muted`, children: ` · LeP ${e.g.lep ?? e.g.lepMax}/${e.g.lepMax}${e.g.wunden ? ` · ${e.g.wunden} W. (AT/PA −${2 * e.g.wunden})` : ``}${gegnerEffektiv(e.g).kampfunfaehig ? ` · kampfunfähig` : ``}` }),
+                    ],
+                  }),
+                  jsx(`b`, { children: [`INI `, e.ini] }),
+                ],
+              },
+              e.art + e.id,
+            ),
+          ),
+        }),
+      meister && k?.aktiv && reihe.length > 0 &&
+        jsx(`button`, { class: `btn block`, style: `margin-top:8px`, onClick: weiter, children: reihe[dranIdx]?.art === `gegner` ? `Zug von ${reihe[dranIdx].name} beenden ›` : `Zug beenden (${reihe[dranIdx]?.name ?? `–`}) ›` }),
+      meister &&
+        jsx(Fragment, {
+          children: [
+            jsx(`div`, { class: `hud-unter`, style: `margin-top:14px`, children: `Gegner & NSC` }),
+            gegner.length === 0 && jsx(`div`, { class: `small muted`, children: `Noch keine Gegner – leg unten einen an oder wähle einen aus dem Bestiarium.` }),
+            gegner.map(([id, g]) =>
+              jsx(
+                `div`,
+                {
+                  class: `gegner-zeile` + (g.aus ? ` aus` : ``),
+                  children: [
+                    jsx(`div`, {
+                      class: `grow`,
+                      children: [
+                        jsx(`b`, { children: g.name }),
+                        jsx(`div`, {
+                          class: `small muted`,
+                          children: (() => {
+                            let f = gegnerEffektiv(g),
+                              mitW = (basis, eff) => (basis == null || basis === `` ? `–` : f.wunden ? `${eff} (${basis})` : basis);
+                            return `LeP ${g.lep ?? g.lepMax}/${g.lepMax} · AT ${mitW(g.at, f.at)} PA ${mitW(g.pa, f.pa)} · RS ${g.rs ?? 0} · ${wundregelText(g)} · INI ${typeof g.ini == `number` ? mitW(g.ini, f.ini) : `–`}${g.tp ? ` · TP ${g.tp}` : ``}${f.wunden ? ` · ${f.wunden} Wunde(n): AT/PA/INI −${2 * f.wunden}, GS −${f.wunden}` : ``}${g.aus ? ` · außer Gefecht` : f.kampfunfaehig ? ` · kampfunfähig (≤ 5 LeP)` : ``}`;
+                          })(),
+                        }),
+                        g.notiz && jsx(`div`, { class: `small`, children: g.notiz }),
+                      ],
+                    }),
+                    jsx(`button`, { class: `btn ton`, onClick: () => setTreffer({ id, g, tp: 0, rs: !0 }), children: `Treffer` }),
+                    jsx(`button`, { class: `btn txt`, onClick: () => setNeu({ id, ...g }), children: `✎` }),
+                  ],
+                },
+                id,
+              ),
+            ),
+            jsx(`div`, {
+              class: `row`,
+              style: `gap:8px;margin-top:8px`,
+              children: [
+                jsx(`button`, {
+                  class: `btn ton grow`,
+                  onClick: () => setNeu({ id: null, name: ``, lepMax: 30, at: 12, pa: 8, rs: 1, ws: 6, iniBasis: 10, iniWurf: `1W6`, ini: null, tp: `1W6+4`, notiz: ``, anzahl: 1 }),
+                  children: `+ Gegner / NSC`,
+                }),
+                gegner.length > 0 &&
+                  jsx(`button`, {
+                    class: `btn ton`,
+                    onClick: async () => {
+                      for (let [id, g] of gegner) g && !g.aus && (await kampfSetzen(`kampf/gegner/${id}`, { ...g, ini: gegnerIniWurf(g) }));
+                      zeigeMeldung(`INI für alle Gegner gewürfelt`, !1, `ok`);
+                    },
+                    children: `INI würfeln`,
+                  }),
+              ],
+            }),
+          ],
+        }),
+      jsx(Sheet, {
+        open: !!neu,
+        onClose: () => setNeu(null),
+        children: neu && jsx(GegnerForm, { g: neu, set: setNeu, k }),
+      }),
+      jsx(Sheet, {
+        open: !!treffer,
+        onClose: () => setTreffer(null),
+        children:
+          treffer &&
+          jsx(Fragment, {
+            children: [
+              jsx(`h3`, { children: `Treffer: ${treffer.g.name}` }),
+              jsx(Q, { l: `Trefferpunkte (TP)`, v: treffer.tp, set: (e) => setTreffer({ ...treffer, tp: e }), min: 0, max: 99 }),
+              jsx(Wl, { t: `RS abziehen`, s: `RS ${treffer.g.rs ?? 0}`, children: jsx(SchalterFeld, { checked: treffer.rs, onChange: (e) => setTreffer({ ...treffer, rs: e }), label: `RS abziehen` }) }),
+              // 1.89: Tiere – Fernkampf und Gezielter Stich verwunden schon über KO/2 (ZBA S. 10)
+              treffer.g.wr === `tier` &&
+                jsx(Wl, { t: `Fernkampf / Gezielter Stich`, s: `Wunde schon über KO/2`, children: jsx(SchalterFeld, { checked: !!treffer.fern, onChange: (e) => setTreffer({ ...treffer, fern: e }), label: `Fernkampf oder Gezielter Stich` }) }),
+              jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `Wundregel: ${WUNDREGELN.find((x) => x[0] === (treffer.g.wr || `held`))?.[2]} · ${wundregelText(treffer.g)}` }),
+              (() => {
+                let r = gegnerTreffer(treffer.g, treffer.tp, treffer.rs, treffer.fern);
+                return jsx(`div`, { class: `small`, style: `margin-top:8px`, children: `${r._sp} SP → LeP ${r.lep}/${treffer.g.lepMax}${r._w ? `, ${r._w === 1 ? `1 Wunde` : `${r._w} Wunden`} (${wundregelText(treffer.g)}) → AT/PA/INI je −${2 * r._w}` : ``}${r.lep <= 0 ? ` – außer Gefecht` : gegnerEffektiv(r).kampfunfaehig ? ` – kampfunfähig` : ``}` });
+              })(),
+              jsx(`button`, {
+                class: `btn block`,
+                style: `margin-top:14px`,
+                onClick: () => {
+                  let { _sp, _w, ...r } = gegnerTreffer(treffer.g, treffer.tp, treffer.rs, treffer.fern);
+                  kampfSetzen(`kampf/gegner/${treffer.id}`, r).then(() => setTreffer(null)).catch(mm());
+                },
+                children: `Eintragen`,
+              }),
+            ],
+          }),
+      }),
+    ],
+  });
+}
+
+function GegnerBestiarium({ set }) {
+  let [auf, setAuf] = useState(!1);
+  return jsx(`div`, {
+    class: `bestiarium-box`,
+    children: auf
+      ? [jsx(`div`, { class: `row`, style: `align-items:center;margin-bottom:6px`, children: [jsx(`b`, { class: `grow`, children: `Bestiarium` }), jsx(`button`, { class: `btn txt`, onClick: () => setAuf(!1), children: `Schließen` })] }), jsx(WesenWahl, { onWahl: (w) => (set(w), setAuf(!1), zeigeMeldung(`Werte von ${w.n} übernommen`, !1)) })]
+      : jsx(`button`, { class: `btn ton block`, onClick: () => setAuf(!0), children: `Aus dem Bestiarium wählen (${WESEN.length} Wesen)` }),
+  });
+}
+
+function GegnerForm({ g, set, k }) {
+  let n = (key, l, min = 0, max = 999) => jsx(Q, { l, v: g[key] ?? 0, set: (e) => set({ ...g, [key]: e }), min, max }),
+    vorl = gegnerVorlagen();
+  return jsx(Fragment, {
+    children: [
+      jsx(`h3`, { children: g.id ? `Gegner bearbeiten` : `Gegner / NSC anlegen` }),
+      !g.id && jsx(GegnerBestiarium, { set: (w) => set({ ...g, ...wesenZuGegner(w), ini: null }) }),
+      !g.id && vorl.length > 0 &&
+        jsx(`div`, {
+          class: `chips`,
+          style: `margin:6px 0`,
+          children: vorl.map((v) => jsx(`button`, { class: `chip`, onClick: () => set({ ...g, ...v, ini: null }), children: v.name }, v.name)),
+        }),
+      jsx(`label`, { class: `fl`, children: `Name` }),
+      jsx(`input`, { class: `f`, value: g.name, placeholder: `z. B. Ork-Krieger`, onInput: (e) => set({ ...g, name: e.target.value }) }),
+      n(`lepMax`, `LeP (Maximum)`, 1),
+      !g.id ? null : n(`lep`, `LeP aktuell`, -99),
+      n(`at`, `AT`),
+      n(`pa`, `PA`),
+      n(`rs`, `RS`),
+      jsx(`label`, { class: `fl`, children: `Wunden` }),
+      jsx(G, { value: g.wr || `held`, options: WUNDREGELN.map(([k, t]) => [k, t]), onChange: (e) => set({ ...g, wr: e }) }),
+      jsx(`div`, { class: `small muted`, style: `margin:4px 2px 0`, children: WUNDREGELN.find((x) => x[0] === (g.wr || `held`))?.[2] }),
+      (g.wr || `held`) === `held` && n(`ws`, `Wundschwelle`),
+      (g.wr || `held`) === `held` ? n(`ko`, `KO (für 2./3. Wunde, leer = 2×/3×WS)`, 0, 40) : (g.wr === `tier` && n(`ko`, `KO (Wunde über KO)`, 0, 40)),
+      n(`iniBasis`, `INI-Basis`),
+      jsx(`label`, { class: `fl`, children: `INI-Würfel` }),
+      jsx(`input`, { class: `f`, value: g.iniWurf || `1W6`, placeholder: `1W6`, onInput: (e) => set({ ...g, iniWurf: e.target.value.toUpperCase() }) }),
+      jsx(`div`, {
+        class: `row`,
+        style: `align-items:end;gap:8px`,
+        children: [
+          jsx(`div`, { class: `grow`, children: n(`ini`, `INI im Kampf`) }),
+          jsx(`button`, { class: `btn ton`, onClick: () => set({ ...g, ini: gegnerIniWurf(g) }), children: `Basis + ${g.iniWurf || `1W6`}` }),
+        ],
+      }),
+      jsx(`label`, { class: `fl`, children: `TP der Waffe` }),
+      jsx(`input`, { class: `f`, value: g.tp || ``, placeholder: `1W6+4`, onInput: (e) => set({ ...g, tp: e.target.value }) }),
+      jsx(`label`, { class: `fl`, children: `Notiz` }),
+      jsx(`input`, { class: `f`, value: g.notiz || ``, onInput: (e) => set({ ...g, notiz: e.target.value }) }),
+      !g.id && n(`anzahl`, `Anzahl (gleiche Gegner)`, 1, 20),
+      jsx(`button`, {
+        class: `btn block`,
+        style: `margin-top:14px`,
+        disabled: !g.name.trim(),
+        onClick: async () => {
+          try {
+            let { id, anzahl = 1, ...d } = g;
+            d.name = d.name.trim();
+            d.lep ??= d.lepMax;
+            if (id) await kampfSetzen(`kampf/gegner/${id}`, d);
+            else
+              for (let i = 0; i < anzahl; i++) {
+                let x = { ...d, name: anzahl > 1 ? `${d.name} ${i + 1}` : d.name };
+                // 1.81: ohne eingetragene INI wird beim Anlegen gewürfelt; mehrere gleiche Gegner würfeln einzeln
+                (typeof d.ini != `number` || (anzahl > 1 && i > 0)) && (x.ini = gegnerIniWurf(d));
+                await kampfSetzen(`kampf/gegner/${Date.now().toString(36)}${i}${Math.random().toString(36).slice(2, 5)}`, x);
+              }
+            (gegnerVorlageSpeichern(d), set(null));
+          } catch (e) {
+            zeigeMeldung(e.message, !1);
+          }
+        },
+        children: g.id ? `Speichern` : `Anlegen`,
+      }),
+      g.id &&
+        jsx(`button`, {
+          class: `btn txt block`,
+          style: `margin-top:6px;color:var(--bad)`,
+          onClick: () => kampfSetzen(`kampf/gegner/${g.id}`, null).then(() => set(null)).catch(mm()),
+          children: `Gegner entfernen`,
+        }),
+    ],
+  });
+}
+
+// Meister-Karte: Auswahl der Spieler + Aktionen
+// 1.90: Versionen am Tisch – Meister schreibt seine Version in info/v; wer älter ist, bekommt einen Hinweis
+function VersionsHinweis({ d }) {
+  let s = partySitzung.value,
+    meister = istMeister.value,
+    mv = d?.info?.v,
+    mit = d?.mitglieder ?? {};
+  useEffect(() => {
+    meister && s && mv !== __APP_VERSION__ && versionVergleich(__APP_VERSION__, mv || `0`) > 0 && partyServer.value.setzen(s.code, `info/v`, __APP_VERSION__).catch(() => {});
+  }, [meister, s?.code, mv]);
+  if (!s) return null;
+  let alle = [mv, ...Object.values(mit).map((m) => m?.v)].filter(Boolean),
+    neueste = alle.reduce((a, b) => (versionVergleich(b, a) > 0 ? b : a), __APP_VERSION__);
+  if (meister) {
+    let alt = Object.values(mit).filter((m) => m && versionVergleich(neueste, m.v || `0`) > 0);
+    return alt.length
+      ? jsx(`div`, { class: `hinweis versions-hinweis`, children: [jsx(`b`, { children: `Unterschiedliche Versionen: ` }), alt.map((m) => `${m.held || `?`} ${m.v ? m.v : `(vor 1.90)`}`).join(`, `), ` – neueste ist ${neueste}. Die Spieler sollten Herdfeuer neu starten.`] })
+      : null;
+  }
+  return versionVergleich(neueste, __APP_VERSION__) > 0
+    ? jsx(`div`, {
+        class: `hinweis versions-hinweis`,
+        children: [
+          jsx(`span`, { children: `Deine App (${__APP_VERSION__}) ist älter als die der Runde (${neueste}).` }),
+          jsx(`button`, { class: `btn klein`, onClick: () => ((updateLaeuft.value = !0), swRegistrierung?.update().finally(() => setTimeout(jetztAktualisieren, 1500))), children: `Jetzt aktualisieren` }),
+        ],
+      })
+    : null;
+}
+
+function MeisterKarte({ mitglieder: mit }) {
+  let ids = Object.keys(mit ?? {}).sort((a, b) => (mit[a].held || ``).localeCompare(mit[b].held || ``)),
+    [aus, setAus] = useState({}),
+    wahl = ids.filter((e) => aus[e] !== !1),
+    [bel, setBel] = useState(!1),
+    [bild, setBild] = useState(!1),
+    [sch, setSch] = useState(!1),
+    [pro, setPro] = useState(!1),
+    [nacht, setNacht] = useState(!1),
+    [voll, setVoll] = useState(!1),
+    [vollWunden, setVollWunden] = useState(!0),
+    [nUmst, setNUmst] = useState(0),
+    [nStd, setNStd] = useState(8),
+    anfragen = Object.entries(partyDaten.value?.anfragen ?? {}).filter(([, a]) => a).sort((a, b) => b[1].t - a[1].t),
+    empf = (titel) =>
+      ids.length > 0 &&
+      jsx(`div`, {
+        class: `empf-wahl`,
+        children: [
+          jsx(`div`, { class: `row`, style: `align-items:baseline`, children: [jsx(`span`, { class: `fl grow`, style: `margin:0`, children: titel }), jsx(`span`, { class: `small muted`, children: wahl.length === ids.length ? `alle` : wahl.length ? `${wahl.length} von ${ids.length}` : `niemand` })] }),
+          jsx(`div`, {
+            class: `chips`,
+            children: [
+              ...ids.map((id) => jsx(`button`, { type: `button`, class: `chip` + (aus[id] !== !1 ? ` on` : ``), "aria-pressed": aus[id] !== !1, onClick: () => setAus({ ...aus, [id]: aus[id] === !1 }), children: mit[id].held || `?` }, id)),
+              jsx(`button`, { type: `button`, class: `chip`, onClick: () => setAus(wahl.length === ids.length ? Object.fromEntries(ids.map((e) => [e, !1])) : {}), children: wahl.length === ids.length ? `keinen` : `alle` }),
+            ],
+          }),
+          !wahl.length && jsx(`div`, { class: `small warn-text`, children: `Wähle mindestens einen Helden.` }),
+        ],
+      });
+  return jsx(`div`, {
+    class: `card meister-karte`,
+    children: [
+      jsx(`b`, { children: `Meister` }),
+      jsx(`div`, { class: `small muted`, style: `margin:2px 0 8px`, children: ids.length ? `Wen es betrifft, wählst du im jeweiligen Fenster.` : `Noch keine Helden in der Party – Bilder kannst du schon teilen.` }),
+      jsx(`div`, {
+        class: `meister-tasten`,
+        children: [
+          [`Belohnung`, setBel, !ids.length],
+          [`Bild teilen`, setBild, !1],
+          [`Schaden / Zustand`, setSch, !ids.length],
+          [`Probe anfordern`, setPro, !ids.length],
+          // 1.77: alle Meister-Aktionen in einem kompakten Raster
+          [`🌙 Nachtruhe`, setNacht, !ids.length],
+          [`Alles auffüllen`, setVoll, !ids.length],
+        ].map(([t, f, d]) => jsx(`button`, { class: `btn ton klein`, disabled: d, onClick: () => (setAus({}), f(!0)), children: t }, t)),
+      }),
+      jsx(Sheet, {
+        open: voll,
+        onClose: () => setVoll(!1),
+        children:
+          voll &&
+          jsx(Fragment, {
+            children: [
+              jsx(`h3`, { children: `Alles auffüllen` }),
+              jsx(`div`, { class: `small muted`, children: `Setzt LeP, AuP, AsP und KaP der gewählten Helden auf das Maximum – z. B. nach einer langen Pause zwischen Abenteuern. Der Spieler bestätigt es auf seinem Gerät.` }),
+              empf(`Für wen`),
+              jsx(Wl, { t: `Wunden heilen`, s: `alle Wundenzähler auf 0`, children: jsx(SchalterFeld, { checked: vollWunden, onChange: setVollWunden, label: `Wunden heilen` }) }),
+              jsx(`button`, {
+                class: `btn block`,
+                style: `margin-top:14px`,
+                disabled: !wahl.length,
+                onClick: async () => {
+                  try {
+                    let id = `v` + Date.now().toString(36);
+                    for (let h of wahl) await kampfSetzen(`aktionen/${h}/${id}`, { art: `auffuellen`, wunden: vollWunden, text: `Der Meister füllt alles auf`, t: Date.now() });
+                    (zeigeMeldung(`„Alles auffüllen“ ${anHelden(wahl.length)} gesendet`, !1, `ok`), sheetSchliessen());
+                  } catch (e) {
+                    zeigeMeldung(e.message, !1);
+                  }
+                },
+                children: `Auffüllen senden`,
+              }),
+            ],
+          }),
+      }),
+      jsx(Sheet, {
+        open: nacht,
+        onClose: () => setNacht(!1),
+        children:
+          nacht &&
+          jsx(Fragment, {
+            children: [
+              jsx(`h3`, { children: `🌙 Nachtruhe ansetzen` }),
+              jsx(`div`, { class: `small muted`, children: `Jeder gewählte Held würfelt auf seinem Gerät nach WdS: LeP 1W6 (+1 bei KO-Probe), Zauberer AsP 1W6 (+1 bei IN-Probe), Geweihte KaP nur mit Expertenregel. Schlafplatz, Wetter und Wache legst du hier fest.` }),
+              empf(`Wer schläft`),
+              jsx(Q, { l: `Schlafplatz, Wetter, Wache (−8 bis +2)`, v: nUmst, set: setNUmst, min: -8, max: 2 }),
+              jsx(Q, { l: `Stunden Schlaf`, v: nStd, set: setNStd, min: 0, max: 24 }),
+              jsx(`button`, {
+                class: `btn block`,
+                style: `margin-top:14px`,
+                disabled: !wahl.length,
+                onClick: async () => {
+                  try {
+                    let id = `r` + Date.now().toString(36);
+                    for (let h of wahl) await kampfSetzen(`aktionen/${h}/${id}`, { art: `rast`, text: `Der Meister ruft zur Nachtruhe`, umst: nUmst, stunden: nStd, t: Date.now() });
+                    (zeigeMeldung(`Nachtruhe ${anHelden(wahl.length)} gesendet`, !1, `ok`), sheetSchliessen());
+                  } catch (e) {
+                    zeigeMeldung(e.message, !1);
+                  }
+                },
+                children: `Nachtruhe senden`,
+              }),
+            ],
+          }),
+      }),
+      jsx(BilderMeister, { ids, wahl, mitglieder: mit ?? {}, offen: bild, setOffen: setBild, ohneKnopf: !0, empf: empf(`Empfänger`) }),
+      anfragen.length > 0 &&
+        jsx(Fragment, {
+          children: [
+            jsx(`div`, { class: `hud-unter`, style: `margin-top:14px`, children: `Angeforderte Proben` }),
+            anfragen.map(([id, a]) => {
+              let an = a.an ?? ids;
+              return jsx(
+                `div`,
+                {
+                  class: `anfrage`,
+                  children: [
+                    jsx(`div`, {
+                      class: `row`,
+                      style: `align-items:center`,
+                      children: [
+                        jsx(`b`, { class: `grow`, children: `${a.name}${a.mod ? ` ${mitVorzeichen(a.mod)}` : ``}` }),
+                        jsx(`button`, { class: `btn txt`, onClick: () => kampfSetzen(`anfragen/${id}`, null).catch(mm()), children: `beenden` }),
+                      ],
+                    }),
+                    an.map((h) => {
+                      let r = a.antworten?.[h];
+                      return jsx(
+                        `div`,
+                        {
+                          class: `small` + (r ? (r.ok ? ` gut-text` : ` warn-text`) : ` muted`),
+                          children: `${mit[h]?.held ?? `?`}: ${r ? r.text : `wartet …`}`,
+                        },
+                        h,
+                      );
+                    }),
+                  ],
+                },
+                id,
+              );
+            }),
+          ],
+        }),
+      jsx(Lf, { open: bel, an: wahl, onClose: () => setBel(!1), empf: empf(`An wen?`) }),
+      jsx(Sheet, { open: sch, onClose: () => setSch(!1), children: sch && jsx(SchadenSenden, { an: wahl, mit, fertig: () => setSch(!1), empf: empf(`Wen trifft es?`) }) }),
+      jsx(Sheet, { open: pro, onClose: () => setPro(!1), children: pro && jsx(ProbeAnfordern, { an: wahl, alle: wahl.length === ids.length, mit, fertig: () => setPro(!1), empf: empf(`Wer soll würfeln?`) }) }),
+    ],
+  });
+}
+
+function SchadenSenden({ an, mit, fertig, empf }) {
+  let [art, setArt] = useState(`schaden`),
+    [tp, setTp] = useState(0),
+    [tpA, setTpA] = useState(!1),
+    [rs, setRs] = useState(!0),
+    [zone, setZone] = useState(-1),
+    [name, setName] = useState(``),
+    [zart, setZart] = useState(`Sonstiges`),
+    [wirk, setWirk] = useState(``),
+    [text, setText] = useState(``);
+  return jsx(Fragment, {
+    children: [
+      jsx(`h3`, { children: `Schaden / Zustand senden` }),
+      empf || jsx(`div`, { class: `small muted`, children: `An: ${an.map((e) => mit[e]?.held ?? `?`).join(`, `)}.` }),
+      jsx(`div`, { class: `small muted`, children: `Die Spieler sehen die Nachricht und übernehmen sie in ihren Helden.` }),
+      jsx(G, { value: art, options: [[`schaden`, `Schaden`], [`zustand`, `Zustand`]], onChange: setArt }),
+      art === `schaden`
+        ? jsx(Fragment, {
+            children: [
+              jsx(Q, { l: `Trefferpunkte`, v: tp, set: setTp, min: 0, max: 99 }),
+              jsx(Wl, { t: `Ausdauerschaden (TP(A))`, s: `statt LeP`, children: jsx(SchalterFeld, { checked: tpA, onChange: setTpA, label: `TP(A)` }) }),
+              jsx(Wl, { t: `Rüstung abziehen`, s: `RS des Helden`, children: jsx(SchalterFeld, { checked: rs, onChange: setRs, label: `RS` }) }),
+              jsx(`label`, { class: `fl`, children: `Trefferzone` }),
+              jsx(`select`, {
+                class: `f`,
+                value: zone,
+                onChange: (e) => setZone(Number(e.target.value)),
+                children: [jsx(`option`, { value: -1, children: `zufällig / Spieler wählt` }), ...ZONEN.map((z, i) => jsx(`option`, { value: i, children: z }, i))],
+              }),
+            ],
+          })
+        : jsx(Fragment, {
+            children: [
+              jsx(`label`, { class: `fl`, children: `Name` }),
+              jsx(`input`, { class: `f`, value: name, placeholder: `z. B. Wundfieber, Hiebwunde vergiftet`, onInput: (e) => setName(e.target.value) }),
+              jsx(`label`, { class: `fl`, children: `Art` }),
+              jsx(`select`, { class: `f`, value: zart, onChange: (e) => setZart(e.target.value), children: Bn.map((e) => jsx(`option`, { value: e, children: e }, e)) }),
+              jsx(`label`, { class: `fl`, children: `Wirkung` }),
+              jsx(`input`, { class: `f`, value: wirk, placeholder: `z. B. KO −2, 1W6 SP pro Tag`, onInput: (e) => setWirk(e.target.value) }),
+            ],
+          }),
+      jsx(`label`, { class: `fl`, children: `Hinweis (optional)` }),
+      jsx(`input`, { class: `f`, value: text, placeholder: `z. B. Pfeil aus dem Hinterhalt`, onInput: (e) => setText(e.target.value) }),
+      jsx(`button`, {
+        class: `btn block`,
+        style: `margin-top:14px`,
+        disabled: !an.length || (art === `schaden` ? tp <= 0 : !name.trim()),
+        onClick: async () => {
+          try {
+            let id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+              d = art === `schaden` ? { art, tp, tpA, rs, zone, text, t: Date.now() } : { art, name: name.trim(), zart, wirkung: wirk, text, t: Date.now() };
+            for (let h of an) await kampfSetzen(`aktionen/${h}/${id}`, d);
+            (zeigeMeldung(`Gesendet ${anHelden(an.length)}`, !1), fertig());
+          } catch (e) {
+            zeigeMeldung(e.message, !1);
+          }
+        },
+        children: `Senden`,
+      }),
+    ],
+  });
+}
+
+function ProbeAnfordern({ an, alle, mit, fertig, empf }) {
+  let [art, setArt] = useState(`Talent`),
+    [name, setName] = useState(``),
+    [mod, setMod] = useState(0),
+    liste = If(art).map((e) => e.name);
+  return jsx(Fragment, {
+    children: [
+      jsx(`h3`, { children: `Probe anfordern` }),
+      empf || jsx(`div`, { class: `small muted`, children: `An: ${alle ? `alle Spieler` : an.map((e) => mit[e]?.held ?? `?`).join(`, `)}.` }),
+      jsx(`div`, { class: `small muted`, children: `Die Spieler würfeln per Knopfdruck, das Ergebnis siehst du hier und unter „Letzte Würfe“.` }),
+      jsx(G, { value: art, options: [[`Eigenschaft`, `Eigenschaft`], [`Talent`, `Talent`], [`Zauber`, `Zauber`]], onChange: (e) => (setArt(e), setName(``)) }),
+      jsx(`label`, { class: `fl`, children: art }),
+      jsx(`input`, { class: `f`, list: `probe-liste`, value: name, placeholder: art === `Eigenschaft` ? `z. B. MU` : art === `Talent` ? `z. B. Sinnenschärfe` : `z. B. Odem Arcanum`, onInput: (e) => setName(e.target.value) }),
+      jsx(`datalist`, { id: `probe-liste`, children: liste.map((e) => jsx(`option`, { value: e }, e)) }),
+      jsx(ModWahl, { value: mod, onChange: setMod }),
+      jsx(`button`, {
+        class: `btn block`,
+        style: `margin-top:14px`,
+        disabled: !an.length || !liste.includes(name),
+        onClick: async () => {
+          try {
+            let id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+            (await kampfSetzen(`anfragen/${id}`, { art, name, mod, an: alle ? null : an, t: Date.now() }), fertig());
+          } catch (e) {
+            zeigeMeldung(e.message, !1);
+          }
+        },
+        children: `Anfordern`,
+      }),
+    ],
+  });
+}
+
+// Spieler: Nachrichten des Meisters (Schaden, Zustände, Proben)
+// 1.81: angeforderte Proben können die eigene Spezialisierung nutzen
+function anfrageSpez(h, a) {
+  return a.art === `Zauber` ? h.zauber?.[a.name]?.spez : a.art === `Eigenschaft` ? null : h.talente?.[a.name]?.spez;
+}
+
+// 1.81.1: abfragbare SF (z. B. Standfest, Geländekunde) wie bei der normalen Probe
+function anfrageSfListe(h, a) {
+  let l =
+    a.art === `Eigenschaft`
+      ? fa(h, `Eigenschaftsprobe`, a.name)
+      : a.art === `Zauber`
+        ? fa(h, `Zauberprobe`, a.name, ``, zauberDaten.get(a.name)?.merkmale ?? ``)
+        : fa(h, `Talentprobe`, a.name, talentDaten.get(a.name)?.gruppe ?? ``);
+  return l.filter((x) => x.abfrage === `fragen`);
+}
+
+function anfrageWuerfeln(h, a, rnd = Math.random, spez = !1, sf = {}) {
+  let w = berechneWerte(h),
+    r;
+  if (a.art === `Eigenschaft`) r = eigenschaftsProbe(h, w, a.name, { mod: a.mod, sf }, rnd);
+  else if (a.art === `Zauber`) {
+    if (!h.zauber?.[a.name]) throw Error(`${a.name} ist nicht aktiviert.`);
+    r = va(h, w, a.name, { mod: a.mod, spez, sf }, rnd);
+  } else {
+    if (!h.talente?.[a.name]) throw Error(`Talent ${a.name} ist nicht aktiviert.`);
+    r = talentProbe(h, w, a.name, { mod: a.mod, spez, sf }, rnd);
+  }
+  return r;
+}
+
+function MeisterPost() {
+  let [spezAn, setSpezAn] = useState({}),
+    [sfAn, setSfAn] = useState({});
+  let s = partySitzung.value,
+    d = partyDaten.value,
+    h = aktHeld.value;
+  if (!s || s.rolle === `meister` || !s.heldId || !d) return null;
+  let akt = Object.entries(d.aktionen?.[s.heldId] ?? {}).filter(([, a]) => a),
+    anf = Object.entries(d.anfragen ?? {}).filter(([, a]) => a && (!a.an || a.an.includes(s.heldId)) && !a.antworten?.[s.heldId]);
+  if (!akt.length && !anf.length) return null;
+  let richtig = h?.id === s.heldId,
+    weg = (id) => partyServer.value.setzen(s.code, `aktionen/${s.heldId}/${id}`, null).catch(() => {});
+  return jsx(`div`, {
+    class: `card meister-post`,
+    children: [
+      jsx(`div`, { class: `row`, style: `gap:10px;align-items:center`, children: [jsx(Avatar, { bild: MEISTER_PORTRAIT, name: `Meister`, groesse: 32 }), jsx(`b`, { children: `Vom Meister` })] }),
+      !richtig && jsx(`div`, { class: `small warn-text`, children: `Wechsle zu deinem Party-Helden, um das zu übernehmen.` }),
+      akt.map(([id, a]) =>
+        jsx(
+          `div`,
+          {
+            class: `post-zeile`,
+            children: [
+              jsx(`div`, {
+                class: `grow`,
+                children: [
+                  jsx(`div`, {
+                    children:
+                      a.art === `rast`
+                        ? `Nachtruhe: Regeneration würfeln${a.umst ? ` · Umstände ${mitVorzeichen(a.umst)}` : ``}${a.stunden != null ? ` · ${a.stunden} Std.` : ``}`
+                        : a.art === `auffuellen`
+                        ? `Alles auffüllen: LeP, AuP, AsP, KaP voll${a.wunden ? `, Wunden geheilt` : ``}`
+                        : a.art === `schaden`
+                        ? `Treffer: ${a.tp} ${a.tpA ? `TP(A)` : `TP`}${a.zone >= 0 ? ` · ${ZONEN[a.zone]}` : ``}${a.rs ? `` : ` · ohne RS`}`
+                        : `Zustand: ${a.name}${a.wirkung ? ` (${a.wirkung})` : ``}`,
+                  }),
+                  a.text && jsx(`div`, { class: `small muted`, children: a.text }),
+                ],
+              }),
+              jsx(`button`, {
+                class: `btn`,
+                disabled: !richtig,
+                onClick: () => {
+                  try {
+                    if (a.art === `rast`) return ((nachtAuftrag.value = { code: s.code, heldId: s.heldId, id, umst: a.umst ?? 0, stunden: a.stunden ?? 8 }), (erholungGlobal.value = `nacht`));
+                    if (a.art === `auffuellen`)
+                      heldAendern(
+                        (e) => {
+                          ((e.energie = { lep: null, aup: null, asp: null, kap: null }),
+                            a.wunden && ((e.wunden = [0, 0, 0, 0, 0, 0, 0, 0]), e.kampf && (e.kampf.wundIgn = [0, 0, 0, 0, 0, 0, 0, 0])));
+                        },
+                        { art: `Tracker`, text: `Vom Meister: alles aufgefüllt${a.wunden ? `, Wunden entfernt` : ``}` },
+                      );
+                    else if (a.art === `schaden`) {
+                      let t = yi(h, { tp: a.tp, tpA: !!a.tpA, zone: a.zone >= 0 ? a.zone : regelAn(h, `Zonen`) ? null : 7, rsAbziehen: !!a.rs, ignorieren: !1 }),
+                        n = [];
+                      (heldAendern((e) => { n = t.aenderung(e); }, { art: `Schaden`, text: `Vom Meister: ${t.text}` }), (letzterWurf.value = t));
+                    } else
+                      heldAendern(
+                        (e) => {
+                          e.verw.zustaende.push({ id: Kn(), name: a.name, art: a.zart || `Sonstiges`, wirkung: a.wirkung || ``, stufe: ``, beginn: ``, dauer: null, rest: null, aktiv: !0, notiz: a.text || `vom Meister` });
+                        },
+                        { art: `Zustand`, text: `Vom Meister: ${a.name}` },
+                      );
+                    weg(id);
+                  } catch (e) {
+                    zeigeMeldung(e.message, !1);
+                  }
+                },
+                children: a.art === `rast` ? `Würfeln` : `Übernehmen`,
+              }),
+              jsx(`button`, { class: `btn txt`, onClick: () => weg(id), children: `✕` }),
+            ],
+          },
+          id,
+        ),
+      ),
+      anf.map(([id, a]) =>
+        jsx(
+          `div`,
+          {
+            class: `post-zeile`,
+            children: [
+              jsx(`div`, { class: `grow`, children: `Probe: ${a.name}${a.mod ? ` ${mitVorzeichen(a.mod)}` : ``}` }),
+              richtig &&
+                anfrageSpez(h, a) &&
+                jsx(`label`, {
+                  class: `small`,
+                  style: `display:flex;align-items:center;gap:6px`,
+                  children: [jsx(`input`, { type: `checkbox`, checked: !!spezAn[id], onChange: (e) => setSpezAn({ ...spezAn, [id]: e.target.checked }) }), `Spez. ${anfrageSpez(h, a)} (+2)`],
+                }),
+              ...(richtig
+                ? anfrageSfListe(h, a).map((x) =>
+                    String(x.wert).trim() === `?`
+                      ? jsx(`label`, {
+                          class: `small`,
+                          style: `display:flex;align-items:center;gap:6px`,
+                          children: [`SF ${x.name}`, jsx(`input`, { class: `f`, type: `number`, style: `width:60px`, value: sfAn[id]?.[x.name] ?? ``, onInput: (e) => setSfAn({ ...sfAn, [id]: { ...sfAn[id], [x.name]: e.target.value } }) })],
+                        }, x.name)
+                      : jsx(`label`, {
+                          class: `small`,
+                          style: `display:flex;align-items:center;gap:6px`,
+                          children: [jsx(`input`, { type: `checkbox`, checked: !!sfAn[id]?.[x.name], onChange: (e) => setSfAn({ ...sfAn, [id]: { ...sfAn[id], [x.name]: e.target.checked } }) }), `SF ${x.name}`],
+                        }, x.name),
+                  )
+                : []),
+              jsx(`button`, {
+                class: `btn`,
+                disabled: !richtig,
+                onClick: () => {
+                  let r;
+                  try {
+                    ((r = anfrageWuerfeln(h, a, Math.random, !!spezAn[id], sfAn[id] ?? {})), ul(r, `Probe`));
+                  } catch (e) {
+                    r = { ok: !1, text: e.message };
+                  }
+                  partyServer.value
+                    .setzen(s.code, `anfragen/${id}/antworten/${s.heldId}`, { ok: !!r.ok, text: String(r.text).slice(0, 160), punkte: r.punkte ?? null, t: Date.now() })
+                    .catch((e) => zeigeMeldung(e.message, !1));
+                },
+                children: `Würfeln`,
+              }),
+            ],
+          },
+          id,
+        ),
+      ),
+    ],
+  });
+}
+
+// Werte für den Meister (nur mit Freigabe)
+function heldDetails(e) {
+  return {
+    talente: Object.entries(e.talente ?? {}).filter(([, t]) => t && t.taw !== null && t.taw !== void 0).map(([n, t]) => `${n} ${t.taw}${t.spez ? ` (${t.spez})` : ``}`),
+    kampf: Object.entries(e.kampf?.talente ?? {}).map(([n, t]) => `${n} ${t.taw}`),
+    zauber: Object.entries(e.zauber ?? {}).map(([n, t]) => `${n} ${t.zfw}`),
+    liturgien: Object.keys(e.liturgien ?? {}),
+    sf: Object.keys(e.sf ?? {}),
+    vn: Object.keys(e.vn ?? {}),
+    eig: Object.fromEntries(EIGENSCHAFTEN.map((t) => [t, (e.eig?.[t]?.start ?? 0) + (e.eig?.[t]?.gest ?? 0)])),
+    inventar: (e.verw?.inventar ?? []).map((t) => `${t.anzahl > 1 ? t.anzahl + `× ` : ``}${t.name}`),
+    waffen: [...(e.kampf?.nk ?? []), ...(e.kampf?.fk ?? [])].map((t) => t.name).filter(Boolean),
+  };
+}
+
+function WerteInhalt({ m }) {
+  let d = m?.details,
+    teil = (t, l) => l?.length > 0 && jsx(Fragment, { children: [jsx(`div`, { class: `hud-unter`, children: t }), jsx(`div`, { class: `small`, children: l.join(` · `) })] });
+  return (
+    d &&
+    jsx(Fragment, {
+      children: [
+        jsx(`div`, { class: `hud-unter`, children: `Eigenschaften` }),
+        jsx(`div`, { class: `small`, children: Object.entries(d.eig ?? {}).map(([k, v]) => `${k} ${v}`).join(` · `) }),
+        teil(`Vor- und Nachteile`, d.vn),
+        teil(`Sonderfertigkeiten`, d.sf),
+        teil(`Kampftalente`, d.kampf),
+        teil(`Waffen`, d.waffen),
+        teil(`Talente`, d.talente),
+        teil(`Zauber`, d.zauber),
+        teil(`Liturgien`, d.liturgien),
+        teil(`Inventar`, d.inventar),
+      ],
+    })
+  );
+}
+
+function WerteSheet({ m, onClose }) {
+  let d = m?.details,
+    teil = (t, l) => l?.length > 0 && jsx(Fragment, { children: [jsx(`div`, { class: `hud-unter`, children: t }), jsx(`div`, { class: `small`, children: l.join(` · `) })] });
+  return jsx(Sheet, {
+    open: !!m,
+    onClose,
+    children:
+      m &&
+      jsx(Fragment, {
+        children: [
+          jsx(`h3`, { children: `Werte: ${m.held}` }),
+          jsx(`div`, { class: `small muted`, children: `Vom Spieler freigegeben, nur zum Ansehen.` }),
+          d &&
+            jsx(Fragment, {
+              children: [
+                jsx(`div`, { class: `hud-unter`, children: `Eigenschaften` }),
+                jsx(`div`, { class: `small`, children: Object.entries(d.eig ?? {}).map(([k, v]) => `${k} ${v}`).join(` · `) }),
+                teil(`Vor- und Nachteile`, d.vn),
+                teil(`Sonderfertigkeiten`, d.sf),
+                teil(`Kampftalente`, d.kampf),
+                teil(`Waffen`, d.waffen),
+                teil(`Talente`, d.talente),
+                teil(`Zauber`, d.zauber),
+                teil(`Liturgien`, d.liturgien),
+                teil(`Inventar`, d.inventar),
+              ],
+            }),
+        ],
+      }),
+  });
+}
+
+function reiterFolge(d) {
+  let r = Array.isArray(d?.info?.reiter) ? d.info.reiter.filter((k) => REITER_STANDARD.includes(k)) : [];
+  return [...new Set([...r, ...REITER_STANDARD])];
+}
+
+function reiterRang(d, k) {
+  return reiterFolge(d).indexOf(k);
+}
+
+function TischReiterLeiste({ tabs, tab, meister, d, code }) {
+  let [zug, setZug] = useState(null),
+    leiste = useRef(null),
+    frei = meister && reiterEntsperrt.value,
+    reihe = zug ? zug.reihe : tabs.map((x) => x[0]),
+    nach = Object.fromEntries(tabs.map((x) => [x[0], x])),
+    speichern = async (sichtbar) => {
+      // sichtbare Reiter neu ordnen, ausgeblendete behalten ihren Platz
+      let folge = reiterFolge(d),
+        rest = [...sichtbar],
+        neu = folge.map((k) => (sichtbar.includes(k) ? rest.shift() : k));
+      try {
+        await partyServer.value.ergaenzen(code, `info`, { reiter: neu });
+      } catch (e) {
+        zeigeMeldung(`Reihenfolge nicht gespeichert: ` + fehlerText(e), !1, `fehler`);
+      }
+    },
+    platzBei = (x) => {
+      let kn = [...(leiste.current?.querySelectorAll(`[data-reiter]`) ?? [])],
+        i = kn.findIndex((b) => {
+          let r = b.getBoundingClientRect();
+          return x < r.left + r.width / 2;
+        });
+      return i < 0 ? kn.length - 1 : i;
+    };
+  return jsx(`div`, {
+    ref: leiste,
+    class: `tisch-reiter` + (frei ? ` frei` : ``),
+    role: `tablist`,
+    children: [
+      ...reihe.map((x) => {
+        let [, l, ic, punkt] = nach[x] ?? [];
+        return jsx(
+          `button`,
+          {
+            role: `tab`,
+            "data-reiter": x,
+            class: (tab === x ? `on` : ``) + (zug?.id === x ? ` zieht` : ``),
+            "aria-selected": tab === x,
+            onClick: () => !frei && (tischReiter.value = x),
+            onPointerDown: frei
+              ? (ev) => {
+                  ev.currentTarget.setPointerCapture?.(ev.pointerId);
+                  setZug({ id: x, reihe: tabs.map((y) => y[0]), bewegt: !1 });
+                }
+              : undefined,
+            onPointerMove: frei
+              ? (ev) => {
+                  if (!zug) return;
+                  let ziel = platzBei(ev.clientX),
+                    r = zug.reihe.filter((y) => y !== zug.id);
+                  r.splice(ziel, 0, zug.id);
+                  r.join() !== zug.reihe.join() && setZug({ ...zug, reihe: r, bewegt: !0 });
+                }
+              : undefined,
+            onPointerUp: frei
+              ? () => {
+                  if (!zug) return;
+                  zug.bewegt ? speichern(zug.reihe) : (tischReiter.value = x);
+                  setZug(null);
+                }
+              : undefined,
+            onPointerCancel: frei ? () => setZug(null) : undefined,
+            children: [jsx(`span`, { class: `tr-ic`, children: [ic, punkt && tab !== x && jsx(`i`, { class: `tr-punkt`, "aria-label": `neu` })] }), jsx(`span`, { children: l })],
+          },
+          x,
+        );
+      }),
+      meister &&
+        jsx(`button`, {
+          class: `tr-schloss` + (frei ? ` offen` : ``),
+          "aria-label": frei ? `Reiter sperren` : `Reiter sortieren`,
+          title: frei ? `Fertig – Reiter sperren` : `Reiter entsperren und per Ziehen anordnen`,
+          onClick: () => (reiterEntsperrt.value = !frei),
+          children: [
+            jsx(`span`, {
+              class: `tr-ic`,
+              children: jsx(`svg`, {
+                class: `i`,
+                viewBox: `0 0 24 24`,
+                children: [jsx(`rect`, { x: `5`, y: `11`, width: `14`, height: `10`, rx: `2` }), jsx(`path`, { d: frei ? `M8 11V7a4 4 0 0 1 7.5-2` : `M8 11V7a4 4 0 0 1 8 0v4` })],
+              }),
+            }),
+            jsx(`span`, { children: frei ? `Fertig` : `Sortieren` }),
+          ],
+        }),
+    ],
+  });
+}
+
+function ReiterReihenfolge() {
+  let s = partySitzung.value,
+    d = partyDaten.value,
+    folge = reiterFolge(d),
+    [laeuft, setLaeuft] = useState(!1),
+    speichern = async (neu) => {
+      setLaeuft(!0);
+      try {
+        await partyServer.value.ergaenzen(s.code, `info`, { reiter: neu });
+      } catch (e) {
+        zeigeMeldung(`Reihenfolge nicht gespeichert: ` + fehlerText(e));
+      }
+      setLaeuft(!1);
+    },
+    schiebe = (i, d) => {
+      let n = [...folge],
+        j = i + d;
+      j < 0 || j >= n.length || (([n[i], n[j]] = [n[j], n[i]]), speichern(n));
+    };
+  return jsx(Klappkarte, {
+    id: `tisch.reiterfolge`,
+    titel: `Reihenfolge der Reiter`,
+    start: !1,
+    info: `gilt für alle`,
+    children: [
+      jsx(`div`, { class: `small muted`, style: `margin:-4px 0 8px`, children: `Gilt für dich und alle Spieler der Party. Reiter, die Spieler nicht sehen (Meister, Chronik, Schirm), überspringen sie einfach.` }),
+      jsx(`div`, {
+        class: `list reiter-folge`,
+        children: folge.map((k, i) =>
+          jsx(`div`, {
+            class: `item`,
+            children: [
+              jsx(`span`, { class: `grow`, children: [jsx(`span`, { class: `muted`, children: `${i + 1}. ` }), REITER_NAMEN[k]] }),
+              jsx(`button`, { class: `btn ton reiter-pfeil`, disabled: laeuft || i === 0, "aria-label": `${REITER_NAMEN[k]} nach oben`, onClick: () => schiebe(i, -1), children: `▲` }),
+              jsx(`button`, { class: `btn ton reiter-pfeil`, disabled: laeuft || i === folge.length - 1, "aria-label": `${REITER_NAMEN[k]} nach unten`, onClick: () => schiebe(i, 1), children: `▼` }),
+            ],
+          }, k),
+        ),
+      }),
+      jsx(`button`, { class: `btn txt`, style: `margin-top:6px`, disabled: laeuft, onClick: () => speichern(REITER_STANDARD), children: `Standard wiederherstellen` }),
+    ],
+  });
+}
+
+function Spieltisch() {
+  let e = partySitzung.value,
+    t = partyDaten.value,
+    n = aktHeld.value,
+    r = heldWerte.value;
+  if (!e)
+    return jsx(Fragment, {
+      children: [
+        jsx(`h2`, {
+          style: `margin:4px 0 8px;font-size:22px`,
+          children: `Spieltisch`,
+        }),
+        jsx(`div`, {
+          class: `card leer`,
+          style: `padding:28px 16px`,
+          children: [
+            jsx(`div`, {
+              style: `font-size:15px;color:var(--text);margin-bottom:6px`,
+              children: `Noch in keiner Party`,
+            }),
+            `Hier siehst du deine Mitspieler: Bild, Name, Herkunft, Energie, Zustand, Wunden und im Kampf die Zugreihenfolge nach Initiative. Sonderfertigkeiten, Inventar und Talente bleiben privat.`,
+            jsx(`div`, {
+              children: jsx(`button`, {
+                class: `btn`,
+                style: `margin-top:14px`,
+                onClick: () => {
+                  ((offeneSicht.value = `party`), window.scrollTo(0, 0));
+                },
+                children: `Party beitreten oder gründen`,
+              }),
+            }),
+          ],
+        }),
+      ],
+    });
+  let i = {
+    ...(t?.mitglieder ?? {}),
+  };
+  e.heldId && n && e.heldId === n.id && (i[n.id] = partyStatus(n, r));
+  let meisterTisch = istMeister.value,
+    a = Object.keys(i),
+    o = a
+      .filter((e) => typeof i[e].ini == `number`)
+      .sort(
+        (e, t) =>
+          i[t].ini - i[e].ini ||
+          (i[e].held || ``).localeCompare(i[t].held || ``),
+      ),
+    s = [
+      ...o,
+      ...a
+        .filter((e) => !o.includes(e))
+        .sort((e, t) => (i[e].held || ``).localeCompare(i[t].held || ``)),
+    ];
+  return jsx(Fragment, {
+    children: [
+      jsx(`div`, {
+        class: `row`,
+        style: `margin:4px 0 8px`,
+        children: [
+          jsx(`h2`, {
+            class: `grow`,
+            style: `margin:0;font-size:22px`,
+            children: `Spieltisch`,
+          }),
+          jsx(`span`, {
+            class: `small muted`,
+            children: [a.length, ` `, a.length === 1 ? `Held` : `Helden`],
+          }),
+        ],
+      }),
+      // 1.58: Meister-Reiter nur in der Meister-Ansicht, nicht im Spielermodus
+      meisterTisch && jsx(MeisterRechtKarte, {}),
+      jsx(TischHud, { mitglieder: i, eigeneId: e.heldId }),
+      (() => {
+        let k = t?.kampf,
+          neuK = Math.max(0, ...Object.values(t?.kartepings ?? {}).map((p) => p?.t || 0), t?.karte?.t || 0),
+          neuW = Math.max(0, ...Object.values({ ...(t?.wuerfe ?? {}), ...(e.rolle === `meister` ? (verdecktWuerfe.value ?? {}) : {}) }).map((w) => w?.t || 0)),
+          gs = tischGesehen.value,
+          tabs = [
+            [`kampf`, `Kampf`, Icon.schwert, !!k?.aktiv],
+            ...(meisterTisch || t?.karte?.aktiv ? [[`karte`, `Karte`, TISCH_HEX, !!t?.karte?.aktiv && neuK > (gs.karte || 0)]] : []),
+            [`gruppe`, `Party`, Icon.gruppe, !1],
+            [`kalender`, `Kalender`, TISCH_KAL, !1],
+            ...(meisterTisch ? [[`meister`, `Meister`, Icon.stern, !1], [`chronik`, `Protokoll`, TISCH_CHRONIK, !1], [`schirm`, `Schirm`, Icon.buch, !1]] : []),
+            [`wuerfe`, `Würfe`, Icon.wuerfel, neuW > (gs.wuerfe || 0)],
+          ].sort((x, y) => reiterRang(t, x[0]) - reiterRang(t, y[0])),
+          tab = tabs.some(([x]) => x === tischReiter.value) ? tischReiter.value : k?.aktiv ? `kampf` : `gruppe`;
+        (tab === `karte` && neuK > (gs.karte || 0)) && setTimeout(() => tischGesehenSetzen(`karte`, neuK));
+        (tab === `wuerfe` && neuW > (gs.wuerfe || 0)) && setTimeout(() => tischGesehenSetzen(`wuerfe`, neuW));
+        return jsx(Fragment, {
+          children: [
+            jsx(VersionsHinweis, { d: t }),
+            jsx(TischReiterLeiste, { tabs, tab, meister: meisterTisch, d: t, code: e.code }),
+            tab === `kampf` && jsx(KampfKarte, { mitglieder: i, eigeneId: e.heldId }),
+            tab === `meister` && jsx(Fragment, { children: [jsx(MeisterKarte, { mitglieder: t?.mitglieder ?? {} }), jsx(SzenenKlaenge, {}), jsx(NscKarte, {})] }),
+            tab === `chronik` && jsx(Fragment, { children: [jsx(SitzungsProtokoll, {}), jsx(BelohnungVerlauf, { zu: !1 })] }),
+            tab === `schirm` && jsx(Meisterschirm, {}),
+            tab === `karte` && jsx(Hexkarte, { mitglieder: t?.mitglieder ?? {} }),
+            tab === `wuerfe` && jsx(WuerfeKarte, {}),
+            tab === `gruppe` && jsx(Lagebild, { mitglieder: i, eigeneId: e.heldId }),
+            tab === `kalender` && jsx(Kalender, {}),
+          ],
+        });
+      })(),
+    ],
+  });
+}
+
+function avTagIndex(j, m, t) {
+  return j * 365 + m * 30 + (t - 1);
+}
+
+function avWochentag(k, j, m, t) {
+  return (((avTagIndex(j, m, t) + (k?.wt ?? 0)) % 7) + 7) % 7;
+}
+
+function avTageImMonat(m) {
+  return m === 12 ? 5 : 30;
+}
+
+function avFeiertage(k, j, m, t) {
+  let r = AV_FEIERTAGE.filter(([mm, tt]) => mm === m && tt.includes(t)).map(([, , n, b]) => ({ n, b })),
+    wt = avWochentag(k, j, m, t),
+    letzte = (w) => {
+      for (let x = 30; x > 23; x--) if (avWochentag(k, j, m, x) === w) return x;
+    },
+    erste = (w) => {
+      for (let x = 1; x < 8; x++) if (avWochentag(k, j, m, x) === w) return x;
+    };
+  (m === 0 && erste(1) === t && r.push({ n: `Madatag`, b: `Zauberkundige` }),
+    m === 3 && letzte(3) === t && r.push({ n: `Purgatoria`, b: `inoffiziell` }),
+    m === 8 && wt === 2 && (t - 1) % 6 === 0 && r.push({ n: `Horas' Entrückung`, b: `Horasreich` }),
+    m === 8 && letzte(0) === t && r.push({ n: `Avestag`, b: `Mittel- und Nordaventurien` }));
+  return r;
+}
+
+function avDatumText(k, j, m, t) {
+  return m === 12 ? `${t}. Namenloser Tag ${j} BF` : `${AV_WOCHE[avWochentag(k, j, m, t)]}, ${t}. ${AV_MONATE[m][0]} ${j} BF`;
+}
+
+function avWeiter(j, m, t, n = 1) {
+  let x = avTagIndex(j, m, t) + n,
+    jj = Math.floor(x / 365),
+    r = x - jj * 365,
+    mm = Math.min(12, Math.floor(r / 30));
+  return [jj, mm, r - mm * 30 + 1];
+}
+
+function kalenderDaten() {
+  let k = partyDaten.value?.info?.kalender ?? {};
+  return { j: k.j ?? 1021, m: k.m ?? 0, t: k.t ?? 1, wt: k.wt ?? 0, ereignisse: k.ereignisse ?? {} };
+}
+
+async function kalenderSetzen(pfad, wert) {
+  let s = partySitzung.value;
+  if (!s || s.rolle !== `meister`) return;
+  try {
+    await partyServer.value.setzen(s.code, `info/kalender${pfad ? `/` + pfad : ``}`, wert);
+  } catch (e) {
+    zeigeMeldung(/401|permission|Berechtigung/i.test(String(e?.message)) ? (istMeister.value ? `Der Server erkennt dieses Gerät nicht als Meister – Meister-Schlüssel oben im Spieltisch eingeben.` : `Nur der Meister kann den Kalender ändern.`) : e.message, !1, `fehler`);
+  }
+}
+
+function PartyVerbunden() {
+  let e = partySitzung.value,
+    t = partyDaten.value,
+    n = t?.mitglieder ?? {},
+    r = Object.keys(n).sort((e, t) =>
+      (n[e].held || ``).localeCompare(n[t].held || ``),
+    ),
+    [i, a] = useState({}),
+    [o, s] = useState(!1),
+    [c, l] = useState(!1),
+    [u, d] = useState(!1),
+    [bildOffen, setBildOffen] = useState(!1),
+    f = r.filter((e) => i[e] !== !1),
+    p = Af(e.code),
+    m = async () => {
+      try {
+        navigator.share
+          ? await navigator.share({
+              title: `DSA-Party`,
+              text: `Tritt unserer Party bei: Code ${e.code}`,
+              url: p,
+            })
+          : (await navigator.clipboard.writeText(p),
+            l(!0),
+            setTimeout(() => l(!1), 2e3));
+      } catch {}
+    },
+    h = Object.entries(t?.verlauf ?? {})
+      .sort((e, t) => t[1].t - e[1].t)
+      .slice(0, 25),
+    g = e.heldId ? alleHelden.value.find((t) => t.id === e.heldId) : null,
+    [_nameEdit, _setNameEdit] = useState(!1),
+    [_nameNeu, _setNameNeu] = useState(``),
+    _nameSpeichern = async () => {
+      let n = _nameNeu.trim().slice(0, 60);
+      if (!n || e.rolle !== `meister`) return;
+      try {
+        (await partyServer.value.setzen(e.code, `info/name`, n),
+          partyListeSpeichern(partyListe.value.map((x) => (x.code === e.code ? { ...x, titel: n } : x))),
+          _setNameEdit(!1),
+          zeigeMeldung(`Party heißt jetzt „${n}“`, !1));
+      } catch (x) {
+        zeigeMeldung(/401|Berechtigung|permission/i.test(String(x?.message)) ? `Nur der Meister darf den Namen ändern.` : x.message, !1);
+      }
+    };
+  return jsx(Fragment, {
+    children: [
+      jsx(`div`, {
+        class: `card`,
+        children: [
+          jsx(`div`, {
+            class: `row`,
+            style: `align-items:flex-start;gap:8px`,
+            children: [jsx(`div`, {
+              class: `grow`,
+              children: [
+                _nameEdit
+                  ? jsx(`div`, {
+                      class: `row`,
+                      style: `gap:6px;margin-bottom:4px`,
+                      children: [
+                        jsx(`input`, {
+                          class: `f grow`,
+                          value: _nameNeu,
+                          maxLength: 60,
+                          "aria-label": `Neuer Name der Party`,
+                          onInput: (x) => _setNameNeu(x.target.value),
+                          onKeyDown: (x) => x.key === `Enter` && _nameSpeichern(),
+                          ref: (el) => el && !el.dataset.f && ((el.dataset.f = 1), el.focus()),
+                        }),
+                        jsx(`button`, { class: `btn`, disabled: !_nameNeu.trim(), onClick: _nameSpeichern, children: `Speichern` }),
+                        jsx(`button`, { class: `btn ton`, onClick: () => _setNameEdit(!1), children: `✕` }),
+                      ],
+                    })
+                  : jsx(`b`, {
+                      style: `font-size:18px`,
+                      children: t?.info?.name ?? `Party`,
+                    }),
+                jsx(`div`, {
+                  class: `small muted`,
+                  children: [
+                    `Meister: `,
+                    t?.info?.meister ?? `–`,
+                    ` · du bist `,
+                    e.rolle === `meister`
+                      ? `Meister`
+                      : `Spieler mit ${g?.name ?? `?`}`,
+                  ],
+                }),
+              ],
+            }),
+            e.rolle === `meister` && !_nameEdit &&
+              jsx(`button`, { class: `btn ton`, style: `padding:6px 12px`, "aria-label": `Name der Party ändern`, onClick: () => (_setNameNeu(t?.info?.name ?? ``), _setNameEdit(!0)), children: `✎ Umbenennen` }),
+            ],
+          }),
+          jsx(`div`, {
+            class: `row`,
+            style: `margin-top:10px`,
+            children: [
+              jsx(`div`, {
+                class: `grow`,
+                children: [
+                  jsx(`span`, {
+                    class: `small muted`,
+                    children: `Code `,
+                  }),
+                  jsx(`b`, {
+                    style: `letter-spacing:.15em`,
+                    children: e.code,
+                  }),
+                ],
+              }),
+              jsx(`button`, {
+                class: `btn ton`,
+                onClick: () => d(!0),
+                children: `QR-Code`,
+              }),
+              jsx(`button`, {
+                class: `btn ton`,
+                onClick: m,
+                children: c ? `Link kopiert` : `Einladen`,
+              }),
+            ],
+          }),
+          jsx(`div`, {
+            style: `margin-top:8px`,
+            children: jsx(jf, {}),
+          }),
+          e.rolle === `spieler` &&
+            !g &&
+            jsx(`div`, {
+              class: `hinweis`,
+              children: `Der verbundene Held ist auf diesem Gerät nicht mehr vorhanden.`,
+            }),
+        ],
+      }),
+      e.rolle === `meister` && jsx(MeisterCheckliste, { spieler: r.length, onEinladen: () => d(!0) }),
+      jsx(zf, {}),
+      jsx(PartyRegeln, {}),
+      !istMeister.value &&
+        g &&
+        jsx(`div`, {
+          class: `card`,
+          children: jsx(Wl, {
+            t: `Meister darf meine Werte sehen`,
+            s: `Eigenschaften, Talente, Zauber, SF, Vor-/Nachteile und Inventar – nur lesend.`,
+            children: jsx(SchalterFeld, {
+              checked: !!g.verw?.partyWerte,
+              label: `Werte freigeben`,
+              onChange: (e) =>
+                br(g.id, (t) => {
+                  t.verw.partyWerte = e;
+                  return e ? `Werte für den Meister freigegeben` : `Freigabe der Werte beendet`;
+                }) && partyEigenenHeldSenden(),
+            }),
+          }),
+        }),
+      jsx(Klappkarte, {
+        id: `party.mitglieder`,
+        titel: `Mitglieder (${r.length})`,
+        info: r.map((x) => n[x]?.held).filter(Boolean).join(`, `) || `noch niemand`,
+        start: r.length === 0,
+        children: [
+          r.length === 0 &&
+            jsx(`div`, {
+              class: `leer`,
+              children: `Noch keine Helden in der Party. Teile den Code mit deinen Spielern.`,
+            }),
+          r.map((t) =>
+            jsx(
+              PartyMitglied,
+              {
+                id: t,
+                m: n[t],
+                eigen: t === e.heldId,
+                wahl: i[t] !== !1,
+                onWahl: void 0,
+              },
+              t,
+            ),
+          ),
+          jsx(`div`, { class: `small muted`, style: `margin:8px 2px 0`, children: istMeister.value ? `Live-Werte, Belohnungen und Bilder findest du am Spieltisch.` : `Live-Werte der Gruppe siehst du am Spieltisch.` }),
+        ],
+      }),
+      e.rolle === `meister` && jsx(MeisterSchluesselAnzeige, {}),
+      jsx(`div`, { style: `margin-top:14px`, children: jsx(MeinePartys, {}) }),
+      jsx(`button`, {
+        class: `btn txt block`,
+        style: `margin-top:16px;color:var(--bad)`,
+        onClick: () => {
+          confirm(
+            `Party verlassen?` +
+              (e.rolle === `spieler`
+                ? ` Dein Held verschwindet aus der Gruppenübersicht.`
+                : ``),
+          ) && partyVerlassen();
+        },
+        children: `Party verlassen`,
+      }),
+      jsx(Lf, {
+        open: o,
+        an: f,
+        onClose: () => s(!1),
+      }),
+      jsx(Sheet, {
+        open: u,
+        onClose: () => d(!1),
+        children: [
+          jsx(`h3`, {
+            children: `Einladung zur Party`,
+          }),
+          jsx(`p`, {
+            class: `small muted`,
+            style: `text-align:center`,
+            children: `Spieler scannen in der App im Menü ☰ → Party → „QR scannen“ – oder mit der normalen Handykamera. Server und Code werden automatisch übernommen.`,
+          }),
+          !firebaseKonfig.value &&
+            jsx(`div`, {
+              class: `hinweis`,
+              children: `Ohne Server funktioniert die Party nur auf diesem Gerät. Richte zuerst den Server ein.`,
+            }),
+          jsx(Cd, {
+            text: p,
+          }),
+          jsx(`div`, {
+            style: `text-align:center;margin:12px 0 4px;font-size:26px;font-weight:700;letter-spacing:.2em`,
+            children: e.code,
+          }),
+          jsx(`p`, {
+            class: `small muted`,
+            style: `text-align:center`,
+            children: t?.info?.name ?? ``,
+          }),
+        ],
+      }),
+    ],
+  });
+}
+
+function regelnDerParty() {
+  let e = partyDaten.value?.regeln;
+  return e && e.opt && typeof e.opt == `object` ? e : null;
+}
+
+function regelDiff(e, t) {
+  return OPT_REGELN.filter(
+    (n) =>
+      typeof t.opt[n.key] == `boolean` && regelAn(e, n.key) !== t.opt[n.key],
+  );
+}
+
+function regelAnwenden(e, t) {
+  for (let n of OPT_REGELN)
+    typeof t.opt[n.key] == `boolean` && (e.opt[n.key] = t.opt[n.key]);
+}
+
+function regelFolgen(e, t) {
+  let n = berechneWerte(e),
+    r = structuredClone(e);
+  regelAnwenden(r, t);
+  let i = berechneWerte(r),
+    a = REGEL_FELDER.filter(
+      ([e]) => typeof n[e] == `number` && n[e] !== i[e],
+    ).map(([e, t]) => [t, n[e], i[e]]);
+  for (let e of EIGENSCHAFTEN)
+    n.probe[e] !== i.probe[e] &&
+      a.push([`${e} für Proben`, n.probe[e], i.probe[e]]);
+  return a;
+}
+
+function RegelVergleich({ h: e, r: t }) {
+  let n = regelDiff(e, t),
+    r = regelFolgen(e, t);
+  return jsx(Fragment, {
+    children: [
+      jsx(`div`, {
+        class: `small muted`,
+        style: `margin:8px 0 4px`,
+        children: `Geänderte Regeln`,
+      }),
+      jsx(`div`, {
+        class: `list`,
+        children: n.map((e) =>
+          jsx(
+            `div`,
+            {
+              class: `item`,
+              style: `display:block`,
+              children: [
+                jsx(`div`, {
+                  class: `row`,
+                  children: [
+                    jsx(`b`, {
+                      class: `grow`,
+                      children: e.name,
+                    }),
+                    jsx(`span`, {
+                      class: `chip`,
+                      style: t.opt[e.key]
+                        ? `color:var(--ok)`
+                        : `color:var(--bad)`,
+                      children: t.opt[e.key]
+                        ? `wird eingeschaltet`
+                        : `wird ausgeschaltet`,
+                    }),
+                  ],
+                }),
+                jsx(`div`, {
+                  class: `small muted`,
+                  style: `margin-top:4px`,
+                  children: e.text,
+                }),
+              ],
+            },
+            e.key,
+          ),
+        ),
+      }),
+      jsx(`div`, {
+        class: `small muted`,
+        style: `margin:12px 0 4px`,
+        children: `Auswirkungen auf deinen Helden`,
+      }),
+      r.length
+        ? jsx(`table`, {
+            class: `werte`,
+            children: jsx(`tbody`, {
+              children: r.map(([e, t, n]) =>
+                jsx(
+                  `tr`,
+                  {
+                    children: [
+                      jsx(`td`, {
+                        children: e,
+                      }),
+                      jsx(`td`, {
+                        class: `n`,
+                        children: [
+                          t,
+                          ` → `,
+                          jsx(`b`, {
+                            children: n,
+                          }),
+                        ],
+                      }),
+                    ],
+                  },
+                  e,
+                ),
+              ),
+            }),
+          })
+        : jsx(`div`, {
+            class: `small`,
+            children: `Deine Werte bleiben gleich. Es ändern sich nur Proben, Anzeigen und Knöpfe, die zu diesen Regeln gehören.`,
+          }),
+    ],
+  });
+}
+
+function RegelnAbgleich() {
+  let e = partySitzung.value,
+    t = regelnDerParty(),
+    n =
+      e?.rolle === `spieler` && e.heldId
+        ? alleHelden.value.find((t) => t.id === e.heldId)
+        : null,
+    [r, i] = useState(``);
+  if (!t || !n) return null;
+  let a = regelDiff(n, t),
+    o = `${e.code}:${t.t}`;
+  if (!a.length || r === o) return null;
+  let s = (r) => {
+    (br(
+      n.id,
+      (e) => (
+        r && regelAnwenden(e, t),
+        (e.regelnGesehen = o),
+        r
+          ? `Regeln der Party übernommen (${a.length})`
+          : `Regeln der Party abgelehnt`
+      ),
+    ),
+      i(o));
+  };
+  return jsx(Sheet, {
+    open: !0,
+    onClose: () => s(!0),
+    children: [
+      jsx(`h3`, {
+        children: `Neue Regeln vom Meister`,
+      }),
+      jsx(`div`, {
+        class: `small`,
+        children: [
+          `Die Party „${partyDaten.value?.info?.name ?? e.code}“ spielt mit anderen Regeln als dein Held `,
+          jsx(`b`, {
+            children: n.name || `Unbenannt`,
+          }),
+          `. Die Änderungen werden für deinen Helden übernommen:`,
+        ],
+      }),
+      jsx(RegelVergleich, {
+        h: n,
+        r: t,
+      }),
+      jsx(`button`, {
+        class: `btn block`,
+        style: `margin-top:16px`,
+        onClick: () => s(!0),
+        children: `Verstanden`,
+      }),
+      jsx(`div`, {
+        class: `small muted`,
+        style: `margin-top:8px`,
+        children: `Der Meister legt die Regeln der Runde fest; sie gelten für deinen Helden, solange er in dieser Party spielt.`,
+      }),
+    ],
+  });
+}
+
+function PartyRegeln() {
+  let e = partySitzung.value,
+    t = regelnDerParty(),
+    [n, r] = useState(null),
+    [i, a] = useState(!1),
+    o = istMeister.value;
+  if (!e) return null;
+  let s = e.heldId ? alleHelden.value.find((t) => t.id === e.heldId) : null,
+    c = t && s ? regelDiff(s, t) : [],
+    l = async () => {
+      try {
+        (await partyServer.value.setzen(e.code, `regeln`, {
+          opt: n,
+          t: Date.now(),
+          von: e.name || `Meister`,
+        }),
+          r(null),
+          zeigeMeldung(
+            `Regeln der Party gespeichert – die Spieler werden gefragt.`,
+            !1,
+          ));
+      } catch (e) {
+        zeigeMeldung(fehlerText(e), !1);
+      }
+    },
+    u = () =>
+      r(
+        t
+          ? {
+              ...Object.fromEntries(
+                OPT_REGELN.map((e) => [e.key, regelStandard(e)]),
+              ),
+              ...t.opt,
+            }
+          : Object.fromEntries(
+              OPT_REGELN.map((e) => [e.key, regelStandard(e)]),
+            ),
+      );
+  return jsx(`div`, {
+    class: `card`,
+    children: [
+      jsx(`b`, {
+        children: `Regeln der Party`,
+      }),
+      jsx(`div`, {
+        class: `small muted`,
+        style: `margin:2px 0 8px`,
+        children: t
+          ? `Vom Meister festgelegt am ${zeitKurz(t.t)} · ${OPT_REGELN.filter((e) => t.opt[e.key] !== !1).length} von ${OPT_REGELN.length} optionalen Regeln an.`
+          : o
+            ? `Noch keine Vorgabe. Legst du die Regeln fest, werden sie neuen Helden bei der Erschaffung angeboten und bestehenden Helden zur Bestätigung vorgelegt.`
+            : `Der Meister hat noch keine Regeln vorgegeben.`,
+      }),
+      o &&
+        jsx(`button`, {
+          class: `btn ton block`,
+          onClick: u,
+          children: t ? `Regeln ändern …` : `Regeln festlegen …`,
+        }),
+      !o &&
+        t &&
+        s &&
+        (c.length
+          ? jsx(`button`, {
+              class: `btn ton block`,
+              onClick: () => a(!0),
+              children: `${c.length} Abweichung${c.length === 1 ? `` : `en`} bei ${s.name || `deinem Helden`} – ansehen`,
+            })
+          : jsx(`div`, {
+              class: `small`,
+              style: `color:var(--ok)`,
+              children: `Dein Held nutzt genau diese Regeln.`,
+            })),
+      jsx(Sheet, {
+        open: !!n,
+        onClose: () => r(null),
+        voll: !1,
+        children:
+          n &&
+          jsx(Fragment, {
+            children: [
+              jsx(`h3`, {
+                children: `Regeln der Party festlegen`,
+              }),
+              jsx(`div`, {
+                class: `small muted`,
+                children: `Die Spieler sehen die Änderungen und müssen sie für ihren Helden bestätigen.`,
+              }),
+              REGEL_GRUPPEN.map(([e, t]) =>
+                jsx(
+                  `div`,
+                  {
+                    children: [
+                      jsx(`div`, {
+                        class: `small muted`,
+                        style: `margin:14px 0 4px;font-weight:700`,
+                        children: e,
+                      }),
+                      jsx(`div`, {
+                        class: `list`,
+                        children: OPT_REGELN.filter((e) =>
+                          t.includes(e.key),
+                        ).map((e) =>
+                          jsx(
+                            `label`,
+                            {
+                              class: `item`,
+                              children: [
+                                jsx(`span`, {
+                                  class: `grow`,
+                                  children: e.name,
+                                }),
+                                jsx(SchalterFeld, {
+                                  checked: n[e.key] !== !1,
+                                  onChange: (t) =>
+                                    r((n) => ({
+                                      ...n,
+                                      [e.key]: t,
+                                    })),
+                                  label: e.name,
+                                }),
+                              ],
+                            },
+                            e.key,
+                          ),
+                        ),
+                      }),
+                    ],
+                  },
+                  e,
+                ),
+              ),
+              jsx(`div`, {
+                class: `row`,
+                style: `margin-top:16px;gap:10px`,
+                children: [
+                  jsx(`button`, {
+                    class: `btn ton grow`,
+                    onClick: () =>
+                      r(
+                        Object.fromEntries(
+                          OPT_REGELN.map((e) => [e.key, regelStandard(e)]),
+                        ),
+                      ),
+                    children: `Standard`,
+                  }),
+                  jsx(`button`, {
+                    class: `btn grow`,
+                    onClick: l,
+                    children: `Speichern`,
+                  }),
+                ],
+              }),
+            ],
+          }),
+      }),
+      jsx(Sheet, {
+        open: i && !!t && !!s,
+        onClose: () => a(!1),
+        children:
+          i &&
+          t &&
+          s &&
+          jsx(Fragment, {
+            children: [
+              jsx(`h3`, {
+                children: `Regeln der Party vergleichen`,
+              }),
+              jsx(RegelVergleich, {
+                h: s,
+                r: t,
+              }),
+              jsx(`div`, {
+                class: `row`,
+                style: `margin-top:16px;gap:10px`,
+                children: [
+                  jsx(`button`, {
+                    class: `btn ton grow`,
+                    onClick: () => a(!1),
+                    children: `Schließen`,
+                  }),
+                  jsx(`button`, {
+                    class: `btn grow`,
+                    onClick: () => (
+                      br(
+                        s.id,
+                        (e) => (
+                          regelAnwenden(e, t),
+                          (e.regelnGesehen = `${partySitzung.value.code}:${t.t}`),
+                          `Regeln der Party übernommen (${c.length})`
+                        ),
+                      ),
+                      a(!1)
+                    ),
+                    children: `Übernehmen`,
+                  }),
+                ],
+              }),
+            ],
+          }),
+      }),
+    ],
+  });
+}
+
+// 1.85: Die eigene Party steht oben (Code, QR, Einladen); Seltenes ist eingeklappt oder steht unten.
+function PartySeite() {
+  return partySitzung.value ? jsx(PartyVerbunden, {}) : jsx(Fragment, { children: [jsx(MeinePartys, {}), jsx(PartyBeitreten, {})] });
+}
+
+// Checkliste für den Meister, bis die Runde startklar ist (ersetzt den Menüpunkt „Einrichtungs-Assistent“)
+function MeisterCheckliste({ spieler, onEinladen }) {
+  let srv = !!firebaseKonfig.value,
+    a = anmeldung.value,
+    konto = !!(a && !a.anonym),
+    punkte = [
+      [`Server`, srv, `Ohne Server läuft die Party nur auf diesem Gerät.`, () => (meisterSicht.value = `konto`)],
+      [`Konto`, konto, `Mit Konto öffnest du die Party auch auf anderen Geräten.`, () => (meisterSicht.value = `konto`)],
+      [`Spieler`, spieler > 0, `Noch niemand beigetreten – zeig den QR-Code.`, onEinladen],
+    ];
+  if (punkte.every((p) => p[1])) return null;
+  return jsx(`div`, {
+    class: `card checkliste`,
+    children: [
+      jsx(`b`, { children: `Noch offen` }),
+      jsx(`div`, {
+        class: `checkliste-punkte`,
+        children: punkte.map(([t, ok, hilfe, tun]) =>
+          ok
+            ? jsx(`span`, { class: `check-punkt ok`, children: [`✓ `, t] }, t)
+            : jsx(`button`, { class: `check-punkt`, onClick: () => (tun(), window.scrollTo(0, 0)), title: hilfe, children: [`○ `, t] }, t),
+        ),
+      }),
+      jsx(`div`, { class: `small muted`, children: punkte.find((p) => !p[1])?.[2] }),
+    ],
+  });
+}
+
+function MeinePartys() {
+  let l = partyListe.value,
+    a = partySitzung.value,
+    h = aktHeld.value;
+  if (!l.length || (l.length === 1 && partyGleich(l[0], a))) return a ? jsx(`button`, { class: `btn txt`, style: `padding-left:0;margin-bottom:6px`, onClick: () => lfAktiv(null), children: `+ Weitere Party beitreten oder gründen` }) : null;
+  let held = (id) => alleHelden.value.find((e) => e.id === id)?.name;
+  return jsx(`div`, {
+    class: `card`,
+    children: [
+      jsx(`b`, { children: `Meine Partys (${l.length})` }),
+      jsx(`div`, { class: `small muted`, style: `margin:2px 0 8px`, children: `Aktiv ist die Party des gerade gewählten Helden. Wechselst du den Helden, wechselt die Party mit.` }),
+      jsx(`div`, {
+        class: `list`,
+        children: l.map((e) => {
+          let akt = partyGleich(e, a);
+          return jsx(
+            `div`,
+            {
+              class: `item`,
+              children: [
+                jsx(`div`, {
+                  class: `grow`,
+                  children: [
+                    jsx(`div`, { children: [jsx(`b`, { children: e.titel || e.code }), e.titel ? ` · ${e.code}` : ``, akt ? ` · aktiv` : ``] }),
+                    jsx(`div`, { class: `small muted`, children: e.rolle === `meister` ? `Meister${e.heldId ? ` · mit ${held(e.heldId) ?? `?`}` : ``}` : `Spieler mit ${held(e.heldId) ?? `gelöschtem Helden`}` }),
+                  ],
+                }),
+                e.rolle === `meister` &&
+                  h &&
+                  jsx(`button`, {
+                    class: `btn txt`,
+                    onClick: () => {
+                      let n = { ...e, heldId: e.heldId === h.id ? void 0 : h.id };
+                      partyListeSpeichern(partyListe.value.map((t) => (partyGleich(t, e) ? n : t)));
+                      akt && lfAktiv(n);
+                    },
+                    children: e.heldId === h.id ? `lösen` : `mit ${h.name || `Held`}`,
+                  }),
+                !akt &&
+                  jsx(`button`, {
+                    class: `btn ton`,
+                    onClick: () => {
+                      e.rolle === `spieler` && e.heldId && e.heldId !== h?.id && alleHelden.value.some((t) => t.id === e.heldId)
+                        ? (pr(e.heldId), lfAktiv(e))
+                        : lfAktiv(e);
+                    },
+                    children: `aktivieren`,
+                  }),
+              ],
+            },
+            e.code + e.rolle + (e.heldId ?? ``),
+          );
+        }),
+      }),
+      a && jsx(`button`, { class: `btn txt`, style: `padding-left:0;margin-top:6px`, onClick: () => lfAktiv(null), children: `+ Weitere Party beitreten oder gründen` }),
+    ],
+  });
+}
+
+function Hf() {
+  let e = partySitzung.value;
+  if (!e) return `Gruppe live verfolgen, Belohnungen vom Meister`;
+  let t = Object.keys(partyDaten.value?.mitglieder ?? {}).length;
+  return `${partyDaten.value?.info?.name ?? e.code} · ${t} Held${t === 1 ? `` : `en`} · ${e.rolle === `meister` ? `Meister` : `Spieler`}`;
+}
+
+function Uf(e, t, n, r) {
+  let i = t ?? {},
+    a = n ?? {},
+    o = [],
+    s = [],
+    c = [],
+    l = !1;
+  for (let t of e) {
+    let e = i[t.id];
+    if (e) {
+      if (e.geaendert > t.geaendert)
+        try {
+          (o.push(JSON.parse(e.daten)), (l = !0));
+          continue;
+        } catch {}
+      (o.push(t), t.geaendert > e.geaendert && s.push(t));
+    } else
+      a[t.id] && a[t.id] >= t.geaendert ? (l = !0) : (o.push(t), s.push(t));
+  }
+  let u = new Set(e.map((e) => e.id));
+  for (let [e, t] of Object.entries(i))
+    if (!u.has(e)) {
+      if (r.has(e)) c.push(e);
+      else
+        try {
+          (o.push(JSON.parse(t.daten)), (l = !0));
+        } catch {}
+    }
+  return {
+    liste: o,
+    hoch: s,
+    cloudLoeschen: c,
+    geaendert: l,
+  };
+}
+
+export {
+  partyCodeNeu,
+  partyStatus,
+  $u,
+  ed,
+  nd,
+  ad,
+  od,
+  sd,
+  ld,
+  fd,
+  pd,
+  Sd,
+  Cd,
+  wd,
+  Td,
+  anmeldeFehler,
+  Ld,
+  Rd,
+  zd,
+  LdRoh,
+  RdRoh,
+  zdRoh,
+  Bd,
+  Vd,
+  Hd,
+  Wd,
+  Yd,
+  Zd,
+  $d,
+  meineUid,
+  meisterKennungSichern,
+  partyGleich,
+  partyListeSpeichern,
+  lfAktiv,
+  lf,
+  partyFuerHeld,
+  partyGruenden,
+  partyBeitreten,
+  partyVerlassen,
+  pf,
+  belohnungSenden,
+  gf,
+  _f,
+  partyNorm,
+  kf,
+  jf,
+  PartyBeitreten,
+  PartyBalken,
+  PartyMitglied,
+  SpielMeta,
+  SpielKarte,
+  WerteVoll,
+  SpielKarteBasis,
+  wurfId,
+  wurfEintrag,
+  wuerfeKuerzen,
+  wurfTeilen,
+  VerdecktSchalter,
+  WuerfeKarte,
+  gegnerVorlagen,
+  gegnerVorlageSpeichern,
+  gegnerEffektiv,
+  gegnerTreffer,
+  kampfReihe,
+  kampfSetzen,
+  zugNaechster,
+  zugBeenden,
+  ZugBanner,
+  KampfKarte,
+  GegnerBestiarium,
+  GegnerForm,
+  VersionsHinweis,
+  MeisterKarte,
+  SchadenSenden,
+  ProbeAnfordern,
+  anfrageSpez,
+  anfrageSfListe,
+  anfrageWuerfeln,
+  MeisterPost,
+  heldDetails,
+  WerteInhalt,
+  WerteSheet,
+  reiterFolge,
+  reiterRang,
+  TischReiterLeiste,
+  ReiterReihenfolge,
+  Spieltisch,
+  avTagIndex,
+  avWochentag,
+  avTageImMonat,
+  avFeiertage,
+  avDatumText,
+  avWeiter,
+  kalenderDaten,
+  kalenderSetzen,
+  PartyVerbunden,
+  regelnDerParty,
+  regelDiff,
+  regelAnwenden,
+  regelFolgen,
+  RegelVergleich,
+  RegelnAbgleich,
+  PartyRegeln,
+  PartySeite,
+  MeisterCheckliste,
+  MeinePartys,
+  Hf,
+  Uf,
+};

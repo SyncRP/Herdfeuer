@@ -1,5 +1,12 @@
 [
   {
+    "v": "1.93.4",
+    "d": "2026-12-19",
+    "p": [
+      "Verbessert: Die Oberfläche ist nach Seiten in eigene Programmteile aufgeteilt (Status, Kampf, Party, Karte, Einlesen …) – an der Bedienung ändert sich nichts."
+    ]
+  },
+  {
     "v": "1.93.3",
     "d": "2026-12-19",
     "p": [

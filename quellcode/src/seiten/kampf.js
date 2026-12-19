@@ -1,0 +1,3772 @@
+// Herdfeuer – Oberfläche: kampf (seit 1.93.4 aus app.js ausgelagert)
+import {
+  $l,
+  El,
+  Fragment,
+  Icon,
+  Tm,
+  aktHeld,
+  eu,
+  heldAendern,
+  heldWerte,
+  jsx,
+  letzterWurf,
+  mc,
+  offeneSicht,
+  sheetSchliessen,
+  tu,
+  useState,
+} from '../app.js';
+import {
+  Ai,
+  Ci,
+  Di,
+  Fi,
+  Gr,
+  Ii,
+  J,
+  Jr,
+  Mi,
+  Pi,
+  Ri,
+  atemHolen,
+  bruchTest,
+  di,
+  ei,
+  fi,
+  ii,
+  mi,
+  neueKampfrunde,
+  pi,
+  q,
+  qr,
+  si,
+  ti,
+} from '../kern/kampf.js';
+import {
+  RechenSchritte,
+  Y,
+  fa,
+  mitVorzeichen,
+} from '../kern/proben.js';
+import {
+  An,
+  Fn,
+  Mn,
+  Nn,
+  P,
+  Pn,
+  RUESTUNG_ZONEN,
+  Sn,
+  Yt,
+  ZONEN,
+  _n,
+  jn,
+  kn,
+  qs,
+  regelAn,
+  ruestungWerte,
+  wzAktiv,
+} from '../kern/werte.js';
+import {
+  Ei,
+  G,
+  Lr,
+  ModWahl,
+  Ni,
+  SchalterFeld,
+  Sheet,
+  Ti,
+  WurfErgebnis,
+  Zaehler,
+  fernkampfWerte,
+  gi,
+  initiativeWurf,
+  kampftalentWerte,
+  nahkampfWerte,
+  talentProbe,
+  vi,
+  yi,
+  zi,
+} from './bausteine.js';
+import {
+  Gs,
+  Qs,
+} from './held.js';
+import {
+  LaufendeEffekte,
+} from './meister.js';
+import {
+  Fl,
+  Ml,
+  Nl,
+  Pl,
+  Rl,
+  SchnellSteiger,
+  Tl,
+  jl,
+} from './talente.js';
+
+function gefuehrteWaffe(e) {
+  let t = e.kampf.waffe;
+  if (e.kampf.nk.some((e) => e.id === t))
+    return {
+      typ: `nk`,
+      id: t,
+    };
+  if (e.kampf.fk.some((e) => e.id === t))
+    return {
+      typ: `fk`,
+      id: t,
+    };
+  if (t.startsWith(`kt:`) && e.kampf.talente[t.slice(3)])
+    return {
+      typ: `kt`,
+      id: t,
+    };
+  if (e.kampf.nk[0])
+    return {
+      typ: `nk`,
+      id: e.kampf.nk[0].id,
+    };
+  if (e.kampf.fk[0])
+    return {
+      typ: `fk`,
+      id: e.kampf.fk[0].id,
+    };
+  let n = Object.keys(e.kampf.talente).find((e) => _n.get(e)?.art === `NK`);
+  return n
+    ? {
+        typ: `kt`,
+        id: `kt:` + n,
+      }
+    : null;
+}
+
+function KampfAktion({ onAktion: e }) {
+  let t = aktHeld.value,
+    n = heldWerte.value,
+    r = kampftalentWerte(t, n),
+    i = nahkampfWerte(t, n, r),
+    a = fernkampfWerte(t, n, r),
+    o = gefuehrteWaffe(t),
+    s = (e) =>
+      heldAendern((t) => {
+        t.kampf.waffe = e;
+      }),
+    c = [...r.values()],
+    l = null,
+    u = null,
+    d = null;
+  if (o?.typ === `nk`) {
+    let e = i.find((e) => e.w.id === o.id);
+    ((l = e.at), (u = e.pa));
+  } else if (o?.typ === `fk`) d = a.find((e) => e.w.id === o.id).fk;
+  else if (o?.typ === `kt`) {
+    let e = r.get(o.id.slice(3));
+    e?.art === `FK` ? (d = e.at) : e && ((l = e.at), (u = e.pa));
+  }
+  let f =
+      o?.typ === `nk` ||
+      (o?.typ === `kt` && _n.get(o.id.slice(3))?.art === `NK` && ![`Raufen`, `Ringen`].includes(o.id.slice(3))),
+    p =
+      t.kampf.neben === `Schild`
+        ? ei(t, n)
+        : t.kampf.neben === `Parierwaffe` && u !== null
+          ? ti(t, u)
+          : null,
+    m = !t.kampf.nk.length && !t.kampf.fk.length && !c.length;
+  return jsx(`div`, {
+    class: `card`,
+    children: [
+      jsx(`h2`, {
+        children: `Aktion`,
+      }),
+      m
+        ? jsx(`div`, {
+            class: `muted small`,
+            children: `Trage unten zuerst Kampftalente und Waffen ein.`,
+          })
+        : jsx(Fragment, {
+            children: [
+              !i.length && !a.length &&
+                jsx(`div`, { class: `small muted`, style: `margin-bottom:6px`, children: `Keine Waffe eingetragen – waffenlos kämpfen:` }),
+              jsx(`div`, {
+                class: `chips`,
+                style: `margin-bottom:12px`,
+                children: [
+                  i.map((e) =>
+                    jsx(
+                      `button`,
+                      {
+                        class: `chip` + (o?.id === e.w.id ? ` on` : ``),
+                        onClick: () => s(e.w.id),
+                        children: e.w.name || `Waffe`,
+                      },
+                      e.w.id,
+                    ),
+                  ),
+                  a.map((e) =>
+                    jsx(
+                      `button`,
+                      {
+                        class: `chip` + (o?.id === e.w.id ? ` on` : ``),
+                        onClick: () => s(e.w.id),
+                        children: [`🏹 `, e.w.name || `Fernkampf`],
+                      },
+                      e.w.id,
+                    ),
+                  ),
+                  c
+                    .filter(
+                      (e) =>
+                        !t.kampf.nk.some((t) => t.talent === e.name) &&
+                        !t.kampf.fk.some((t) => t.talent === e.name),
+                    )
+                    .map((e) =>
+                      jsx(
+                        `button`,
+                        {
+                          class:
+                            `chip` + (o?.id === `kt:` + e.name ? ` on` : ``),
+                          onClick: () => s(`kt:` + e.name),
+                          children: e.name,
+                        },
+                        e.name,
+                      ),
+                    ),
+                ],
+              }),
+              f &&
+                jsx(`div`, {
+                  style: `margin-bottom:12px`,
+                  children: [
+                    jsx(G, {
+                      value: t.kampf.neben,
+                      options: [
+                        [`keine`, `Nur Waffe`],
+                        [`Schild`, `Schild`],
+                        [`Parierwaffe`, `Parierwaffe`],
+                      ],
+                      onChange: (e) =>
+                        heldAendern((t) => {
+                          t.kampf.neben = e;
+                        }),
+                    }),
+                    t.kampf.neben !== `keine` &&
+                      (() => {
+                        let e =
+                            t.kampf.neben === `Schild`
+                              ? [`S`, `SP`]
+                              : [`P`, `SP`],
+                          n = El.schilde.find(
+                            (e) => e.name === t.kampf.nebenName,
+                          );
+                        return jsx(Fragment, {
+                          children: [
+                            jsx(Lr, {
+                              label:
+                                t.kampf.neben === `Schild`
+                                  ? `Schild aus dem Arsenal`
+                                  : `Parierwaffe aus dem Arsenal`,
+                              value: t.kampf.nebenName ?? ``,
+                              leerText: `eigener Wert`,
+                              optionen: El.schilde
+                                .filter((t) => e.includes(t.typ))
+                                .map((e) => ({
+                                  name: e.name,
+                                  info: `WM ${e.wm} · INI ${e.ini >= 0 ? `+` : ``}${e.ini} · BF ${e.bf} · ${e.quelle}`,
+                                })),
+                              onChange: (e) =>
+                                heldAendern(
+                                  (t) => {
+                                    t.kampf.nebenName = e || void 0;
+                                    let n = El.schilde.find(
+                                      (t) => t.name === e,
+                                    );
+                                    n && (t.kampf.nebenWM = n.wmPa);
+                                  },
+                                  {
+                                    art: `Kampf`,
+                                    text: e ? `${e} gewählt` : `eigener Wert`,
+                                  },
+                                ),
+                            }),
+                            n &&
+                              jsx(`div`, {
+                                class: `small muted`,
+                                style: `margin-top:4px`,
+                                children: [
+                                  `AT-WM der Hauptwaffe `,
+                                  n.wmAt >= 0 ? `+` : ``,
+                                  n.wmAt,
+                                  `, INI `,
+                                  n.ini >= 0 ? `+` : ``,
+                                  n.ini,
+                                  `, BF `,
+                                  n.bf,
+                                  ` – bitte bei Bedarf als Modifikator berücksichtigen.`,
+                                ],
+                              }),
+                          ],
+                        });
+                      })(),
+                    t.kampf.neben !== `keine` &&
+                      jsx(`div`, {
+                        class: `row`,
+                        style: `margin-top:8px`,
+                        children: [
+                          jsx(`span`, {
+                            class: `grow small muted`,
+                            children: [
+                              `PA-WM `,
+                              t.kampf.neben === `Schild`
+                                ? `des Schildes`
+                                : `der Parierwaffe`,
+                            ],
+                          }),
+                          jsx(Zaehler, {
+                            value: t.kampf.nebenWM,
+                            onChange: (e) =>
+                              heldAendern((t) => {
+                                t.kampf.nebenWM = e;
+                              }),
+                            min: -9,
+                            max: 9,
+                          }),
+                        ],
+                      }),
+                    t.kampf.neben === `Parierwaffe` &&
+                      !P(t, `Linkhand`) &&
+                      jsx(`div`, {
+                        class: `small`,
+                        style: `color:var(--bad);margin-top:6px`,
+                        children: `Parierwaffe braucht die SF Linkhand.`,
+                      }),
+                  ],
+                }),
+              jsx(`div`, {
+                class: `aktionen`,
+                children: [
+                  f &&
+                    jsx(`button`, {
+                      class: `akt`,
+                      onClick: () =>
+                        e({
+                          art: `AT`,
+                          wahl: o,
+                        }),
+                      children: [
+                        jsx(`span`, {
+                          children: `Attacke`,
+                        }),
+                        jsx(`b`, {
+                          children: l ?? `–`,
+                        }),
+                      ],
+                    }),
+                  f &&
+                    jsx(`button`, {
+                      class: `akt`,
+                      onClick: () =>
+                        e({
+                          art: `PA`,
+                          wahl: o,
+                        }),
+                      children: [
+                        jsx(`span`, {
+                          children: [
+                            `Parade`,
+                            t.kampf.neben === `keine`
+                              ? ``
+                              : ` (${t.kampf.neben})`,
+                          ],
+                        }),
+                        jsx(`b`, {
+                          children: p ?? u ?? `–`,
+                        }),
+                      ],
+                    }),
+                  !f &&
+                    o &&
+                    jsx(`button`, {
+                      class: `akt`,
+                      onClick: () =>
+                        e({
+                          art: `FK`,
+                          wahl: o,
+                        }),
+                      children: [
+                        jsx(`span`, {
+                          children: `Fernkampf`,
+                        }),
+                        jsx(`b`, {
+                          children: d ?? `–`,
+                        }),
+                      ],
+                    }),
+                  !f &&
+                    t.kampf.neben === `Schild` &&
+                    jsx(`button`, {
+                      class: `akt`,
+                      onClick: () =>
+                        e({
+                          art: `PA`,
+                          wahl: o,
+                        }),
+                      children: [
+                        jsx(`span`, {
+                          children: `Schild-Parade`,
+                        }),
+                        jsx(`b`, {
+                          children: ei(t, n),
+                        }),
+                      ],
+                    }),
+                  jsx(`button`, {
+                    class: `akt`,
+                    onClick: () =>
+                      e({
+                        art: `AW`,
+                        wahl: o,
+                      }),
+                    children: [
+                      jsx(`span`, {
+                        children: `Ausweichen`,
+                      }),
+                      jsx(`b`, {
+                        children: n.ausweichen,
+                      }),
+                    ],
+                  }),
+                ],
+              }),
+              u !== null &&
+                f &&
+                o?.typ === `nk` &&
+                l === null &&
+                jsx(`div`, {
+                  class: `small`,
+                  style: `color:var(--bad);margin-top:6px`,
+                  children: `Kampftalent der Waffe ist nicht eingetragen.`,
+                }),
+            ],
+          }),
+    ],
+  });
+}
+
+function Vl({ art: e, wert: t, onChange: n }) {
+  let r = aktHeld.value;
+  return jsx(`div`, {
+    class: `chips`,
+    children: (e === `AT` ? di : e === `PA` ? fi : pi).map((i) => {
+      let a = mi(r, e, i);
+      return jsx(
+        `button`,
+        {
+          class: `chip` + (t === i.id ? ` on` : ``),
+          disabled: !!a,
+          style: a ? `opacity:.45` : ``,
+          title: a,
+          onClick: () => n(i.id),
+          children: i.id === 0 ? `kein Manöver` : i.name,
+        },
+        i.id,
+      );
+    }),
+  });
+}
+
+function Hl({ def: e, p: t, setP: n }) {
+  return jsx(Fragment, {
+    children: [
+      e.hinweis &&
+        jsx(`div`, {
+          class: `small muted`,
+          style: `margin-top:8px`,
+          children: e.hinweis,
+        }),
+      e.params.map((e) =>
+        jsx(
+          `div`,
+          {
+            children: [
+              jsx(`label`, {
+                class: `fl`,
+                children: e.l,
+              }),
+              e.opts
+                ? jsx(`div`, {
+                    class: `chips`,
+                    children: e.opts.map(([r, i]) =>
+                      jsx(
+                        `button`,
+                        {
+                          class:
+                            `chip` + ((t[e.k] ?? e.def) === r ? ` on` : ``),
+                          onClick: () =>
+                            n({
+                              ...t,
+                              [e.k]: r,
+                            }),
+                          children: i,
+                        },
+                        r,
+                      ),
+                    ),
+                  })
+                : jsx(Zaehler, {
+                    value: t[e.k] ?? e.def,
+                    onChange: (r) =>
+                      n({
+                        ...t,
+                        [e.k]: r,
+                      }),
+                    min: 0,
+                  }),
+            ],
+          },
+          e.k,
+        ),
+      ),
+    ],
+  });
+}
+
+function KampfProbe({ anf: e, onClose: t }) {
+  let n = aktHeld.value;
+  heldWerte.value;
+  let [r, i] = useState(0),
+    [a, o] = useState(0),
+    [s, c] = useState({}),
+    [l, u] = useState({}),
+    [d, f] = useState(`1`),
+    [p, m] = useState(`2`),
+    [h, g] = useState(!1),
+    [_, v] = useState(!1),
+    [y, b] = useState(null),
+    [x, S] = useState(``),
+    [C, ee] = useState(``),
+    [te, w] = useState(!1),
+    [T, ne] = useState(!1),
+    [re, D] = useState(null),
+    [ie, ae] = useState(``),
+    oe = () => {
+      (i(0),
+        o(0),
+        c({}),
+        u({}),
+        b(null),
+        S(``),
+        D(null),
+        ae(``),
+        w(!1),
+        ne(!1),
+        f(`1`));
+    };
+  if (!e) return null;
+  let se = e.wahl,
+    ce = se?.typ === `nk` ? n.kampf.nk.find((e) => e.id === se.id) : void 0,
+    le = se?.typ === `fk` ? n.kampf.fk.find((e) => e.id === se.id) : void 0,
+    ue = ce?.talent ?? le?.talent ?? (se?.typ === `kt` ? se.id.slice(3) : ``),
+    O = e.art,
+    de = ce?.name ?? le?.name ?? ue,
+    fe =
+      {
+        AT: `Attacke`,
+        PA: `Parade`,
+        AW: `Ausweichen`,
+        FK: `Fernkampf`,
+      }[O] + (O !== `AW` && de ? ` – ${de}` : ``),
+    pe = O === `FK` ? `FK` : O === `PA` ? `PA` : `AT`,
+    me = (O === `AT` ? di : O === `PA` ? fi : pi).find((e) => e.id === a),
+    he =
+      O === `AT` || O === `PA`
+        ? fa(n, O, ue).filter((e) => e.abfrage === `fragen`)
+        : [],
+    ge = ii(n);
+  return jsx(Sheet, {
+    open: !0,
+    onClose: () => {
+      (oe(), t());
+    },
+    children: [
+      jsx(`h3`, {
+        children: fe,
+      }),
+      ge.at || ge.pa
+        ? jsx(`div`, {
+            class: `small muted`,
+            children: [
+              `Kampfsituation wird eingerechnet (AT `,
+              mitVorzeichen(-ge.at),
+              `, PA `,
+              mitVorzeichen(-ge.pa),
+              `)`,
+            ],
+          })
+        : null,
+      !y &&
+        jsx(Fragment, {
+          children: [
+            O !== `AW` &&
+              jsx(Fragment, {
+                children: [
+                  jsx(`label`, {
+                    class: `fl`,
+                    children: `Manöver`,
+                  }),
+                  jsx(Vl, {
+                    art: pe,
+                    wert: a,
+                    onChange: (e) => {
+                      o(e);
+                      let t = (O === `AT` ? di : O === `PA` ? fi : pi).find(
+                        (t) => t.id === e,
+                      );
+                      c(
+                        Object.fromEntries(
+                          (t?.params ?? []).map((e) => [e.k, e.def]),
+                        ),
+                      );
+                    },
+                  }),
+                  me &&
+                    jsx(Hl, {
+                      def: me,
+                      p: s,
+                      setP: c,
+                    }),
+                ],
+              }),
+            O === `AW` &&
+              jsx(Fragment, {
+                children: [
+                  jsx(`label`, {
+                    class: `fl`,
+                    children: `Art`,
+                  }),
+                  jsx(G, {
+                    value: d,
+                    options: [
+                      [`1`, `Normal`],
+                      [`2`, `Gezielt`],
+                      [`3`, `Vor Fernkampf`],
+                    ],
+                    onChange: f,
+                  }),
+                  d === `2` &&
+                    jsx(`div`, {
+                      class: `small muted`,
+                      style: `margin-top:6px`,
+                      children: `Gezieltes Ausweichen (SF Ausweichen I): verbraucht eine Abwehraktion, DK-Zuschläge doppelt.`,
+                    }),
+                  d === `3` &&
+                    jsx(Fragment, {
+                      children: [
+                        jsx(`div`, {
+                          style: `margin-top:8px`,
+                          children: jsx(G, {
+                            value: p,
+                            options: [
+                              [`1`, `Wurfwaffe (+5)`],
+                              [`2`, `Geschoss (+10)`],
+                            ],
+                            onChange: m,
+                          }),
+                        }),
+                        jsx(Wl, {
+                          t: `Schütze sehr nah (+2)`,
+                          children: jsx(SchalterFeld, {
+                            checked: h,
+                            onChange: g,
+                          }),
+                        }),
+                      ],
+                    }),
+                ],
+              }),
+            (O === `PA` || O === `AW`) &&
+              regelAn(n, `Ueberr`) &&
+              n.kampf.kr.ueberrPA > 0 &&
+              jsx(Wl, {
+                t: `Hinterhalt: Angriff ist Fernkampf (IN-Probe +3)`,
+                children: jsx(SchalterFeld, {
+                  checked: _,
+                  onChange: v,
+                }),
+              }),
+            he.map((e) =>
+              jsx(
+                Wl,
+                {
+                  t: `SF ${e.name}`,
+                  s: e.text,
+                  children:
+                    String(e.wert).trim() === `?`
+                      ? jsx(Zaehler, {
+                          value: Number(l[e.name]) || 0,
+                          onChange: (t) =>
+                            u({
+                              ...l,
+                              [e.name]: t,
+                            }),
+                          min: 0,
+                        })
+                      : jsx(SchalterFeld, {
+                          checked: !!l[e.name],
+                          onChange: (t) =>
+                            u({
+                              ...l,
+                              [e.name]: t,
+                            }),
+                        }),
+                },
+                e.name,
+              ),
+            ),
+            O === `AT` &&
+              n.kampf.mpBonus > 0 &&
+              jsx(`div`, {
+                class: `small`,
+                style: `margin-top:8px;color:var(--ok)`,
+                children: [
+                  `Meisterparade-Bonus: AT um `,
+                  n.kampf.mpBonus,
+                  ` erleichtert`,
+                ],
+              }),
+            O === `FK` &&
+              jsx(`div`, {
+                class: `small muted`,
+                style: `margin-top:8px`,
+                children: [
+                  `Fernkampf-Modifikatoren unten auf der Seite: `,
+                  mitVorzeichen(si(n)),
+                ],
+              }),
+            jsx(ModWahl, { value: r, onChange: i }),
+            x &&
+              jsx(`div`, {
+                class: `hinweis`,
+                style: `margin-top:12px`,
+                children: x,
+              }),
+            jsx(`button`, {
+              class: `btn block`,
+              style: `margin-top:18px`,
+              onClick: () => {
+                S(``);
+                let e = {
+                  art: O,
+                  waffeId: ce?.id ?? le?.id,
+                  talent: ue,
+                  mod: r,
+                  man: O === `AW` ? 0 : a,
+                  p: s,
+                  sf: l,
+                  aw: {
+                    art: Number(d),
+                    fk: Number(p),
+                    nah: h,
+                  },
+                  hinterhaltFK: _,
+                };
+                try {
+                  let t = gi(n, e);
+                  (b(t),
+                    (letzterWurf.value = t),
+                    ee(t.schaden?.tp ?? ``),
+                    heldAendern(t.aenderung, {
+                      art: `Kampf`,
+                      text: t.text,
+                    }));
+                } catch (e) {
+                  if (e instanceof q) S(e.message);
+                  else throw e;
+                }
+              },
+              children: `Würfeln`,
+            }),
+          ],
+        }),
+      y &&
+        jsx(Fragment, {
+          children: [
+            jsx(WurfErgebnis, {
+              e: y,
+            }),
+            y.schaden &&
+              !re &&
+              jsx(`div`, {
+                class: `card`,
+                style: `background:var(--surface2);box-shadow:none`,
+                children: [
+                  jsx(`div`, {
+                    class: `small muted`,
+                    children: `Treffer! Trefferpunkte (Ausdruck der Waffe, änderbar)`,
+                  }),
+                  jsx(`input`, {
+                    class: `f`,
+                    style: `margin-top:6px`,
+                    value: C,
+                    onInput: (e) => ee(e.target.value),
+                  }),
+                  y.schaden.tpFaktor === 3 &&
+                    jsx(Wl, {
+                      t: `Hammerschlag nicht pariert (TP ×3)`,
+                      children: jsx(SchalterFeld, {
+                        checked: te,
+                        onChange: w,
+                      }),
+                    }),
+                  n.kampf.ks.wasser === `unter Wasser` &&
+                    jsx(Wl, {
+                      t: `Unter Wasser: halbe TP`,
+                      children: jsx(SchalterFeld, {
+                        checked: T,
+                        onChange: ne,
+                      }),
+                    }),
+                  jsx(`button`, {
+                    class: `btn block`,
+                    style: `margin-top:10px`,
+                    onClick: () => {
+                      if (!y?.schaden) return;
+                      let e = vi(n, y.schaden, {
+                        ausdruck: C,
+                        hammerVerfehlt: te,
+                        unterWasserHalb: T,
+                      });
+                      (D(e),
+                        (letzterWurf.value = e),
+                        heldAendern(() => {}, {
+                          art: `Schaden`,
+                          text: e.text,
+                        }));
+                    },
+                    children: `Schaden auswürfeln`,
+                  }),
+                ],
+              }),
+            re &&
+              jsx(`div`, {
+                class: `card`,
+                style: `background:var(--surface2);box-shadow:none`,
+                children: jsx(WurfErgebnis, {
+                  e: re,
+                  kompakt: !0,
+                }),
+              }),
+            y.bruchtest &&
+              jsx(`div`, {
+                class: `card`,
+                style: `background:var(--surface2);box-shadow:none`,
+                children: ie
+                  ? jsx(`div`, {
+                      children: ie,
+                    })
+                  : jsx(`button`, {
+                      class: `btn block`,
+                      onClick: () => {
+                        if (!y?.bruchtest) return;
+                        let e = n.kampf.nk.find(
+                            (e) => e.id === y.bruchtest.waffeId,
+                          ),
+                          t = bruchTest(e?.bf ?? 0, y.bruchtest.titel);
+                        (ae(`2W6: ${t.wu.join(` + `)} – ${t.text}`),
+                          heldAendern(
+                            (n) => {
+                              let r = n.kampf.nk.find((t) => t.id === e?.id);
+                              r && t.ok && (r.bf = t.neuBF);
+                            },
+                            {
+                              art: `Bruchtest`,
+                              text: t.text,
+                            },
+                          ));
+                      },
+                      children: [`Bruchtest `, y.bruchtest.titel],
+                    }),
+              }),
+            jsx(`div`, {
+              class: `row`,
+              style: `margin-top:14px`,
+              children: [
+                jsx(`button`, {
+                  class: `btn ton grow`,
+                  onClick: oe,
+                  children: `Nochmal`,
+                }),
+                jsx(`button`, {
+                  class: `btn grow`,
+                  onClick: sheetSchliessen,
+                  children: `Fertig`,
+                }),
+              ],
+            }),
+          ],
+        }),
+    ],
+  });
+}
+
+function Wl({ t: e, s: t, children: n }) {
+  return jsx(`div`, {
+    class: `row`,
+    style: `margin-top:12px`,
+    children: [
+      jsx(`div`, {
+        class: `grow`,
+        children: [
+          jsx(`div`, {
+            children: e,
+          }),
+          t &&
+            jsx(`div`, {
+              class: `small muted`,
+              children: t,
+            }),
+        ],
+      }),
+      n,
+    ],
+  });
+}
+
+function Gl() {
+  let e = aktHeld.value,
+    t = e.kampf.kr,
+    [n, r] = useState(null),
+    i = gefuehrteWaffe(e),
+    a = () => {
+      let t = initiativeWurf(e, i?.typ === `nk` ? i.id : null);
+      (heldAendern(t.aenderung, {
+        art: `Initiative`,
+        text: t.text,
+      }),
+        r(t),
+        (letzterWurf.value = t));
+    },
+    o = () => {
+      let t = neueKampfrunde(e);
+      (heldAendern(t.aenderung, {
+        art: `Kampfrunde`,
+        text: t.text,
+      }),
+        r({
+          titel: `Kampfrunde`,
+          ok: !0,
+          text: t.text,
+          wuerfel: [],
+          schritte: [],
+        }));
+    },
+    s = () => {
+      let t = atemHolen(e);
+      (heldAendern(t.aenderung, {
+        art: `Kampf`,
+        text: t.text,
+      }),
+        r({
+          titel: `Atem holen`,
+          ok: !0,
+          text: t.text,
+          wuerfel: [],
+          schritte: [],
+        }));
+    },
+    c = () => {
+      let t = Ci(e);
+      (heldAendern(t.aenderung, {
+        art: `Kampf`,
+        text: t.text,
+      }),
+        r({
+          titel: `Kampf`,
+          ok: !0,
+          text: t.text,
+          wuerfel: [],
+          schritte: [],
+        }));
+    },
+    [l, u] = useState(!1),
+    [d, f] = useState(!1),
+    [p, m] = useState(Math.max(0, -e.kampf.ks.ueberzahl)),
+    h = (e) => {
+      try {
+        let t = e();
+        heldAendern(t.aenderung, {
+          art: `Kampf`,
+          text: t.text,
+        });
+        let n = {
+          titel: t.titel ?? `Kampf`,
+          ok: t.ok ?? !0,
+          text: t.text,
+          wuerfel: t.wuerfel ?? [],
+          schritte: t.schritte ?? [],
+        };
+        (r(n), (letzterWurf.value = n));
+      } catch (e) {
+        if (e instanceof q)
+          r({
+            titel: `Kampf`,
+            ok: !1,
+            text: e.message,
+            wuerfel: [],
+            schritte: [],
+          });
+        else throw e;
+      }
+    },
+    g = regelAn(e, `HoheINI`) ? Jr(t.ini) : 0,
+    _ = i?.typ === `nk` ? e.kampf.nk.find((e) => e.id === i.id) : void 0;
+  return jsx(`div`, {
+    class: `card`,
+    children: [
+      jsx(`h2`, {
+        children: `Kampfrunde`,
+      }),
+      !(t.ini !== null || (t.nr || 0) > 0) &&
+        jsx(Fragment, {
+          children: [
+            jsx(`div`, { class: `small muted`, children: `Noch kein Kampf. Mit der Initiative beginnt die erste Kampfrunde.` }),
+            jsx(`button`, { class: `btn block`, style: `margin-top:12px`, onClick: a, children: `Kampf beginnen – Initiative würfeln` }),
+          ],
+        }),
+      (t.ini !== null || (t.nr || 0) > 0) &&
+      jsx(`div`, {
+        class: `row`,
+        style: `justify-content:space-between;text-align:center`,
+        children: [
+          [`KR`, t.nr || `–`],
+          [`INI`, t.ini ?? `–`],
+          [`Aktionen`, t.akt],
+          [`AuP verbraucht`, t.aup],
+        ].map(([e, t]) =>
+          jsx(
+            `div`,
+            {
+              children: [
+                jsx(`div`, {
+                  class: `small muted`,
+                  children: e,
+                }),
+                jsx(`div`, {
+                  class: `wert`,
+                  style: `text-align:center;font-size:20px`,
+                  children: t,
+                }),
+              ],
+            },
+            e,
+          ),
+        ),
+      }),
+      (t.ini !== null || (t.nr || 0) > 0) &&
+      jsx(`div`, {
+        class: `aktionen`,
+        style: `margin-top:12px`,
+        children: [
+          jsx(`button`, {
+            class: `btn`,
+            onClick: o,
+            children: `Nächste Kampfrunde`,
+          }),
+          jsx(`button`, {
+            class: `btn ton`,
+            onClick: a,
+            children: `INI neu würfeln`,
+          }),
+          jsx(`button`, {
+            class: `btn ton`,
+            onClick: s,
+            children: `Atem holen`,
+          }),
+          jsx(`button`, {
+            class: `btn ton`,
+            onClick: c,
+            children: `Kampf beenden`,
+          }),
+          regelAn(e, `Taktik`) &&
+            e.talente.Kriegskunst &&
+            jsx(`button`, {
+              class: `btn ton`,
+              onClick: () => u(!0),
+              children: `Taktik …`,
+            }),
+          regelAn(e, `Selbstbeh`) &&
+            regelAn(e, `Wunden`) &&
+            e.wunden.some((e) => e > 0) &&
+            jsx(`button`, {
+              class: `btn ton`,
+              onClick: () => h(() => Ti(e)),
+              children: `Wunden ignorieren`,
+            }),
+          regelAn(e, `Stilwechsel`) &&
+            _?.talent2 &&
+            jsx(`button`, {
+              class: `btn ton`,
+              onClick: () => h(() => Di(e, _.id)),
+              children: `Kampfstil wechseln`,
+            }),
+        ],
+      }),
+      t.ini !== null &&
+        jsx(`div`, {
+          class: `row`,
+          style: `margin-top:10px`,
+          children: [
+            jsx(`div`, {
+              class: `grow small muted`,
+              children: `INI anpassen (z. B. Taktik-Bonus, Abzüge)`,
+            }),
+            jsx(`div`, {
+              class: `chips`,
+              children: [-1, 1].map((e) =>
+                jsx(
+                  `button`,
+                  {
+                    class: `chip`,
+                    onClick: () =>
+                      heldAendern(
+                        (t) => {
+                          t.kampf.kr.ini = (t.kampf.kr.ini ?? 0) + e;
+                        },
+                        {
+                          art: `Initiative`,
+                          text: `INI ${mitVorzeichen(e)} = ${(t.ini ?? 0) + e}`,
+                        },
+                      ),
+                    children: mitVorzeichen(e),
+                  },
+                  e,
+                ),
+              ),
+            }),
+          ],
+        }),
+      g > 0 &&
+        jsx(`div`, {
+          class: `small`,
+          style: `margin-top:8px;color:var(--ok)`,
+          children: [
+            `Hohe Initiative: `,
+            g,
+            ` zusätzliche Freie Aktion`,
+            g > 1 ? `en` : ``,
+            `, Abwehr um `,
+            g,
+            ` erleichtert (WdS S. 78)`,
+          ],
+        }),
+      regelAn(e, `Schmerz`) &&
+        t.amBoden > 0 &&
+        jsx(`div`, {
+          class: `hinweis`,
+          style: `margin-top:8px`,
+          children: [
+            `Schmerz: noch `,
+            t.amBoden,
+            ` KR am Boden – keine Aktion möglich`,
+          ],
+        }),
+      regelAn(e, `Selbstbeh`) &&
+        e.kampf.wundIgn.some((e) => e > 0) &&
+        jsx(`div`, {
+          class: `small muted`,
+          style: `margin-top:8px`,
+          children: [
+            `Ignorierte Wunden: `,
+            e.kampf.wundIgn.reduce((e, t) => e + t, 0),
+            ` – wirken nach „Kampf beenden“ wieder (dann 1W6 Erschöpfung)`,
+          ],
+        }),
+      regelAn(e, `Abwarten`) &&
+        jsx(Wl, {
+          t: `Abwarten (Aktion verzögern)`,
+          s: `keine anderen Aktionen, höchstens halbe GS; Abwehr oder Schaden lassen sie ggf. verfallen (WdS S. 81)`,
+          children: jsx(SchalterFeld, {
+            checked: t.abwarten,
+            onChange: (e) =>
+              heldAendern(
+                (t) => {
+                  t.kampf.kr.abwarten = e;
+                },
+                {
+                  art: `Kampf`,
+                  text: e
+                    ? `Abwarten: Aktion wird verzögert`
+                    : `Abwarten beendet`,
+                },
+              ),
+          }),
+        }),
+      jsx(Sheet, {
+        open: l,
+        onClose: () => u(!1),
+        children: [
+          jsx(`h3`, {
+            children: `Aktion Taktik`,
+          }),
+          jsx(`div`, {
+            class: `small muted`,
+            children: `Einmal pro Kampf, Kriegskunst-Probe des Anführers (Spezialisierung Taktik zählt). WdS S. 80.`,
+          }),
+          jsx(Wl, {
+            t: `Überzahl der Gegner aufheben`,
+            s: `Probe um die doppelte Überzahl erschwert`,
+            children: jsx(SchalterFeld, {
+              checked: d,
+              onChange: f,
+            }),
+          }),
+          d &&
+            jsx(Fragment, {
+              children: [
+                jsx(`label`, {
+                  class: `fl`,
+                  children: `Überzahl der Gegner (Köpfe)`,
+                }),
+                jsx(Zaehler, {
+                  value: p,
+                  onChange: m,
+                  min: 0,
+                }),
+              ],
+            }),
+          jsx(`button`, {
+            class: `btn block`,
+            style: `margin-top:18px`,
+            onClick: () => {
+              (h(() =>
+                Ei(e, {
+                  aufheben: d,
+                  ueberzahl: p,
+                }),
+              ),
+                sheetSchliessen());
+            },
+            children: `Würfeln`,
+          }),
+        ],
+      }),
+      regelAn(e, `Ueberr`) &&
+        jsx(`div`, {
+          style: `margin-top:12px`,
+          children: jsx(G, {
+            value: t.ueberr,
+            options: [
+              [``, `Normal`],
+              [`Überraschung`, `Überrascht`],
+              [`Hinterhalt`, `Hinterhalt`],
+            ],
+            onChange: (e) =>
+              heldAendern(
+                (t) => {
+                  ((t.kampf.kr.ueberr = e),
+                    (t.kampf.kr.ueberrN = 0),
+                    (t.kampf.kr.ueberrPA = +(e === `Hinterhalt`)));
+                },
+                {
+                  art: `Kampf`,
+                  text: e ? `${e}!` : `keine Überraschung`,
+                },
+              ),
+          }),
+        }),
+      n &&
+        jsx(`div`, {
+          class: `small`,
+          style: `margin-top:10px`,
+          children: n.text,
+        }),
+    ],
+  });
+}
+
+function Kl() {
+  let e = aktHeld.value,
+    [t, n] = useState(!1),
+    [r, i] = useState(5),
+    [a, o] = useState(!1),
+    [s, c] = useState(null),
+    [l, u] = useState(!0),
+    [d, f] = useState(null),
+    [p, m] = useState([]),
+    [h, g] = useState(!1),
+    _ = regelAn(e, `Zonen`);
+  return jsx(Fragment, {
+    children: [
+      jsx(`button`, {
+        class: `btn block ton`,
+        style: `margin:4px 0 12px`,
+        onClick: () => {
+          (f(null), n(!0));
+        },
+        children: `Treffer erhalten …`,
+      }),
+      jsx(Sheet, {
+        open: t,
+        onClose: () => n(!1),
+        children: [
+          jsx(`h3`, {
+            children: `Treffer erhalten`,
+          }),
+          d
+            ? jsx(Fragment, {
+                children: [
+                  jsx(WurfErgebnis, {
+                    e: d,
+                  }),
+                  p.map((e, t) =>
+                    jsx(
+                      `div`,
+                      {
+                        class: `hinweis`,
+                        children: e,
+                      },
+                      t,
+                    ),
+                  ),
+                  jsx(`button`, {
+                    class: `btn block`,
+                    style: `margin-top:14px`,
+                    onClick: sheetSchliessen,
+                    children: `Fertig`,
+                  }),
+                ],
+              })
+            : jsx(Fragment, {
+                children: [
+                  jsx(`label`, {
+                    class: `fl`,
+                    children: `Trefferpunkte`,
+                  }),
+                  jsx(`div`, {
+                    class: `row`,
+                    children: jsx(Zaehler, {
+                      value: r,
+                      onChange: i,
+                      min: 0,
+                    }),
+                  }),
+                  jsx(Wl, {
+                    t: `Ausdauerschaden TP(A)`,
+                    s: `geht gegen die AuP`,
+                    children: jsx(SchalterFeld, {
+                      checked: a,
+                      onChange: o,
+                    }),
+                  }),
+                  jsx(Wl, {
+                    t: `Rüstungsschutz abziehen`,
+                    s: a
+                      ? `gRS ${ruestungWerte(e.kampf).grs}`
+                      : `RS der Trefferzone`,
+                    children: jsx(SchalterFeld, {
+                      checked: l,
+                      onChange: u,
+                    }),
+                  }),
+                  _ &&
+                    !a &&
+                    jsx(Fragment, {
+                      children: [
+                        jsx(`label`, {
+                          class: `fl`,
+                          children: `Trefferzone`,
+                        }),
+                        jsx(`div`, {
+                          class: `chips`,
+                          children: [
+                            jsx(`button`, {
+                              class: `chip` + (s === null ? ` on` : ``),
+                              onClick: () => c(null),
+                              children: `🎲 W20`,
+                            }),
+                            ZONEN.map((e, t) =>
+                              jsx(
+                                `button`,
+                                {
+                                  class: `chip` + (s === t ? ` on` : ``),
+                                  onClick: () => c(t),
+                                  children: e,
+                                },
+                                t,
+                              ),
+                            ),
+                          ],
+                        }),
+                      ],
+                    }),
+                  !a &&
+                    regelAn(e, `Selbstbeh`) &&
+                    regelAn(e, `Wunden`) &&
+                    jsx(Wl, {
+                      t: `Entstehende Wunden ignorieren`,
+                      s: `Selbstbeherrschung +4 je Wunde insgesamt (WdS S. 82)`,
+                      children: jsx(SchalterFeld, {
+                        checked: h,
+                        onChange: g,
+                      }),
+                    }),
+                  jsx(`button`, {
+                    class: `btn block`,
+                    style: `margin-top:18px`,
+                    onClick: () => {
+                      let t = yi(e, {
+                          tp: r,
+                          tpA: a,
+                          zone: _ ? s : 7,
+                          rsAbziehen: l,
+                          ignorieren: h,
+                        }),
+                        n = [];
+                      (heldAendern(
+                        (e) => {
+                          n = t.aenderung(e);
+                        },
+                        {
+                          art: `Schaden`,
+                          text: t.text,
+                        },
+                      ),
+                        m(n),
+                        f(t),
+                        (letzterWurf.value = t));
+                    },
+                    children: `Schaden eintragen`,
+                  }),
+                ],
+              }),
+        ],
+      }),
+    ],
+  });
+}
+
+function ql({ titel: e, info: t, children: n, start: r = !1 }) {
+  let [i, a] = useState(r);
+  return jsx(`div`, {
+    class: `card`,
+    children: [
+      jsx(`button`, {
+        class: `klapp`,
+        onClick: () => a(!i),
+        children: [
+          jsx(`h2`, {
+            style: `margin:0`,
+            children: e,
+          }),
+          jsx(`span`, {
+            class: `grow small muted`,
+            style: `text-align:right`,
+            children: t,
+          }),
+          jsx(`span`, {
+            class: `pf` + (i ? ` auf` : ``),
+            children: Icon.pfeil,
+          }),
+        ],
+      }),
+      i &&
+        jsx(`div`, {
+          style: `margin-top:10px`,
+          children: n,
+        }),
+    ],
+  });
+}
+
+function Jl() {
+  let e = aktHeld.value,
+    t = e.kampf.ks,
+    n = ii(e),
+    r = Object.keys(kn).filter((t) => t !== `dk` || regelAn(e, `DK`));
+  return jsx(ql, {
+    titel: `Kampfsituation`,
+    info:
+      n.at || n.pa
+        ? `AT ${mitVorzeichen(-n.at)} · PA ${mitVorzeichen(-n.pa)}`
+        : `normal`,
+    children: [
+      r.map((e) =>
+        jsx(
+          `div`,
+          {
+            children: [
+              jsx(`label`, {
+                class: `fl`,
+                children: An[e],
+              }),
+              jsx(`select`, {
+                class: `f`,
+                value: t[e],
+                onChange: (t) =>
+                  heldAendern((n) => {
+                    n.kampf.ks[e] = t.target.value;
+                  }),
+                children: kn[e].map((e) =>
+                  jsx(
+                    `option`,
+                    {
+                      value: e,
+                      children: e,
+                    },
+                    e,
+                  ),
+                ),
+              }),
+            ],
+          },
+          e,
+        ),
+      ),
+      jsx(`label`, {
+        class: `fl`,
+        children: `Überzahl (+ wir sind mehr, − Gegner sind mehr)`,
+      }),
+      jsx(Zaehler, {
+        value: t.ueberzahl,
+        onChange: (e) =>
+          heldAendern((t) => {
+            t.kampf.ks.ueberzahl = e;
+          }),
+        min: -6,
+        max: 6,
+      }),
+      jsx(`button`, {
+        class: `btn txt`,
+        style: `margin-top:8px;padding-left:0`,
+        onClick: () =>
+          heldAendern((e) => {
+            e.kampf.ks = Pn().ks;
+          }),
+        children: `Zurücksetzen`,
+      }),
+    ],
+  });
+}
+
+function Yl() {
+  let e = aktHeld.value,
+    t = e.kampf.fkm;
+  return jsx(ql, {
+    titel: `Fernkampf-Modifikatoren`,
+    info: `Summe ${mitVorzeichen(si(e))}`,
+    children: [
+      Object.keys(jn).map((e) =>
+        jsx(
+          `div`,
+          {
+            children: [
+              jsx(`label`, {
+                class: `fl`,
+                children: Nn[e],
+              }),
+              jsx(`select`, {
+                class: `f`,
+                value: t[e],
+                onChange: (t) =>
+                  heldAendern((n) => {
+                    n.kampf.fkm[e] = t.target.value;
+                  }),
+                children: jn[e].map((e) =>
+                  jsx(
+                    `option`,
+                    {
+                      value: e,
+                      children: e,
+                    },
+                    e,
+                  ),
+                ),
+              }),
+            ],
+          },
+          e,
+        ),
+      ),
+      (t.getuemmel ?? `kein Getümmel`) !== `kein Getümmel` &&
+        jsx(Fragment, {
+          children: [
+            jsx(`label`, { class: `fl`, children: `Kämpfer im Getümmel` }),
+            jsx(Zaehler, {
+              value: t.kaempfer ?? 1,
+              onChange: (e) =>
+                heldAendern((t) => {
+                  t.kampf.fkm.kaempfer = e;
+                }),
+              min: 1,
+              max: 12,
+            }),
+          ],
+        }),
+      regelAn(e, `FKPferd`) &&
+        jsx(Fragment, {
+          children: [
+            jsx(`label`, {
+              class: `fl`,
+              children: `Vom Pferderücken (WdS S. 98)`,
+            }),
+            jsx(`select`, {
+              class: `f`,
+              value: t.pferd,
+              onChange: (e) =>
+                heldAendern((t) => {
+                  t.kampf.fkm.pferd = e.target.value;
+                }),
+              children: Mn.map(([e, t]) =>
+                jsx(
+                  `option`,
+                  {
+                    value: e,
+                    children: [
+                      e,
+                      t === 99 ? ` (kein Schuss)` : t ? ` (+${t})` : ``,
+                    ],
+                  },
+                  e,
+                ),
+              ),
+            }),
+            t.pferd !== `zu Fuß` &&
+              jsx(`div`, {
+                class: `small muted`,
+                style: `margin-top:4px`,
+                children: [
+                  `Sattel laut Reiterkampf: `,
+                  e.kampf.reittier.sattel ? `ja` : `nein (+4)`,
+                  ` · vor dem Schuss Reiten-Probe +6 (Wurfwaffe +0)`,
+                  P(e, `Berittener Schütze`)
+                    ? ` – entfällt mit Berittener Schütze`
+                    : ``,
+                ],
+              }),
+          ],
+        }),
+      jsx(`div`, {
+        class: `row`,
+        children: [
+          jsx(`div`, {
+            class: `grow`,
+            children: [
+              jsx(`label`, {
+                class: `fl`,
+                children: `Zielen (Aktionen)`,
+              }),
+              jsx(Zaehler, {
+                value: t.zielen,
+                onChange: (e) =>
+                  heldAendern((t) => {
+                    t.kampf.fkm.zielen = e;
+                  }),
+                min: 0,
+                max: 8,
+              }),
+            ],
+          }),
+          jsx(`div`, {
+            class: `grow`,
+            children: [
+              jsx(`label`, {
+                class: `fl`,
+                children: `Sonstiges`,
+              }),
+              jsx(Zaehler, {
+                value: t.sonst,
+                onChange: (e) =>
+                  heldAendern((t) => {
+                    t.kampf.fkm.sonst = e;
+                  }),
+              }),
+            ],
+          }),
+        ],
+      }),
+      jsx(`button`, {
+        class: `btn txt`,
+        style: `margin-top:8px;padding-left:0`,
+        onClick: () =>
+          heldAendern((e) => {
+            e.kampf.fkm = Pn().fkm;
+          }),
+        children: `Zurücksetzen`,
+      }),
+    ],
+  });
+}
+
+function Xl({ l: e, v: t, set: n, breit: r = !1 }) {
+  return jsx(`div`, {
+    class: r ? `` : `grow`,
+    children: [
+      jsx(`label`, {
+        class: `fl`,
+        children: e,
+      }),
+      jsx(`input`, {
+        class: `f`,
+        value: t,
+        onInput: (e) => n(e.target.value),
+      }),
+    ],
+  });
+}
+
+function Zl({ l: e, v: t, set: n, min: r = -99 }) {
+  return jsx(`div`, {
+    children: [
+      jsx(`label`, {
+        class: `fl`,
+        children: e,
+      }),
+      jsx(Zaehler, {
+        value: t,
+        onChange: n,
+        min: r,
+      }),
+    ],
+  });
+}
+
+function Ql() {
+  let e = aktHeld.value,
+    t = kampftalentWerte(e, heldWerte.value),
+    [n, r] = useState(null),
+    i = n ? e.kampf.talente[n] : null,
+    a = (e) => heldAendern((t) => e(t.kampf.talente[n])),
+    o = n ? _n.get(n)?.art : void 0;
+  return jsx(Fragment, {
+    children: [
+      jsx(`h2`, {
+        class: `sec`,
+        children: `Kampftalente`,
+      }),
+      jsx(`div`, {
+        class: `list`,
+        children: [
+          [...t.values()]
+            .sort((e, t) => e.name.localeCompare(t.name, `de`))
+            .map((e) =>
+              jsx(
+                `div`,
+                { class: `kt-zeile`, children: [ jsx(`button`,
+                {
+                  class: `item grow`,
+                  onClick: () => r(e.name),
+                  children: [
+                    jsx(`div`, {
+                      class: `grow`,
+                      children: [
+                        jsx(`div`, {
+                          class: `t`,
+                          children: e.name,
+                        }),
+                        jsx(`div`, {
+                          class: `s`,
+                          children: [
+                            `TaW `,
+                            e.taw,
+                            e.art === `NK`
+                              ? ` · AT ${e.atA} / PA ${e.paA}`
+                              : ``,
+                            e.ebe ? ` · eBE ${e.ebe}` : ``,
+                            e.hinweis ? ` · ⚠ ${e.hinweis}` : ``,
+                          ],
+                        }),
+                      ],
+                    }),
+                    jsx(`span`, {
+                      class: `wert`,
+                      children: e.art === `NK` ? `${e.at} / ${e.pa}` : e.at,
+                    }),
+                  ],
+                }),
+                !aktHeld.value.ers.fertig && jsx(SchnellSteiger, { art: `kt`, name: e.name }),
+                ] },
+                e.name,
+              ),
+            ),
+          jsx(`div`, {
+            class: `item`,
+            children: jsx(`div`, {
+              class: `grow`,
+              children: jsx(Lr, {
+                label: `Kampftalent hinzufügen`,
+                value: ``,
+                leerText: `Talent wählen …`,
+                optionen: Yt.filter((t) => !e.kampf.talente[t.name]).map(
+                  (e) => ({
+                    name: e.name,
+                    info: `${e.art} · Spalte ${e.spalte} · BE ${e.be}`,
+                  }),
+                ),
+                onChange: (e) =>
+                  e &&
+                  heldAendern(
+                    (t) => {
+                      t.kampf.talente[e] = {
+                        taw: 0,
+                        at: 0,
+                      };
+                    },
+                    {
+                      art: `Kampftalent`,
+                      text: `${e} hinzugefügt`,
+                    },
+                  ),
+              }),
+            }),
+          }),
+        ],
+      }),
+      jsx(Sheet, {
+        open: !!i,
+        onClose: () => r(null),
+        children:
+          i &&
+          n &&
+          jsx(Fragment, {
+            children: [
+              jsx(`h3`, {
+                children: n,
+              }),
+              jsx(`div`, {
+                class: `muted small`,
+                children: [
+                  o,
+                  ` · Steigerungsspalte `,
+                  _n.get(n)?.spalte,
+                  ` · BE-Regel `,
+                  _n.get(n)?.be,
+                ],
+              }),
+              jsx(Zl, {
+                l: `Talentwert (TaW)`,
+                v: i.taw,
+                set: (e) =>
+                  a((t) => {
+                    t.taw = e;
+                  }),
+                min: 0,
+              }),
+              o === `NK` &&
+                jsx(Zl, {
+                  l: `davon auf AT (PA bekommt ${i.taw - i.at})`,
+                  v: i.at,
+                  set: (e) =>
+                    a((t) => {
+                      t.at = e;
+                    }),
+                }),
+              o === `NK` &&
+                Math.abs(i.at - (i.taw - i.at)) > 5 &&
+                jsx(`div`, {
+                  class: `hinweis`,
+                  children: `AT- und PA-Anteil dürfen höchstens 5 auseinanderliegen.`,
+                }),
+              jsx(`div`, {
+                class: `row`,
+                style: `margin-top:18px`,
+                children: [
+                  jsx(`button`, {
+                    class: `btn ton grow`,
+                    onClick: () => {
+                      (heldAendern(
+                        (e) => {
+                          delete e.kampf.talente[n];
+                        },
+                        {
+                          art: `Kampftalent`,
+                          text: `${n} entfernt`,
+                        },
+                      ),
+                        sheetSchliessen());
+                    },
+                    children: `Entfernen`,
+                  }),
+                  jsx(`button`, {
+                    class: `btn ton grow`,
+                    onClick: () => {
+                      let e = n;
+                      (sheetSchliessen(), setTimeout(() => mc(`kt`, e), 50));
+                    },
+                    children: `Steigern`,
+                  }),
+                  jsx(`button`, {
+                    class: `btn grow`,
+                    onClick: sheetSchliessen,
+                    children: `Fertig`,
+                  }),
+                ],
+              }),
+            ],
+          }),
+      }),
+    ],
+  });
+}
+
+function nu() {
+  let e = aktHeld.value,
+    t = heldWerte.value,
+    n = nahkampfWerte(e, t),
+    r = fernkampfWerte(e, t),
+    [i, a] = useState(null),
+    o = Yt.filter((e) => e.art === `NK`).map((t) => ({
+      name: t.name,
+      info: e.kampf.talente[t.name] ? `eingetragen` : `noch nicht eingetragen`,
+    })),
+    s = Yt.filter((e) => e.art === `FK`).map((t) => ({
+      name: t.name,
+      info: e.kampf.talente[t.name] ? `eingetragen` : `noch nicht eingetragen`,
+    })),
+    c = i?.t === `nk` ? e.kampf.nk.find((e) => e.id === i.id) : void 0,
+    l = i?.t === `fk` ? e.kampf.fk.find((e) => e.id === i.id) : void 0,
+    u = (e) => heldAendern((t) => e(t.kampf.nk.find((e) => e.id === i.id))),
+    d = (e) => heldAendern((t) => e(t.kampf.fk.find((e) => e.id === i.id))),
+    f = (e) => {
+      let t = e === `nk` ? $l() : eu();
+      (heldAendern((n) => {
+        (e === `nk` ? n.kampf.nk.push(t) : n.kampf.fk.push(t),
+          (n.kampf.waffe = t.id));
+      }),
+        a({
+          t: e,
+          id: t.id,
+        }));
+    },
+    p = () => {
+      (heldAendern((e) => {
+        ((e.kampf.nk = e.kampf.nk.filter((e) => e.id !== i.id)),
+          (e.kampf.fk = e.kampf.fk.filter((e) => e.id !== i.id)));
+      }),
+        sheetSchliessen());
+    },
+    [m, h] = useState(null),
+    g = Object.keys(e.kampf.talente),
+    _ = (t) => !!e.kampf.talente[t],
+    v = El.nk.map((e) => ({
+      name: e.name,
+      info: jl(e),
+      gruppen: e.talente,
+      quelle: `Arsenal S. ${e.seite}`,
+    })),
+    y = El.fk.map((e) => ({
+      name: e.name,
+      info: Ml(e),
+      gruppen: e.talente,
+      quelle: `Arsenal S. ${e.seite}`,
+    }));
+  return jsx(Fragment, {
+    children: [
+      jsx(`h2`, {
+        class: `sec`,
+        children: `Nahkampfwaffen`,
+      }),
+      jsx(`div`, {
+        class: `list`,
+        children: [
+          n.map((e) =>
+            jsx(
+              `button`,
+              {
+                class: `item`,
+                onClick: () =>
+                  a({
+                    t: `nk`,
+                    id: e.w.id,
+                  }),
+                children: [
+                  jsx(`div`, {
+                    class: `grow`,
+                    children: [
+                      jsx(`div`, {
+                        class: `t`,
+                        children: e.w.name || `Unbenannt`,
+                      }),
+                      jsx(`div`, {
+                        class: `s`,
+                        children: [
+                          e.w.talent || `Talent fehlt`,
+                          ` · `,
+                          e.w.tp,
+                          e.tpkk ? ` ${mitVorzeichen(e.tpkk)}` : ``,
+                          ` TP · INI `,
+                          e.ini,
+                          ` · DK `,
+                          e.w.dk || `–`,
+                          e.w.bf === null ? `` : ` · BF ${e.w.bf}`,
+                        ],
+                      }),
+                    ],
+                  }),
+                  jsx(`span`, {
+                    class: `wert`,
+                    children: [e.at ?? `–`, ` / `, e.pa ?? `–`],
+                  }),
+                ],
+              },
+              e.w.id,
+            ),
+          ),
+          jsx(`button`, {
+            class: `item`,
+            onClick: () =>
+              h({
+                t: `nk`,
+                ziel: null,
+              }),
+            children: jsx(`span`, {
+              class: `grow t`,
+              style: `color:var(--accent)`,
+              children: `+ Nahkampfwaffe aus dem Arsenal`,
+            }),
+          }),
+        ],
+      }),
+      jsx(`h2`, {
+        class: `sec`,
+        children: `Fernkampfwaffen`,
+      }),
+      jsx(`div`, {
+        class: `list`,
+        children: [
+          r.map((e) =>
+            jsx(
+              `button`,
+              {
+                class: `item`,
+                onClick: () =>
+                  a({
+                    t: `fk`,
+                    id: e.w.id,
+                  }),
+                children: [
+                  jsx(`div`, {
+                    class: `grow`,
+                    children: [
+                      jsx(`div`, {
+                        class: `t`,
+                        children: e.w.name || `Unbenannt`,
+                      }),
+                      jsx(`div`, {
+                        class: `s`,
+                        children: [
+                          e.w.talent || `Talent fehlt`,
+                          ` · `,
+                          e.w.tp,
+                          ` TP`,
+                          e.w.munition === null
+                            ? ``
+                            : ` · Munition ${e.w.munition}`,
+                          e.w.geschoss ? ` · ${e.w.geschoss}` : ``,
+                        ],
+                      }),
+                    ],
+                  }),
+                  jsx(`span`, {
+                    class: `wert`,
+                    children: e.fk ?? `–`,
+                  }),
+                ],
+              },
+              e.w.id,
+            ),
+          ),
+          jsx(`button`, {
+            class: `item`,
+            onClick: () =>
+              h({
+                t: `fk`,
+                ziel: null,
+              }),
+            children: jsx(`span`, {
+              class: `grow t`,
+              style: `color:var(--accent)`,
+              children: `+ Fernkampfwaffe aus dem Arsenal`,
+            }),
+          }),
+        ],
+      }),
+      jsx(Tl, {
+        open: !!m,
+        onClose: () => h(null),
+        titel: m?.t === `fk` ? `Fernkampfwaffe wählen` : `Nahkampfwaffe wählen`,
+        eintraege: m?.t === `fk` ? y : v,
+        gelernt: g,
+        onWahl: (e) => {
+          if (!m) return;
+          let { t, ziel: n } = m;
+          if (e === null) n || setTimeout(() => f(t), 60);
+          else if (t === `nk`) {
+            let t = El.nk.find((t) => t.name === e),
+              r = n ?? Fn();
+            (heldAendern(
+              (e) => {
+                let n = e.kampf.nk.find((e) => e.id === r);
+                (n ||
+                  ((n = {
+                    ...$l(),
+                    id: r,
+                  }),
+                  e.kampf.nk.push(n),
+                  (e.kampf.waffe = r)),
+                  Pl(n, t, _));
+              },
+              {
+                art: `Waffe`,
+                text: `${e} aus dem Arsenal${n ? ` übernommen` : ` hinzugefügt`}`,
+              },
+            ),
+              n ||
+                setTimeout(
+                  () =>
+                    a({
+                      t: `nk`,
+                      id: r,
+                    }),
+                  80,
+                ));
+          } else {
+            let t = El.fk.find((t) => t.name === e),
+              r = n ?? Fn();
+            (heldAendern(
+              (e) => {
+                let n = e.kampf.fk.find((e) => e.id === r);
+                (n ||
+                  ((n = {
+                    ...eu(),
+                    id: r,
+                  }),
+                  e.kampf.fk.push(n)),
+                  Fl(n, t, _));
+              },
+              {
+                art: `Waffe`,
+                text: `${e} aus dem Arsenal${n ? ` übernommen` : ` hinzugefügt`}`,
+              },
+            ),
+              n ||
+                setTimeout(
+                  () =>
+                    a({
+                      t: `fk`,
+                      id: r,
+                    }),
+                  80,
+                ));
+          }
+        },
+        ohneVorlage: m?.ziel ? void 0 : `Eigene Waffe ohne Vorlage`,
+      }),
+      jsx(Sheet, {
+        open: !!(c || l),
+        onClose: () => a(null),
+        children: [
+          c &&
+            jsx(Fragment, {
+              children: [
+                jsx(`h3`, {
+                  children: `Nahkampfwaffe`,
+                }),
+                jsx(`button`, {
+                  class: `btn ton block`,
+                  style: `margin:8px 0 4px`,
+                  onClick: () =>
+                    h({
+                      t: `nk`,
+                      ziel: c.id,
+                    }),
+                  children: `Werte aus dem Arsenal übernehmen …`,
+                }),
+                jsx(Xl, {
+                  l: `Name`,
+                  v: c.name,
+                  set: (e) =>
+                    u((t) => {
+                      t.name = e;
+                    }),
+                  breit: !0,
+                }),
+                jsx(Lr, {
+                  label: `Kampftalent`,
+                  value: c.talent,
+                  optionen: o,
+                  onChange: (e) =>
+                    u((t) => {
+                      t.talent = e;
+                    }),
+                }),
+                c.talent &&
+                  !e.kampf.talente[c.talent] &&
+                  jsx(`button`, {
+                    class: `btn txt`,
+                    style: `padding-left:0`,
+                    onClick: () =>
+                      heldAendern((e) => {
+                        e.kampf.talente[c.talent] = {
+                          taw: 0,
+                          at: 0,
+                        };
+                      }),
+                    children: [c.talent, ` als Kampftalent eintragen`],
+                  }),
+                jsx(`div`, {
+                  class: `row`,
+                  children: [
+                    jsx(Xl, {
+                      l: `TP (z. B. 1W6+4)`,
+                      v: c.tp,
+                      set: (e) =>
+                        u((t) => {
+                          t.tp = e;
+                        }),
+                    }),
+                    regelAn(aktHeld.value, `TPKK`) &&
+                      jsx(Xl, {
+                        l: `TP/KK (z. B. 11/4)`,
+                        v: c.tpkk,
+                        set: (e) =>
+                          u((t) => {
+                            t.tpkk = e;
+                          }),
+                      }),
+                  ],
+                }),
+                jsx(`div`, {
+                  class: `row`,
+                  children: [
+                    jsx(Xl, {
+                      l: `DK (H, N, S, P)`,
+                      v: c.dk,
+                      set: (e) =>
+                        u((t) => {
+                          t.dk = e.toUpperCase();
+                        }),
+                    }),
+                    regelAn(aktHeld.value, `BF`) &&
+                      jsx(Xl, {
+                        l: `Bruchfaktor`,
+                        v: c.bf === null ? `` : String(c.bf),
+                        set: (e) =>
+                          u((t) => {
+                            t.bf =
+                              e.trim() === `` || !Number.isFinite(Number(e))
+                                ? null
+                                : Number(e);
+                          }),
+                      }),
+                  ],
+                }),
+                jsx(`div`, {
+                  class: `row`,
+                  style: `flex-wrap:wrap`,
+                  children: [
+                    regelAn(aktHeld.value, `WM`) &&
+                      jsx(Zl, {
+                        l: `INI-Mod.`,
+                        v: c.ini,
+                        set: (e) =>
+                          u((t) => {
+                            t.ini = e;
+                          }),
+                      }),
+                    regelAn(aktHeld.value, `WM`) &&
+                      jsx(Zl, {
+                        l: `WM AT`,
+                        v: c.wmAt,
+                        set: (e) =>
+                          u((t) => {
+                            t.wmAt = e;
+                          }),
+                      }),
+                    regelAn(aktHeld.value, `WM`) &&
+                      jsx(Zl, {
+                        l: `WM PA`,
+                        v: c.wmPa,
+                        set: (e) =>
+                          u((t) => {
+                            t.wmPa = e;
+                          }),
+                      }),
+                  ],
+                }),
+                jsx(Zl, {
+                  l: `Gewicht (Unzen)`,
+                  v: c.gewicht,
+                  set: (e) =>
+                    u((t) => {
+                      t.gewicht = e;
+                    }),
+                  min: 0,
+                }),
+                regelAn(e, `Waffen`) &&
+                  jsx(Fragment, {
+                    children: [
+                      jsx(`label`, {
+                        class: `fl`,
+                        children: `Führung`,
+                      }),
+                      jsx(`select`, {
+                        class: `f`,
+                        value: c.fuehrung,
+                        onChange: (e) =>
+                          u((t) => {
+                            t.fuehrung = e.target.value;
+                          }),
+                        children: Sn.map((e) =>
+                          jsx(
+                            `option`,
+                            {
+                              children: e,
+                            },
+                            e,
+                          ),
+                        ),
+                      }),
+                    ],
+                  }),
+                jsx(Wl, {
+                  t: `Waffenspezialisierung`,
+                  s: `AT und PA +1`,
+                  children: jsx(SchalterFeld, {
+                    checked: c.spez,
+                    onChange: (e) =>
+                      u((t) => {
+                        t.spez = e;
+                      }),
+                  }),
+                }),
+                regelAn(e, `PersWaffe`) &&
+                  (Gr.includes(c.talent)
+                    ? jsx(`div`, {
+                        class: `small muted`,
+                        style: `margin-top:10px`,
+                        children: [
+                          `Persönliche Waffe: nicht möglich für `,
+                          c.talent,
+                          ` (WdS S. 86)`,
+                        ],
+                      })
+                    : jsx(Fragment, {
+                        children: [
+                          jsx(`label`, {
+                            class: `fl`,
+                            children: [
+                              `Persönliche Waffe (je +1, WdS S. 86)`,
+                              qr(c) ? ` · Preis ×${qr(c)}` : ``,
+                            ],
+                          }),
+                          jsx(`div`, {
+                            class: `chips`,
+                            children: [`at`, `pa`, `ini`].map((e) =>
+                              jsx(
+                                `button`,
+                                {
+                                  class: `chip` + (c.pers[e] ? ` on` : ``),
+                                  onClick: () =>
+                                    u((t) => {
+                                      t.pers = {
+                                        ...t.pers,
+                                        [e]: !t.pers[e],
+                                      };
+                                    }),
+                                  children: [
+                                    e === `ini`
+                                      ? `INI`
+                                      : e.toUpperCase() + `-WM`,
+                                    ` +1`,
+                                  ],
+                                },
+                                e,
+                              ),
+                            ),
+                          }),
+                        ],
+                      })),
+                regelAn(e, `Stilwechsel`) &&
+                  jsx(Lr, {
+                    label: `Zweites Kampftalent (Wechsel des Kampfstils)`,
+                    value: c.talent2,
+                    optionen: [
+                      {
+                        name: ``,
+                        info: `keins`,
+                      },
+                      ...o.filter(
+                        (e) =>
+                          e.name !== c.talent &&
+                          e.name !== `Raufen` &&
+                          e.name !== `Ringen`,
+                      ),
+                    ],
+                    onChange: (e) =>
+                      u((t) => {
+                        t.talent2 = e;
+                      }),
+                  }),
+                jsx(Xl, {
+                  l: `Notiz`,
+                  v: c.notiz,
+                  set: (e) =>
+                    u((t) => {
+                      t.notiz = e;
+                    }),
+                  breit: !0,
+                }),
+                jsx(`div`, {
+                  class: `row`,
+                  style: `margin-top:18px`,
+                  children: [
+                    jsx(`button`, {
+                      class: `btn ton grow`,
+                      onClick: p,
+                      children: `Löschen`,
+                    }),
+                    jsx(`button`, {
+                      class: `btn grow`,
+                      onClick: sheetSchliessen,
+                      children: `Fertig`,
+                    }),
+                  ],
+                }),
+              ],
+            }),
+          l &&
+            jsx(Fragment, {
+              children: [
+                jsx(`h3`, {
+                  children: `Fernkampfwaffe`,
+                }),
+                jsx(`button`, {
+                  class: `btn ton block`,
+                  style: `margin:8px 0 4px`,
+                  onClick: () =>
+                    h({
+                      t: `fk`,
+                      ziel: l.id,
+                    }),
+                  children: `Werte aus dem Arsenal übernehmen …`,
+                }),
+                jsx(Xl, {
+                  l: `Name`,
+                  v: l.name,
+                  set: (e) =>
+                    d((t) => {
+                      t.name = e;
+                    }),
+                  breit: !0,
+                }),
+                jsx(Lr, {
+                  label: `Kampftalent`,
+                  value: l.talent,
+                  optionen: s,
+                  onChange: (e) =>
+                    d((t) => {
+                      t.talent = e;
+                    }),
+                }),
+                l.talent &&
+                  !e.kampf.talente[l.talent] &&
+                  jsx(`button`, {
+                    class: `btn txt`,
+                    style: `padding-left:0`,
+                    onClick: () =>
+                      heldAendern((e) => {
+                        e.kampf.talente[l.talent] = {
+                          taw: 0,
+                          at: 0,
+                        };
+                      }),
+                    children: [l.talent, ` als Kampftalent eintragen`],
+                  }),
+                jsx(Xl, {
+                  l: `TP`,
+                  v: l.tp,
+                  set: (e) =>
+                    d((t) => {
+                      t.tp = e;
+                    }),
+                  breit: !0,
+                }),
+                jsx(Xl, {
+                  l: `Reichweiten (z. B. 10/25/50/100/200 (TP +3/+2/+1/0/−1))`,
+                  v: l.reichweiten,
+                  set: (e) =>
+                    d((t) => {
+                      t.reichweiten = e;
+                    }),
+                  breit: !0,
+                }),
+                jsx(`div`, {
+                  class: `row`,
+                  children: [
+                    jsx(Xl, {
+                      l: `Ladezeit`,
+                      v: l.ladezeit,
+                      set: (e) =>
+                        d((t) => {
+                          t.ladezeit = e;
+                        }),
+                    }),
+                    jsx(Xl, {
+                      l: `Munition (leer = unbegrenzt)`,
+                      v: l.munition === null ? `` : String(l.munition),
+                      set: (e) =>
+                        d((t) => {
+                          t.munition =
+                            e.trim() === `` || !Number.isFinite(Number(e))
+                              ? null
+                              : Number(e);
+                        }),
+                    }),
+                  ],
+                }),
+                jsx(Zl, {
+                  l: `Gewicht (Unzen)`,
+                  v: l.gewicht,
+                  set: (e) =>
+                    d((t) => {
+                      t.gewicht = e;
+                    }),
+                  min: 0,
+                }),
+                [`Bogen`, `Armbrust`].includes(l.talent) &&
+                  (() => {
+                    let e = El.munition.find((e) => e.name === l.geschoss);
+                    return jsx(Fragment, {
+                      children: [
+                        jsx(`label`, {
+                          class: `fl`,
+                          children: `Pfeil- bzw. Bolzentyp (Arsenal S. 46–48)`,
+                        }),
+                        jsx(`select`, {
+                          class: `f`,
+                          value: l.geschoss ?? ``,
+                          onChange: (e) =>
+                            d((t) => {
+                              t.geschoss = e.target.value || void 0;
+                            }),
+                          children: [
+                            jsx(`option`, {
+                              value: ``,
+                              children: `nicht angegeben`,
+                            }),
+                            El.munition.map((e) =>
+                              jsx(
+                                `option`,
+                                {
+                                  value: e.name,
+                                  children: [
+                                    e.name,
+                                    ` (Preis `,
+                                    e.preisfaktor,
+                                    `)`,
+                                  ],
+                                },
+                                e.name,
+                              ),
+                            ),
+                          ],
+                        }),
+                        e &&
+                          jsx(`div`, {
+                            class: `hinweis`,
+                            children: [
+                              e.regel,
+                              ` `,
+                              jsx(`span`, {
+                                class: `muted`,
+                                children: [`(Arsenal S. `, e.seite, `)`],
+                              }),
+                            ],
+                          }),
+                      ],
+                    });
+                  })(),
+                jsx(Wl, {
+                  t: `Waffenspezialisierung`,
+                  s: `FK +2`,
+                  children: jsx(SchalterFeld, {
+                    checked: l.spez,
+                    onChange: (e) =>
+                      d((t) => {
+                        t.spez = e;
+                      }),
+                  }),
+                }),
+                jsx(Xl, {
+                  l: `Notiz`,
+                  v: l.notiz,
+                  set: (e) =>
+                    d((t) => {
+                      t.notiz = e;
+                    }),
+                  breit: !0,
+                }),
+                jsx(`div`, {
+                  class: `row`,
+                  style: `margin-top:18px`,
+                  children: [
+                    jsx(`button`, {
+                      class: `btn ton grow`,
+                      onClick: p,
+                      children: `Löschen`,
+                    }),
+                    jsx(`button`, {
+                      class: `btn grow`,
+                      onClick: sheetSchliessen,
+                      children: `Fertig`,
+                    }),
+                  ],
+                }),
+              ],
+            }),
+        ],
+      }),
+    ],
+  });
+}
+
+function ru() {
+  let e = aktHeld.value,
+    t = heldWerte.value,
+    n = ruestungWerte(e.kampf),
+    [r, i] = useState(null),
+    a = e.kampf.ruestung.find((e) => e.id === r),
+    o = (e) => heldAendern((t) => e(t.kampf.ruestung.find((e) => e.id === r))),
+    [s, c] = useState(null),
+    l = El.ruestungen.map((e) => ({
+      name: e.name,
+      info: Nl(e),
+      gruppen: [
+        e.rs[0] !== `0` && e.rs.slice(1).every((e) => e === `0`)
+          ? `Helme`
+          : e.gbe.startsWith(`+`) || e.gbe === `s.u.`
+            ? `Rüstungsteile`
+            : `Rüstungen`,
+      ],
+      quelle: `Arsenal S. ${e.seite}`,
+    }));
+  return jsx(Fragment, {
+    children: [
+      jsx(`h2`, {
+        class: `sec`,
+        children: `Rüstung`,
+      }),
+      jsx(`div`, {
+        class: `card`,
+        style: `margin-top:0`,
+        children: [
+          jsx(`div`, {
+            class: `row`,
+            style: `justify-content:space-between;text-align:center`,
+            children: [
+              [`gRS`, n.grs],
+              [`BE Rüstung`, n.be],
+              [`BE effektiv`, t.beEff],
+              [`Gewicht`, n.gewicht],
+            ].map(([e, t]) =>
+              jsx(
+                `div`,
+                {
+                  children: [
+                    jsx(`div`, {
+                      class: `small muted`,
+                      children: e,
+                    }),
+                    jsx(`div`, {
+                      class: `wert`,
+                      style: `text-align:center;font-size:18px`,
+                      children: t,
+                    }),
+                  ],
+                },
+                e,
+              ),
+            ),
+          }),
+          jsx(`div`, {
+            class: `rs-zonen`,
+            children: RUESTUNG_ZONEN.map((e, t) =>
+              jsx(
+                `div`,
+                {
+                  children: [
+                    jsx(`span`, {
+                      children: e,
+                    }),
+                    jsx(`b`, {
+                      children: n.rs[t],
+                    }),
+                  ],
+                },
+                e,
+              ),
+            ),
+          }),
+        ],
+      }),
+      jsx(`div`, {
+        class: `list`,
+        children: [
+          e.kampf.ruestung.map((e) =>
+            jsx(
+              `div`,
+              {
+                class: `item`,
+                children: [
+                  jsx(`button`, {
+                    class: `grow`,
+                    style: `background:none;border:0;text-align:left;padding:0`,
+                    onClick: () => i(e.id),
+                    children: [
+                      jsx(`div`, {
+                        class: `t`,
+                        children: e.name || `Unbenannt`,
+                      }),
+                      jsx(`div`, {
+                        class: `s`,
+                        children: [
+                          `RS `,
+                          e.rs.join(`/`),
+                          ` · BE `,
+                          String(e.be).replace(`.`, `,`),
+                          e.notiz ? ` · ${e.notiz.split(` · `)[0]}` : ``,
+                        ],
+                      }),
+                    ],
+                  }),
+                  jsx(SchalterFeld, {
+                    checked: e.an,
+                    onChange: (t) =>
+                      heldAendern((n) => {
+                        n.kampf.ruestung.find((t) => t.id === e.id).an = t;
+                      }),
+                    label: `angelegt`,
+                  }),
+                ],
+              },
+              e.id,
+            ),
+          ),
+          jsx(`button`, {
+            class: `item`,
+            onClick: () =>
+              c({
+                ziel: null,
+              }),
+            children: jsx(`span`, {
+              class: `grow t`,
+              style: `color:var(--accent)`,
+              children: `+ Rüstungsteil aus dem Arsenal`,
+            }),
+          }),
+        ],
+      }),
+      El.hinweise.map((e) =>
+        jsx(
+          `div`,
+          {
+            class: `small muted`,
+            style: `margin:6px 4px`,
+            children: e,
+          },
+          e,
+        ),
+      ),
+      jsx(Tl, {
+        open: !!s,
+        onClose: () => c(null),
+        titel: `Rüstungsteil wählen`,
+        eintraege: l,
+        onWahl: (e) => {
+          let t = s?.ziel ?? null;
+          if (e === null) {
+            let e = tu();
+            (heldAendern((t) => {
+              t.kampf.ruestung.push(e);
+            }),
+              setTimeout(() => i(e.id), 80));
+            return;
+          }
+          let n = El.ruestungen.find((t) => t.name === e),
+            r = t ?? Fn();
+          heldAendern(
+            (e) => {
+              let t = e.kampf.ruestung.find((e) => e.id === r);
+              (t ||
+                ((t = {
+                  ...tu(),
+                  id: r,
+                }),
+                e.kampf.ruestung.push(t)),
+                Rl(t, n));
+            },
+            {
+              art: `Rüstung`,
+              text: `${e} aus dem Arsenal${t ? ` übernommen` : ` hinzugefügt`}`,
+            },
+          );
+        },
+        ohneVorlage: s?.ziel ? void 0 : `Eigenes Rüstungsteil ohne Vorlage`,
+      }),
+      jsx(Sheet, {
+        open: !!a,
+        onClose: () => i(null),
+        children:
+          a &&
+          jsx(Fragment, {
+            children: [
+              jsx(`h3`, {
+                children: `Rüstungsteil`,
+              }),
+              // 1.82: Rüstungsgewöhnung I gilt nur für die hier eingetragene Rüstung (Hausentscheid)
+              P(e, `Rüstungsgewöhnung I`) &&
+                jsx(`label`, {
+                  class: `row`,
+                  style: `gap:8px;align-items:center;margin:6px 0`,
+                  children: [
+                    jsx(`span`, { class: `grow small`, children: `Rüstungsgewöhnung I gilt für diese Rüstung` }),
+                    jsx(SchalterFeld, { checked: e.kampf.rg1Id === a.id, onChange: (v) => heldAendern((t) => (t.kampf.rg1Id = v ? a.id : null)), label: `Rüstungsgewöhnung I für diese Rüstung` }),
+                  ],
+                }),
+              jsx(`button`, {
+                class: `btn ton block`,
+                style: `margin:8px 0 4px`,
+                onClick: () =>
+                  c({
+                    ziel: a.id,
+                  }),
+                children: `Werte aus dem Arsenal übernehmen …`,
+              }),
+              jsx(Xl, {
+                l: `Name`,
+                v: a.name,
+                set: (e) =>
+                  o((t) => {
+                    t.name = e;
+                  }),
+                breit: !0,
+              }),
+              jsx(`label`, {
+                class: `fl`,
+                children: `Rüstungsschutz je Zone`,
+              }),
+              jsx(`div`, {
+                class: `rs-edit`,
+                children: RUESTUNG_ZONEN.map((e, t) =>
+                  jsx(
+                    `div`,
+                    {
+                      children: [
+                        jsx(`span`, {
+                          class: `small muted`,
+                          children: e,
+                        }),
+                        jsx(Zaehler, {
+                          value: a.rs[t],
+                          onChange: (e) =>
+                            o((n) => {
+                              n.rs[t] = e;
+                            }),
+                          min: 0,
+                          max: 20,
+                          eingabe: !1,
+                        }),
+                      ],
+                    },
+                    e,
+                  ),
+                ),
+              }),
+              jsx(`div`, {
+                class: `row`,
+                children: [
+                  jsx(`div`, {
+                    class: `grow`,
+                    children: [
+                      jsx(`label`, {
+                        class: `fl`,
+                        children: `BE (auch Dezimal, z. B. 0,5)`,
+                      }),
+                      jsx(`input`, {
+                        class: `f`,
+                        inputMode: `decimal`,
+                        value: String(a.be).replace(`.`, `,`),
+                        onInput: (e) => {
+                          let t = Number(e.target.value.replace(`,`, `.`));
+                          Number.isFinite(t) &&
+                            o((e) => {
+                              e.be = t;
+                            });
+                        },
+                      }),
+                    ],
+                  }),
+                  jsx(Zl, {
+                    l: `Gewicht (Unzen)`,
+                    v: a.gewicht,
+                    set: (e) =>
+                      o((t) => {
+                        t.gewicht = e;
+                      }),
+                    min: 0,
+                  }),
+                ],
+              }),
+              jsx(Wl, {
+                t: `Angelegt`,
+                children: jsx(SchalterFeld, {
+                  checked: a.an,
+                  onChange: (e) =>
+                    o((t) => {
+                      t.an = e;
+                    }),
+                }),
+              }),
+              jsx(Xl, {
+                l: `Notiz`,
+                v: a.notiz,
+                set: (e) =>
+                  o((t) => {
+                    t.notiz = e;
+                  }),
+                breit: !0,
+              }),
+              jsx(`div`, {
+                class: `row`,
+                style: `margin-top:18px`,
+                children: [
+                  jsx(`button`, {
+                    class: `btn ton grow`,
+                    onClick: () => {
+                      (heldAendern((e) => {
+                        e.kampf.ruestung = e.kampf.ruestung.filter(
+                          (e) => e.id !== a.id,
+                        );
+                      }),
+                        sheetSchliessen());
+                    },
+                    children: `Löschen`,
+                  }),
+                  jsx(`button`, {
+                    class: `btn grow`,
+                    onClick: sheetSchliessen,
+                    children: `Fertig`,
+                  }),
+                ],
+              }),
+            ],
+          }),
+      }),
+    ],
+  });
+}
+
+function iu() {
+  let e = aktHeld.value,
+    [t, n] = useState(!1),
+    [r, i] = useState(`Raufen`),
+    [a, o] = useState(`AT`),
+    [s, c] = useState(``),
+    [l, u] = useState(0),
+    [d, f] = useState(!1),
+    [p, m] = useState(0),
+    [h, g] = useState(null),
+    [_, v] = useState(null),
+    [y, b] = useState(``);
+  if (!e.kampf.talente.Raufen && !e.kampf.talente.Ringen) return null;
+  let x = Ai.filter((e) => e.tal === r && e.art === a),
+    S = Ai.find((e) => e.name === s && e.tal === r && e.art === a);
+  return jsx(Fragment, {
+    children: [
+      jsx(`button`, {
+        class: `btn block ton`,
+        style: `margin:12px 0 0`,
+        onClick: () => {
+          (g(null), v(null), n(!0));
+        },
+        children: `Waffenloser Kampf …`,
+      }),
+      jsx(Sheet, {
+        open: t,
+        onClose: () => n(!1),
+        children: [
+          jsx(`h3`, {
+            children: `Waffenloser Kampf`,
+          }),
+          h
+            ? jsx(Fragment, {
+                children: [
+                  jsx(WurfErgebnis, {
+                    e: h,
+                  }),
+                  h.treffer &&
+                    !_ &&
+                    jsx(`button`, {
+                      class: `btn block`,
+                      onClick: () => {
+                        let t = Pi(e, S?.tp ?? `1W6`, s, l);
+                        (v(t),
+                          heldAendern(() => {}, {
+                            art: `Schaden`,
+                            text: t.text,
+                          }));
+                      },
+                      children: [
+                        `Schaden auswürfeln (`,
+                        S && S.tp !== `0` ? S.tp : `1W6`,
+                        ` TP(A))`,
+                      ],
+                    }),
+                  _ &&
+                    jsx(`div`, {
+                      class: `card`,
+                      style: `background:var(--surface2);box-shadow:none`,
+                      children: jsx(WurfErgebnis, {
+                        e: _,
+                        kompakt: !0,
+                      }),
+                    }),
+                  jsx(`div`, {
+                    class: `row`,
+                    style: `margin-top:14px`,
+                    children: [
+                      jsx(`button`, {
+                        class: `btn ton grow`,
+                        onClick: () => {
+                          (g(null), v(null));
+                        },
+                        children: `Nochmal`,
+                      }),
+                      jsx(`button`, {
+                        class: `btn grow`,
+                        onClick: sheetSchliessen,
+                        children: `Fertig`,
+                      }),
+                    ],
+                  }),
+                ],
+              })
+            : jsx(Fragment, {
+                children: [
+                  jsx(`div`, {
+                    class: `row`,
+                    style: `margin-top:8px`,
+                    children: [
+                      jsx(`div`, {
+                        class: `grow`,
+                        children: jsx(G, {
+                          value: r,
+                          options: [
+                            [`Raufen`, `Raufen`],
+                            [`Ringen`, `Ringen`],
+                          ],
+                          onChange: (e) => {
+                            (i(e), c(``));
+                          },
+                        }),
+                      }),
+                      jsx(`div`, {
+                        class: `grow`,
+                        children: jsx(G, {
+                          value: a,
+                          options: [
+                            [`AT`, `Attacke`],
+                            [`PA`, `Parade`],
+                          ],
+                          onChange: (e) => {
+                            (o(e), c(``));
+                          },
+                        }),
+                      }),
+                    ],
+                  }),
+                  jsx(`label`, {
+                    class: `fl`,
+                    children: `Manöver`,
+                  }),
+                  jsx(`div`, {
+                    class: `chips`,
+                    children: [
+                      jsx(`button`, {
+                        class: `chip` + (s === `` ? ` on` : ``),
+                        onClick: () => c(``),
+                        children: `keins`,
+                      }),
+                      x.map((t) => {
+                        let n = Mi(e, t.name);
+                        return jsx(
+                          `button`,
+                          {
+                            class: `chip` + (s === t.name ? ` on` : ``),
+                            style: n ? `` : `opacity:.45`,
+                            onClick: () => c(t.name),
+                            children: t.name,
+                          },
+                          t.name,
+                        );
+                      }),
+                    ],
+                  }),
+                  S &&
+                    jsx(`div`, {
+                      class: `small muted`,
+                      style: `margin-top:8px`,
+                      children: [
+                        S.text,
+                        S.erschw ? ` · Erschwernis +${S.erschw}` : ``,
+                        Mi(e, S.name)
+                          ? ` · über ${Mi(e, S.name)}`
+                          : ` · nicht verfügbar`,
+                      ],
+                    }),
+                  S &&
+                    (S.ansage !== `-` || S.name === `Klammer`) &&
+                    jsx(Zl, {
+                      l: `Ansage`,
+                      v: l,
+                      set: u,
+                      min: 0,
+                    }),
+                  jsx(Wl, {
+                    t: `Gegner ist bewaffnet`,
+                    s: a === `AT` ? `AT +1` : `PA +2`,
+                    children: jsx(SchalterFeld, {
+                      checked: d,
+                      onChange: f,
+                    }),
+                  }),
+                  jsx(ModWahl, { value: p, onChange: m }),
+                  y &&
+                    jsx(`div`, {
+                      class: `hinweis`,
+                      style: `margin-top:12px`,
+                      children: y,
+                    }),
+                  jsx(`button`, {
+                    class: `btn block`,
+                    style: `margin-top:18px`,
+                    onClick: () => {
+                      b(``);
+                      try {
+                        let t = Ni(e, {
+                          tal: r,
+                          art: a,
+                          man: s,
+                          ansage: l,
+                          bewaffnet: d,
+                          mod: p,
+                        });
+                        (g(t),
+                          (letzterWurf.value = t),
+                          heldAendern(t.aenderung, {
+                            art: `Kampf`,
+                            text: t.text,
+                          }));
+                      } catch (e) {
+                        if (e instanceof q) b(e.message);
+                        else throw e;
+                      }
+                    },
+                    children: `Würfeln`,
+                  }),
+                ],
+              }),
+        ],
+      }),
+    ],
+  });
+}
+
+function au() {
+  let e = aktHeld.value,
+    t = heldWerte.value,
+    n = e.kampf.reittier,
+    [r, i] = useState(null),
+    [a, o] = useState(!1),
+    [s, c] = useState(`2`),
+    [l, u] = useState(0),
+    [d, f] = useState(0),
+    [p, m] = useState(10),
+    [h, g] = useState(0),
+    [_, v] = useState(``);
+  if (!regelAn(e, `Pferd`)) return null;
+  let y = (e) => heldAendern((t) => e(t.kampf.reittier)),
+    b = (n, r) => {
+      if (!e.talente.Reiten) {
+        i({
+          titel: `Reiten`,
+          ok: !1,
+          text: `Talent Reiten ist nicht eingetragen.`,
+          wuerfel: [],
+          schritte: [],
+        });
+        return;
+      }
+      let a = new RechenSchritte(),
+        o = Ii(e, n, a),
+        s = talentProbe(e, t, `Reiten`, {
+          mod: o,
+        });
+      ((s.schritte = [...a.schritte, ...s.schritte]),
+        (s.text = `${r}: ${s.text}`),
+        i(s),
+        (letzterWurf.value = s),
+        heldAendern(() => {}, {
+          art: `Reiten`,
+          text: s.text,
+        }));
+    };
+  return jsx(ql, {
+    titel: `Reiterkampf`,
+    info: `Reiten-Zuschlag +${Fi(e)}`,
+    children: [
+      jsx(Xl, {
+        l: `Reittier`,
+        v: n.name,
+        set: (e) =>
+          y((t) => {
+            t.name = e;
+          }),
+        breit: !0,
+      }),
+      jsx(`label`, {
+        class: `fl`,
+        children: `Ausbildung`,
+      }),
+      jsx(G, {
+        value: n.ausb,
+        options: [
+          [`ungearbeitet`, `ungearb.`],
+          [`unerfahren`, `unerfahr.`],
+          [`erprobt`, `erprobt`],
+          [`geschult`, `geschult`],
+        ],
+        onChange: (e) =>
+          y((t) => {
+            t.ausb = e;
+          }),
+      }),
+      jsx(Wl, {
+        t: `Mit Sattel`,
+        s: `ohne: +6`,
+        children: jsx(SchalterFeld, {
+          checked: n.sattel,
+          onChange: (e) =>
+            y((t) => {
+              t.sattel = e;
+            }),
+        }),
+      }),
+      jsx(`div`, {
+        class: `row`,
+        style: `flex-wrap:wrap`,
+        children: [
+          jsx(Zl, {
+            l: `GS`,
+            v: n.gs,
+            set: (e) =>
+              y((t) => {
+                t.gs = e;
+              }),
+            min: 0,
+          }),
+          jsx(Zl, {
+            l: `Gegner`,
+            v: n.gegner,
+            set: (e) =>
+              y((t) => {
+                t.gegner = e;
+              }),
+            min: 0,
+          }),
+          jsx(Zl, {
+            l: `Wunden Reittier`,
+            v: n.wunden,
+            set: (e) =>
+              y((t) => {
+                t.wunden = e;
+              }),
+            min: 0,
+          }),
+          jsx(Zl, {
+            l: `Gelände`,
+            v: n.gelaende,
+            set: (e) =>
+              y((t) => {
+                t.gelaende = e;
+              }),
+          }),
+        ],
+      }),
+      jsx(`div`, {
+        class: `aktionen`,
+        style: `margin-top:14px`,
+        children: [
+          jsx(`button`, {
+            class: `btn`,
+            onClick: () => b(0, `Reiten-Probe`),
+            children: `Reiten-Probe`,
+          }),
+          jsx(`button`, {
+            class: `btn ton`,
+            onClick: () => b(6, `Berittener Sturmangriff`),
+            children: `Sturmangriff`,
+          }),
+          e.kampf.talente.Lanzenreiten &&
+            jsx(`button`, {
+              class: `btn ton`,
+              onClick: () => o(!0),
+              children: `Lanzengang …`,
+            }),
+          jsx(`button`, {
+            class: `btn ton`,
+            onClick: () => {
+              let e = Y(6) + Y(6) + 4,
+                t = `Sturz vom Pferd: ${e} SP(A) (2W6+4); mit gelungener Körperbeherrschung nur 1W6+4. Danach am Boden.`;
+              (i({
+                titel: `Sturz`,
+                ok: !1,
+                text: t,
+                wuerfel: [
+                  {
+                    w: e,
+                  },
+                ],
+                schritte: [],
+              }),
+                heldAendern(
+                  (t) => {
+                    J(t, `aup`, -e, !0);
+                  },
+                  {
+                    art: `Reiten`,
+                    text: t,
+                  },
+                ));
+            },
+            children: `Sturz`,
+          }),
+        ],
+      }),
+      r &&
+        jsx(`div`, {
+          style: `margin-top:10px`,
+          children: jsx(WurfErgebnis, {
+            e: r,
+            kompakt: !0,
+          }),
+        }),
+      jsx(`div`, {
+        class: `small muted`,
+        style: `margin-top:8px`,
+        children: `Berittener Sturmangriff: gelingt die Reiten-Probe (+6), AT +4, TP +2 + halbe GS des Reittiers (WdS S. 103).`,
+      }),
+      jsx(Sheet, {
+        open: a,
+        onClose: () => o(!1),
+        children: [
+          jsx(`h3`, {
+            children: `Lanzengang`,
+          }),
+          jsx(`label`, {
+            class: `fl`,
+            children: `Waffe`,
+          }),
+          jsx(G, {
+            value: s,
+            options: [
+              [`1`, `Turnierlanze`],
+              [`2`, `Kriegslanze`],
+              [`3`, `Speer`],
+            ],
+            onChange: c,
+          }),
+          jsx(`label`, {
+            class: `fl`,
+            children: `Ziel`,
+          }),
+          jsx(`select`, {
+            class: `f`,
+            value: l,
+            onChange: (e) => u(Number(e.target.value)),
+            children: Ri.map(([e, t], n) =>
+              jsx(
+                `option`,
+                {
+                  value: n,
+                  children: [e, ` (+`, t, `)`],
+                },
+                n,
+              ),
+            ),
+          }),
+          jsx(`div`, {
+            class: `row`,
+            style: `flex-wrap:wrap`,
+            children: [
+              jsx(Zl, {
+                l: `Bewegung Ziel (+)`,
+                v: d,
+                set: f,
+              }),
+              jsx(Zl, {
+                l: `Anlauf (Schritt)`,
+                v: p,
+                set: m,
+                min: 0,
+              }),
+              jsx(Zl, {
+                l: `Ansage`,
+                v: h,
+                set: g,
+                min: 0,
+              }),
+            ],
+          }),
+          _ &&
+            jsx(`div`, {
+              class: `hinweis`,
+              children: _,
+            }),
+          jsx(`button`, {
+            class: `btn block`,
+            style: `margin-top:18px`,
+            onClick: () => {
+              v(``);
+              try {
+                let t = zi(e, {
+                  typ: Number(s),
+                  ziel: l,
+                  bewegung: d,
+                  anlauf: p,
+                  ansage: h,
+                });
+                (i(t),
+                  (letzterWurf.value = t),
+                  heldAendern(() => {}, {
+                    art: `Kampf`,
+                    text: t.text,
+                  }),
+                  sheetSchliessen());
+              } catch (e) {
+                if (e instanceof q) v(e.message);
+                else throw e;
+              }
+            },
+            children: `Würfeln`,
+          }),
+        ],
+      }),
+    ],
+  });
+}
+
+function ou() {
+  let e = aktHeld.value;
+  if (!P(e, `Waffenmeister`)) return null;
+  let t = e.kampf.wms,
+    n = (e) => heldAendern((t) => e(t.kampf.wms));
+  return jsx(ql, {
+    titel: `Waffenmeister`,
+    info: t.waffe || `Waffe festlegen`,
+    children: [
+      jsx(Xl, {
+        l: `Waffe (Name oder Teil des Namens)`,
+        v: t.waffe,
+        set: (e) =>
+          n((t) => {
+            t.waffe = e;
+          }),
+        breit: !0,
+      }),
+      jsx(`div`, {
+        class: `row`,
+        style: `flex-wrap:wrap`,
+        children: [
+          jsx(Zl, {
+            l: `INI`,
+            v: t.ini,
+            set: (e) =>
+              n((t) => {
+                t.ini = e;
+              }),
+          }),
+          jsx(Zl, {
+            l: `AT`,
+            v: t.at,
+            set: (e) =>
+              n((t) => {
+                t.at = e;
+              }),
+          }),
+          jsx(Zl, {
+            l: `PA`,
+            v: t.pa,
+            set: (e) =>
+              n((t) => {
+                t.pa = e;
+              }),
+          }),
+        ],
+      }),
+      jsx(Xl, {
+        l: `Manöver-Erleichterungen (z. B. Finte:2; Wuchtschlag:2)`,
+        v: t.man,
+        set: (e) =>
+          n((t) => {
+            t.man = e;
+          }),
+        breit: !0,
+      }),
+      jsx(`div`, {
+        class: `small muted`,
+        style: `margin-top:8px`,
+        children: `AT/PA-Bonus gilt für Waffen, deren Name den Text enthält (WdS S. 75).`,
+      }),
+    ],
+  });
+}
+
+function AusruestungSeite() {
+  return jsx(Fragment, {
+    children: [jsx(nu, {}), jsx(ru, {}), jsx(Ql, {}), jsx(ou, {})],
+  });
+}
+
+function KampfLeiste() {
+  let e = aktHeld.value,
+    t = heldWerte.value,
+    n = [
+      [`LeP`, t.lep, t.lepMax, `var(--lep)`],
+      [`AuP`, t.aup, t.aupMax, `var(--aup)`],
+      ...(t.aspMax > 0 ? [[`AsP`, t.asp, t.aspMax, `var(--asp)`]] : []),
+      ...(t.kapMax > 0 ? [[`KaP`, t.kap, t.kapMax, `var(--kap)`]] : []),
+    ],
+    r = regelAn(e, `Wunden`) ? wzAktiv(e) : [],
+    i = r.map((e, t) => [t, e]).filter(([, e]) => e > 0);
+  return jsx(`button`, {
+    class: `kampf-leiste`,
+    "aria-label": `Energie und Wunden – im Status ändern`,
+    onClick: () => Tm?.(`tisch`),
+    children: [
+      jsx(`div`, {
+        class: `kl-balken`,
+        children: n.map(([e, t, n, r]) =>
+          jsx(
+            `div`,
+            {
+              class: `kl-b`,
+              children: [
+                jsx(`span`, { children: [e, ` `, jsx(`b`, { children: t })] }),
+                jsx(`i`, {
+                  children: jsx(`i`, {
+                    style: {
+                      width: `${Math.max(0, Math.min(100, (t / (n || 1)) * 100))}%`,
+                      background: r,
+                    },
+                  }),
+                }),
+              ],
+            },
+            e,
+          ),
+        ),
+      }),
+      i.length > 0 &&
+        jsx(`div`, {
+          class: `kl-wunden`,
+          children: i.map(([e, t]) =>
+            jsx(`span`, { children: [ZONEN[e], ` `, t] }, e),
+          ),
+        }),
+    ],
+  });
+}
+
+function KampfSeite() {
+  let e = aktHeld.value,
+    [t, n] = useState(null);
+  return jsx(Fragment, {
+    children: [
+      jsx(KampfLeiste, {}),
+      jsx(KampfAktion, {
+        onAktion: n,
+      }),
+      jsx(Kl, {}),
+      jsx(LaufendeEffekte, {}),
+      jsx(Gl, {}),
+      jsx(Jl, {}),
+      (e.kampf.fk.length > 0 ||
+        Object.keys(e.kampf.talente).some((e) => _n.get(e)?.art === `FK`)) &&
+        jsx(Yl, {}),
+      jsx(au, {}),
+      jsx(iu, {}),
+      jsx(`button`, {
+        class: `btn ton block`,
+        style: `margin:4px 0 12px`,
+        onClick: () => {
+          ((offeneSicht.value = `ausr`), window.scrollTo(0, 0));
+        },
+        children: `Waffen, Rüstung und Kampftalente bearbeiten`,
+      }),
+      jsx(KampfProbe, {
+        anf: t,
+        onClose: () => n(null),
+      }),
+    ],
+  });
+}
+
+function uu({ l: e, k: t, ph: n }) {
+  let r = aktHeld.value;
+  return jsx(Fragment, {
+    children: [
+      jsx(`label`, {
+        class: `fl`,
+        children: e,
+      }),
+      jsx(`input`, {
+        class: `f`,
+        placeholder: n,
+        value: String(r[t] ?? ``),
+        onInput: (e) =>
+          heldAendern((n) => {
+            n[t] = e.target.value;
+          }),
+      }),
+    ],
+  });
+}
+
+function du({ l: e, v: t, set: n, min: r = -99, max: i = 999, s: a }) {
+  return jsx(`div`, {
+    class: `row`,
+    style: `margin-top:10px`,
+    children: [
+      jsx(`div`, {
+        class: `grow`,
+        children: [
+          jsx(`div`, {
+            class: `small`,
+            children: e,
+          }),
+          a &&
+            jsx(`div`, {
+              class: `small muted`,
+              children: a,
+            }),
+        ],
+      }),
+      jsx(Zaehler, {
+        value: t,
+        onChange: n,
+        min: r,
+        max: i,
+      }),
+    ],
+  });
+}
+
+function fu({ children: e }) {
+  return jsx(`div`, {
+    class: `small muted`,
+    style: `margin:8px 2px`,
+    children: e,
+  });
+}
+
+function pu() {
+  let e = aktHeld.value,
+    t = heldWerte.value,
+    n = Gs(e),
+    r = qs(e, t),
+    i = Qs(e, t).filter((e) => e.s === `fehler`).length;
+  return jsx(Fragment, { children: [jsx(`div`, {
+    class: `ers-bilanz`,
+    children: [
+      jsx(`div`, {
+        children: [
+          jsx(`span`, {
+            children: `Punkte übrig`,
+          }),
+          jsx(`b`, {
+            style: {
+              color:
+                n.rest < 0
+                  ? `var(--bad)`
+                  : n.rest > 0
+                    ? `var(--warn)`
+                    : `var(--ok)`,
+            },
+            children: n.rest,
+          }),
+        ],
+      }),
+      jsx(`div`, {
+        title: `Talent-AP: für Talente und Sonderfertigkeiten in der Erschaffung`,
+        children: [
+          jsx(`span`, {
+            children: `AP für Talente`,
+          }),
+          jsx(`b`, {
+            style: {
+              color: r < 0 ? `var(--bad)` : void 0,
+            },
+            children: r,
+          }),
+        ],
+      }),
+      jsx(`div`, {
+        title: `Regelcheck: offene Punkte stehen im Schritt Abschluss`,
+        children: [
+          jsx(`span`, {
+            children: `Fehler`,
+          }),
+          jsx(`b`, {
+            style: {
+              color: i ? `var(--bad)` : `var(--ok)`,
+            },
+            children: i ? `${i} offen` : `keine ✓`,
+          }),
+        ],
+      }),
+    ],
+  }), jsx(`details`, { class: `ers-erkl small muted`, children: [jsx(`summary`, { children: `Was bedeuten die Zahlen?` }), jsx(`div`, { children: `Punkte übrig: Generierungspunkte (GP) für Rasse, Kultur, Profession, Eigenschaften und Vorteile – am Ende sollte 0 übrig sein. AP für Talente: Abenteuerpunkte, mit denen du in der Erschaffung Talente und Sonderfertigkeiten steigerst. Fehler: Regelverstöße, die der Schritt „Abschluss“ auflistet.` })] })] });
+}
+
+export {
+  gefuehrteWaffe,
+  KampfAktion,
+  Vl,
+  Hl,
+  KampfProbe,
+  Wl,
+  Gl,
+  Kl,
+  ql,
+  Jl,
+  Yl,
+  Xl,
+  Zl,
+  Ql,
+  nu,
+  ru,
+  iu,
+  au,
+  ou,
+  AusruestungSeite,
+  KampfLeiste,
+  KampfSeite,
+  uu,
+  du,
+  fu,
+  pu,
+};

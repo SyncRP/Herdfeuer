@@ -1,0 +1,847 @@
+// Herdfeuer – Oberfläche: einlesen (seit 1.93.4 aus app.js ausgelagert)
+import {
+  $l,
+  El,
+  Fragment,
+  GOETTER,
+  IMP_EIG,
+  IMP_SCHRITTE,
+  Rs,
+  SPEZ_VORSCHLAEGE,
+  aktHeld,
+  eu,
+  heldAendern,
+  heldWerte,
+  impIstBild,
+  importNachfrage,
+  jsx,
+  startWahl,
+  tu,
+  useEffect,
+  useState,
+  zeigeMeldung,
+} from '../app.js';
+import {
+  Sa,
+  eigeneReps,
+  xa,
+} from '../kern/proben.js';
+import {
+  EIGENSCHAFTEN,
+  berechneWerte,
+  hn,
+  nn,
+  professionDaten,
+  rassenDaten,
+  talentDaten,
+  tr,
+  vnDaten,
+} from '../kern/werte.js';
+import {
+  Lr,
+  Sheet,
+} from './bausteine.js';
+import {
+  Prof2Wahl,
+} from './erschaffung.js';
+import {
+  impFinde,
+  impKat,
+  impLeer,
+  impNorm,
+  impProf2Vorteil,
+  impTp,
+  impWaffeMerken,
+  impZahl,
+} from './meister.js';
+import {
+  Fl,
+  Pl,
+  Rl,
+  spezListe,
+} from './talente.js';
+
+// Tabellen (Excel): Bezeichnungen suchen und Werte daneben bzw. darunter lesen
+function impTabellen(blaetter) {
+  let r = impLeer();
+  r.quelle = `Excel`;
+  for (let { name: bn, zeilen: z } of blaetter) {
+    let kopf = null;
+    for (let i = 0; i < z.length; i++) {
+      let row = z[i] ?? [];
+      // 1.92: Waffen-/Rüstungstabellen über ihre Kopfzeile erkennen (TP, TP/KK, INI, WM, BF bzw. RS, BE)
+      {
+        let nz = row.map((c) => impNorm(c)),
+          hat = (x) => nz.indexOf(x);
+        if (hat(`tp`) >= 0 && (hat(`tpkk`) >= 0 || hat(`ini`) >= 0 || hat(`wm`) >= 0 || hat(`bf`) >= 0 || hat(`rw`) >= 0 || hat(`reichweite`) >= 0 || hat(`reichweiten`) >= 0)) {
+          kopf = { art: hat(`rw`) >= 0 || hat(`reichweite`) >= 0 || hat(`reichweiten`) >= 0 ? `fk` : `nk`, tp: hat(`tp`), tpkk: hat(`tpkk`), ini: hat(`ini`), wm: hat(`wm`), bf: hat(`bf`) };
+          continue;
+        }
+        if (hat(`rs`) >= 0 && (hat(`be`) >= 0 || hat(`gbe`) >= 0)) {
+          kopf = { art: `rue`, rs: hat(`rs`) };
+          continue;
+        }
+        if (kopf && row.every((c) => c === null || c === ``)) kopf = null;
+        else if (kopf) {
+          let grenze = kopf.art === `rue` ? kopf.rs : kopf.tp,
+            nameC = row.findIndex((c, q) => q < grenze && typeof c == `string` && c.trim() && !/^\d/.test(c.trim()));
+          if (nameC >= 0) {
+            let nm = row[nameC].trim(),
+              kat = impKat(nm, kopf.art === `rue` ? [`rue`] : [`nk`, `fk`], !0);
+            let treffer = kopf.art === `rue` ? !!kat || impZahl(row[kopf.rs]) !== null : !!kat || !!impTp(row[kopf.tp]);
+            // Zeile ohne Waffe/Rüstung beendet die Tabelle – dann normal weiterlesen (z. B. Talente)
+            if (!treffer) kopf = null;
+            else if (kopf.art === `rue`) impWaffeMerken(r, nm, kat ?? [`rue`, null]);
+            else {
+              let tp = impTp(row[kopf.tp]),
+                wm = kopf.wm >= 0 ? /(-?\d)\s*\/\s*(-?\d)/.exec(String(row[kopf.wm] ?? ``)) : null,
+                tk = kopf.tpkk >= 0 ? /(\d{1,2})\s*\/\s*(\d)/.exec(String(row[kopf.tpkk] ?? ``)) : null;
+              (kat || tp) &&
+                impWaffeMerken(r, nm, kat, {
+                  art: kopf.art,
+                  ...(tp ? { tp } : {}),
+                  ...(tk ? { tpkk: `${tk[1]}/${tk[2]}` } : {}),
+                  ...(kopf.ini >= 0 && impZahl(row[kopf.ini]) !== null ? { ini: impZahl(row[kopf.ini]) } : {}),
+                  ...(wm ? { wmAt: Number(wm[1]), wmPa: Number(wm[2]) } : {}),
+                  ...(kopf.bf >= 0 && impZahl(row[kopf.bf]) !== null ? { bf: impZahl(row[kopf.bf]) } : {}),
+                });
+            }
+            if (treffer) continue;
+          }
+        }
+      }
+      // Eigenschaften: Zeile mit mindestens 6 Kürzeln
+      let lab = row.map((c) => String(c ?? ``).trim().toUpperCase());
+      if (EIGENSCHAFTEN.filter((e) => lab.includes(e)).length >= 6 && Object.keys(r.eig).length < 8)
+        for (let e of EIGENSCHAFTEN) {
+          let c = lab.indexOf(e);
+          if (c < 0 || r.eig[e]) continue;
+          for (let d = 1; d <= 3; d++) {
+            let v = impZahl(z[i + d]?.[c]);
+            if (v !== null && v >= 3 && v <= 30) {
+              r.eig[e] = v;
+              break;
+            }
+          }
+        }
+      for (let c = 0; c < row.length; c++) {
+        let t = row[c];
+        if (typeof t != `string` || !t.trim()) continue;
+        let s = t.trim(),
+          rechts = () => {
+            for (let d = 1; d <= 4; d++) {
+              let v = impZahl(row[c + d]);
+              if (v !== null) return v;
+            }
+            return null;
+          };
+        /^(LeP|Lebensenergie)\s*:?$/i.test(s) && r.lep === null && (r.lep = rechts());
+        /^(AsP|Astralenergie)\s*:?$/i.test(s) && r.asp === null && (r.asp = rechts());
+        /^(KaP|Karmaenergie)\s*:?$/i.test(s) && r.kap === null && (r.kap = rechts());
+        /^(MR|Magieresistenz)\s*:?$/i.test(s) && r.mr === null && (r.mr = rechts());
+        /^Name\s*:?$/i.test(s) && !r.name && typeof row[c + 1] == `string` && (r.name = row[c + 1].trim());
+        // 1.93: Herkunft und zweite Profession aus beschrifteten Zellen (Text rechts daneben)
+        {
+          let txt = () => row.slice(c + 1, c + 4).find((x) => typeof x == `string` && x.trim())?.trim() ?? ``;
+          /^Rasse\s*:?$/i.test(s) && !r.rasse && (r.rasse = txt());
+          /^Kultur\s*:?$/i.test(s) && !r.kultur && (r.kultur = txt());
+          /^(Profession|Ausbildung)\s*:?$/i.test(s) && !r.profession && (r.profession = txt());
+          /^(2\.\s*Profession|Zweite Profession|Zweitprofession)\s*:?$/i.test(s) && txt() && ((r.profession2 = txt()), r.prof2Art || (r.prof2Art = `breit`));
+        }
+        let f = impFinde(s, [`tal`, `kt`, `zau`]);
+        if (f) {
+          // Wertspalte: Überschrift TaW/ZfW oberhalb im selben Block
+          let wc = -1,
+            atpa = -1;
+          for (let u = i - 1; u >= Math.max(0, i - 60) && wc < 0; u--) {
+            let h = z[u] ?? [];
+            for (let q = c; q <= c + 14 && q < h.length; q++) {
+              let ht = String(h[q] ?? ``).trim();
+              /^(TaW|ZfW|Wert)$/i.test(ht) && wc < 0 && (wc = q);
+              /^AT\s*\/?\s*PA$/i.test(ht) && (atpa = q);
+            }
+          }
+          let v = wc >= 0 ? impZahl(row[wc]) : null;
+          if (v === null || v < 0 || v > 35) continue;
+          if (f[0] === `kt`) {
+            let ap = atpa >= 0 ? /^(\d{1,2})\s*\/\s*(\d{1,2})$/.exec(String(row[atpa] ?? ``)) : null;
+            r.kt[f[1]] = { taw: v, at: ap ? Number(ap[1]) : null, pa: ap ? Number(ap[2]) : null };
+          } else r[f[0]][f[1]] = v;
+        } else {
+          if (impProf2Vorteil(r, s)) continue;
+          let g = impFinde(s, [`vn`, `sf`]);
+          g && impNorm(s.split(/[(:\[]/)[0]) === impNorm(g[1]) && (r[g[0]][g[1]] = !0);
+        }
+      }
+    }
+  }
+  return r;
+}
+
+// Freitext (PDF, Foto): Zeilenweise Kürzel und Namen mit Zahlen erkennen
+function impText(text, quelle) {
+  let r = impLeer();
+  r.quelle = quelle;
+  let zeilen = String(text).split(/\r?\n/).map((e) => e.replace(/\s+/g, ` `).trim()).filter(Boolean);
+  for (let z of zeilen) {
+    let m;
+    for (let [k, w] of Object.entries(IMP_EIG)) {
+      let re = new RegExp(`(?:^|[^A-Za-zÄÖÜäöü])(${k}|${w[1]})\\s*[:=]?\\s*(\\d{1,2})(?!\\d)`, `i`);
+      (m = re.exec(z)) && !r.eig[k] && Number(m[2]) >= 3 && Number(m[2]) <= 30 && (r.eig[k] = Number(m[2]));
+    }
+    (m = /(?:LeP|Lebensenergie)\D{0,12}(\d{1,3})/i.exec(z)) && r.lep === null && (r.lep = Number(m[1]));
+    (m = /(?:AsP|Astralenergie)\D{0,12}(\d{1,3})/i.exec(z)) && r.asp === null && (r.asp = Number(m[1]));
+    (m = /(?:KaP|Karmaenergie)\D{0,12}(\d{1,3})/i.exec(z)) && r.kap === null && (r.kap = Number(m[1]));
+    (m = /^Name\s*:?\s*(.+)$/i.exec(z)) && !r.name && (r.name = m[1].trim());
+    (m = /^(?:Rasse)\s*:?\s*(.+)$/i.exec(z)) && !r.rasse && (r.rasse = m[1].trim());
+    (m = /^(?:Kultur)\s*:?\s*(.+)$/i.exec(z)) && !r.kultur && (r.kultur = m[1].trim());
+    (m = /^(?:Profession|Ausbildung)\s*:?\s*(.+)$/i.exec(z)) && !r.profession && (r.profession = m[1].trim());
+    (m = /^(?:2\.\s*Profession|Zweite Profession|Zweitprofession)\s*:?\s*(.+)$/i.exec(z)) && ((r.profession2 = m[1].trim()), r.prof2Art || (r.prof2Art = `breit`));
+    /Breitgef[äa]cherte\s+Bildung/i.test(z) && (r.prof2Art = `breit`);
+    /(?:^|[\s,;:])Veteran(?:[\s,;.]|$)/.test(z) && !/Söldner-Veteran/i.test(z) && (r.prof2Art = `veteran`);
+    (m = /(?:Abenteuerpunkte|AP gesamt|AP)\s*:?\s*(\d{2,6})/i.exec(z)) && r.ap === null && (r.ap = Number(m[1]));
+    // Name am Zeilenanfang, Wert = letzte Zahl der Zeile
+    let teile = z.split(/\s+/);
+    // 1.92: Waffe/Rüstung am Zeilenanfang (Katalogname), TP und TP/KK aus dem Rest der Zeile
+    {
+      let kat = null,
+        n = Math.min(4, teile.length);
+      for (; n >= 1; n--) if (!/\d/.test(teile.slice(0, n).join(` `)) && (kat = impKat(teile.slice(0, n).join(` `)))) break;
+      if (kat) {
+        let rest = teile.slice(n).join(` `),
+          tp = impTp(rest),
+          wpos = rest.search(/[Ww]\s*(6|20)/),
+          tk = tp ? /(\d{1,2})\s*\/\s*(\d)(?!\d)/.exec(rest.slice(wpos + 2)) : null;
+        impWaffeMerken(r, teile.slice(0, n).join(` `), kat, { ...(tp ? { tp } : {}), ...(tk ? { tpkk: `${tk[1]}/${tk[2]}` } : {}) });
+        continue;
+      }
+    }
+    for (let n = Math.min(4, teile.length); n >= 1; n--) {
+      if (/\d/.test(teile.slice(0, n).join(` `))) continue;
+      let f = impFinde(teile.slice(0, n).join(` `));
+      if (!f) continue;
+      let zahlen = z.slice(teile.slice(0, n).join(` `).length).match(/-?\d{1,2}(?!\d)/g);
+      if (f[0] === `vn` || f[0] === `sf`) r[f[0]][f[1]] = !0;
+      else if (zahlen) {
+        let v = Number(zahlen[zahlen.length - 1]);
+        v >= 0 && v <= 30 && (f[0] === `kt` ? (r.kt[f[1]] = { taw: v, at: null, pa: null }) : (r[f[0]][f[1]] = v));
+      }
+      break;
+    }
+  }
+  return r;
+}
+
+// Helden-Software (XML-Export)
+function impXml(text) {
+  let r = impLeer(),
+    d = new DOMParser().parseFromString(text, `application/xml`),
+    held = d.querySelector(`held`);
+  if (!held) throw Error(`Keine Helden-Software-Datei (Element <held> fehlt).`);
+  r.quelle = `Helden-Software`;
+  r.name = held.getAttribute(`name`) || ``;
+  let b = held.querySelector(`basis`);
+  r.geschlecht = b?.querySelector(`geschlecht`)?.getAttribute(`name`) || ``;
+  r.rasse = b?.querySelector(`rasse`)?.getAttribute(`name`) || ``;
+  r.kultur = b?.querySelector(`kultur`)?.getAttribute(`name`) || ``;
+  r.profession = b?.querySelector(`ausbildung[art="Hauptprofession"], ausbildung`)?.getAttribute(`name`) || ``;
+  // 1.93: zweite Ausbildung (Breitgefächerte Bildung) aus der Helden-Software
+  {
+    let alle = [...(b?.querySelectorAll(`ausbildung`) ?? [])].filter((a) => a.getAttribute(`name`) && a.getAttribute(`name`) !== r.profession);
+    alle[0] && ((r.profession2 = alle[0].getAttribute(`name`)), (r.prof2Art = `breit`));
+  }
+  let ap = b?.querySelector(`abenteuerpunkte`)?.getAttribute(`value`);
+  ap && (r.ap = Number(ap));
+  let namen = { mut: `MU`, klugheit: `KL`, intuition: `IN`, charisma: `CH`, fingerfertigkeit: `FF`, gewandtheit: `GE`, konstitution: `KO`, koerperkraft: `KK` };
+  for (let e of held.querySelectorAll(`eigenschaften > eigenschaft`)) {
+    let k = namen[impNorm(e.getAttribute(`name`))];
+    k && (r.eig[k] = Number(e.getAttribute(`value`) || 0) + Number(e.getAttribute(`mod`) || 0));
+  }
+  for (let t of held.querySelectorAll(`talentliste > talent`)) {
+    let f = impFinde(t.getAttribute(`name`), [`tal`, `kt`]);
+    if (!f) {
+      r.hinweise.push(`Talent nicht erkannt: ${t.getAttribute(`name`)}`);
+      continue;
+    }
+    let v = Number(t.getAttribute(`value`) || 0);
+    f[0] === `kt` ? (r.kt[f[1]] = { taw: v, at: null, pa: null }) : (r.tal[f[1]] = v);
+  }
+  for (let k of held.querySelectorAll(`kampf > kampfwerte`)) {
+    let f = impFinde(k.getAttribute(`name`), [`kt`]);
+    if (!f) continue;
+    let at = Number(k.querySelector(`attacke`)?.getAttribute(`value`)),
+      pa = Number(k.querySelector(`parade`)?.getAttribute(`value`));
+    r.kt[f[1]] = { ...(r.kt[f[1]] ?? { taw: 0 }), at: isFinite(at) ? at : null, pa: isFinite(pa) ? pa : null };
+  }
+  for (let z of held.querySelectorAll(`zauberliste > zauber`)) {
+    let f = impFinde(z.getAttribute(`name`), [`zau`]);
+    f ? (r.zau[f[1]] = Number(z.getAttribute(`value`) || 0)) : r.hinweise.push(`Zauber nicht erkannt: ${z.getAttribute(`name`)}`);
+  }
+  for (let v of held.querySelectorAll(`vt > vorteil`)) {
+    let nm = v.getAttribute(`name`) || ``,
+      // 1.91: „Begabung für [Talent]“ direkt zuordnen; value = Stufe (Zahl) oder Ziel (Text)
+      direkt = [...vnDaten.keys()].find((k) => impNorm(k) === impNorm(nm)),
+      f = direkt ? [`vn`, direkt] : impFinde(nm, [`vn`]),
+      w = (v.getAttribute(`value`) || ``).trim();
+    if (!f) {
+      if (impProf2Vorteil(r, nm)) continue;
+      r.hinweise.push(`Vor-/Nachteil nicht erkannt: ${nm}`);
+      continue;
+    }
+    r.vn[f[1]] = /^\d{1,2}$/.test(w) ? { stufe: Number(w) } : w ? { ziel: w } : !0;
+  }
+  for (let s of held.querySelectorAll(`sf > sonderfertigkeit`)) {
+    let f = impFinde(s.getAttribute(`name`), [`sf`]);
+    f ? (r.sf[f[1]] = !0) : r.hinweise.push(`Sonderfertigkeit nicht erkannt: ${s.getAttribute(`name`)}`);
+  }
+  // 1.92: Ausrüstung – jedes Element mit Namen außerhalb von Talenten, Zaubern, Vor-/Nachteilen und SF
+  for (let g of held.querySelectorAll(`[name]`)) {
+    if (g.closest(`talentliste, zauberliste, vt, sf, basis, eigenschaften, kampf`)) continue;
+    let kat = impKat(g.getAttribute(`name`), null, !0);
+    kat && impWaffeMerken(r, g.getAttribute(`name`).trim(), kat);
+  }
+  for (let e of held.querySelectorAll(`eigenschaften > eigenschaft`)) {
+    let n = impNorm(e.getAttribute(`name`)),
+      v = Number(e.getAttribute(`value`) || 0) + Number(e.getAttribute(`mod`) || 0);
+    n === `lebensenergie` && v && (r._lepZukauf = v);
+  }
+  return r;
+}
+
+async function impPdfText(buf, fortschritt) {
+  let pdfjs = await import(`./pdf.min.mjs`);
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL(`./pdf.worker.min.mjs`, import.meta.url).href;
+  let doc = await pdfjs.getDocument({ data: buf }).promise,
+    alle = [];
+  for (let p = 1; p <= Math.min(doc.numPages, 20); p++) {
+    fortschritt?.(`PDF-Seite ${p} von ${doc.numPages} …`);
+    let s = await doc.getPage(p),
+      c = await s.getTextContent(),
+      zeilen = new Map();
+    for (let it of c.items) {
+      if (!it.str?.trim()) continue;
+      let y = Math.round(it.transform[5] / 3);
+      zeilen.has(y) || zeilen.set(y, []);
+      zeilen.get(y).push([it.transform[4], it.str]);
+    }
+    let txt = [...zeilen.entries()].sort((a, b) => b[0] - a[0]).map(([, l]) => l.sort((a, b) => a[0] - b[0]).map((e) => e[1]).join(` `)).join(`\n`);
+    if (txt.replace(/\s/g, ``).length < 30) {
+      // eingescannte Seite: als Bild rendern und Texterkennung
+      let vp = s.getViewport({ scale: 2 }),
+        cv = document.createElement(`canvas`);
+      ((cv.width = vp.width), (cv.height = vp.height));
+      await s.render({ canvasContext: cv.getContext(`2d`), viewport: vp }).promise;
+      txt = await impOcr(cv, fortschritt);
+    }
+    alle.push(txt);
+  }
+  return alle.join(`\n`);
+}
+
+// 1.92: mehrere Bilder (Seiten) mit einem Erkennungs-Durchlauf lesen
+async function impOcr(bilder, fortschritt) {
+  let liste = Array.isArray(bilder) ? bilder : [bilder],
+    T = await import(`./tesseract.esm.min.js`),
+    lib = T.default ?? T,
+    seite = 0;
+  fortschritt?.(`Texterkennung wird geladen (beim ersten Mal ca. 15 MB, Internet nötig) …`);
+  let w = await lib.createWorker(`deu`, 1, {
+    workerPath: new URL(`./tesseract-worker.min.js`, import.meta.url).href,
+    logger: (m) => m.status === `recognizing text` && fortschritt?.(`${liste.length > 1 ? `Seite ${seite} von ${liste.length}: ` : ``}Texterkennung ${Math.round(m.progress * 100)} % …`),
+  });
+  try {
+    let texte = [];
+    for (let b of liste) {
+      seite++;
+      texte.push((await w.recognize(b)).data.text);
+    }
+    return texte.join(`\n`);
+  } finally {
+    await w.terminate();
+  }
+}
+
+async function heldEinlesen(datei, fortschritt) {
+  // 1.92: mehrere Fotos = mehrere Seiten eines Bogens
+  if (Array.isArray(datei)) {
+    if (datei.length === 1) datei = datei[0];
+    else {
+      if (!datei.every(impIstBild)) throw Error(`Mehrere Dateien gehen nur als Fotos (je Seite ein Foto). Excel, XML und PDF bitte einzeln wählen.`);
+      let r = impText(await impOcr(datei, fortschritt), `Foto`);
+      r.quelle = `Fotos (${datei.length} Seiten)`;
+      return r;
+    }
+  }
+  let n = (datei.name || ``).toLowerCase(),
+    typ = datei.type || ``;
+  if (/\.(xlsx|xlsm|xls|ods)$/.test(n) || typ.includes(`spreadsheet`) || typ.includes(`excel`)) {
+    fortschritt?.(`Excel wird gelesen …`);
+    let X = await import(`./xlsx.mjs`),
+      wb = X.read(new Uint8Array(await datei.arrayBuffer()), { type: `array`, cellDates: !1 });
+    return impTabellen(wb.SheetNames.map((s) => ({ name: s, zeilen: X.utils.sheet_to_json(wb.Sheets[s], { header: 1, raw: !0, defval: null }) })));
+  }
+  if (n.endsWith(`.xml`) || typ === `text/xml` || typ === `application/xml`) return impXml(await datei.text());
+  if (n.endsWith(`.pdf`) || typ === `application/pdf`) return impText(await impPdfText(new Uint8Array(await datei.arrayBuffer()), fortschritt), `PDF`);
+  if (typ.startsWith(`image/`) || /\.(jpe?g|png|webp|heic)$/.test(n)) return impText(await impOcr(datei, fortschritt), `Foto`);
+  throw Error(`Dateityp nicht unterstützt – bitte Excel, XML, PDF oder ein Foto wählen.`);
+}
+
+function impFinden(map, text) {
+  if (!text) return ``;
+  if (map.has(text)) return text;
+  let k = impNorm(text);
+  for (let n of map.keys()) if (impNorm(n) === k) return n;
+  for (let n of map.keys()) if (k.length > 4 && (impNorm(n).startsWith(k) || k.startsWith(impNorm(n)))) return n;
+  return ``;
+}
+
+// Eingelesene Werte als neuen, fertigen Helden anlegen
+function heldAusImport(r, auswahl = {}) {
+  let h = tr(r.name?.trim() || `Eingelesener Held`),
+    an = (k) => auswahl[k] !== !1,
+    notiz = [];
+  r.geschlecht && (h.geschlecht = /w/i.test(r.geschlecht[0]) ? `weiblich` : `männlich`);
+  for (let [k, m] of [[`rasse`, rassenDaten], [`kultur`, hn], [`profession`, professionDaten]]) {
+    let t = impFinden(m, r[k]);
+    t ? (h[k] = t) : r[k] && notiz.push(`${k}: ${r[k]}`);
+  }
+  if (an(`eig`)) for (let [k, v] of Object.entries(r.eig)) h.eig[k] && ((h.eig[k].start = v), (h.eig[k].gest = 0));
+  if (an(`tal`)) for (let [k, v] of Object.entries(r.tal)) h.talente[k] = { ...(h.talente[k] ?? {}), taw: v };
+  (Object.keys(r.zau).length || (r.asp ?? 0) > 0) && (h.magiebegabt = !0);
+  (r.kap ?? 0) > 0 && (h.geweiht = !0);
+  if (an(`vn`))
+    for (let [k, v] of Object.entries(r.vn)) {
+      let o = typeof v == `object` ? v : {};
+      h.vn[k] = vnDaten.get(k)?.stufig ? { stufe: o.stufe ?? 1, ...(o.ziel ? { ziel: o.ziel } : {}) } : { ...o };
+    }
+  if (an(`sf`)) for (let k of Object.keys(r.sf)) h.sf[k] = {};
+  if (an(`zau`)) for (let [k, v] of Object.entries(r.zau)) h.zauber[k] = { zfw: v };
+  // 1.93: zweite Profession
+  if (r.prof2Art) {
+    let p2 = impFinden(professionDaten, r.profession2);
+    h.prof2 = { art: r.prof2Art, ...(p2 ? { name: p2 } : {}) };
+  }
+  // 1.92: Waffen und Rüstungen – Katalogwerte, Werte vom Bogen gehen vor
+  if (an(`waffen`)) {
+    let gel = (t) => !!(r.kt?.[t] ?? h.kampf.talente[t]);
+    for (let wf of r.waffen ?? []) {
+      let kat = wf.kat ? (wf.art === `fk` ? El.fk : El.nk).find((e) => e.name === wf.kat) : null,
+        n = wf.art === `fk` ? eu() : $l();
+      kat && (wf.art === `fk` ? Fl(n, kat, gel) : Pl(n, kat, gel));
+      n.name = wf.n;
+      for (let k of [`tp`, `tpkk`, `ini`, `wmAt`, `wmPa`, `bf`]) wf[k] !== void 0 && (n[k] = wf[k]);
+      n.notiz = [`Eingelesen`, n.notiz].filter(Boolean).join(` · `);
+      wf.art === `fk` ? h.kampf.fk.push(n) : h.kampf.nk.push(n);
+    }
+    h.kampf.nk[0] && (h.kampf.waffe = h.kampf.nk[0].id);
+  }
+  if (an(`ruestung`))
+    for (let ru of r.ruestung ?? []) {
+      let kat = ru.kat ? El.ruestungen.find((e) => e.name === ru.kat) : null,
+        n = tu();
+      kat && Rl(n, kat);
+      n.name = ru.n;
+      kat || (n.notiz = `Eingelesen – Werte bitte eintragen`);
+      h.kampf.ruestung.push(n);
+    }
+  // 1.91: was gelesen wurde, für die Rückfragen nach dem Einlesen
+  h.ers.imp = { waffen: (r.waffen ?? []).length, vnStufe: Object.keys(r.vn).filter((k) => r.vn[k]?.stufe), quelle: r.quelle, t: Date.now(), gelesen: { rasse: r.rasse || ``, kultur: r.kultur || ``, profession: r.profession || ``, profession2: r.profession2 || `` }, bogen: { lep: r.lep, asp: r.asp, kap: r.kap }, ap: r.ap, erledigt: {} };
+  let w = berechneWerte(h);
+  if (an(`kt`))
+    for (let [k, v] of Object.entries(r.kt)) {
+      let at = v.at !== null && v.at !== void 0 ? v.at - w.atBasis : Math.ceil(v.taw / 2);
+      h.kampf.talente[k] = { taw: v.taw, at: Math.max(0, Math.min(v.taw, at)) };
+    }
+  w = berechneWerte(h);
+  r.lep !== null && r.lep > 0 && (h.zukauf.lep += r.lep - w.lepMax);
+  r.asp !== null && r.asp > 0 && h.magiebegabt && (h.zukauf.asp += r.asp - berechneWerte(h).aspMax);
+  r.kap !== null && r.kap > 0 && (h.zukauf.kap += r.kap - berechneWerte(h).kapMax);
+  r.ap !== null && ((h.ap.gesamt = r.ap), (h.ap.ausgegeben = r.ap));
+  ((h.ers.fertig = !0), (h.ers.schritt = 2), (h.energie = { lep: null, aup: null, asp: null, kap: null }));
+  h.notizen = [`Eingelesen aus ${r.quelle} am ${new Date().toLocaleDateString(`de-DE`)} – bitte Werte prüfen.`, ...notiz, ...r.hinweise].join(`\n`);
+  return h;
+}
+
+function impVnOffen(h) {
+  let st = [],
+    zi = [];
+  for (let [k, v] of Object.entries(h.vn ?? {})) {
+    let d = vnDaten.get(k);
+    if (!d) continue;
+    d.stufig && !(h.ers.imp?.vnStufe ?? []).includes(k) && st.push(k);
+    /\[(Talent|Talentgruppe|Zauber|Merkmal)\]/.test(k) && zi.push(k);
+  }
+  return { st, zi };
+}
+
+// Talente, die eine Spezialisierung tragen können (TaW ab 7, WdS S. 43)
+function impSpezTalente(h) {
+  return Object.entries(h.talente ?? {}).filter(([k, v]) => (v?.taw ?? 0) >= 7 && talentDaten.has(k)).map(([k]) => k).sort((a, b) => a.localeCompare(b, `de`));
+}
+
+// 1.91.1: Talentspezialisierungen vom Bogen eintragen – ohne AP-Kosten, die stecken schon in den AP des Bogens
+function ImpSpez() {
+  let h = aktHeld.value,
+    tal = impSpezTalente(h),
+    [t, setT] = useState(``),
+    [n, setN] = useState(``);
+  if (!tal.length) return null;
+  let liste = Object.entries(h.talente).filter(([, v]) => spezListe(v).length),
+    plus = (name) => {
+      let x = name.trim();
+      if (!t || !x) return;
+      heldAendern((d) => {
+        let v = d.talente[t],
+          l = spezListe(v);
+        l.some((e) => e.n.toLowerCase() === x.toLowerCase()) || ((v.spezL = [...l, { n: x, ap: 0 }]), (v.spez = v.spezL.map((e) => e.n).join(`, `)));
+      });
+      setN(``);
+    },
+    weg = (k, i) =>
+      heldAendern((d) => {
+        let v = d.talente[k],
+          l = spezListe(v).filter((_, j) => j !== i);
+        ((v.spezL = l), (v.spez = l.map((e) => e.n).join(`, `) || void 0));
+      }),
+    w = t ? (h.talente[t]?.taw ?? 0) : 0,
+    anz = t ? spezListe(h.talente[t]).length : 0,
+    vorschlag = (SPEZ_VORSCHLAEGE[t] ?? []).filter((e) => !spezListe(h.talente[t]).some((s) => s.n === e));
+  return jsx(`div`, {
+    class: `imp-spez`,
+    children: [
+      jsx(`p`, { class: `small`, children: `Talentspezialisierungen vom Bogen (+2 bei passender Probe). Sie kosten hier keine AP – die stecken schon in den AP des Bogens.` }),
+      liste.length > 0 &&
+        jsx(`div`, {
+          class: `chips`,
+          children: liste.flatMap(([k, v]) => spezListe(v).map((e, i) => jsx(`button`, { type: `button`, class: `chip on`, title: `Entfernen`, onClick: () => weg(k, i), children: [k, `: `, e.n, ` ×`] }, k + e.n))),
+        }),
+      jsx(Lr, { label: `Talent`, value: t, optionen: tal.map((name) => ({ name, gruppe: talentDaten.get(name)?.gruppe })), onChange: setT, leerText: `– Talent wählen –` }),
+      t &&
+        jsx(Fragment, {
+          children: [
+            vorschlag.length > 0 && jsx(`div`, { class: `chips`, style: `margin-top:8px`, children: vorschlag.map((e) => jsx(`button`, { type: `button`, class: `chip`, onClick: () => plus(e), children: e }, e)) }),
+            jsx(`div`, {
+              class: `row`,
+              style: `gap:8px;margin-top:8px`,
+              children: [
+                jsx(`input`, { class: `f grow`, value: n, placeholder: `Eigene Spezialisierung`, "aria-label": `Spezialisierung für ${t}`, onInput: (e) => setN(e.target.value), onKeyDown: (e) => e.key === `Enter` && plus(n) }),
+                jsx(`button`, { type: `button`, class: `btn ton`, disabled: !n.trim(), onClick: () => plus(n), children: `Hinzufügen` }),
+              ],
+            }),
+            w < 7 * Math.max(1, anz) && anz > 0
+              ? jsx(`div`, { class: `small`, style: `color:var(--warn);margin-top:6px`, children: `Für ${anz} Spezialisierungen braucht ${t} laut Regel TaW ${7 * anz} (jetzt ${w}) – bitte mit dem Bogen abgleichen.` })
+              : w < 7 * (anz + 1) && jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `Für die ${anz + 1}. Spezialisierung braucht ${t} laut Regel TaW ${7 * (anz + 1)} (jetzt ${w}).` }),
+          ],
+        }),
+    ],
+  });
+}
+
+// 1.92: Waffen und Rüstung prüfen und ergänzen – Details (WM, BF, Notizen) bleiben auf der Kampfseite
+function ImpWaffen() {
+  let h = aktHeld.value,
+    [eigen, setEigen] = useState(``),
+    [eigenTp, setEigenTp] = useState(``),
+    gel = (t) => !!h.kampf.talente[t],
+    plusKat = (name) => {
+      if (!name) return;
+      let nk = El.nk.find((e) => e.name === name),
+        fk = !nk && El.fk.find((e) => e.name === name);
+      heldAendern(
+        (d) => {
+          let n = nk ? $l() : eu();
+          nk ? Pl(n, nk, (t) => !!d.kampf.talente[t]) : Fl(n, fk, (t) => !!d.kampf.talente[t]);
+          (nk ? d.kampf.nk : d.kampf.fk).push(n);
+          nk && !d.kampf.waffe && (d.kampf.waffe = n.id);
+        },
+        { art: `Waffe`, text: `${name} aus dem Arsenal hinzugefügt` },
+      );
+    },
+    plusRue = (name) => {
+      let k = El.ruestungen.find((e) => e.name === name);
+      k && heldAendern((d) => { let n = tu(); Rl(n, k); d.kampf.ruestung.push(n); }, { art: `Rüstung`, text: `${name} aus dem Arsenal hinzugefügt` });
+    },
+    plusEigen = () => {
+      let n = eigen.trim();
+      if (!n) return;
+      heldAendern((d) => {
+        let w = $l();
+        w.name = n;
+        impTp(eigenTp) && (w.tp = impTp(eigenTp));
+        w.notiz = `Eingelesen – Werte bitte auf der Kampfseite prüfen`;
+        d.kampf.nk.push(w);
+        d.kampf.waffe || (d.kampf.waffe = w.id);
+      });
+      (setEigen(``), setEigenTp(``));
+    },
+    weg = (liste, id) => heldAendern((d) => ((d.kampf[liste] = d.kampf[liste].filter((e) => e.id !== id)), liste === `nk` && d.kampf.waffe === id && (d.kampf.waffe = d.kampf.nk[0]?.id ?? null))),
+    zeile = (liste, e, info) =>
+      jsx(`div`, { class: `imp-waffe`, children: [jsx(`div`, { class: `grow`, children: [jsx(`b`, { children: e.name || `ohne Namen` }), jsx(`div`, { class: `small muted`, children: info })] }), jsx(`button`, { type: `button`, class: `btn txt klein`, "aria-label": `${e.name} entfernen`, onClick: () => weg(liste, e.id), children: `Entfernen` })] }, e.id),
+    leer = !h.kampf.nk.length && !h.kampf.fk.length && !h.kampf.ruestung.length;
+  return jsx(Fragment, {
+    children: [
+      jsx(`p`, { class: `small`, children: leer ? `Auf dem Bogen wurden keine Waffen oder Rüstungen erkannt. Trag sie hier ein – Werte kommen aus dem Arsenal.` : `Das wurde vom Bogen übernommen. Werte aus dem Arsenal, Abweichungen vom Bogen haben Vorrang. Feinheiten (WM, BF, Notizen) änderst du später auf der Kampfseite.` }),
+      h.kampf.nk.map((e) => zeile(`nk`, e, [e.talent, `${e.tp} TP`, e.tpkk && `TP/KK ${e.tpkk}`, `INI ${e.ini >= 0 ? `+` : ``}${e.ini}`, `WM ${e.wmAt}/${e.wmPa}`].filter(Boolean).join(` · `))),
+      h.kampf.fk.map((e) => zeile(`fk`, e, [e.talent, `${e.tp} TP`, e.reichweiten && `RW ${e.reichweiten}`].filter(Boolean).join(` · `))),
+      h.kampf.ruestung.map((e) => zeile(`ruestung`, e, `RS ${e.rs.join(`/`)} · BE ${e.be}`)),
+      jsx(Lr, { label: `Waffe aus dem Arsenal`, value: ``, optionen: [...El.nk.map((e) => ({ name: e.name, gruppe: `Nahkampf` })), ...El.fk.map((e) => ({ name: e.name, gruppe: `Fernkampf` }))], onChange: plusKat, leerText: `– Waffe hinzufügen –` }),
+      jsx(Lr, { label: `Rüstung aus dem Arsenal`, value: ``, optionen: El.ruestungen.map((e) => ({ name: e.name })), onChange: plusRue, leerText: `– Rüstungsteil hinzufügen –` }),
+      jsx(`label`, { class: `fl`, children: `Eigene Waffe (nicht im Arsenal)` }),
+      jsx(`div`, {
+        class: `row`,
+        style: `gap:8px`,
+        children: [
+          jsx(`input`, { class: `f grow`, value: eigen, placeholder: `Name`, "aria-label": `Name der eigenen Waffe`, onInput: (e) => setEigen(e.target.value) }),
+          jsx(`input`, { class: `f imp-zahl`, value: eigenTp, placeholder: `1W6+4`, "aria-label": `TP der eigenen Waffe`, onInput: (e) => setEigenTp(e.target.value) }),
+          jsx(`button`, { type: `button`, class: `btn ton`, disabled: !eigen.trim(), onClick: plusEigen, children: `Hinzufügen` }),
+        ],
+      }),
+    ],
+  });
+}
+
+// Welche Schritte für diesen Helden noch offen sind
+function importOffen(h) {
+  let i = h?.ers?.imp;
+  if (!i) return [];
+  let e = i.erledigt ?? {},
+    { st, zi } = impVnOffen(h),
+    b = i.bogen ?? {},
+    o = [];
+  !e.herkunft && (!h.rasse || !h.kultur || !h.profession || (h.prof2 && h.prof2.art !== `veteran` && !h.prof2.name)) && o.push(`herkunft`);
+  !e.grund && (!h.geschlecht || !h.so || !h.ers.mutter || !(h.alter || h.groesse || h.gewicht)) && o.push(`grund`);
+  !e.details && (st.length || impSpezTalente(h).length || zi.some((k) => !(h.vn[k]?.ziel ?? ``).trim()) || (h.magiebegabt && !eigeneReps(h).length) || (h.geweiht && !h.liturgiekenntnis?.gottheit)) && o.push(`details`);
+  !e.waffen && o.push(`waffen`);
+  !e.werte && ((b.lep ?? 0) > 0 || (b.asp ?? 0) > 0 || (b.kap ?? 0) > 0 || i.ap != null) && o.push(`werte`);
+  return o;
+}
+
+// LeP/AsP/KaP so zukaufen, dass die Summe dem Bogen entspricht (nach geänderter Herkunft neu gerechnet)
+function impWerteAngleichen(h) {
+  let b = h.ers.imp?.bogen ?? {},
+    w = berechneWerte(h);
+  for (let [k, m] of [[`lep`, `lepMax`], [`asp`, `aspMax`], [`kap`, `kapMax`]]) {
+    if (!((b[k] ?? 0) > 0) || (k === `asp` && !h.magiebegabt) || (k === `kap` && !h.geweiht)) continue;
+    h.zukauf[k] = (h.zukauf[k] ?? 0) + (b[k] - (w[m] ?? 0));
+  }
+}
+
+function ImportNachfrage() {
+  let liste = importNachfrage.value,
+    h = aktHeld.value,
+    w = heldWerte.value,
+    [nr, setNr] = useState(0),
+    [werteVomBogen, setWerteVomBogen] = useState(!0),
+    [frei, setFrei] = useState(null);
+  useEffect(() => (setNr(0), setWerteVomBogen(!0), setFrei(null)), [liste]);
+  if (!liste || !h?.ers?.imp) return null;
+  let schritt = liste[nr],
+    i = h.ers.imp,
+    zu = () => (importNachfrage.value = null),
+    aend = (fn) => heldAendern(fn),
+    erledigt = (k) => aend((t) => (t.ers.imp.erledigt = { ...(t.ers.imp.erledigt ?? {}), [k]: !0 })),
+    weiter = () => (nr + 1 < liste.length ? setNr(nr + 1) : (zu(), zeigeMeldung(importOffen(aktHeld.value).length ? `Übersprungenes steht auf der Statusseite` : `${h.name} ist fertig eingelesen`, !1))),
+    gelesen = (k) => i.gelesen?.[k] && !h[k] && jsx(`div`, { class: `small muted imp-gelesen`, children: [`Auf dem Bogen stand „`, i.gelesen[k], `“ – das hat die App keinem Eintrag zuordnen können.`] }),
+    { st, zi } = impVnOffen(h),
+    inhalt = null;
+  if (schritt === `herkunft`)
+    inhalt = jsx(Fragment, {
+      children: [
+        jsx(`p`, { class: `small`, children: `Mit Rasse, Kultur und Profession rechnet die App Grundwerte, Talente und Vorschläge. Wähle aus, was zum Helden passt.` }),
+        jsx(Lr, { label: `Rasse`, value: h.rasse, optionen: [...rassenDaten.keys()].map((name) => ({ name })), onChange: (v) => aend((t) => (t.rasse = v)) }),
+        gelesen(`rasse`),
+        jsx(Lr, { label: `Kultur`, value: h.kultur, optionen: [...hn.keys()].map((name) => ({ name })), onChange: (v) => aend((t) => (t.kultur = v)) }),
+        gelesen(`kultur`),
+        jsx(Lr, { label: `Profession`, value: h.profession, optionen: nn.map((e) => ({ name: e.name, gruppe: e.gruppe })), onChange: (v) => aend((t) => (t.profession = v)) }),
+        gelesen(`profession`),
+        (h.prof2 || i.gelesen?.profession2) && jsx(Prof2Wahl, {}),
+        i.gelesen?.profession2 && !h.prof2?.name && h.prof2?.art !== `veteran` && jsx(`div`, { class: `small muted imp-gelesen`, children: [`Zweite Profession laut Bogen: „`, i.gelesen.profession2, `“`] }),
+      ],
+    });
+  else if (schritt === `grund`)
+    inhalt = jsx(Fragment, {
+      children: [
+        jsx(`label`, { class: `fl`, children: `Geschlecht` }),
+        jsx(`div`, { class: `seg`, children: [`männlich`, `weiblich`].map((g) => jsx(`button`, { type: `button`, class: h.geschlecht === g ? `on` : ``, "aria-pressed": h.geschlecht === g, onClick: () => aend((t) => (t.geschlecht = g)), children: g })) }),
+        jsx(`label`, { class: `fl`, children: `Sozialstatus (SO)` }),
+        jsx(`input`, { class: `f`, type: `number`, inputmode: `numeric`, min: 1, max: 21, value: h.so, onInput: (e) => aend((t) => (t.so = e.target.value)) }),
+        jsx(Lr, { label: `Muttersprache`, value: h.ers.mutter, optionen: Rs.sprachen.map((name) => ({ name })), onChange: (v) => aend((t) => (t.ers.mutter = v)) }),
+        jsx(`div`, {
+          class: `imp-drei`,
+          children: [[`alter`, `Alter`, `Jahre`], [`groesse`, `Größe`, `Halbfinger`], [`gewicht`, `Gewicht`, `Stein`]].map(([k, l, ph]) =>
+            jsx(`div`, { children: [jsx(`label`, { class: `fl`, children: l }), jsx(`input`, { class: `f`, value: h[k], placeholder: ph, onInput: (e) => aend((t) => (t[k] = e.target.value)) })] }),
+          ),
+        }),
+      ],
+    });
+  else if (schritt === `details`)
+    inhalt = jsx(Fragment, {
+      children: [
+        st.length > 0 &&
+          jsx(Fragment, {
+            children: [
+              jsx(`p`, { class: `small`, children: `Beim Einlesen bekommen gestufte Vor- und Nachteile Stufe 1. Trag die Stufe vom Bogen ein.` }),
+              st.map((k) =>
+                jsx(`div`, {
+                  class: `row imp-zeile`,
+                  children: [
+                    jsx(`span`, { class: `grow`, children: k }),
+                    jsx(`input`, { class: `f imp-zahl`, type: `number`, inputmode: `numeric`, min: 1, max: 20, "aria-label": `Stufe ${k}`, value: h.vn[k]?.stufe ?? 1, onInput: (e) => aend((t) => (t.vn[k] = { ...(t.vn[k] ?? {}), stufe: Math.max(1, Number(e.target.value) || 1) })) }),
+                  ],
+                }),
+              ),
+            ],
+          }),
+        zi.length > 0 &&
+          jsx(Fragment, {
+            children: [
+              jsx(`p`, { class: `small`, children: `Wofür gilt der Vor- oder Nachteil?` }),
+              zi.map((k) =>
+                jsx(`div`, { children: [jsx(`label`, { class: `fl`, children: k }), jsx(`input`, { class: `f`, value: h.vn[k]?.ziel ?? ``, placeholder: /Zauber/.test(k) ? `z. B. Balsam Salabunde` : /Merkmal/.test(k) ? `z. B. Hellsicht` : `z. B. Klettern`, onInput: (e) => aend((t) => (t.vn[k] = { ...(t.vn[k] ?? {}), ziel: e.target.value })) })] }),
+              ),
+            ],
+          }),
+        jsx(ImpSpez, {}),
+        h.magiebegabt &&
+          jsx(Fragment, {
+            children: [
+              jsx(`label`, { class: `fl`, children: `Repräsentation` }),
+              jsx(`div`, {
+                class: `chips`,
+                children: xa.map((r) => {
+                  let an = eigeneReps(h).includes(r);
+                  return jsx(`button`, { type: `button`, class: `chip` + (an ? ` on` : ``), "aria-pressed": an, onClick: () => aend((t) => ((t.magie.reps = an ? eigeneReps(t).filter((x) => x !== r) : [...eigeneReps(t), r]), t)), children: Sa[r] });
+                }),
+              }),
+            ],
+          }),
+        h.geweiht &&
+          jsx(Lr, { label: `Gottheit`, value: h.liturgiekenntnis?.gottheit, optionen: GOETTER.map((name) => ({ name })), onChange: (v) => aend((t) => (t.liturgiekenntnis.gottheit = v)) }),
+      ],
+    });
+  else if (schritt === `waffen`) inhalt = jsx(ImpWaffen, {});
+  else if (schritt === `werte`) {
+    let b = i.bogen ?? {},
+      zeilen = [[`lep`, `LeP`, w.lepMax], [`asp`, `AsP`, w.aspMax], [`kap`, `KaP`, w.kapMax]].filter(([k]) => (b[k] ?? 0) > 0 && (k !== `asp` || h.magiebegabt) && (k !== `kap` || h.geweiht));
+    inhalt = jsx(Fragment, {
+      children: [
+        zeilen.length > 0 &&
+          jsx(Fragment, {
+            children: [
+              jsx(`p`, { class: `small`, children: `Die App rechnet Grundwerte aus Eigenschaften und Herkunft. Was auf dem Bogen höher oder niedriger steht, wird als Zukauf eingetragen.` }),
+              jsx(`table`, {
+                class: `imp-tabelle`,
+                children: [
+                  jsx(`thead`, { children: jsx(`tr`, { children: [jsx(`th`, {}), jsx(`th`, { children: `Bogen` }), jsx(`th`, { children: `App` }), jsx(`th`, { children: `davon Zukauf` })] }) }),
+                  jsx(`tbody`, { children: zeilen.map(([k, l, m]) => jsx(`tr`, { class: b[k] !== m ? `abw` : ``, children: [jsx(`th`, { children: l }), jsx(`td`, { children: b[k] }), jsx(`td`, { children: m }), jsx(`td`, { children: h.zukauf[k] ?? 0 })] })) }),
+                ],
+              }),
+              jsx(`div`, {
+                class: `seg`,
+                style: `margin-top:10px`,
+                children: [
+                  jsx(`button`, { type: `button`, class: werteVomBogen ? `on` : ``, "aria-pressed": werteVomBogen, onClick: () => setWerteVomBogen(!0), children: `Werte vom Bogen` }),
+                  jsx(`button`, { type: `button`, class: werteVomBogen ? `` : `on`, "aria-pressed": !werteVomBogen, onClick: () => setWerteVomBogen(!1), children: `Ohne Zukauf` }),
+                ],
+              }),
+            ],
+          }),
+        i.ap != null &&
+          jsx(Fragment, {
+            children: [
+              jsx(`label`, { class: `fl`, children: `Abenteuerpunkte gesamt: ${h.ap.gesamt} – davon noch frei` }),
+              jsx(`input`, { class: `f`, type: `number`, inputmode: `numeric`, min: 0, max: h.ap.gesamt, value: frei ?? h.ap.gesamt - h.ap.ausgegeben, onInput: (e) => setFrei(Math.max(0, Math.min(h.ap.gesamt, Number(e.target.value) || 0))) }),
+            ],
+          }),
+      ],
+    });
+  }
+  let fertigSchritt = () => {
+    schritt === `werte` &&
+      aend((t) => {
+        if ((t.ers.imp.bogen?.lep ?? 0) > 0 || (t.ers.imp.bogen?.asp ?? 0) > 0 || (t.ers.imp.bogen?.kap ?? 0) > 0) {
+          for (let k of [`lep`, `asp`, `kap`]) (t.ers.imp.bogen?.[k] ?? 0) > 0 && (t.zukauf[k] = 0);
+          werteVomBogen && impWerteAngleichen(t);
+        }
+        frei !== null && (t.ap.ausgegeben = t.ap.gesamt - frei);
+      });
+    (erledigt(schritt), weiter());
+  };
+  return jsx(Sheet, {
+    open: !0,
+    onClose: zu,
+    children: [
+      jsx(`div`, { class: `imp-kopf`, children: [jsx(`span`, { class: `small muted`, children: `Nach dem Einlesen · ${nr + 1} von ${liste.length}` }), jsx(`div`, { class: `imp-punkte`, "aria-hidden": `true`, children: liste.map((_, j) => jsx(`i`, { class: j < nr ? `ok` : j === nr ? `jetzt` : `` })) })] }),
+      jsx(`h3`, { children: IMP_SCHRITTE[schritt] }),
+      inhalt,
+      jsx(`div`, {
+        class: `row`,
+        style: `gap:8px;margin-top:16px`,
+        children: [
+          jsx(`button`, { class: `btn ton grow`, onClick: weiter, children: `Überspringen` }),
+          jsx(`button`, { class: `btn grow`, onClick: fertigSchritt, children: nr + 1 < liste.length ? `Weiter` : `Fertig` }),
+        ],
+      }),
+    ],
+  });
+}
+
+// Hinweis auf der Statusseite, solange Übersprungenes offen ist
+function ImportOffenKarte() {
+  let h = aktHeld.value,
+    o = importOffen(h);
+  if (!o.length || importNachfrage.value) return null;
+  return jsx(`div`, {
+    class: `card imp-offen`,
+    children: [
+      jsx(`b`, { children: `Nach dem Einlesen noch offen` }),
+      jsx(`div`, { class: `small`, children: o.map((k) => IMP_SCHRITTE[k]).join(`, `) }),
+      jsx(`div`, {
+        class: `row`,
+        style: `gap:8px;margin-top:10px`,
+        children: [
+          jsx(`button`, { class: `btn ton grow`, onClick: () => heldAendern((t) => (t.ers.imp.erledigt = { herkunft: !0, grund: !0, details: !0, waffen: !0, werte: !0 })), children: `Ausblenden` }),
+          jsx(`button`, { class: `btn grow`, onClick: () => (importNachfrage.value = o), children: `Jetzt klären` }),
+        ],
+      }),
+    ],
+  });
+}
+
+function heldStarten() {
+  startWahl.value = !0;
+}
+
+function FotoSeite({ datei, nr, onWeg }) {
+  let [url, setUrl] = useState(``);
+  useEffect(() => {
+    let u = URL.createObjectURL(datei);
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [datei]);
+  return jsx(`div`, {
+    class: `foto-seite`,
+    children: [url && jsx(`img`, { src: url, alt: `Seite ${nr}` }), jsx(`span`, { children: nr }), jsx(`button`, { type: `button`, "aria-label": `Seite ${nr} entfernen`, onClick: onWeg, children: `×` })],
+  });
+}
+
+export {
+  impTabellen,
+  impText,
+  impXml,
+  impPdfText,
+  impOcr,
+  heldEinlesen,
+  impFinden,
+  heldAusImport,
+  impVnOffen,
+  impSpezTalente,
+  ImpSpez,
+  ImpWaffen,
+  importOffen,
+  impWerteAngleichen,
+  ImportNachfrage,
+  ImportOffenKarte,
+  heldStarten,
+  FotoSeite,
+};

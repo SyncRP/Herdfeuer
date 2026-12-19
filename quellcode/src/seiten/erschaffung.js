@@ -1,0 +1,1709 @@
+// Herdfeuer – Oberfläche: erschaffung (seit 1.93.4 aus app.js ausgelagert)
+import {
+  $l,
+  EIG_FARBEN,
+  ERSCHAFFUNG_SCHRITTE,
+  ERSCHAFFUNG_TITEL,
+  El,
+  Fragment,
+  Hs,
+  RASSE_KULTUR,
+  Rs,
+  Us,
+  Ws,
+  aktHeld,
+  cu,
+  eu,
+  heldAendern,
+  heldWerte,
+  jsx,
+  lu,
+  partyDaten,
+  partySitzung,
+  sc,
+  sheetSchliessen,
+  tu,
+  useEffect,
+  useRef,
+  useState,
+  wdhFarbenHolen,
+  wdhPakete,
+  wdhPaketeLaden,
+  wdhRK,
+  wdhRKHolen,
+  wu,
+} from '../app.js';
+import {
+  PROF_FIX,
+} from '../daten/professionen.js';
+import {
+  mitVorzeichen,
+} from '../kern/proben.js';
+import {
+  EIGENSCHAFTEN,
+  EIG_NAMEN,
+  Fn,
+  Kn,
+  Ks,
+  Xn,
+  Zn,
+  en,
+  hn,
+  nn,
+  prof2Werte,
+  professionDaten,
+  qs,
+  rassenDaten,
+  tn,
+} from '../kern/werte.js';
+import {
+  FarbLegende,
+  G,
+  Lr,
+  Sheet,
+  Zaehler,
+  kulturFarbe,
+  profFarbe,
+} from './bausteine.js';
+import {
+  RegelAuswahl,
+} from './einstellungen.js';
+import {
+  Bs,
+  Gs,
+  Qs,
+  Xs,
+  Ys,
+  Zs,
+  _c,
+  ac,
+  cc,
+  ec,
+  heldPortrait,
+  ic,
+  oc,
+  rc,
+  tc,
+} from './held.js';
+import {
+  Ql,
+  du,
+  fu,
+  pu,
+  uu,
+} from './kampf.js';
+import {
+  Hp,
+  Vp,
+} from './konto.js';
+import {
+  regelAnwenden,
+  regelDiff,
+  regelnDerParty,
+} from './party.js';
+import {
+  Avatar,
+  Yc,
+} from './status.js';
+import {
+  Cl,
+  Fl,
+  Pl,
+  Rl,
+  Sl,
+} from './talente.js';
+
+function Prof2Wahl() {
+  let h = aktHeld.value,
+    p = h.prof2 ?? {},
+    art = p.art ?? ``,
+    w = prof2Werte(h),
+    setz = (fn) => heldAendern((t) => ((t.prof2 = { ...(t.prof2 ?? {}) }), fn(t.prof2), t.prof2.art || (t.prof2 = null))),
+    basisName = (n) => n.split(` – `)[0],
+    varianten = nn.filter((e) => basisName(e.name) === basisName(h.profession || ``)),
+    hinweis = [];
+  art === `breit` && p.name && professionDaten.get(p.name)?.typ && hinweis.push(`Zauberer und Geweihte nur als erste Profession (WdH S. 248).`);
+  art === `breit` && p.name === h.profession && hinweis.push(`Für dieselbe Profession ist „Veteran“ gedacht.`);
+  art === `breit` && p.name && (() => { let f = Zs({ profession: p.name }, heldWerte.value).fehl; f.length && hinweis.push(`Voraussetzung nicht erfüllt: ${f.join(`, `)}`); })();
+  return jsx(`div`, {
+    class: `prof2`,
+    children: [
+      jsx(`label`, { class: `fl`, children: `Zweite Profession` }),
+      jsx(`div`, {
+        class: `seg prof2-seg`,
+        role: `group`,
+        "aria-label": `Zweite Profession`,
+        children: [[``, `Keine`], [`breit`, `Breitgef. Bildung`], [`veteran`, `Veteran`], [`frei`, `Frei`]].map(([k, l]) =>
+          jsx(`button`, { type: `button`, class: art === k ? `on` : ``, "aria-pressed": art === k, onClick: () => setz((q) => (q.art = k || void 0)), children: l }, k),
+        ),
+      }),
+      art === `breit` &&
+        jsx(Lr, { label: `Profession 2`, value: p.name ?? ``, leerText: `– Profession wählen –`, optionen: nn.map((e) => ({ name: e.name, gruppe: e.gruppe, info: `${e.gp} GP` })), onChange: (v) => setz((q) => (q.name = v)) }),
+      art === `veteran` &&
+        varianten.length > 1 &&
+        jsx(Lr, { label: `Variante (optional)`, value: p.name ?? ``, leerText: `dieselbe wie oben`, optionen: varianten.map((e) => ({ name: e.name, info: `${e.gp} GP` })), onChange: (v) => setz((q) => (q.name = v)) }),
+      art === `frei` &&
+        jsx(Fragment, {
+          children: [
+            jsx(Lr, { label: `Profession 2`, value: p.name ?? ``, leerText: `– Profession wählen –`, optionen: nn.map((e) => ({ name: e.name, gruppe: e.gruppe, info: `${e.gp} GP` })), onChange: (v) => setz((q) => (q.name = v)) }),
+            jsx(`div`, {
+              class: `imp-drei prof2-frei`,
+              children: [
+                jsx(`div`, { children: [jsx(`label`, { class: `fl`, children: `Kosten (GP)` }), jsx(`input`, { class: `f`, type: `number`, inputmode: `numeric`, value: p.gp ?? ``, onInput: (e) => setz((q) => (q.gp = e.target.value === `` ? void 0 : Number(e.target.value))) })] }),
+                jsx(`div`, { children: [jsx(`label`, { class: `fl`, children: `AP für Talente` }), jsx(`input`, { class: `f`, type: `number`, inputmode: `numeric`, value: p.ap ?? ``, onInput: (e) => setz((q) => (q.ap = e.target.value === `` ? void 0 : Number(e.target.value))) })] }),
+              ],
+            }),
+          ],
+        }),
+      art &&
+        jsx(`div`, {
+          class: `small prof2-summe`,
+          children: art === `frei` ? `Kostet ${w.gp} GP · ${w.ap} AP zusätzlich für Talente (von Hand).` : [`Kostet ${w.gp} GP (${art === `breit` ? `7` : `3`} + GP der Profession) · ${w.ap} AP zusätzlich für Talente · bis zu ${w.akt} Talente neu aktivieren.`],
+        }),
+      hinweis.map((t) => jsx(`div`, { class: `small prof2-warn`, children: t }, t)),
+    ],
+  });
+}
+
+function mu() {
+  let e = Gs(aktHeld.value);
+  return jsx(`table`, {
+    class: `werte`,
+    children: jsx(`tbody`, {
+      children: [
+        [
+          [`Start-GP`, e.start],
+          [`Rasse`, -e.rasse],
+          [`Kultur`, -e.kultur],
+          [`Profession`, -e.prof],
+          [`2. Profession`, -e.prof2],
+          [`Korrektur`, -e.korr],
+          [`Eigenschaften`, -e.eig],
+          [`SO-Punkte gekauft`, -e.so],
+          [`Vorteile + SF (GP)`, -(e.vorteile + e.sf)],
+          [`Nachteile`, e.nachteile],
+          [`Schlechte Eigenschaften`, e.schlecht],
+        ]
+          .filter(([e, t]) => t !== 0 || e === `Start-GP`)
+          .map(([e, t]) =>
+            jsx(
+              `tr`,
+              {
+                children: [
+                  jsx(`td`, {
+                    children: e,
+                  }),
+                  jsx(`td`, {
+                    class: `n`,
+                    children: e === `Start-GP` ? t : mitVorzeichen(t),
+                  }),
+                ],
+              },
+              e,
+            ),
+          ),
+        jsx(`tr`, {
+          children: [
+            jsx(`td`, {
+              children: jsx(`b`, {
+                children: `Rest`,
+              }),
+            }),
+            jsx(`td`, {
+              class: `n`,
+              children: jsx(`b`, {
+                children: e.rest,
+              }),
+            }),
+          ],
+        }),
+      ],
+    }),
+  });
+}
+
+function hu({ art: e }) {
+  let t = aktHeld.value,
+    n = heldWerte.value,
+    r = rassenDaten.get(t.rasse),
+    i = hn.get(t.kultur),
+    a = professionDaten.get(t.profession),
+    o = (e) =>
+      e
+        ? EIGENSCHAFTEN.filter((t) => e[t])
+            .map((t) => `${t} ${mitVorzeichen(e[t])}`)
+            .join(`, `)
+        : ``;
+  if (e === `rasse`)
+    return jsx(Fragment, {
+      children: [
+        jsx(Lr, {
+          label: `Rasse`,
+          value: t.rasse,
+          optionen: en.map((e) => ({
+            name: e.name,
+            info: `${e.gp} GP`,
+          })),
+          onChange: (e) =>
+            heldAendern((t) => {
+              t.rasse = e;
+            }),
+        }),
+        r &&
+          jsx(`div`, {
+            class: `card`,
+            style: `background:var(--surface2);box-shadow:none`,
+            children: [
+              jsx(`div`, {
+                children: [r.gp, ` GP`, o(r.eig) ? ` · ${o(r.eig)}` : ``],
+              }),
+              jsx(`div`, {
+                class: `small muted`,
+                children: [
+                  `LeP `,
+                  mitVorzeichen(r.lep),
+                  `, AuP `,
+                  mitVorzeichen(r.aup),
+                  `, AsP `,
+                  mitVorzeichen(r.asp),
+                  `, MR `,
+                  mitVorzeichen(r.mr),
+                  `, INI `,
+                  mitVorzeichen(r.ini),
+                ],
+              }),
+              (r.vn || r.hinweis) &&
+                jsx(`div`, {
+                  class: `small`,
+                  style: `margin-top:6px`,
+                  children: [r.vn, r.hinweis].filter(Boolean).join(` `),
+                }),
+            ],
+          }),
+        t.rasse &&
+          Rs.haar[t.rasse] &&
+          jsx(Fragment, {
+            children: [
+              jsx(`label`, {
+                class: `fl`,
+                children: `Haarfarbe`,
+              }),
+              jsx(`div`, {
+                class: `chips`,
+                children: Rs.haar[t.rasse].map((e) =>
+                  jsx(
+                    `button`,
+                    {
+                      class: `chip` + (t.haar === e ? ` on` : ``),
+                      onClick: () =>
+                        heldAendern((t) => {
+                          t.haar = e;
+                        }),
+                      children: e,
+                    },
+                    e,
+                  ),
+                ),
+              }),
+              jsx(`label`, {
+                class: `fl`,
+                children: `Augenfarbe`,
+              }),
+              jsx(`div`, {
+                class: `chips`,
+                children: (Rs.augen[t.rasse] ?? []).map((e) =>
+                  jsx(
+                    `button`,
+                    {
+                      class: `chip` + (t.augen === e ? ` on` : ``),
+                      onClick: () =>
+                        heldAendern((t) => {
+                          t.augen = e;
+                        }),
+                      children: e,
+                    },
+                    e,
+                  ),
+                ),
+              }),
+              Rs.farbtab[t.rasse] &&
+                jsx(fu, {
+                  children: [
+                    `Würfeltabelle (W20, Wege der Helden S. 24ff.): `,
+                    Rs.farbtab[t.rasse],
+                  ],
+                }),
+            ],
+          }),
+        jsx(fu, {
+          children: `Vor- und Nachteile, die die Rasse automatisch mitbringt, kreuzt du im Schritt „Vor- und Nachteile“ mit „aus R/K/P“ an.`,
+        }),
+      ],
+    });
+  if (e === `kultur`)
+    return jsx(Fragment, {
+      children: [
+        jsx(Lr, {
+          label: `Kultur`,
+          value: t.kultur,
+          farbInfo: t.rasse
+            ? `Grün: übliche Kultur der Rasse ${t.rasse}. Ohne Farbe: möglich, mit dem Meister absprechen. Rot: laut Wege der Helden (S. 25–38) nicht vorgesehen.`
+            : `Erst eine Rasse wählen, dann zeigen die Farben, welche Kulturen passen.`,
+          optionen: tn.map((e) => ({
+            name: e.name,
+            info: `${e.gp} GP` + (kulturFarbe(t.rasse, e.name) === `gut` ? ` · üblich` : kulturFarbe(t.rasse, e.name) === `schlecht` ? ` · unpassend` : t.rasse && RASSE_KULTUR[t.rasse] ? ` · möglich` : ``),
+            farbe: kulturFarbe(t.rasse, e.name),
+            farbText: `${e.name} ist für ${t.rasse} laut Wege der Helden nicht vorgesehen – nur mit Zustimmung des Meisters.`,
+          })),
+          onChange: (e) =>
+            heldAendern((t) => {
+              t.kultur = e;
+            }),
+        }),
+        i &&
+          jsx(`div`, {
+            class: `card`,
+            style: `background:var(--surface2);box-shadow:none`,
+            children: [
+              jsx(`div`, {
+                children: [i.gp, ` GP`, o(i.eig) ? ` · ${o(i.eig)}` : ``],
+              }),
+              jsx(`div`, {
+                class: `small muted`,
+                children: [
+                  `LeP `,
+                  mitVorzeichen(i.lep),
+                  `, AuP `,
+                  mitVorzeichen(i.aup),
+                  `, MR `,
+                  mitVorzeichen(i.mr),
+                  ` · SO-Max `,
+                  i.soMax ?? `keines`,
+                ],
+              }),
+              i.hinweis &&
+                jsx(`div`, {
+                  class: `small`,
+                  style: `margin-top:6px`,
+                  children: i.hinweis,
+                }),
+            ],
+          }),
+        jsx(fu, {
+          children: [jsx(FarbLegende, {}), `In der Auswahl sind die Kulturen nach der gewählten Rasse eingefärbt: grün = üblich, ohne Farbe = möglich (mit dem Meister absprechen), rot = nicht vorgesehen (Wege der Helden S. 25–38).`],
+        }),
+      ],
+    });
+  let s = Zs(t, n);
+  return jsx(Fragment, {
+    children: [
+      jsx(Lr, {
+        label: `Profession`,
+        value: t.profession,
+        farbInfo: t.kultur ? `Grün: laut Wege der Helden für ${t.kultur} üblich, rot: nicht vorgesehen, ohne Farbe: keine Angabe im Buch.` : `Erst eine Kultur wählen, dann zeigen die Farben, welche Professionen passen.`,
+        optionen: (wdhFarbenHolen(), nn).map((e) => ({
+          farbe: profFarbe(t.kultur, e.name),
+          farbText: `${e.name} ist laut Wege der Helden für die Kultur ${t.kultur} nicht vorgesehen – nur mit Zustimmung des Meisters.`,
+          gruppe: e.gruppe,
+          name: e.name,
+          info: [
+            `${e.gp} GP`,
+            e.typ === `magie`
+              ? `zauberkundig`
+              : e.typ === `geweiht`
+                ? `geweiht`
+                : ``,
+          ]
+            .filter(Boolean)
+            .join(` · `),
+        })),
+        onChange: (e) =>
+          heldAendern((t) => {
+            t.profession = e;
+          }),
+      }),
+      a &&
+        jsx(`div`, {
+          class: `card`,
+          style: `background:var(--surface2);box-shadow:none`,
+          children: [
+            jsx(`div`, {
+              children: [
+                a.gp,
+                ` GP · SO `,
+                a.soMin ?? `–`,
+                ` bis `,
+                a.soMax ?? `–`,
+                a.typ
+                  ? ` · ${a.typ === `magie` ? `zauberkundig` : `geweiht`}`
+                  : ``,
+              ],
+            }),
+            jsx(`div`, {
+              class: `small muted`,
+              children: [
+                `LeP `,
+                mitVorzeichen(a.lep),
+                `, AuP `,
+                mitVorzeichen(a.aup),
+                `, AsP `,
+                mitVorzeichen(a.asp),
+                `, KaP `,
+                mitVorzeichen(a.kap),
+                `, MR `,
+                mitVorzeichen(a.mr),
+              ],
+            }),
+            s.text &&
+              jsx(`div`, {
+                class: `small`,
+                style: `margin-top:6px`,
+                children: [`Voraussetzungen: `, s.text],
+              }),
+            s.fehl.length > 0 &&
+              jsx(`div`, {
+                class: `small`,
+                style: `color:var(--bad);margin-top:4px`,
+                children: [
+                  `Fehlt: `,
+                  s.fehl.join(`, `),
+                  ` (kann nach den Eigenschaften erfüllt sein)`,
+                ],
+              }),
+          ],
+        }),
+      t.profession && jsx(Prof2Wahl, {}),
+      jsx(du, {
+        l: `Sozialstatus (höchstens ${Ys(t)})`,
+        v: Number(t.so) || 0,
+        set: (e) =>
+          heldAendern((t) => {
+            t.so = e || ``;
+          }),
+        min: 0,
+        max: 20,
+      }),
+      jsx(du, {
+        l: `SO-Punkte über dem Mindestwert gekauft (je 1 GP)`,
+        s: a?.soMin ? `Mindestwert der Profession: ${a.soMin}` : void 0,
+        v: t.ers.soKauf,
+        set: (e) =>
+          heldAendern((t) => {
+            t.ers.soKauf = e;
+          }),
+        min: 0,
+        max: 20,
+      }),
+      jsx(du, {
+        l: `Korrektur / Sonstiges (GP)`,
+        v: t.ers.korrGP,
+        set: (e) =>
+          heldAendern((t) => {
+            t.ers.korrGP = e;
+          }),
+      }),
+    ],
+  });
+}
+
+function gu() {
+  let e = aktHeld.value,
+    t = heldWerte.value,
+    n = Us(e.ers.startGP),
+    r = Hs(e.ers.startGP),
+    i = Ws(e);
+  return jsx(Fragment, {
+    children: [
+      jsx(`label`, {
+        class: `fl`,
+        children: `Start-GP (Expertenregel 120–140)`,
+      }),
+      jsx(G, {
+        value: String(e.ers.startGP),
+        options: [
+          [`110`, `110`],
+          [`120`, `120`],
+          [`130`, `130`],
+          [`140`, `140`],
+        ],
+        onChange: (e) =>
+          heldAendern((t) => {
+            t.ers.startGP = Number(e);
+          }),
+      }),
+      jsx(fu, {
+        children: [
+          `Je Eigenschaft 8 bis `,
+          n,
+          ` GP, zusammen höchstens `,
+          r,
+          ` GP. Start = GP-Wert + Rasse/Kultur, Maximum = Start × 1,5.`,
+        ],
+      }),
+      jsx(`div`, {
+        class: `list`,
+        style: `box-shadow:none`,
+        children: EIGENSCHAFTEN.map((r) =>
+          jsx(
+            `div`,
+            {
+              class: `item`,
+              children: [
+                jsx(`span`, {
+                  style: {
+                    width: `6px`,
+                    height: `28px`,
+                    borderRadius: `3px`,
+                    background: EIG_FARBEN[r],
+                  },
+                }),
+                jsx(`div`, {
+                  class: `grow`,
+                  children: [
+                    jsx(`div`, {
+                      class: `t`,
+                      children: [EIG_NAMEN[r], ` (`, r, `)`],
+                    }),
+                    jsx(`div`, {
+                      class: `s`,
+                      children: [
+                        `Mod. `,
+                        mitVorzeichen(t.startwert[r] - e.eig[r].start),
+                        ` · Start `,
+                        t.startwert[r],
+                        ` · Max `,
+                        t.max[r],
+                      ],
+                    }),
+                  ],
+                }),
+                jsx(Zaehler, {
+                  value: e.eig[r].start,
+                  min: 8,
+                  max: n,
+                  eingabe: !1,
+                  onChange: (e) =>
+                    heldAendern((t) => {
+                      t.eig[r].start = e;
+                    }),
+                }),
+              ],
+            },
+            r,
+          ),
+        ),
+      }),
+      jsx(`div`, {
+        class: `row`,
+        style: `margin-top:10px`,
+        children: [
+          jsx(`span`, {
+            class: `grow`,
+            children: `Summe GP Eigenschaften`,
+          }),
+          jsx(`b`, {
+            style: {
+              color: i > r ? `var(--bad)` : void 0,
+            },
+            children: [i, ` / `, r],
+          }),
+        ],
+      }),
+    ],
+  });
+}
+
+function _u() {
+  let e = aktHeld.value,
+    t = heldWerte.value,
+    n = ec(e, t),
+    [r, i] = useState(``),
+    a = Rs.sprachen.map((e) => ({
+      name: e,
+    }));
+  return jsx(Fragment, {
+    children: [
+      jsx(Lr, {
+        label: `Muttersprache (TaW KL − 2 = ${Math.max(0, t.startwert.KL - 2)})`,
+        value: e.ers.mutter,
+        optionen: a,
+        onChange: (e) =>
+          heldAendern((t) => {
+            t.ers.mutter = e;
+          }),
+      }),
+      jsx(Lr, {
+        label: `Zweitsprache (TaW KL − 4 = ${Math.max(0, t.startwert.KL - 4)})`,
+        value: e.ers.zweit,
+        optionen: a,
+        onChange: (e) =>
+          heldAendern((t) => {
+            t.ers.zweit = e;
+          }),
+      }),
+      jsx(`div`, {
+        class: `row`,
+        style: `margin-top:14px`,
+        children: [
+          jsx(`span`, {
+            class: `grow`,
+            children: `Startkapital (SO² × Adel 2, + 20 × SO je Stufe Ausrüstungsvorteil)`,
+          }),
+          jsx(`b`, {
+            children: [Xs(e), ` S`],
+          }),
+        ],
+      }),
+      jsx(`div`, {
+        class: `card`,
+        style: `background:var(--surface2);box-shadow:none`,
+        children: [
+          jsx(`div`, {
+            class: `small muted`,
+            children: `„Startwerte eintragen“ setzt:`,
+          }),
+          n.zeilen.length
+            ? n.zeilen.map((e) =>
+                jsx(
+                  `div`,
+                  {
+                    class: `small`,
+                    children: [`· `, e],
+                  },
+                  e,
+                ),
+              )
+            : jsx(`div`, {
+                class: `small`,
+                children: `nichts – Sprachen wählen, Begabung mit Ziel ankreuzen oder Sozialstatus eintragen`,
+              }),
+          e.ers.startGebucht &&
+            jsx(`div`, {
+              class: `small`,
+              style: `color:var(--warn);margin-top:6px`,
+              children: [`Bereits eingetragen am `, e.ers.startGebucht, `.`],
+            }),
+          jsx(`button`, {
+            class: `btn block`,
+            style: `margin-top:10px`,
+            disabled: !n.zeilen.length,
+            onClick: () => {
+              let t = tc(e);
+              (heldAendern(
+                (e) => {
+                  Object.assign(e, t.h);
+                },
+                {
+                  art: `Erschaffung`,
+                  text: `Startwerte: ${t.text}`,
+                },
+              ),
+                i(`Eingetragen: ${t.text}`));
+            },
+            children: `Startwerte eintragen`,
+          }),
+          r &&
+            jsx(`div`, {
+              class: `small`,
+              style: `margin-top:6px`,
+              children: r,
+            }),
+        ],
+      }),
+    ],
+  });
+}
+
+function wdhRKZeilen(e, t, n) {
+  let r = e.ers.pakete.filter((e) => e.quelle !== t || e.gebucht);
+  for (let [e, i, a, o] of n.z) r.push({ id: Kn(), quelle: t, art: e, name: i, wert: a, gebucht: !1, ...(o ? { alt: o } : {}) });
+  e.ers.pakete = r;
+  t === `Rasse` ? (e.ers.wdhRasse = e.rasse) : (e.ers.wdhKultur = e.kultur);
+}
+
+function wdhVorschlag(e) {
+  let t = wdhPakete.value;
+  return t ? (t[e] ?? t[PROF_FIX[e]] ?? null) : null;
+}
+
+function wdhZeilenUebernehmen(e, t) {
+  let n = e.ers.pakete.filter((e) => e.quelle !== `Profession` || e.gebucht);
+  for (let [e, r, i, a] of t.z)
+    n.push({ id: Kn(), quelle: `Profession`, art: e, name: r, wert: i, gebucht: !1, ...(a ? { alt: a } : {}) });
+  ((e.ers.pakete = n), (e.ers.wdhProf = e.profession));
+}
+
+function WdhPaketKarte() {
+  let e = aktHeld.value;
+  useEffect(() => {
+    (wdhPaketeLaden(), wdhRKHolen());
+  }, []);
+  let _rk = wdhRK.value,
+    _ra = _rk?.rasse?.[e.rasse],
+    _ku = _rk?.kultur?.[e.kultur];
+  useEffect(() => {
+    _ra && e.ers.wdhRasse !== e.rasse && !e.ers.pakete.some((e) => e.quelle === `Rasse` && e.gebucht) &&
+      heldAendern((e) => wdhRKZeilen(e, `Rasse`, _ra), { art: `Erschaffung`, text: `Paket-Vorschlag Rasse ${e.rasse}` });
+  }, [e.rasse, !!_ra]);
+  useEffect(() => {
+    _ku && e.ers.wdhKultur !== e.kultur && !e.ers.pakete.some((e) => e.quelle === `Kultur` && e.gebucht) &&
+      heldAendern((e) => wdhRKZeilen(e, `Kultur`, _ku), { art: `Erschaffung`, text: `Paket-Vorschlag Kultur ${e.kultur}` });
+  }, [e.kultur, !!_ku]);
+  let t = wdhVorschlag(e.profession);
+  if (
+    (useEffect(() => {
+      t &&
+        e.ers.wdhProf !== e.profession &&
+        !e.ers.pakete.some((e) => e.quelle === `Profession` && e.gebucht) &&
+        heldAendern((e) => wdhZeilenUebernehmen(e, t), { art: `Erschaffung`, text: `Paket-Vorschlag ${e.profession} (${t.q})` });
+    }, [e.profession, !!t]),
+    !e.profession)
+  )
+    return null;
+  return jsx(`div`, {
+    class: `card`,
+    style: `background:var(--surface2);box-shadow:none`,
+    children: !wdhPakete.value
+      ? jsx(`div`, { class: `small muted`, children: `Lade Vorschlag aus Wege der Helden …` })
+      : !t
+        ? jsx(`div`, { class: `small muted`, children: [`Für „`, e.profession, `“ gibt es noch keinen Vorschlag – Paketzeilen bitte von Hand eintragen.`] })
+        : [
+            jsx(`div`, { class: `small`, style: `margin-bottom:6px`, children: [
+              `Rasse: `, e.rasse ? (_ra ? `${_ra.z.length} Zeilen (${_ra.q})` : _rk ? `keine Talentänderungen bzw. kein Vorschlag` : `…`) : `–`, ` · Kultur: `,
+              e.kultur ? (_ku ? `${_ku.z.length} Zeilen (${_ku.q})` : _rk ? `noch kein Vorschlag – bitte von Hand eintragen` : `…`) : `–`] }),
+            jsx(`div`, { children: [jsx(`b`, { children: `Profession vorausgewählt` }), ` · `, t.q] }),
+            jsx(`div`, {
+              class: `small muted`,
+              style: `margin-top:4px`,
+              children: `Aus Wege der Helden per Texterkennung übernommen. Bitte mit dem Buch vergleichen, bevor du buchst. Zeilen mit „oder“ antippen und Talent wählen.`,
+            }),
+            t.h && jsx(`div`, { class: `small`, style: `color:var(--warn);margin-top:4px`, children: t.h }),
+            t.sf && jsx(`div`, { class: `small`, style: `margin-top:6px`, children: [`Sonderfertigkeiten laut Buch: `, t.sf] }),
+            jsx(`button`, {
+              class: `btn ton block`,
+              style: `margin-top:10px`,
+              onClick: () => heldAendern((e) => wdhZeilenUebernehmen(e, t), { art: `Erschaffung`, text: `Paket-Vorschlag neu geladen` }),
+              children: `Vorschlag neu laden (ungebuchte Profession-Zeilen ersetzen)`,
+            }),
+          ],
+  });
+}
+
+function vu() {
+  let e = aktHeld.value,
+    [t, n] = useState(``),
+    [r, i] = useState(null),
+    a = e.ers.pakete.find((e) => e.id === r),
+    o = (e) => heldAendern((t) => e(t.ers.pakete.find((e) => e.id === r))),
+    s = e.ers.pakete.filter((e) => !e.gebucht && e.name).length;
+  return jsx(Fragment, {
+    children: [
+      jsx(fu, {
+        children: `Ein Paket sind die Talente, Zauber und Sonderfertigkeiten, die Rasse, Kultur und Profession laut Wege der Helden mitbringen (z. B. Krieger: Schwerter +6). Zeilen eintragen, dann „Paket buchen“.`,
+      }),
+      jsx(WdhPaketKarte, {}),
+      jsx(`div`, {
+        class: `list`,
+        children: [
+          e.ers.pakete.map((e) =>
+            jsx(
+              `button`,
+              {
+                class: `item` + (e.gebucht ? ` off` : ``),
+                onClick: () => i(e.id),
+                children: [
+                  jsx(`div`, {
+                    class: `grow`,
+                    children: [
+                      jsx(`div`, {
+                        class: `t`,
+                        children: e.name || `Unbenannt`,
+                      }),
+                      jsx(`div`, {
+                        class: `s`,
+                        children: [
+                          e.art,
+                          ` · `,
+                          e.quelle,
+                          e.alt ? ` · oder: ${e.alt.filter((t) => t !== e.name).join(`, `)}` : ``,
+                          e.gebucht ? ` · gebucht` : ``,
+                        ],
+                      }),
+                    ],
+                  }),
+                  jsx(`span`, {
+                    class: `wert`,
+                    children: e.art === `SF` ? `` : mitVorzeichen(e.wert),
+                  }),
+                ],
+              },
+              e.id,
+            ),
+          ),
+          jsx(`button`, {
+            class: `item`,
+            onClick: () => {
+              let e = Kn();
+              (heldAendern((t) => {
+                t.ers.pakete.push({
+                  id: e,
+                  name: ``,
+                  art: `Talent`,
+                  wert: 1,
+                  quelle: `Profession`,
+                  gebucht: !1,
+                });
+              }),
+                i(e));
+            },
+            children: jsx(`span`, {
+              class: `grow t`,
+              style: `color:var(--accent)`,
+              children: `+ Paketzeile`,
+            }),
+          }),
+        ],
+      }),
+      jsx(`button`, {
+        class: `btn block`,
+        style: `margin-top:12px`,
+        disabled: !s,
+        onClick: () => {
+          let t = rc(e);
+          (heldAendern(
+            (e) => {
+              Object.assign(e, t.h);
+            },
+            {
+              art: `Erschaffung`,
+              text: `Paket: ${t.n} Zeilen gebucht${t.fehl.length ? `; nicht gefunden: ${t.fehl.join(`, `)}` : ``}`,
+            },
+          ),
+            n(
+              `${t.n} Zeile(n) gebucht.${t.fehl.length ? ` Nicht gefunden (Name prüfen): ${t.fehl.join(`, `)}` : ``}`,
+            ));
+        },
+        children: [`Paket buchen (`, s, ` offen)`],
+      }),
+      t &&
+        jsx(`div`, {
+          class: `hinweis`,
+          children: t,
+        }),
+      jsx(Sheet, {
+        open: !!a,
+        onClose: () => i(null),
+        children:
+          a &&
+          jsx(Fragment, {
+            children: [
+              jsx(`h3`, {
+                children: `Paketzeile`,
+              }),
+              a.alt &&
+                jsx(Fragment, {
+                  children: [
+                    jsx(`label`, { class: `fl`, children: `Wahl laut Buch („oder“)` }),
+                    jsx(`div`, {
+                      class: `chips`,
+                      children: a.alt.map((e) =>
+                        jsx(`button`, { class: `chip` + (a.name === e ? ` on` : ``), onClick: () => o((t) => { t.name = e; }), children: e }, e),
+                      ),
+                    }),
+                  ],
+                }),
+              jsx(`label`, {
+                class: `fl`,
+                children: `Art`,
+              }),
+              jsx(`div`, {
+                class: `chips`,
+                children: Xn.map((e) =>
+                  jsx(
+                    `button`,
+                    {
+                      class: `chip` + (a.art === e ? ` on` : ``),
+                      onClick: () =>
+                        o((t) => {
+                          ((t.art = e), (t.name = ``));
+                        }),
+                      children: e,
+                    },
+                    e,
+                  ),
+                ),
+              }),
+              jsx(Lr, {
+                label: `Talent / Zauber / SF`,
+                value: a.name,
+                optionen: ic(a.art).map((e) => ({
+                  name: e,
+                })),
+                onChange: (e) =>
+                  o((t) => {
+                    t.name = e;
+                  }),
+                leerText: `wählen …`,
+              }),
+              a.art !== `SF` &&
+                jsx(du, {
+                  l: `Wert laut Buch`,
+                  v: a.wert,
+                  set: (e) =>
+                    o((t) => {
+                      t.wert = e;
+                    }),
+                }),
+              jsx(`label`, {
+                class: `fl`,
+                children: `Quelle`,
+              }),
+              jsx(`div`, {
+                class: `chips`,
+                children: Zn.map((e) =>
+                  jsx(
+                    `button`,
+                    {
+                      class: `chip` + (a.quelle === e ? ` on` : ``),
+                      onClick: () =>
+                        o((t) => {
+                          t.quelle = e;
+                        }),
+                      children: e,
+                    },
+                    e,
+                  ),
+                ),
+              }),
+              a.gebucht &&
+                jsx(`div`, {
+                  class: `hinweis`,
+                  children: `Bereits gebucht – Änderungen wirken nicht mehr.`,
+                }),
+              jsx(`div`, {
+                class: `row`,
+                style: `margin-top:16px`,
+                children: [
+                  jsx(`button`, {
+                    class: `btn ton grow`,
+                    onClick: () => {
+                      (heldAendern((e) => {
+                        e.ers.pakete = e.ers.pakete.filter(
+                          (e) => e.id !== a.id,
+                        );
+                      }),
+                        sheetSchliessen());
+                    },
+                    children: `Löschen`,
+                  }),
+                  jsx(`button`, {
+                    class: `btn grow`,
+                    onClick: sheetSchliessen,
+                    children: `Fertig`,
+                  }),
+                ],
+              }),
+            ],
+          }),
+      }),
+    ],
+  });
+}
+
+function yu() {
+  let e = aktHeld.value,
+    _wv = (wdhPaketeLaden(), wdhVorschlag(e.profession)),
+    [t, n] = useState(() => _wv?.a ?? ``),
+    _vg = useRef(!1);
+  useEffect(() => {
+    _wv?.a && !_vg.current && !t && ((_vg.current = !0), n(_wv.a));
+  }, [_wv?.a]);
+  let _dummy = 0,
+    [r, i] = useState(``);
+  return jsx(Fragment, {
+    children: [
+      jsx(fu, {
+        children: [
+          `Startkapital: `,
+          Xs(e),
+          ` Silbertaler. Waffen und Rüstungen trägst du auf der Seite „Kampf“ ein.`,
+        ],
+      }),
+      jsx(`label`, {
+        class: `fl`,
+        children: `Startausrüstung aus Wege der Helden (mit Komma oder Semikolon getrennt)`,
+      }),
+      _wv?.a && jsx(`div`, { class: `small muted`, style: `margin-bottom:4px`, children: [`Vorausgefüllt aus `, _wv.q, ` – bitte prüfen und Waffen/Rüstung unten bei „Kampf“ aus dem Arsenal wählen.`] }),
+      jsx(`textarea`, {
+        class: `f`,
+        rows: 3,
+        value: t,
+        onInput: (e) => n(e.target.value),
+      }),
+      jsx(`button`, {
+        class: `btn block ton`,
+        style: `margin-top:8px`,
+        disabled: !t.trim(),
+        onClick: () => {
+          let r = ac(e, t);
+          (heldAendern(
+            (e) => {
+              Object.assign(e, r.h);
+            },
+            {
+              art: `Inventar`,
+              text: `Startausrüstung: ${r.n} Gegenstände`,
+            },
+          ),
+            i(
+              `${r.n} Gegenstände eingetragen – Gewicht und Wert bitte ergänzen.`,
+            ),
+            n(``));
+        },
+        children: `Ins Inventar übernehmen`,
+      }),
+      r &&
+        jsx(`div`, {
+          class: `hinweis`,
+          children: r,
+        }),
+      jsx(StartWaffen, { text: t }),
+      jsx(_c, {}),
+    ],
+  });
+}
+
+function arsenalTreffer(e) {
+  let t = ` ` + String(e ?? ``).toLowerCase().replace(/[^a-zäöüß ]/g, ` `) + ` `,
+    n = (e) => e.toLowerCase().replace(/\(.*?\)|-\)/g, ``).replace(/[^a-zäöüß ]/g, ` `).trim(),
+    r = [];
+  for (let [i, a] of [[`nk`, El.nk], [`fk`, El.fk], [`ruestung`, El.ruestungen]])
+    for (let o of a ?? []) {
+      let a = n(o.name);
+      a.length > 3 && t.includes(` ` + a + ` `) && !r.some((e) => e.name === o.name) && r.push({ art: i, name: o.name, d: o });
+    }
+  return r;
+}
+
+function StartWaffen({ text: e }) {
+  let t = aktHeld.value,
+    n = arsenalTreffer(e);
+  if (!n.length) return null;
+  let r = (e) =>
+    e.art === `ruestung`
+      ? t.kampf.ruestung.some((t) => t.name === e.name)
+      : t.kampf[e.art].some((t) => t.name === e.name);
+  return jsx(`div`, {
+    class: `card`,
+    style: `background:var(--surface2);box-shadow:none;margin-top:10px`,
+    children: [
+      jsx(`b`, { children: `Waffen und Rüstung aus der Startausrüstung` }),
+      jsx(`div`, { class: `small muted`, style: `margin:2px 0 8px`, children: `Im Text erkannt – antippen trägt sie mit den Arsenal-Werten auf der Seite „Kampf“ ein.` }),
+      jsx(`div`, {
+        class: `chips`,
+        children: n.map((e) =>
+          jsx(
+            `button`,
+            {
+              class: `chip` + (r(e) ? ` on` : ``),
+              disabled: r(e),
+              onClick: () =>
+                heldAendern(
+                  (t) => {
+                    let n = Fn();
+                    if (e.art === `nk`) {
+                      let r = { ...$l(), id: n };
+                      (Pl(r, e.d, () => !1), t.kampf.nk.push(r), t.kampf.waffe || (t.kampf.waffe = n));
+                    } else if (e.art === `fk`) {
+                      let r = { ...eu(), id: n };
+                      (Fl(r, e.d, () => !1), t.kampf.fk.push(r));
+                    } else {
+                      let r = { ...tu(), id: n };
+                      (Rl(r, e.d), t.kampf.ruestung.push(r));
+                    }
+                  },
+                  { art: `Ausrüstung`, text: `${e.name} aus dem Arsenal (Startausrüstung)` },
+                ),
+              children: [r(e) ? `✓ ` : `+ `, e.name],
+            },
+            e.name,
+          ),
+        ),
+      }),
+    ],
+  });
+}
+
+function bu({ fertig: e }) {
+  let t = aktHeld.value,
+    n = heldWerte.value,
+    r = Qs(t, n),
+    [i, a] = useState(!1),
+    o = r.some((e) => e.s === `fehler` || e.s === `offen`),
+    s = () => {
+      let n = oc(t);
+      (heldAendern(
+        (e) => {
+          Object.assign(e, n.h);
+        },
+        {
+          art: `Erschaffung`,
+          text: n.text,
+        },
+      ),
+        e());
+    };
+  return jsx(Fragment, {
+    children: [
+      jsx(`div`, {
+        class: `card`,
+        style: `margin-top:0`,
+        children: [
+          jsx(`h2`, {
+            children: `Prüfung`,
+          }),
+          r.map((e, t) =>
+            jsx(
+              `div`,
+              {
+                class: `row`,
+                style: `margin:4px 0;align-items:flex-start`,
+                children: [
+                  jsx(`b`, {
+                    style: {
+                      color: lu[e.s],
+                      width: `16px`,
+                    },
+                    children: cu[e.s],
+                  }),
+                  jsx(`span`, {
+                    class: `grow small`,
+                    children: e.t,
+                  }),
+                ],
+              },
+              t,
+            ),
+          ),
+        ],
+      }),
+      jsx(`div`, {
+        class: `card`,
+        children: [
+          jsx(`h2`, {
+            children: `GP-Bilanz`,
+          }),
+          jsx(mu, {}),
+        ],
+      }),
+      jsx(fu, {
+        children: [
+          `Mit „Abschließen“ ist die Erschaffung beendet: Die Start-AP (`,
+          Ks(n, t),
+          `) gelten als erhalten, übrige Talent-AP bleiben als freie AP stehen, und beim Steigern gelten die normalen Regeln.`,
+        ],
+      }),
+      jsx(`button`, {
+        class: `btn block`,
+        onClick: () => (o ? a(!0) : s()),
+        children: `Abschließen`,
+      }),
+      jsx(Sheet, {
+        open: i,
+        onClose: () => a(!1),
+        children: [
+          jsx(`h3`, {
+            children: `Offene Punkte`,
+          }),
+          jsx(`p`, {
+            children: `Die Prüfung meldet noch Fehler oder offene Punkte. Trotzdem abschließen?`,
+          }),
+          jsx(`div`, {
+            class: `row`,
+            children: [
+              jsx(`button`, {
+                class: `btn ton grow`,
+                onClick: sheetSchliessen,
+                children: `Zurück`,
+              }),
+              jsx(`button`, {
+                class: `btn grow`,
+                onClick: () => {
+                  (sheetSchliessen(), setTimeout(s, 50));
+                },
+                children: `Abschließen`,
+              }),
+            ],
+          }),
+        ],
+      }),
+    ],
+  });
+}
+
+function xu(e, t, n) {
+  if (!n) return ``;
+  switch (t) {
+    case 2:
+      return e.name.trim() && e.name !== `Neuer Held`
+        ? ``
+        : `Der Held hat noch keinen Namen.`;
+    case 4:
+      return e.rasse
+        ? e.kultur
+          ? xu(e, 6, n)
+          : `Es ist noch keine Kultur gewählt.`
+        : `Es ist noch keine Rasse gewählt.`;
+    case 5:
+      return e.kultur ? `` : `Es ist noch keine Kultur gewählt.`;
+    case 6:
+      return e.profession
+        ? Zs(e, n).fehl.length
+          ? `Laut Prüfung fehlt eine Voraussetzung der Profession (kann nach den Eigenschaften erfüllt sein).`
+          : ``
+        : `Es ist noch keine Profession gewählt.`;
+    case 7: {
+      let t = [],
+        r = Us(e.ers.startGP);
+      for (let n of EIGENSCHAFTEN)
+        (e.eig[n].start < 8 || e.eig[n].start > r) &&
+          t.push(`${n} ${e.eig[n].start} liegt nicht zwischen 8 und ${r}.`);
+      return (
+        Ws(e) > Hs(e.ers.startGP) &&
+          t.push(`Die Eigenschaften kosten mehr als ${Hs(e.ers.startGP)} GP.`),
+        Zs(e, n).fehl.length &&
+          t.push(`Eine Voraussetzung der Profession ist nicht erfüllt.`),
+        t.join(` `)
+      );
+    }
+    case 8: {
+      let t = Bs(e),
+        n = Gs(e),
+        r = [];
+      return (
+        t.N + t.S < -50 && r.push(`Die Nachteile übersteigen 50 GP.`),
+        t.S < -30 && r.push(`Die Schlechten Eigenschaften übersteigen 30 GP.`),
+        n.rest < 0 && r.push(`Das GP-Konto ist um ${-n.rest} überzogen.`),
+        r.join(` `)
+      );
+    }
+    case 11: {
+      let t = [],
+        r = qs(e, n);
+      return (
+        r < 0 && t.push(`Die Talent-AP sind um ${-r} überzogen.`),
+        e.ers.neuAkt > prof2Werte(e).akt && t.push(`Es sind mehr als ${prof2Werte(e).akt} Talente neu aktiviert.`),
+        t.join(` `)
+      );
+    }
+  }
+  return ``;
+}
+
+function erschaffungsStand(e, t) {
+  let n = ERSCHAFFUNG_SCHRITTE.filter((e) => cc(t, e)),
+    r = wu(e.ers.schritt),
+    i = n.includes(r) ? r : n[0];
+  return {
+    nr: n.indexOf(i) + 1,
+    von: n.length,
+    titel: ERSCHAFFUNG_TITEL[i] ?? sc[i - 1],
+  };
+}
+
+function ErschaffungSeite({ fertig: e }) {
+  let t = aktHeld.value,
+    n = heldWerte.value,
+    [r, i] = useState(``),
+    [a, o] = useState(!1),
+    s = ERSCHAFFUNG_SCHRITTE.filter((e) => cc(n, e)),
+    c = wu(t.ers.schritt),
+    l = s.includes(c) ? c : s[0],
+    u = s.indexOf(l),
+    d = (e) => {
+      (heldAendern((t) => {
+        t.ers.schritt = e;
+      }),
+        window.scrollTo(0, 0));
+    },
+    f = (e = !1) => {
+      let r = xu(t, l, n);
+      r && !e
+        ? (i(r),
+          setTimeout(
+            () =>
+              document.getElementById(`ers-warn`)?.scrollIntoView({
+                behavior: `smooth`,
+                block: `center`,
+              }),
+            60,
+          ))
+        : (i(``), u < s.length - 1 && d(s[u + 1]));
+    };
+  return t.ers.fertig
+    ? jsx(`div`, {
+        class: `card`,
+        children: [
+          jsx(`h2`, {
+            children: `Erschaffung`,
+          }),
+          jsx(`p`, {
+            children: `Die Erschaffung dieses Helden ist abgeschlossen.`,
+          }),
+          jsx(`button`, {
+            class: `btn ton`,
+            onClick: () =>
+              heldAendern(
+                (e) => {
+                  ((e.ers.fertig = !1), (e.ers.schritt = 2));
+                },
+                {
+                  art: `Erschaffung`,
+                  text: `Erschaffung wieder geöffnet`,
+                },
+              ),
+            children: `Erschaffung wieder öffnen`,
+          }),
+          jsx(fu, {
+            children: `Beim Wiederöffnen gelten beim Steigern wieder die Erschaffungsregeln (Talent-AP). Bereits gebuchte Start-AP bleiben stehen.`,
+          }),
+        ],
+      })
+    : jsx(Fragment, {
+        children: [
+          jsx(`div`, {
+            class: `ers-kopf`,
+            children: [
+              jsx(`div`, {
+                class: `small muted`,
+                children: [`Schritt `, u + 1, ` von `, s.length],
+              }),
+              jsx(`h2`, {
+                style: `margin:2px 0 8px;font-size:22px`,
+                children: ERSCHAFFUNG_TITEL[l] ?? sc[l - 1],
+              }),
+              jsx(`div`, {
+                class: `bar`,
+                style: `--c:var(--accent)`,
+                children: jsx(`i`, {
+                  style: {
+                    width: `${((u + 1) / s.length) * 100}%`,
+                  },
+                }),
+              }),
+              jsx(pu, {}),
+            ],
+          }),
+          l === 1 &&
+            jsx(Fragment, {
+              children: [
+                jsx(fu, {
+                  children: `Leg zuerst fest, mit welchen Regeln eure Runde spielt – davon hängt ab, welche Werte, Proben und Knöpfe dein Held bekommt. Frag im Zweifel deinen Meister. Später änderst du sie unter Einstellungen → Optionale Regeln.`,
+                }),
+                regelnDerParty() &&
+                  regelDiff(t, regelnDerParty()).length > 0 &&
+                  jsx(`div`, {
+                    class: `card`,
+                    style: `background:var(--accent-soft)`,
+                    children: [
+                      jsx(`b`, {
+                        children: `Dein Meister hat Regeln vorgegeben`,
+                      }),
+                      jsx(`div`, {
+                        class: `small`,
+                        style: `margin:4px 0 10px`,
+                        children: `Die Party „${partyDaten.value?.info?.name ?? partySitzung.value?.code}“ weicht in ${regelDiff(t, regelnDerParty()).length} Regel(n) von deiner Auswahl ab.`,
+                      }),
+                      jsx(`button`, {
+                        class: `btn block`,
+                        onClick: () =>
+                          heldAendern(
+                            (e) => {
+                              (regelAnwenden(e, regelnDerParty()),
+                                partySitzung.value &&
+                                  (e.regelnGesehen = `${partySitzung.value.code}:${regelnDerParty().t}`));
+                            },
+                            {
+                              art: `Regeln`,
+                              text: `Regeln der Party übernommen`,
+                            },
+                          ),
+                        children: `Regeln der Party übernehmen`,
+                      }),
+                    ],
+                  }),
+                jsx(RegelAuswahl, {}),
+              ],
+            }),
+          l === 2 &&
+            jsx(Fragment, {
+              children: [
+                jsx(uu, {
+                  l: `Name des Helden`,
+                  k: `name`,
+                }),
+                jsx(uu, {
+                  l: `Spieler`,
+                  k: `spieler`,
+                }),
+                jsx(`label`, {
+                  class: `fl`,
+                  children: `Stand`,
+                }),
+                jsx(`div`, {
+                  class: `chips`,
+                  children: Rs.stand.map((e) =>
+                    jsx(
+                      `button`,
+                      {
+                        class: `chip` + (t.stand === e ? ` on` : ``),
+                        onClick: () =>
+                          heldAendern((t) => {
+                            t.stand = e;
+                          }),
+                        children: e,
+                      },
+                      e,
+                    ),
+                  ),
+                }),
+                jsx(uu, {
+                  l: `Stand (eigene Angabe)`,
+                  k: `stand`,
+                }),
+                jsx(uu, {
+                  l: `Titel`,
+                  k: `titel`,
+                }),
+                jsx(fu, {
+                  children: `Haar- und Augenfarbe folgen bei der Rasse, der Sozialstatus bei der Profession.`,
+                }),
+              ],
+            }),
+          (l === 2 || l === 3) &&
+            jsx(Fragment, {
+              children: [
+                jsx(`div`, {
+                  class: `row`,
+                  style: `margin-top:14px`,
+                  children: [
+                    jsx(Avatar, {
+                      bild: t.bild || heldPortrait(t),
+                      name: t.name,
+                      groesse: 56,
+                      onClick: () => o(!0),
+                    }),
+                    jsx(`div`, {
+                      class: `grow`,
+                      children: [
+                        jsx(`div`, {
+                          children: [
+                            `Profilbild `,
+                            jsx(`span`, {
+                              class: `small muted`,
+                              children: `(freiwillig)`,
+                            }),
+                          ],
+                        }),
+                        jsx(`button`, {
+                          class: `btn txt`,
+                          style: `padding:4px 0`,
+                          onClick: () => o(!0),
+                          children: t.bild
+                            ? `Bild ändern`
+                            : `Foto oder Bild wählen`,
+                        }),
+                      ],
+                    }),
+                  ],
+                }),
+                jsx(Yc, {
+                  open: a,
+                  onClose: () => o(!1),
+                }),
+                jsx(`label`, {
+                  class: `fl`,
+                  children: `Geschlecht`,
+                }),
+                jsx(G, {
+                  value: t.geschlecht || ``,
+                  options: [
+                    [`männlich`, `männlich`],
+                    [`weiblich`, `weiblich`],
+                    [``, `offen`],
+                  ],
+                  onChange: (e) =>
+                    heldAendern((t) => {
+                      t.geschlecht = e;
+                    }),
+                }),
+                jsx(uu, {
+                  l: `Alter (Jahre)`,
+                  k: `alter`,
+                }),
+                jsx(uu, {
+                  l: `Größe (Schritt, z. B. 1,78)`,
+                  k: `groesse`,
+                }),
+                jsx(uu, {
+                  l: `Gewicht (Stein, z. B. 78)`,
+                  k: `gewicht`,
+                }),
+                jsx(fu, {
+                  children: `Richtwerte und Würfelformeln für Größe und Gewicht stehen bei der Rasse in Wege der Helden.`,
+                }),
+              ],
+            }),
+          l === 4 &&
+            jsx(Fragment, {
+              children: [
+                jsx(fu, {
+                  children: `Wähle nacheinander Rasse, Kultur und Profession. Was sie mitbringen (Eigenschaften, Vor- und Nachteile, Talente), rechnet die App ein; die GP oben zeigen, was übrig bleibt.`,
+                }),
+                jsx(`h2`, {
+                  class: `sec`,
+                  style: `margin:12px 4px 4px`,
+                  children: `1. Rasse`,
+                }),
+                jsx(hu, {
+                  art: `rasse`,
+                }),
+                jsx(`h2`, {
+                  class: `sec`,
+                  style: `margin:18px 4px 4px`,
+                  children: `2. Kultur`,
+                }),
+                jsx(hu, {
+                  art: `kultur`,
+                }),
+                jsx(`h2`, {
+                  class: `sec`,
+                  style: `margin:18px 4px 4px`,
+                  children: `3. Profession`,
+                }),
+                jsx(hu, {
+                  art: `profession`,
+                }),
+              ],
+            }),
+          l === 7 && jsx(gu, {}),
+          l === 8 &&
+            jsx(Fragment, {
+              children: [
+                jsx(fu, {
+                  children: `Grenzen: Nachteile höchstens 50 GP, davon Schlechte Eigenschaften höchstens 30 GP. Was Rasse, Kultur oder Profession mitbringen, mit „aus R/K/P“ markieren (kostet keine GP).`,
+                }),
+                jsx(Vp, {}),
+                jsx(`div`, {
+                  class: `card`,
+                  children: [
+                    jsx(`h2`, {
+                      children: `GP-Bilanz`,
+                    }),
+                    jsx(mu, {}),
+                  ],
+                }),
+              ],
+            }),
+          l === 9 && jsx(_u, {}),
+          l === 10 && jsx(vu, {}),
+          l === 11 &&
+            jsx(Fragment, {
+              children: [
+                jsx(fu, {
+                  children: [
+                    `Talente steigerst du direkt mit + und − (die kleine Zahl am + sind die AP für den nächsten Punkt). Bezahlt wird aus den Talent-AP ((KL + IN) × 20 = `,
+                    Ks(n, t),
+                    `). Höchstens ${prof2Werte(t).akt} Talente dürfen neu aktiviert werden (bisher `,
+                    t.ers.neuAkt,
+                    `).`,
+                  ],
+                }),
+                jsx(FarbLegende, { text: `Grün: Begabung oder von Rasse, Kultur bzw. Profession mitgebracht. Rot: Unfähigkeit – bei der Erschaffung nicht steigerbar. Ohne Farbe: frei wählbar.` }),
+                jsx(Sl, {}),
+                jsx(Ql, {}),
+              ],
+            }),
+          l === 12 &&
+            jsx(Fragment, {
+              children: [
+                jsx(fu, {
+                  children: `Bezahlart je Sonderfertigkeit: GP (AP ÷ 50, zählt im GP-Konto), AP (von den Talent-AP) oder frei (durch Rasse, Kultur oder Profession).`,
+                }),
+                jsx(Hp, {}),
+              ],
+            }),
+          l === 13 && jsx(Cl, {}),
+          l === 14 && jsx(yu, {}),
+          l === 15 &&
+            jsx(bu, {
+              fertig: e,
+            }),
+          r &&
+            jsx(`div`, {
+              id: `ers-warn`,
+              role: `alert`,
+              class: `hinweis`,
+              style: `margin-top:14px`,
+              children: [
+                r,
+                jsx(`div`, {
+                  class: `row`,
+                  style: `margin-top:8px`,
+                  children: [
+                    jsx(`button`, {
+                      class: `btn ton`,
+                      onClick: () => i(``),
+                      children: `Korrigieren`,
+                    }),
+                    jsx(`button`, {
+                      class: `btn`,
+                      onClick: () => f(!0),
+                      children: `Trotzdem weiter`,
+                    }),
+                  ],
+                }),
+              ],
+            }),
+          jsx(`div`, {
+            class: `ers-nav`,
+            children: [
+              jsx(`button`, {
+                class: `btn ton`,
+                disabled: u === 0,
+                onClick: () => {
+                  (i(``), d(s[u - 1]));
+                },
+                children: `Zurück`,
+              }),
+              l !== 15 &&
+                jsx(`button`, {
+                  class: `btn grow`,
+                  onClick: () => f(),
+                  children: `Weiter`,
+                }),
+            ],
+          }),
+        ],
+      });
+}
+
+export {
+  Prof2Wahl,
+  mu,
+  hu,
+  gu,
+  _u,
+  wdhRKZeilen,
+  wdhVorschlag,
+  wdhZeilenUebernehmen,
+  WdhPaketKarte,
+  vu,
+  yu,
+  arsenalTreffer,
+  StartWaffen,
+  bu,
+  xu,
+  erschaffungsStand,
+  ErschaffungSeite,
+};

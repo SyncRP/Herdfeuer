@@ -1,0 +1,3595 @@
+// Herdfeuer – Oberfläche: bausteine (seit 1.93.4 aus app.js ausgelagert)
+import {
+  EIG_FARBEN,
+  Fragment,
+  HELDEN_KEY,
+  Hr,
+  Icon,
+  PROF_KAT,
+  PROF_STICH,
+  RASSE_KULTUR,
+  Rr,
+  SF_VORAUS,
+  SPAET_MAGIE,
+  SPAET_WEIHE,
+  Ve,
+  aktHeld,
+  alleHelden,
+  eigModSchritte,
+  go,
+  heldAendern,
+  heldWerte,
+  heldenSpeichern,
+  jsx,
+  letzterWurf,
+  lo,
+  mo,
+  pr,
+  scrollSperre,
+  sheetSchliessen,
+  sheetZurueck,
+  useEffect,
+  useState,
+  wdhFarben,
+  wurfLabel,
+  wurfVibriert,
+  zeigeMeldung,
+  zr,
+} from '../app.js';
+import {
+  PROF_GRUPPE,
+} from '../daten/professionen.js';
+import {
+  Ai,
+  Ii,
+  J,
+  Jr,
+  Kr,
+  Li,
+  Mi,
+  Ri,
+  Wr,
+  Xr,
+  Yr,
+  _i,
+  ai,
+  bi,
+  ci,
+  ei,
+  hi,
+  li,
+  ni,
+  oi,
+  q,
+  si,
+  ti,
+  ui,
+} from '../kern/kampf.js';
+import {
+  $i,
+  Bi,
+  Gi,
+  Hi,
+  Ji,
+  Ki,
+  Qi,
+  Ui,
+  Vi,
+  Wi,
+  Xi,
+  Yi,
+  Zi,
+  aa,
+  ca,
+  ea,
+  ia,
+  qi,
+} from '../kern/liturgie.js';
+import {
+  Aa,
+  Pa,
+  co,
+  io,
+  no,
+} from '../kern/magie.js';
+import {
+  RechenSchritte,
+  Y,
+  fa,
+  fremdRep,
+  la,
+  mitVorzeichen,
+  pa,
+  sfBoni,
+} from '../kern/proben.js';
+import {
+  Cn,
+  EIGENSCHAFTEN,
+  En,
+  Ln,
+  P,
+  Sn,
+  TALENTE,
+  Tn,
+  ZONEN,
+  _n,
+  awBoni,
+  berechneWerte,
+  effektiveBE,
+  jn,
+  liturgieDaten,
+  or,
+  rassenDaten,
+  regelAn,
+  rrL,
+  ruestungWerte,
+  runden,
+  sfDaten,
+  talentDaten,
+  vnWirkungS,
+  wn,
+  wzText,
+  xn,
+  zauberDaten,
+} from '../kern/werte.js';
+import {
+  nHelden,
+} from './karte.js';
+
+async function Dr(e) {
+  let t;
+  try {
+    t = JSON.parse(await e.text());
+  } catch {
+    throw Error(`Die Datei ist keine gültige JSON-Datei.`);
+  }
+  let n = (Array.isArray(t?.helden) ? t.helden : [t]).filter(
+    (e) => e && typeof e == `object` && e.eig && e.talente && e.id,
+  );
+  if (!n.length) throw Error(`Die Datei enthält keine Helden dieser App.`);
+  return n.map((e) => or(e));
+}
+
+function Or(e, t) {
+  let n = [...alleHelden.value];
+  for (let r of e) {
+    let e = n.findIndex((e) => e.id === r.id);
+    e >= 0 && t === `ersetzen`
+      ? (n[e] = r)
+      : (e >= 0 &&
+          ((r.id = r.id + `-` + Date.now().toString(36)),
+          (r.name = `${r.name} (Kopie)`)),
+        (n = [...n, r]));
+  }
+  ((alleHelden.value = n),
+    pr(e[e.length - 1].id),
+    heldenSpeichern(),
+    zeigeMeldung(`${nHelden(e.length)} geladen`, !1));
+}
+
+async function kr() {
+  let e = navigator.storage?.persisted
+      ? await navigator.storage.persisted().catch(() => !1)
+      : !1,
+    t = navigator.storage?.estimate
+      ? await navigator.storage.estimate().catch(() => null)
+      : null;
+  return {
+    persist: e,
+    belegt: t?.usage ?? 0,
+    frei: t?.quota ?? 0,
+    bytes: new Blob([localStorage.getItem(HELDEN_KEY) ?? ``]).size,
+  };
+}
+
+function useScrollSperre(aktiv) {
+  useEffect(() => {
+    if (!aktiv) return;
+    scrollSperre(!0);
+    return () => scrollSperre(!1);
+  }, [aktiv]);
+}
+
+function ScrollSperre() {
+  useScrollSperre(!0);
+  return null;
+}
+
+function Sheet({ open: e, onClose: t, children: n, voll: r = !1 }) {
+  useScrollSperre(!!e);
+  return (
+    sheetZurueck(e, t),
+    e
+      ? jsx(Fragment, {
+          children: [
+            jsx(`div`, {
+              class: `scrim`,
+              onClick: () => history.back(),
+            }),
+            jsx(`div`, {
+              class: `sheet` + (r ? ` voll` : ``),
+              role: `dialog`,
+              "aria-modal": `true`,
+              children: [
+                jsx(`div`, {
+                  class: `grab`,
+                }),
+                n,
+              ],
+            }),
+          ],
+        })
+      : null
+  );
+}
+
+function Zaehler({
+  value: e,
+  onChange: t,
+  min: n = -99,
+  max: r = 999,
+  schritt: i = 1,
+  eingabe: a = !0,
+}) {
+  // 1.81: Eingabe roh halten; nur gültige Werte sofort speichern, sonst erst beim Verlassen begrenzen
+  let o = (e) => t(Math.max(n, Math.min(r, e))),
+    [roh, setRoh] = useState(null),
+    fertig = (v) => {
+      setRoh(null);
+      let z = Number(v);
+      v !== `` && Number.isFinite(z) && z !== e && o(z);
+    };
+  return jsx(`div`, {
+    class: `stepper`,
+    children: [
+      jsx(`button`, {
+        class: `icon-btn`,
+        "aria-label": `weniger`,
+        onClick: () => o(e - i),
+        children: `−`,
+      }),
+      a
+        ? jsx(`input`, {
+            type: `number`,
+            inputMode: `numeric`,
+            value: roh ?? e,
+            onInput: (ev) => {
+              let v = ev.target.value,
+                z = Number(v);
+              setRoh(v);
+              v !== `` && Number.isFinite(z) && z >= n && z <= r && t(z);
+            },
+            onBlur: (ev) => fertig(ev.target.value),
+            onKeyDown: (ev) => ev.key === `Enter` && (fertig(ev.target.value), ev.target.blur()),
+          })
+        : jsx(`span`, {
+            class: `v`,
+            children: e,
+          }),
+      jsx(`button`, {
+        class: `icon-btn`,
+        "aria-label": `mehr`,
+        onClick: () => o(e + i),
+        children: `+`,
+      }),
+    ],
+  });
+}
+
+function SchalterFeld({ checked: e, onChange: t, label: n, disabled: d }) {
+  return jsx(`label`, {
+    class: `switch` + (d ? ` gesperrt` : ``),
+    "aria-label": n,
+    children: [
+      jsx(`input`, {
+        type: `checkbox`,
+        checked: e,
+        disabled: !!d,
+        onChange: (e) => t(e.target.checked),
+      }),
+      jsx(`span`, {}),
+    ],
+  });
+}
+
+function G({ value: e, options: t, onChange: n }) {
+  return jsx(`div`, {
+    class: `seg`,
+    children: t.map(([t, r]) =>
+      jsx(
+        `button`,
+        {
+          class: t === e ? `on` : ``,
+          onClick: () => n(t),
+          children: r,
+        },
+        t,
+      ),
+    ),
+  });
+}
+
+function Suchfeld({ value: e, onInput: t, placeholder: n = `Suchen …` }) {
+  return jsx(`div`, {
+    class: `search`,
+    children: jsx(`input`, {
+      class: `f`,
+      type: `search`,
+      enterKeyHint: `search`,
+      placeholder: n,
+      value: e,
+      onInput: (e) => t(e.target.value),
+      onKeyDown: (e) => {
+        e.key === `Enter` && e.target.blur();
+      },
+    }),
+  });
+}
+
+function Lr({
+  label: e,
+  value: t,
+  optionen: n,
+  onChange: r,
+  leerText: i = `– keine –`,
+  farbInfo: _fi,
+}) {
+  let _gew = n.find((e) => e.name === t);
+  let [a, o] = useState(!1),
+    [s, c] = useState(``),
+    l = Ve(() => {
+      let e = s.trim().toLowerCase();
+      return e ? n.filter((t) => t.name.toLowerCase().includes(e) || (t.gruppe ?? ``).toLowerCase().includes(e)) : n;
+    }, [s, n]);
+  return jsx(Fragment, {
+    children: [
+      jsx(`label`, {
+        class: `fl`,
+        children: e,
+      }),
+      jsx(`button`, {
+        class: `f item`,
+        style: `border:1px solid var(--line);border-radius:12px`,
+        onClick: () => {
+          (c(``), o(!0));
+        },
+        children: [
+          jsx(`span`, {
+            class: `grow`,
+            children:
+              t ||
+              jsx(`span`, {
+                class: `muted`,
+                children: i,
+              }),
+          }),
+          jsx(`span`, {
+            class: `muted`,
+            children: `▾`,
+          }),
+        ],
+      }),
+      _gew?.farbe === `schlecht` &&
+        jsx(`div`, { class: `small farbe-hinweis schlecht`, children: _gew.farbText || `Laut Regelwerk nicht vorgesehen – nur mit Zustimmung des Meisters.` }),
+      jsx(Sheet, {
+        open: a,
+        onClose: () => o(!1),
+        voll: !0,
+        children: [
+          jsx(`h3`, {
+            children: e,
+          }),
+          _fi && jsx(FarbLegende, { text: _fi }),
+          jsx(Suchfeld, {
+            value: s,
+            onInput: c,
+          }),
+          jsx(`div`, {
+            class: `list sheet-liste`,
+            children: [
+              jsx(`button`, {
+                class: `item`,
+                onClick: () => {
+                  (r(``), sheetSchliessen());
+                },
+                children: jsx(`span`, {
+                  class: `t muted`,
+                  children: i,
+                }),
+              }),
+              l.slice(0, 600).map((e, _i, _a) => [
+                e.gruppe && (_i === 0 || _a[_i - 1].gruppe !== e.gruppe) && _a.filter((t) => t.gruppe === e.gruppe).length > 1 &&
+                  jsx(`div`, { class: `liste-gruppe`, children: e.gruppe }, `g-` + e.gruppe),
+                jsx(
+                  `button`,
+                  {
+                    class: `item` + (e.farbe ? ` farbe-` + e.farbe : ``) + (e.gruppe && e.gruppe !== e.name && _a.filter((t) => t.gruppe === e.gruppe).length > 1 ? ` eingerueckt` : ``),
+                    onClick: () => {
+                      (r(e.name), sheetSchliessen());
+                    },
+                    children: [
+                      jsx(`div`, {
+                        class: `grow`,
+                        children: [
+                          jsx(`div`, {
+                            class: `t`,
+                            children: e.name,
+                          }),
+                          e.info &&
+                            jsx(`div`, {
+                              class: `s`,
+                              children: e.info,
+                            }),
+                        ],
+                      }),
+                      e.name === t &&
+                        jsx(`span`, {
+                          children: `✓`,
+                        }),
+                    ],
+                  },
+                  e.name,
+                ),
+              ]),
+              Rr(s) &&
+                !l.length &&
+                jsx(`div`, {
+                  class: `item muted`,
+                  children: [`Nichts gefunden für „`, s, `“`],
+                }),
+            ],
+          }),
+        ],
+      }),
+    ],
+  });
+}
+
+function kulturFarbe(e, t) {
+  let n = RASSE_KULTUR[e];
+  return !n ? `` : n.u.includes(t) ? `gut` : n.m.includes(t) ? `` : `schlecht`;
+}
+
+function _wn(e) {
+  return e.toLowerCase().replace(/[^a-zäöüß ]/g, ` `).split(/\s+/).filter(Boolean);
+}
+
+function profFarbe(e, t) {
+  let n = wdhFarben.value?.kp?.[e];
+  if (!n || !t) return ``;
+  let r = PROF_GRUPPE[t] ?? t,
+    i = r.startsWith(`Geweiht`) || /Priester|Prediger|Rastullah/.test(r) ? `P` : PROF_KAT[r];
+  if (!i) return ``;
+  let a = i === `P` ? (n.P ?? (/Priesterl|Geweiht/.test(n.M ?? ``) ? n.M : void 0)) : n[i];
+  if (a == null) return ``;
+  let o = a.trim().toLowerCase();
+  if (/^(keine|-|—)/.test(o)) return `schlecht`;
+  let s = PROF_STICH[r] ?? (i === `P` ? [`geweiht`] : [_wn(r)[0].slice(0, 5)]),
+    c = (e) => _wn(e).some((e) => s.some((t) => e.startsWith(t)));
+  if (o.startsWith(`alle`)) {
+    let [, e = ``] = o.split(/außer/);
+    return c(e.split(/[;.]/)[0]) ? `schlecht` : `gut`;
+  }
+  if (i === `P`) {
+    if (!r.startsWith(`Geweiht`)) return o.includes(_wn(r)[0].slice(0, 5)) ? `gut` : `schlecht`;
+    if (!c(o)) return `schlecht`;
+    let e = (r.match(/(?:der|des)\s+(\S+)/) ?? [])[1]?.toLowerCase();
+    if (!e) return `gut`;
+    if (new RegExp(`außer[^;)]*` + e).test(o)) return `schlecht`;
+    let t = [`praios`, `rondra`, `efferd`, `travia`, `boron`, `hesinde`, `firun`, `tsa`, `phex`, `peraine`, `ingerimm`, `rahja`];
+    return o.includes(e) || (t.includes(e) && /zw(ö|o)lfg(ö|o)tt|alle zwölfgötter/.test(o)) ? `gut` : `schlecht`;
+  }
+  return c(o) ? `gut` : `schlecht`;
+}
+
+function vnFarbe(e, t) {
+  let n = wdhFarben.value?.vn;
+  if (!n) return ``;
+  let r = [n.r?.[e.rasse], n.k?.[e.kultur], n.p?.[PROF_GRUPPE[e.profession] ?? e.profession] ?? n.p?.[e.profession]].filter(Boolean),
+    i = t.toLowerCase().replace(/\s*\[.*$/, ``).replace(/\s*\(.*$/, ``).trim(),
+    a = (e) =>
+      (e ?? ``)
+        .toLowerCase()
+        .split(/[,/;]/)
+        .map((e) => e.replace(/\(.*?\)/g, ``).replace(/\s+\d+$/, ``).trim())
+        .some((e) => e.length > 3 && (e === i || (i.length > 5 && (e.startsWith(i) || i.startsWith(e)))));
+  return r.some((e) => a(e.u)) ? `schlecht` : r.some((e) => a(e.e)) ? `gut` : ``;
+}
+
+function sfPruefen(e, t, n) {
+  let r = SF_VORAUS[n];
+  if (!r) return null;
+  let i = [],
+    a = (e, n) => i.push([e, n]);
+  for (let [, n, o] of r.matchAll(/\b(MU|KL|IN|CH|FF|GE|KO|KK)\s*(\d+)/g)) a(`${n} ${o}`, (t.eig?.[n] ?? 0) >= +o);
+  for (let [, e, n] of r.matchAll(/(AT|PA|INI)-Basiswert(?: mindestens)?\s*(\d+)/g))
+    a(`${e}-Basis ${n}`, ((e === `AT` ? t.atBasis : e === `PA` ? t.paBasis : t.iniBasis) ?? 0) >= +n);
+  let o = r.match(/TaW ([A-ZÄÖÜ][\wäöüß]+)(?: und ([A-ZÄÖÜ][\wäöüß]+))?(?: je)?\s*(\d+)/);
+  if (o) for (let t of [o[1], o[2]].filter(Boolean)) a(`TaW ${t} ${o[3]}`, ((e.talente[t]?.taw ?? e.kampf.talente[t]?.taw) ?? -99) >= +o[3]);
+  let s = r.match(/SF ([^;.]+)/);
+  if (s)
+    for (let t of s[1].split(/,| und /).map((e) => e.trim()).filter(Boolean)) {
+      let n = t.split(/ oder /).map((e) => e.trim());
+      a(`SF ${t}`, n.some((t) => Object.keys(e.sf).some((e) => e.toLowerCase() === t.toLowerCase())));
+    }
+  return i.length ? i : null;
+}
+
+function sfFarbe(e, t, n) {
+  if (n in e.sf) return ``;
+  let r = sfPruefen(e, t, n);
+  return r ? (r.every((e) => e[1]) ? `gut` : `schlecht`) : ``;
+}
+
+function FarbLegende({ text: e }) {
+  return jsx(`div`, {
+    class: `farb-legende small`,
+    children: [
+      jsx(`span`, { class: `punkt gut` }), `passend`,
+      jsx(`span`, { class: `punkt neutral` }), `möglich`,
+      jsx(`span`, { class: `punkt schlecht` }), `unpassend`,
+      e && jsx(`div`, { class: `muted`, style: `flex-basis:100%;margin-top:2px`, children: e }),
+    ],
+  });
+}
+
+function Br(e, t) {
+  try {
+    let n = localStorage.getItem(zr + e);
+    return n === null ? t : n === `1`;
+  } catch {
+    return t;
+  }
+}
+
+function spaetKosten(e, o) {
+  if (o.art === `magie`) return o.modus === `ap` ? 50 * SPAET_MAGIE[o.typ].gp : 0;
+  let t = SPAET_WEIHE[o.typ];
+  if (o.modus !== `ap`) return 0;
+  return t.ap[e.vn.Vollzauberer ? 2 : e.vn.Halbzauberer ? 1 : 0];
+}
+
+function spaetBegabung(e, o) {
+  let t = structuredClone(e),
+    w = berechneWerte(t),
+    k = spaetKosten(t, o),
+    txt;
+  if (!t.ers.fertig) throw Error(`Der Assistent ist für Helden nach der Erschaffung gedacht.`);
+  if (k > w.apFrei) throw Error(`Nicht genug freie AP: nötig ${k}, frei ${w.apFrei}.`);
+  if (o.art === `magie`) {
+    let d = SPAET_MAGIE[o.typ];
+    if (!d) throw Error(`Bitte die Art der Begabung wählen.`);
+    if (Object.keys(t.vn).some((e) => /zauberer/i.test(e)))
+      throw Error(`Der Held hat bereits einen Zauberer-Vorteil.`);
+    ((t.vn[o.typ] = {}),
+      (t.magiebegabt = !0),
+      (t.mods.mr = (t.mods.mr ?? 0) + d.mr),
+      (t.energie.asp = null));
+    let n = berechneWerte(t).aspMax;
+    txt = `Nachträgliche Magiebegabung: ${o.typ} (${d.text}) → ${n} AsP${o.grund ? ` – Anlass: ${o.grund}` : ``}${k ? ` – ${k} AP gebucht` : ` – Meisterentscheid, keine AP`}`;
+  } else {
+    let d = SPAET_WEIHE[o.typ];
+    if (!d) throw Error(`Bitte die Art der Weihe wählen.`);
+    if (!(o.gottheit || ``).trim()) throw Error(`Bitte die Gottheit angeben.`);
+    if (t.geweiht || (t.karma?.spaet ?? 0) > 0) throw Error(`Der Held ist bereits geweiht.`);
+    ((t.sf[d.sf] = {}),
+      (t.vn.Geweiht = t.vn.Geweiht ?? {}),
+      (t.geweiht = !0),
+      (t.karma.spaet = d.kap),
+      (t.mods.mr = (t.mods.mr ?? 0) + 1),
+      (t.liturgiekenntnis.gottheit = o.gottheit.trim()),
+      (t.liturgiekenntnis.taw = Math.max(3, t.liturgiekenntnis.taw ?? 0)),
+      (t.energie.kap = null));
+    txt = `Spätweihe (${o.gottheit.trim()}, ${o.typ}): ${d.text}, MR +1${o.grund ? ` – Anlass: ${o.grund}` : ``}${k ? ` – ${k} AP gebucht` : ` – Meisterentscheid, keine AP`}`;
+  }
+  return ((t.ap.ausgegeben += k), { h: t, text: txt, kosten: k });
+}
+
+function SpaetKnopf() {
+  let [o, setO] = useState(!1),
+    h = aktHeld.value;
+  if (!h?.ers?.fertig) return null;
+  return jsx(Fragment, {
+    children: [
+      jsx(`button`, {
+        class: `spaet-zeile`,
+        onClick: () => setO(!0),
+        children: [
+          jsx(`span`, { class: `grow`, children: [jsx(`span`, { children: `Magie oder Weihe nachträglich erhalten` }), jsx(`span`, { class: `small muted`, children: `Für Helden, die erst im Spiel Zauberkräfte oder Karmaenergie bekommen` })] }),
+          jsx(`span`, { class: `muted`, children: `›` }),
+        ],
+      }),
+      o && jsx(SpaetSheet, { open: !0, onClose: () => setO(!1) }),
+    ],
+  });
+}
+
+function SpaetSheet({ open: e, onClose: n }) {
+  let h = aktHeld.value,
+    [art, setArt] = useState(`magie`),
+    [typ, setTyp] = useState(`Halbzauberer`),
+    [modus, setModus] = useState(`meister`),
+    [gott, setGott] = useState(``),
+    [grund, setGrund] = useState(``),
+    [fehler, setFehler] = useState(``);
+  if (!e || !h) return null;
+  let o = { art, typ, modus, gottheit: gott, grund },
+    k = 0;
+  try {
+    k = spaetKosten(h, o);
+  } catch {}
+  return jsx(Sheet, {
+    open: !0,
+    onClose: n,
+    children: [
+      jsx(`h3`, { children: `Nachträgliche Magiebegabung / Spätweihe` }),
+      jsx(`div`, {
+        class: `hinweis`,
+        style: `margin-top:8px`,
+        children: `Wofür ist das? Für Helden, die erst im Spiel – durch ein Abenteuer, einen Pakt, ein Erweckungserlebnis oder die Weihe durch eine Kirche – magische Kräfte oder Karmaenergie erhalten. In DSA 4.1 gibt es keine zweite Profession: Der Assistent trägt Vorteil bzw. Sonderfertigkeit ein, setzt AsP/KaP-Grundwert, MR und Liturgiekenntnis nach Regelwerk und vermerkt das Ereignis im Protokoll. Nur mit Zustimmung des Meisters verwenden (WdS S. 169, WdH S. 257f., WdG S. 238).`,
+      }),
+      jsx(`label`, { class: `fl`, children: `Was erhält der Held?` }),
+      jsx(G, {
+        value: art,
+        options: [[`magie`, `Magiebegabung`], [`weihe`, `Spätweihe`]],
+        onChange: (e) => (setArt(e), setTyp(e === `magie` ? `Halbzauberer` : `alveranisch`), setModus(e === `magie` ? `meister` : `ap`), setFehler(``)),
+      }),
+      jsx(`label`, { class: `fl`, children: art === `magie` ? `Art der Begabung` : `Gottheit ist` }),
+      jsx(`div`, {
+        class: `chips`,
+        children: Object.keys(art === `magie` ? SPAET_MAGIE : SPAET_WEIHE).map((e) =>
+          jsx(`button`, { class: `chip` + (typ === e ? ` on` : ``), onClick: () => setTyp(e), children: e }, e),
+        ),
+      }),
+      jsx(`div`, {
+        class: `small muted`,
+        style: `margin-top:4px`,
+        children: (art === `magie` ? SPAET_MAGIE : SPAET_WEIHE)[typ]?.text,
+      }),
+      art === `weihe` &&
+        jsx(Fragment, {
+          children: [
+            jsx(`label`, { class: `fl`, children: `Gottheit` }),
+            jsx(`input`, { class: `f`, value: gott, placeholder: `z. B. Rondra`, onInput: (e) => setGott(e.target.value) }),
+          ],
+        }),
+      jsx(`label`, { class: `fl`, children: `Anlass (für das Protokoll)` }),
+      jsx(`input`, { class: `f`, value: grund, placeholder: `z. B. Berührung mit dem Splitter`, onInput: (e) => setGrund(e.target.value) }),
+      jsx(`label`, { class: `fl`, children: `Kosten` }),
+      jsx(G, {
+        value: modus,
+        options: art === `magie`
+          ? [[`meister`, `Meisterentscheid (0 AP)`], [`ap`, `50 × GP in AP`]]
+          : [[`ap`, `SF-Kosten (WdG)`], [`meister`, `Meisterentscheid (0 AP)`]],
+        onChange: setModus,
+      }),
+      jsx(`div`, {
+        class: `small muted`,
+        style: `margin-top:4px`,
+        children: art === `magie`
+          ? `Laut WdS S. 169 entsteht eine Begabung durch Ereignisse im Spiel als Meisterentscheid ohne AP. Ein Kauf für 50 × GP ist für Zauberer-Vorteile im Buch nicht vorgesehen – nur als Hausregel.`
+          : `Spätweihe kostet laut WdG S. 238 AP als Sonderfertigkeit (mehr für Halb-/Vollzauberer).`,
+      }),
+      jsx(`div`, { style: `margin-top:8px`, children: [`AP-Kosten: `, jsx(`b`, { children: k }), ` · frei: ${berechneWerte(h).apFrei}`] }),
+      fehler && jsx(`div`, { class: `warn`, style: `margin-top:8px`, children: fehler }),
+      jsx(`button`, {
+        class: `btn block`,
+        style: `margin-top:14px`,
+        onClick: () => {
+          try {
+            let e = spaetBegabung(h, o);
+            (heldAendern((t) => Object.assign(t, e.h), { art: art === `magie` ? `Magiebegabung` : `Spätweihe`, text: e.text }), n());
+          } catch (e) {
+            setFehler(e.message);
+          }
+        },
+        children: art === `magie` ? `Magiebegabung eintragen` : `Spätweihe eintragen`,
+      }),
+    ],
+  });
+}
+
+function Klappkarte({
+  id: e,
+  titel: t,
+  info: n,
+  start: r = !0,
+  children: i,
+  aktion: a,
+  karte: o = !0,
+}) {
+  let [s, c] = useState(() => Br(e, r));
+  return jsx(`section`, {
+    class: (o ? `card ` : ``) + `bereich` + (s ? ` auf` : ``),
+    children: [
+      jsx(`div`, {
+        class: `bereich-kopf`,
+        children: [
+          jsx(`button`, {
+            class: `klapp`,
+            onClick: () => {
+              let t = !s;
+              c(t);
+              try {
+                localStorage.setItem(zr + e, t ? `1` : `0`);
+              } catch {}
+            },
+            "aria-expanded": s,
+            children: [
+              jsx(`h2`, {
+                children: t,
+              }),
+              !s &&
+                n !== void 0 &&
+                jsx(`span`, {
+                  class: `grow kurz`,
+                  children: n,
+                }),
+              (s || n === void 0) &&
+                jsx(`span`, {
+                  class: `grow`,
+                }),
+              jsx(`span`, {
+                class: `pf` + (s ? ` auf` : ``),
+                "aria-hidden": `true`,
+                children: Icon.pfeil,
+              }),
+            ],
+          }),
+          s && a,
+        ],
+      }),
+      s &&
+        jsx(`div`, {
+          class: `bereich-inhalt`,
+          children: i,
+        }),
+    ],
+  });
+}
+
+function kampftalentWerte(e, t) {
+  let n = new Map();
+  for (let [r, i] of Object.entries(e.kampf.talente)) {
+    let a = _n.get(r);
+    if (!a) continue;
+    let o = effektiveBE(a.be, t.beEff),
+      s = Hr(e, `AT/PA (Wert)`, r);
+    if (a.art === `FK`)
+      n.set(r, {
+        name: r,
+        art: `FK`,
+        taw: i.taw,
+        atA: i.taw,
+        paA: 0,
+        ebe: o,
+        at: t.fkBasis + i.taw - o - t.wm.fk,
+        pa: null,
+        hinweis: ``,
+      });
+    else {
+      let e = i.taw - i.at,
+        a =
+          Math.abs(i.at - e) > 5
+            ? `AT/PA-Differenz > 5!`
+            : i.at < 0 || e < 0
+              ? `Anteil negativ!`
+              : ``;
+      n.set(r, {
+        name: r,
+        art: `NK`,
+        taw: i.taw,
+        atA: i.at,
+        paA: e,
+        ebe: o,
+        at: t.atBasis + i.at - Math.floor(o / 2) - t.wm.atpa + s,
+        pa: t.paBasis + e - Math.ceil(o / 2) - t.wm.atpa + s,
+        hinweis: a,
+      });
+    }
+  }
+  return n;
+}
+
+function Zr(e, t, n, r) {
+  let i = e.talente.Selbstbeherrschung
+    ? e
+    : {
+        ...e,
+        talente: {
+          ...e.talente,
+          Selbstbeherrschung: {
+            taw: 0,
+          },
+        },
+      };
+  return talentProbe(
+    i,
+    t,
+    `Selbstbeherrschung`,
+    {
+      mod: n,
+      spez: /wunden/i.test(i.talente.Selbstbeherrschung.spez ?? ``),
+    },
+    r,
+  );
+}
+
+function nahkampfWerte(e, t, n = kampftalentWerte(e, t)) {
+  return e.kampf.nk.map((r) => {
+    let i = Math.max(0, Sn.indexOf(r.fuehrung)),
+      a = regelAn(e, `Waffen`),
+      o = null;
+    if (r.tpkk.includes(`/`)) {
+      if (!regelAn(e, `TPKK`)) o = 0;
+      else {
+        let [e, n] = r.tpkk.split(`/`).map((e) => Number(e.trim())),
+          s = a ? En[i] : 0;
+        o =
+          Number.isFinite(e) && Number.isFinite(n) && n + s !== 0
+            ? Math.trunc((t.eig.KK - e - s) / (n + s))
+            : null;
+      }
+    }
+    let s = n.get(r.talent),
+      c = Wr(e, r.name),
+      l = Kr(e, r),
+      u = (t, n, s, u) =>
+        (regelAn(e, `WM`) ? t : 0) +
+        +!!r.spez +
+        (c ? s : 0) +
+        (a ? n[i] : 0) +
+        Math.min(0, o ?? 0) +
+        (l && u ? 1 : 0);
+    return {
+      w: r,
+      tpkk: o,
+      at: s ? s.at + u(r.wmAt, Cn, e.kampf.wms.at, r.pers?.at ?? !1) : null,
+      pa:
+        s && s.pa !== null
+          ? s.pa + u(r.wmPa, wn, e.kampf.wms.pa, r.pers?.pa ?? !1)
+          : null,
+      ini:
+        t.iniEff +
+        (regelAn(e, `WM`) ? r.ini : 0) +
+        (c ? e.kampf.wms.ini : 0) +
+        (l && r.pers?.ini ? 1 : 0),
+      tpMod: a ? Tn[i] : 0,
+      improv: a && r.fuehrung === `improvisiert`,
+    };
+  });
+}
+
+function fernkampfWerte(e, t, n = kampftalentWerte(e, t)) {
+  return e.kampf.fk.map((e) => ({
+    w: e,
+    fk: n.get(e.talent) ? n.get(e.talent).at + (e.spez ? 2 : 0) : null,
+  }));
+}
+
+function gi(e, t, n = Math.random) {
+  let r = berechneWerte(e),
+    i = new RechenSchritte(),
+    a = kampftalentWerte(e, r),
+    o = nahkampfWerte(e, r, a),
+    s = fernkampfWerte(e, r, a),
+    c = o.find((e) => e.w.id === t.waffeId) ?? null,
+    l = s.find((e) => e.w.id === t.waffeId) ?? null,
+    u = t.art;
+  l && u === `AT` && (u = `FK`);
+  let d = c?.w.talent ?? l?.w.talent ?? t.talent ?? ``,
+    f = a.get(d);
+  if (!c && !l && !f && u !== `AW`)
+    throw new q(`Bitte eine Waffe oder ein Kampftalent wählen.`);
+  if (
+    (f?.art === `FK` && !l && (u = u === `PA` ? u : `FK`),
+    u === `PA` && (l || f?.art === `FK`) && t.neben !== `Schild`)
+  )
+    throw new q(`Mit einer Fernkampfwaffe kann man nicht parieren.`);
+  if (u === `FK` && l && l.w.munition !== null && l.w.munition <= 0)
+    throw new q(`Keine Munition mehr!`);
+  if (regelAn(e, `Schmerz`) && e.kampf.kr.amBoden > 0)
+    throw new q(
+      `Wunden und Schmerzen: noch ${e.kampf.kr.amBoden} KR am Boden – keine Aktion möglich (WdS S. 82).`,
+    );
+  let p = t.neben ?? e.kampf.neben,
+    m = !!c?.improv,
+    h,
+    g,
+    _ = (t, n) => {
+      if (!f) {
+        i.z(`Kampfwert`, n);
+        return;
+      }
+      let a;
+      t === `FK`
+        ? (i.z(`FK-Basis`, r.fkBasis),
+          i.z(`TaW ${f.name}`, mitVorzeichen(f.taw)),
+          i.z(`eBE`, mitVorzeichen(-f.ebe)),
+          (a = r.fkBasis + f.taw - f.ebe))
+        : t === `PA`
+          ? (i.z(`PA-Basis`, r.paBasis),
+            i.z(`PA-Anteil ${f.name}`, mitVorzeichen(f.paA)),
+            i.z(
+              `eBE (halbe, aufgerundet – erster Punkt geht von der PA ab)`,
+              mitVorzeichen(-Math.ceil(f.ebe / 2)),
+            ),
+            (a = r.paBasis + f.paA - Math.ceil(f.ebe / 2)))
+          : (i.z(`AT-Basis`, r.atBasis),
+            i.z(`AT-Anteil ${f.name}`, mitVorzeichen(f.atA)),
+            i.z(
+              `eBE (halbe, abgerundet)`,
+              mitVorzeichen(-Math.floor(f.ebe / 2)),
+            ),
+            (a = r.atBasis + f.atA - Math.floor(f.ebe / 2)));
+      let o = t === `FK` ? r.wm.fk : r.wm.atpa;
+      if (
+        (o && i.z(wzText(e, t === `FK` ? `fk` : `atpa`), mitVorzeichen(-o)),
+        (a -= o),
+        c && t !== `FK`)
+      ) {
+        let n = Math.max(0, Sn.indexOf(c.w.fuehrung)),
+          r = regelAn(e, `WM`) ? (t === `PA` ? c.w.wmPa : c.w.wmAt) : 0;
+        (r && i.z(`Waffenmodifikator (WM)`, mitVorzeichen(r)),
+          (a += r),
+          (c.tpkk ?? 0) < 0 &&
+            (i.z(
+              `TP/KK: KK unter der Schwelle (je Schritt −1)`,
+              mitVorzeichen(c.tpkk),
+            ),
+            (a += c.tpkk)));
+        let o = regelAn(e, `Waffen`) ? (t === `PA` ? wn : Cn)[n] : 0;
+        (o && (i.z(`Führung: ${c.w.fuehrung}`, mitVorzeichen(o)), (a += o)),
+          c.w.spez && (i.z(`Waffenspezialisierung`, `+1`), (a += 1)),
+          Kr(e, c.w) &&
+            (t === `PA` ? c.w.pers?.pa : c.w.pers?.at) &&
+            (i.z(`Persönliche Waffe`, `+1`), (a += 1)));
+      } else
+        l && l.w.spez && (i.z(`Waffenspezialisierung (FK)`, `+2`), (a += 2));
+      (n - a && i.z(`Kampfstil / sonstige SF`, mitVorzeichen(n - a)),
+        i.z(`= ${t}-Wert`, n));
+    };
+  if (u === `AW`) {
+    ((h = r.ausweichen),
+      (g = `Ausweichen`),
+      i.z(`PA-Basis`, r.paBasis),
+      i.z(`BE (effektiv)`, mitVorzeichen(-r.beEff)),
+      r.wm.aw && i.z(wzText(e, `aw`), mitVorzeichen(-r.wm.aw)));
+    let _aw = 0;
+    for (let t of Object.keys(e.sf)) {
+      let n = sfDaten.get(t);
+      if (n && n.typ === `Ausweichen (Wert)` && Number(n.wert)) {
+        i.z(`SF ${t}`, mitVorzeichen(Number(n.wert)));
+        _aw += Number(n.wert);
+      }
+    }
+    for (let [t, n] of awBoni(e)) (i.z(t, mitVorzeichen(n)), (_aw += n));
+    let _rest = h - r.paBasis + r.beEff + r.wm.aw - _aw;
+    (_rest && i.z(`sonstige Anpassung`, mitVorzeichen(_rest)),
+      i.z(`= Ausweichen`, h));
+  } else if (u === `PA` && p === `Schild`)
+    ((h = ei(e, r)),
+      (g = `Schild-Parade`),
+      i.z(`PA-Basis`, r.paBasis),
+      i.z(`WM Schild`, mitVorzeichen(e.kampf.nebenWM)),
+      r.wm.schild && i.z(wzText(e, `schild`), mitVorzeichen(-r.wm.schild)),
+      i.z(
+        `SF Linkhand/Schildkampf`,
+        mitVorzeichen(h - r.paBasis - e.kampf.nebenWM + r.wm.schild),
+      ),
+      i.z(`= Schild-Parade`, h));
+  else if (u === `PA` && p === `Parierwaffe` && c) {
+    let t = ti(e, c.pa ?? 0);
+    if (t === null)
+      throw new q(`Für eine Parierwaffe wird die SF Linkhand benötigt.`);
+    ((h = t),
+      (g = `Parade mit Parierwaffe (${c.w.name})`),
+      _(`PA`, c.pa ?? 0),
+      i.z(`WM Parierwaffe`, mitVorzeichen(e.kampf.nebenWM)),
+      i.z(
+        `SF Linkhand/Parierwaffen`,
+        mitVorzeichen(t - (c.pa ?? 0) - e.kampf.nebenWM),
+      ),
+      i.z(`= Parade mit Parierwaffe`, t));
+  } else
+    u === `FK`
+      ? ((h = l ? (l.fk ?? 0) : (f?.at ?? 0)),
+        (g = `Fernkampf ${l?.w.name ?? d}`),
+        _(`FK`, h))
+      : u === `PA`
+        ? ((h = c ? (c.pa ?? 0) : (f?.pa ?? 0)),
+          (g = `Parade ${c?.w.name ?? d}`),
+          _(`PA`, h))
+        : ((h = c ? (c.at ?? 0) : (f?.at ?? 0)),
+          (g = `Attacke ${c?.w.name ?? d}`),
+          _(`AT`, h));
+  if (
+    (c && (c.at === null || c.pa === null) && u !== `AW` && u !== `FK`) ||
+    (l && l.fk === null)
+  )
+    throw new q(
+      `Das Kampftalent „${d}“ ist nicht gelernt – bitte unter Kampftalente aktivieren.`,
+    );
+  let v = [];
+  if (
+    (u === `PA` || u === `AW`) &&
+    regelAn(e, `Ueberr`) &&
+    e.kampf.kr.ueberrPA
+  ) {
+    let a = bi(e, r, t.hinterhaltFK ? 3 : 0, i, n);
+    if (!a.ok)
+      return {
+        titel: g,
+        ok: !1,
+        treffer: !1,
+        text: `Hinterhalt: ${a.text} – gegen diesen Angriff ist keine Abwehr möglich.`,
+        wuerfel: [
+          {
+            w: a.w,
+            eig: `IN`,
+          },
+        ],
+        schritte: i.schritte,
+        aenderung: () => {},
+      };
+  }
+  let y = {
+      erschw: 0,
+      effekt: ``,
+      name: ``,
+      wuchtTP: 0,
+      tpFaktor: 1,
+      tpA: !1,
+      schwierig: !1,
+      bruch: !1,
+      fkTP: 0,
+      mp: 0,
+      gegenhalten: !1,
+    },
+    b = !1,
+    x = 0;
+  if (u === `AW`) {
+    let n = t.aw ?? {
+      art: 1,
+    };
+    if (n.art === 3) {
+      if (!regelAn(e, `FKOpt`))
+        throw new q(
+          `Ausweichen vor Fernkampf: Optionalregel Fernkampf ist ausgeschaltet.`,
+        );
+      ((x = (n.fk === 1 ? 5 : 10) + (n.nah ? 2 : 0)),
+        i.z(
+          `Ausweichen vor Fernkampfangriff (nur ohne Nahkampf, Schütze beobachtet)`,
+          mitVorzeichen(-x),
+        ),
+        (y.erschw = x));
+    } else if (n.art === 2) {
+      if (!P(e, `Ausweichen I`))
+        throw new q(
+          `Gezieltes Ausweichen erfordert die Sonderfertigkeit Ausweichen I (WdS S. 67).`,
+        );
+      ((b = !0), (y.name = `Gezieltes Ausweichen`));
+    }
+  } else
+    ((y = hi(
+      e,
+      r,
+      u === `FK` ? `FK` : u,
+      t.man,
+      t.p,
+      {
+        improv: m,
+        waffe: c?.w ?? null,
+        ktTaW: f?.taw ?? 0,
+      },
+      i,
+    )),
+      u === `PA` &&
+        y.gegenhalten &&
+        ((h = c ? (c.at ?? 0) : (f?.at ?? 0)),
+        i.z(`Gegenhalten: Wurf auf den AT-Wert statt PA`, h)));
+  t.mod && i.z(`Erschwernis (eingegeben)`, mitVorzeichen(-t.mod));
+  let S = 0,
+    C = 0;
+  ((u === `AT` || (u === `PA` && p !== `Schild`)) &&
+    (S = oi(e, c?.w ?? null, u, i)),
+    u !== `FK` && (C = ai(e, u === `AW` ? `AW` : u, i, b, x)));
+  let ee = 0;
+  if (u === `AT` || u === `PA`)
+    for (let n of fa(e, u, d)) {
+      let e = t.sf[n.name];
+      if (n.abfrage === `fragen` && !e) continue;
+      let r =
+        String(n.wert).trim() === `?` ? Number(e) || 0 : Number(n.wert) || 0;
+      r && ((ee += r), i.z(`SF ` + n.name, mitVorzeichen(-r)));
+    }
+  let te = u === `AT` ? e.kampf.mpBonus : 0;
+  te && i.z(`Meisterparade-Bonus aus letzter Parade`, mitVorzeichen(-te));
+  let w = 0,
+    T = 0;
+  if (u === `FK`) {
+    let _fn = [];
+    w = si(e, _fn);
+    let t = e.kampf.fkm;
+    (i.z(
+      `Fernkampf-Modifikatoren (${t.entf}, Ziel ${t.gr}, ${t.deck}, ${t.bew}, ${t.sicht}, ${t.schuss})`,
+      mitVorzeichen(-w),
+    ),
+      _fn.forEach((e) => i.z(e, `eingerechnet`)),
+      vnWirkungS(e, `Einäugig`) &&
+        (Yr.includes(d) || ni(jn.entf, t.entf) === 0) &&
+        (i.z(`Nachteil Einäugig (Wurfwaffe bzw. unter 10 Schritt)`, `−4`), (w += 4)),
+      l &&
+        regelAn(e, `FKOpt`) &&
+        (T = ci(l.w.reichweiten, ni(jn.entf, t.entf) + 1)));
+  }
+  let ne = ``;
+  if (u === `FK`) {
+    let t = Xr(e, d, l?.w.name ?? ``);
+    if (t.grund) throw new q(t.grund);
+    for (let [e, n] of t.schritte) i.z(e, n);
+    if (((w += t.z), t.reiten !== null)) {
+      if (!e.talente.Reiten)
+        throw new q(
+          `Für den Schuss vom Pferd ist eine Reiten-Probe nötig – Talent Reiten ist nicht eingetragen.`,
+        );
+      let a = new RechenSchritte(),
+        o = talentProbe(
+          e,
+          r,
+          `Reiten`,
+          {
+            mod: Ii(e, t.reiten, a),
+          },
+          n,
+        );
+      if (
+        (a.schritte.forEach((e) => i.z(`Reiten-Probe: ` + e.text, e.wert)),
+        i.z(`Reiten-Probe vor dem Schuss`, o.ok ? `gelungen` : `misslungen`),
+        (ne = ` (${o.text})`),
+        !o.ok)
+      )
+        return {
+          titel: `Fernkampf ${l?.w.name ?? d}`,
+          ok: !1,
+          treffer: !1,
+          text: `Fernkampf vom Pferd: Reiten-Probe misslungen – die Schuss-Aktion ist verloren (kein Sturz). ${o.text}`,
+          wuerfel: o.wuerfel,
+          schritte: i.schritte,
+          aenderung: () => {},
+        };
+    }
+  }
+  let re = sfBoni(e, r, u === `FK` ? `FK` : `AT`, i),
+    E =
+      (u === `PA` || u === `AW`) && regelAn(e, `HoheINI`)
+        ? Jr(e.kampf.kr.ini)
+        : 0;
+  E &&
+    i.z(
+      `Hohe Initiative (INI ${e.kampf.kr.ini}): Abwehr erleichtert`,
+      mitVorzeichen(E),
+    );
+  let D;
+  u === `FK` && t.mod + y.erschw + w > h
+    ? (i.z(
+        `Erschwernisse (${t.mod + y.erschw + w}) größer als FK-Wert (${h})`,
+        `daneben`,
+      ),
+      (D = {
+        ok: !1,
+        wu: [],
+        typ: 0,
+        best: 0,
+        text: `AUTOMATISCH DANEBEN (Erschwernisse ${t.mod + y.erschw + w} > FK-Wert ${h})`,
+      }))
+    : ((D = li(
+        e,
+        h - t.mod - y.erschw - w - C - S + ee + te - re + E,
+        i,
+        n,
+        m,
+      )),
+      u === `FK` &&
+        D.typ <= -1 &&
+        ((D.typ = D.best > h ? -1 : -2),
+        i.z(
+          `Prüfwurf gegen unmodifizierten FK-Wert ${h}`,
+          D.typ === -1 ? `Patzer` : `kein Patzer`,
+        ),
+        (D.text =
+          D.typ === -1
+            ? `PATZER! (20, Prüfwurf ${D.best} > ${h})`
+            : `MISSLUNGEN (20, kein Patzer: ${D.best})`)));
+  let ie = ``,
+    ae = !1,
+    oe = u === `AW` ? `PA` : u;
+  D.typ === 2
+    ? oe === `AT` || oe === `FK`
+      ? ((ae = !0),
+        (ie = ` – KRITISCHER TREFFER: Gegner wehrt nur mit halbem PA-/Ausweichen-Wert ab; TP werden verdoppelt; bei überschrittener Wundschwelle eine Wunde zusätzlich.`),
+        i.z(`Kritischer Treffer (1 bestätigt)`, `TP ×2`))
+      : (ie = ` – GLÜCKLICHE PARADE: zählt als freie Aktion (Abwehr nicht verbraucht).`)
+    : D.typ === 1 && (oe === `AT` || oe === `FK`)
+      ? (ie = ` – Glückliche Attacke: auf jeden Fall ein Treffer; Gegner wehrt nur mit halbem PA-/Ausweichen-Wert ab.`)
+      : D.typ === -1 && (ie = ` – ` + ui(oe === `FK` ? `FK` : `NK`, i, n, e, oe !== `FK` && !c?.w && /raufen|ringen/i.test(d)));
+  let se = ``,
+    ce = 0;
+  if (u !== `FK` && regelAn(e, `AuKampf`)) {
+    let e = [];
+    ((y.schwierig || u === `AW`) &&
+      ((ce = 1), e.push(u === `AW` ? `Ausweichen` : y.name)),
+      r.beEff >= 3 &&
+        ((ce += Math.floor(r.beEff / 3)), e.push(`BE ` + r.beEff)),
+      c && c.w.gewicht > r.eig.KK * 10 && (ce++, e.push(`schwere Waffe`)),
+      ce && (se = ` – AuP −${ce} (${e.join(`, `)})`));
+  }
+  let le = `${g}: ${D.text}${ie}${y.effekt}${se}${ne ? ` – Reiten-Probe gelungen` : ``}`,
+    ue = regelAn(e, `Abwarten`) && e.kampf.kr.abwarten;
+  (ue &&
+    (le +=
+      u === `PA` || u === `AW`
+        ? ` – Abwarten: die aufgesparte Aktion verfällt (Abwehraktion, WdS S. 81)`
+        : ` – verzögerte Aktion ausgeführt`),
+    b && (le = `Gezieltes ` + le + ` – Abwehraktion verbraucht`),
+    u === `FK` &&
+      l &&
+      l.w.munition !== null &&
+      (le += ` – Munition: noch ${l.w.munition - 1}`),
+    v.push((e) => {
+      if (
+        (ue && (e.kampf.kr.abwarten = !1),
+        u !== `FK` && e.kampf.kr.akt++,
+        ce && (J(e, `aup`, -ce), (e.kampf.kr.aup += ce)),
+        u === `AT` && (e.kampf.mpBonus = 0),
+        u === `PA` && (e.kampf.mpBonus = D.ok ? y.mp : 0),
+        u === `FK` && l && l.w.munition !== null)
+      ) {
+        let t = e.kampf.fk.find((e) => e.id === l.w.id);
+        t && t.munition !== null && t.munition--;
+      }
+    }));
+  let O = {
+    titel: g,
+    ok: D.ok,
+    treffer: D.ok && (u === `AT` || u === `FK`),
+    text: le,
+    wuerfel: D.wu.map((e) => ({
+      w: e,
+    })),
+    schritte: i.schritte,
+    patzer: D.typ === -1,
+    kritisch: ae,
+    aenderung: (e) => v.forEach((t) => t(e)),
+  };
+  return (
+    O.treffer &&
+      (O.schaden = {
+        waffeId: c?.w.id ?? l?.w.id ?? null,
+        talent: d,
+        tp: c?.w.tp || l?.w.tp || ([`Raufen`, `Ringen`].includes(d), `1W6`),
+        kritisch: ae,
+        wuchtTP: y.wuchtTP,
+        tpFaktor: y.tpFaktor,
+        tpA: y.tpA || [`raufen`, `ringen`].includes(d.toLowerCase()),
+        fkTP: y.fkTP,
+        entfTP: T,
+      }),
+    D.ok &&
+      u === `PA` &&
+      y.bruch &&
+      (O.bruchtest = {
+        waffeId: p === `Schild` ? null : (c?.w.id ?? null),
+        titel: p === `Schild` ? `Schild` : (c?.w.name ?? d),
+      }),
+    O
+  );
+}
+
+function vi(e, t, n, r = Math.random) {
+  let i = berechneWerte(e),
+    a = new RechenSchritte(),
+    o = nahkampfWerte(e, i).find((e) => e.w.id === t.waffeId),
+    s = e.kampf.fk.find((e) => e.id === t.waffeId),
+    c = o?.w.name ?? s?.name ?? t.talent,
+    l = _i(n.ausdruck || `1W6`, r);
+  a.z(`Trefferpunkte ${n.ausdruck} (Würfel: ${l.txt})`, l.summe);
+  let u = l.summe;
+  (s &&
+    t.entfTP &&
+    (a.z(`Entfernung (TP-Modifikator der Waffe)`, mitVorzeichen(t.entfTP)),
+    (u += t.entfTP)),
+    t.kritisch &&
+      (a.z(`Kritischer Treffer: Würfel + Waffenzuschlag verdoppelt`, `×2`),
+      (u *= 2)));
+  let d = t.wuchtTP;
+  t.tpFaktor === 3 &&
+    n.hammerVerfehlt &&
+    (a.z(`Hammerschlag: TP und Ansage verdreifacht`, `×3`), (u *= 3), (d *= 3));
+  let f = 0;
+  (o &&
+    ((f = o.tpkk ?? 0),
+    f && a.z(`KK-Bonus (TP/KK ${o.w.tpkk})`, mitVorzeichen(f)),
+    o.tpMod &&
+      (a.z(`Führung: ${o.w.fuehrung} (BRW S. 156ff.)`, mitVorzeichen(o.tpMod)),
+      (f += o.tpMod))),
+    d && a.z(`Wuchtschlag`, mitVorzeichen(d)),
+    t.fkTP && a.z(`Angesagter Schuss`, mitVorzeichen(t.fkTP)));
+  let p = 0;
+  for (let n of fa(e, `TP`, t.talent)) {
+    let e = Number(n.wert) || 0;
+    e &&
+      n.abfrage !== `fragen` &&
+      ((p += e), a.z(`SF ` + n.name, mitVorzeichen(e)));
+  }
+  let m = Math.max(0, u + f + d + t.fkTP + p);
+  return (
+    n.unterWasserHalb &&
+      !s &&
+      (a.z(`unter Wasser: halbe TP`, mitVorzeichen(-(m - Math.floor(m / 2)))),
+      (m = Math.floor(m / 2))),
+    a.z(`= Trefferpunkte${t.tpA ? ` (Ausdauerschaden)` : ``}`, m),
+    {
+      titel: `Schaden ${c}`,
+      ok: !0,
+      wuerfel: [
+        {
+          w: m,
+        },
+      ],
+      schritte: a.schritte,
+      punkte: m,
+      text: `Schaden ${c} (${n.ausdruck}${t.kritisch ? `, KRITISCH` : ``}): ${m}${t.tpA ? ` TP(A) – gehen gegen die Ausdauer des Gegners (RS zählt)` : ` TP`}`,
+    }
+  );
+}
+
+function yi(e, t, n = Math.random) {
+  let r = berechneWerte(e),
+    i = new RechenSchritte();
+  if (t.tpA) {
+    let n = t.rsAbziehen ? ruestungWerte(e.kampf).grs : 0;
+    (i.z(`TP(A)`, t.tp), t.rsAbziehen && i.z(`gRS`, mitVorzeichen(-n)));
+    let a = Math.max(0, t.tp - n);
+    i.z(`= SP(A) gegen AuP`, a);
+    let o = Math.min(a, r.aup);
+    return {
+      titel: `Ausdauerschaden`,
+      ok: !0,
+      wuerfel: [
+        {
+          w: a,
+        },
+      ],
+      schritte: i.schritte,
+      wunden: 0,
+      zone: 7,
+      text: `${a} SP(A) erlitten – AuP jetzt ${r.aup - o} / ${r.aupMax}${r.aup - o <= 0 ? ` – AuP 0: kampfunfähig` : ``}`,
+      aenderung: (e) => {
+        let t = J(e, `aup`, -o, !0);
+        return t ? [t] : [];
+      },
+    };
+  }
+  i.z(`Trefferpunkte (TP)`, t.tp);
+  let a = 7;
+  if (regelAn(e, `Zonen`)) {
+    if (t.zone === null) {
+      let e = Y(20, n);
+      ((a = xn(e)), i.z(`Trefferzone gewürfelt (W20 = ${e})`, ZONEN[a]));
+    } else a = t.zone;
+  }
+  let o = Ln(e.kampf, a);
+  (i.z(`Trefferzone`, ZONEN[a]),
+    i.z(
+      `Rüstungsschutz ${a === 7 ? `(gRS)` : `der Zone`}`,
+      t.rsAbziehen ? mitVorzeichen(-o) : `nicht abgezogen`,
+    ));
+  let s = Math.max(0, t.tp - (t.rsAbziehen ? o : 0));
+  i.z(`= Schadenspunkte (SP)`, s);
+  let c = 0;
+  if (regelAn(e, `Wunden`)) {
+    let e = r.eig.KO,
+      t = r.ws,
+      n = t - runden(e / 2),
+      a = e + n,
+      o = runden(1.5 * e) + n,
+      l = (e) => String(e).replace(`.`, `,`);
+    (i.z(
+      `Wundschwellen (1 / 2 / 3 Wunden bei SP über)`,
+      `${l(t)} / ${l(a)} / ${l(o)}`,
+    ),
+      (c = s > o ? 3 : s > a ? 2 : +(s > t)),
+      i.z(c ? `= Wunden` : `Keine Wunde (SP nicht über WS)`, c || ``));
+  }
+  let l = [],
+    u = e.wunden[a];
+  for (let e = 1; e <= c; e++) {
+    let t = u + e,
+      r = {
+        aup: Y(6, n),
+        lep: 0,
+        hinweis: ``,
+      };
+    if (
+      (i.z(`Wunde ${t} (${ZONEN[a]}): AuP −1W6`, mitVorzeichen(-r.aup)), t <= 2)
+    ) {
+      if (a === 0) {
+        let e = Y(6, n) + Y(6, n);
+        ((r.hinweis = `INI sofort −${e} (2W6)`),
+          i.z(`Kopfwunde: INI sofort −2W6`, mitVorzeichen(-e)));
+      } else
+        (a === 1 || a === 2) &&
+          ((r.lep = Y(6, n)),
+          i.z(`Wundfolge ${ZONEN[a]}: +1W6 SP`, mitVorzeichen(-r.lep)));
+    } else
+      a === 0
+        ? ((r.lep = Y(6, n) + Y(6, n)),
+          i.z(`3. Kopfwunde: +2W6 SP`, mitVorzeichen(-r.lep)),
+          (r.hinweis = `3. Kopfwunde: bewusstlos, Blutverlust`))
+        : a === 1 || a === 2
+          ? (r.hinweis = `3. Wunde ${ZONEN[a]}: bewusstlos, Blutverlust`)
+          : a === 3 || a === 4
+            ? (r.hinweis = `3. Wunde ${ZONEN[a]}: Arm handlungsunfähig`)
+            : (a === 5 || a === 6) &&
+              (r.hinweis = `3. Wunde ${ZONEN[a]}: Sturz, kampfunfähig`);
+    l.push(r);
+  }
+  let d = r.lep - s - l.reduce((e, t) => e + t.lep, 0),
+    f = [],
+    p = !1,
+    m = 0,
+    h = !1,
+    g = (t, a) => {
+      let o = Zr(e, r, a, n);
+      return (
+        i.z(
+          `${t}: Selbstbeherrschung ${mitVorzeichen(a)}`,
+          o.ok ? `gelungen` : `misslungen`,
+        ),
+        o.schritte.forEach((e) => i.z(`  ` + e.text, e.wert, e.eig)),
+        o
+      );
+    };
+  if (s > 0 && regelAn(e, `Abwarten`) && e.kampf.kr.abwarten) {
+    let e = g(`Weiter abwarten trotz Schaden (+SP)`, s);
+    ((h = !e.ok),
+      f.push(
+        e.ok
+          ? `Abwarten: weiter handlungsbereit`
+          : `Abwarten: die verzögerte Aktion verfällt`,
+      ));
+  }
+  if (c > 0 && t.ignorieren && regelAn(e, `Selbstbeh`)) {
+    let t = e.wunden.reduce((e, t) => e + t, 0) + c,
+      n = g(`Wunden ignorieren (4 × ${t} Wunden)`, 4 * t);
+    ((p = n.ok),
+      f.push(
+        n.ok
+          ? `die neue${c > 1 ? `n` : ``} Wunde${c > 1 ? `n wirken` : ` wirkt`} bis Kampfende nicht auf Eigenschaften und Kampfwerte`
+          : `Wunden ignorieren misslungen`,
+      ));
+  }
+  if (c > 0 && regelAn(e, `Schmerz`)) {
+    let e = Math.max(0, s - r.ws),
+      t = g(`Schmerz: auf den Beinen bleiben (SP über WS: ${e})`, e);
+    (t.ok || ((m = Y(6, n) + 3), i.z(`zu Boden (1W6+3 KR)`, m)),
+      f.push(
+        t.ok
+          ? `bleibt trotz Schmerz auf den Beinen`
+          : `SCHMERZ: geht für ${m} KR zu Boden und kann nicht handeln`,
+      ));
+  }
+  return {
+    titel: `Schaden nehmen`,
+    ok: c === 0,
+    wuerfel: [
+      {
+        w: s,
+      },
+    ],
+    schritte: i.schritte,
+    wunden: c,
+    zone: a,
+    text: `${s} SP erlitten (${ZONEN[a]}).${c ? ` ${c} Wunde(n): ${ZONEN[a]}.` : ``} LeP jetzt: ${Math.min(r.lepMax, d)} / ${r.lepMax}${f.length ? ` – ` + f.join(`; `) : ``}`,
+    aenderung: (e) => {
+      let t = [];
+      (h && (e.kampf.kr.abwarten = !1),
+        p && (e.kampf.wundIgn[a] += c),
+        m && (e.kampf.kr.amBoden = m));
+      let n = J(e, `lep`, -s);
+      n && t.push(n);
+      for (let n of l) {
+        e.wunden[a]++;
+        let r = J(e, `aup`, -n.aup, !0);
+        if ((r && t.push(r), n.lep)) {
+          let r = J(e, `lep`, -n.lep);
+          r && t.push(r);
+        }
+        n.hinweis && t.push(n.hinweis);
+      }
+      return t;
+    },
+  };
+}
+
+function initiativeWurf(e, t, n = Math.random) {
+  let r = berechneWerte(e),
+    i = new RechenSchritte(),
+    a = nahkampfWerte(e, r).find((e) => e.w.id === t),
+    o = a ? a.ini : r.iniEff,
+    s = P(e, `Rüstungsgewöhnung III`) ? Math.floor(r.beEff / 2) : r.beEff;
+  {
+    let t = r.eig,
+      n = runden((t.MU * 2 + t.IN + t.GE) / 5),
+      c = rassenDaten.get(e.rasse)?.ini ?? 0,
+      l = n;
+    i.z(`INI-Grundwert (2×MU ${t.MU} + IN ${t.IN} + GE ${t.GE}) / 5`, n);
+    c && (i.z(`Rasse ${e.rasse}`, mitVorzeichen(c)), (l += c));
+    for (let [t, n] of rrL(e, `INI`)) (i.z(t, mitVorzeichen(n)), (l += n));
+    e.mods.ini &&
+      (i.z(`eigene Anpassung (Charakter)`, mitVorzeichen(e.mods.ini)),
+      (l += e.mods.ini));
+    for (let t of Object.keys(e.sf)) {
+      let n = sfDaten.get(t);
+      n &&
+        n.typ === `INI (Wert)` &&
+        Number(n.wert) &&
+        (n.bed !== `BE4` || r.beEff <= 4) &&
+        (i.z(`SF ${t}`, mitVorzeichen(Number(n.wert))), (l += Number(n.wert)));
+    }
+    let u = r.iniEff + s + r.wm.ini - l;
+    u && i.z(`sonstige Anpassung`, mitVorzeichen(u));
+  }
+  (i.z(
+    `BE-Abzug (eBE ${r.beEff}${s !== r.beEff ? `, halbiert durch SF Rüstungsgewöhnung III` : ``})`,
+    mitVorzeichen(-s),
+  ),
+    r.wm.ini && i.z(wzText(e, `ini`), mitVorzeichen(-r.wm.ini)),
+    o !== r.iniEff && i.z(`Waffen-INI-Mod.`, mitVorzeichen(o - r.iniEff)),
+    (o -= sfBoni(e, r, `INI`, i)));
+  let c = Math.min(4, e.kampf.ks.ueberzahl);
+  (c > 0 &&
+    regelAn(e, `Ueberzahl`) &&
+    (i.z(`Überzahl (${c} Köpfe, WdS S. 80)`, mitVorzeichen(c)), (o += c)),
+    i.z(`= INI-Wert`, o));
+  let l = e.kampf.kr;
+  if (regelAn(e, `Ueberr`) && l.ueberr) {
+    let t = bi(e, r, -2 * l.ueberrN, i, n);
+    if (!t.ok)
+      return (
+        i.z(`= Initiative (ohne W6, überrascht)`, o),
+        {
+          titel: `Initiative`,
+          ok: !1,
+          treffer: !1,
+          wuerfel: [
+            {
+              w: t.w,
+              eig: `IN`,
+            },
+          ],
+          schritte: i.schritte,
+          text: `Initiative (überrascht): ${o} ohne W6 – ${t.text}; zu Beginn jeder weiteren KR erneut (je 2 leichter)`,
+          aenderung: (e) => {
+            ((e.kampf.kr.ueberrPA = 0),
+              e.kampf.kr.ueberrN++,
+              (e.kampf.kr.ini = o));
+          },
+        }
+      );
+    i.z(`Überraschung überwunden`, `W6`);
+  }
+  let u =
+      Object.keys(e.sf).some((e) => sfDaten.get(e)?.typ === `INI 2W6`) &&
+      r.beEff <= 2,
+    d = Y(6, n),
+    f = u ? Y(6, n) : 0;
+  i.z(u ? `2W6 (Klingentänzer)` : `1W6`, u ? `${d} + ${f}` : d);
+  let p = o + d + f;
+  return (
+    i.z(`= Initiative`, p),
+    {
+      titel: `Initiative`,
+      ok: !0,
+      treffer: !1,
+      wuerfel: u
+        ? [
+            {
+              w: d,
+            },
+            {
+              w: f,
+            },
+          ]
+        : [
+            {
+              w: d,
+            },
+          ],
+      schritte: i.schritte,
+      text: `Initiative: ${o} + ${u ? `2W6 (${d}+${f})` : `1W6 (${d})`} = ${p}${p < 0 ? ` – INI unter 0: Angriffsaktion entfällt` : ``}`,
+      aenderung: (e) => {
+        ((e.kampf.kr.ini = p),
+          l.ueberr &&
+            ((e.kampf.kr.ueberr = ``),
+            (e.kampf.kr.ueberrN = 0),
+            (e.kampf.kr.ueberrPA = 0)));
+      },
+    }
+  );
+}
+
+function Ti(e, t = Math.random) {
+  let n = e.wunden.reduce((e, t) => e + t, 0);
+  if (!regelAn(e, `Selbstbeh`))
+    throw new q(`Optionalregel Selbstbeherrschung ist ausgeschaltet.`);
+  if (n === 0) throw new q(`Keine Wunden vorhanden.`);
+  let r = Zr(e, berechneWerte(e), 4 * n, t);
+  return {
+    ...r,
+    titel: `Wunden ignorieren`,
+    text: `Wunden ignorieren (4 × ${n} Wunden): ${r.text}${r.ok ? ` – bis zum Kampfende ohne Wundabzüge` : ``}`,
+    aenderung: (e) => {
+      r.ok && (e.kampf.wundIgn = [...e.wunden]);
+    },
+  };
+}
+
+function Ei(e, t, n = Math.random) {
+  if (!regelAn(e, `Taktik`))
+    throw new q(`Optionalregel Aktion Taktik ist ausgeschaltet.`);
+  let r = e.talente.Kriegskunst;
+  if (!r) throw new q(`Talent Kriegskunst ist nicht eingetragen.`);
+  let i = t.aufheben ? 2 * Math.max(0, t.ueberzahl) : 0,
+    a = talentProbe(
+      e,
+      berechneWerte(e),
+      `Kriegskunst`,
+      {
+        mod: i,
+        spez: /taktik/i.test(r.spez ?? ``),
+      },
+      n,
+    ),
+    o;
+  return (
+    (o = a.ok
+      ? t.aufheben
+        ? `gelungen – der Überzahl-Modifikator der Gegner entfällt, der Anführer bestimmt die Kampfpaarungen`
+        : `gelungen – ${Math.min(6, a.punkte ?? 0)} Punkte möglichst gleichmäßig auf die INI von Mitkämpfern mit Kriegskunst-TaW über 0 verteilen (nicht auf sich selbst; darf INI-Basis +6 übersteigen)`
+      : `misslungen – jeder positionierte Mitkämpfer verliert 1 INI`),
+    {
+      ...a,
+      titel: `Aktion Taktik`,
+      text: `Taktik${t.aufheben ? ` (Überzahl aufheben, +${i})` : ``}: ${o}${e.kampf.kr.taktik ? ` – Hinweis: in diesem Kampf wurde Taktik bereits eingesetzt (einmal pro Kampf)` : ``}. ${a.text}`,
+      aenderung: (e) => {
+        ((e.kampf.kr.taktik = !0), e.kampf.kr.akt++);
+      },
+    }
+  );
+}
+
+function Ni(e, t, n = Math.random) {
+  let r = berechneWerte(e),
+    i = new RechenSchritte(),
+    a = kampftalentWerte(e, r).get(t.tal);
+  if (!a) throw new q(`Kampftalent ${t.tal} ist nicht aktiviert.`);
+  let o = t.art === `AT` ? a.at : (a.pa ?? 0);
+  i.z(`${t.tal}-${t.art}`, o);
+  let s = 0,
+    c = ``,
+    l = Ai.find((e) => e.name === t.man && e.tal === t.tal && e.art === t.art);
+  if (l) {
+    let n = Mi(e, l.name);
+    if (!n)
+      throw new q(
+        `${l.name} ist nicht verfügbar: weder als Sonderfertigkeit angekreuzt noch Teil eines angekreuzten waffenlosen Kampfstils (WdS S. 89).`,
+      );
+    ((s = l.erschw),
+      s && i.z(`${l.name}: Grunderschwernis`, mitVorzeichen(-s)),
+      (l.ansage !== `-` || l.name === `Klammer`) &&
+        t.ansage &&
+        i.z(`Ansage`, mitVorzeichen(-t.ansage)),
+      (c = ` – ${l.name} (${n}${l.tp === `0` ? `` : `, TP(A) ` + l.tp}): ${l.text}`));
+  }
+  let u = l && (l.ansage !== `-` || l.name === `Klammer`) ? t.ansage : 0;
+  if (t.bewaffnet) {
+    if (
+      (i.z(`gegen Bewaffneten: WM`, t.art === `AT` ? `−1` : `−2`),
+      (s += t.art === `AT` ? 1 : 2),
+      t.art === `AT` && e.kampf.ks.dk.startsWith(`N`))
+    ) {
+      let t = P(e, `Mercenario`) ? 3 : 6;
+      (i.z(`Angriff in DK Nahkampf`, mitVorzeichen(-t)), (s += t));
+    }
+    t.art === `PA` &&
+      (c += ` – Parade gegen Waffe: auch gelungen trifft halber Waffenschaden (außer DK Handgemenge oder Eisenarm)`);
+  }
+  t.mod && i.z(`Erschwernis (eingegeben)`, mitVorzeichen(-t.mod));
+  let d = ai(e, t.art, i),
+    f = 0;
+  for (let n of fa(e, t.art, t.tal))
+    if (n.abfrage !== `fragen`) {
+      let e = Number(n.wert) || 0;
+      e && ((f += e), i.z(`SF ` + n.name, mitVorzeichen(-e)));
+    }
+  let p = li(e, o - s - u - t.mod - d + f - sfBoni(e, r, `AT`, i), i, n, !1),
+    m = ``;
+  return (
+    p.typ === 2 && t.art === `AT`
+      ? (m = ` – KRITISCHER TREFFER: Gegner wehrt nur mit halbem PA-/Ausweichen-Wert ab; TP werden verdoppelt.`)
+      : p.typ === 2
+        ? (m = ` – GLÜCKLICHE PARADE: zählt als freie Aktion.`)
+        : p.typ === 1 && t.art === `AT`
+          ? (m = ` – Glückliche Attacke: auf jeden Fall ein Treffer.`)
+          : p.typ === -1 && (m = ` – ` + ui(`NK`, i, n, e, !0)),
+    {
+      titel: `${t.tal}-${t.art}${l ? ` (${l.name})` : ``}`,
+      ok: p.ok,
+      treffer: p.ok && t.art === `AT`,
+      text: `${t.tal}-${t.art}: ${p.text}${m}${c}`,
+      wuerfel: p.wu.map((e) => ({
+        w: e,
+      })),
+      schritte: i.schritte,
+      aenderung: (e) => {
+        e.kampf.kr.akt++;
+      },
+    }
+  );
+}
+
+function zi(e, t, n = Math.random) {
+  let r = berechneWerte(e),
+    i = kampftalentWerte(e, r).get(`Lanzenreiten`);
+  if (!i) throw new q(`Kampftalent Lanzenreiten ist nicht aktiviert.`);
+  let a = new RechenSchritte(),
+    o = i.at;
+  (a.z(`AT Lanzenreiten`, o),
+    P(e, `Turnierreiterei`) && (a.z(`Turnierreiterei`, `+5`), (o += 5)));
+  let s = Ri[t.ziel][1] + t.bewegung;
+  (a.z(`Ziel und Bewegung`, mitVorzeichen(-s)),
+    t.ansage && a.z(`Ansage`, mitVorzeichen(-t.ansage)));
+  let c = li(e, o - s - t.ansage - sfBoni(e, r, `AT`, a), a, n, !1),
+    l;
+  if (c.ok) {
+    let e = Li(t.typ, t.anlauf, n);
+    (a.z(
+      `Schaden nach Anlauf (${t.anlauf} Schritt)`,
+      `${e.tp} ${e.a ? `TP(A)` : `TP`}`,
+    ),
+      (l = `Lanzenangriff: ${c.text} – ${e.tp} ${e.a ? `TP(A)` : `TP`}${t.ansage > 0 ? ` (+ Ansage ${t.ansage}, falls für TP)` : ``}; der Getroffene legt eine Reiten-Probe um die TP ab (bzw. zählt als Niederwerfen); Lanze ggf. Bruchtest`));
+  } else
+    l = `Lanzenangriff: ${c.text} – misslungen: unmodifizierte Reiten-Probe, sonst Sturz`;
+  return {
+    titel: `Lanzenangriff`,
+    ok: c.ok,
+    treffer: !1,
+    text: l,
+    wuerfel: c.wu.map((e) => ({
+      w: e,
+    })),
+    schritte: a.schritte,
+    aenderung: () => {},
+  };
+}
+
+function ta(e, t, n, r, i = Math.random) {
+  let a = e.liturgiekenntnis,
+    o = liturgieDaten.get(n),
+    s = Number(o?.grad) || 0,
+    c = ea(e, n),
+    l = Math.max(0, Math.min(4, r.aufstufen ?? 0)),
+    u = Math.min(8, (c ? 0 : s) + l),
+    d = a.taw ?? 0;
+  if (u > 0 && u * 3 > d)
+    throw Error(
+      `Grad ${Bi[u]} erfordert eine Liturgiekenntnis von mindestens ${u * 3} (vorhanden: ${d}).`,
+    );
+  let f = new RechenSchritte(),
+    p = Vi(u) + 2 * l;
+  (f.z(`Liturgiekenntnis (LkW)`, d),
+    c
+      ? f.z(`Primäre Segnung: wie Grad 0`, `−2`)
+      : f.z(
+          `Grad ${Bi[s]}${l ? ` (aufgestuft auf ${Bi[u]}, je Stufe +2)` : ``}`,
+          mitVorzeichen(p),
+        ));
+  let m = r.ort ?? 0,
+    h = r.zeit ?? 0;
+  (m && f.z(`Ort`, mitVorzeichen(m)), h && f.z(`Zeit`, mitVorzeichen(h)));
+  let g = 0,
+    _ = 0,
+    v = 0;
+  if (regelAn(e, `Mitbeter`)) {
+    let e = r.mitbeter ?? 0;
+    ((g = e >= 60 ? -5 : e >= 13 ? -3 : e >= 7 ? -2 : e >= 1 ? -1 : 0),
+      g && f.z(`Mitbeter (${e})`, mitVorzeichen(g)),
+      (_ = Math.max(0, Math.min(10, r.akoluthen ?? 0))),
+      _ && f.z(`Akoluthen`, mitVorzeichen(-_)),
+      (v = Math.max(0, r.bonusLkP ?? 0)));
+  }
+  let y = Math.max(1, r.versuch ?? 1);
+  y > 1 && f.z(`Wiederholung (${y}. Versuch)`, mitVorzeichen(3 * (y - 1)));
+  let b = Yi(e);
+  (b && f.z(`Entrückung`, mitVorzeichen(-b)),
+    f.z(`Motivation/Umstände (eingegeben)`, mitVorzeichen(r.mod)));
+  let x = 0;
+  for (let t of fa(e, `Liturgieprobe`, n)) {
+    let e = r.sf?.[t.name];
+    if (t.abfrage === `fragen` && (e === void 0 || e === !1)) continue;
+    let n =
+      String(t.wert).trim() === `?` ? Number(e) || 0 : Number(t.wert) || 0;
+    n && ((x += n), f.z(`SF ` + t.name, mitVorzeichen(-n)));
+  }
+  let S =
+      p + m + h + g - _ + 3 * (y - 1) - b + r.mod - x + sfBoni(e, t, `TAL`, f),
+    C = probe3W20(
+      a.probe,
+      a.probe.map((e) => t.probe[e]),
+      d,
+      S,
+      f,
+      i, !0),
+    ee = C.tap;
+  C.ok && v && ((ee += v), f.z(`Bonus-LkP* mitwirkender Geweihter`, `+` + v));
+  let te = Hi(u);
+  return {
+    titel: `Liturgie ${n}`,
+    ok: C.ok,
+    text: `${n}: ${C.ok ? C.text.replace(`Punkte übrig`, `LkP*`) : C.text}${C.ok && v ? ` (mit Bonus ${ee} LkP*)` : ``}`,
+    wuerfel: C.wu.map((e, t) => ({
+      w: e,
+      eig: a.probe[t],
+    })),
+    schritte: f.schritte,
+    punkte: ee,
+    einsen: C.einsen,
+    zwanziger: C.zwanziger,
+    kap: C.ok ? te : Wi(te),
+    perm: C.ok ? Ui(u) : 0,
+    grad: u,
+    primaer: c,
+  };
+}
+
+function ra(e, t, n, r, i = Math.random) {
+  let a = structuredClone(e),
+    o = berechneWerte(a);
+  if (($i(a, o), o.kap < 5))
+    throw Error(`Ein Mirakel kostet 5 KaP (vorhanden: ${o.kap}).`);
+  let s = a.liturgiekenntnis,
+    c = s.taw ?? 0,
+    l = EIGENSCHAFTEN.includes(t),
+    u = new RechenSchritte(),
+    d = [0, 0, 6, 18][n],
+    f = Math.sign(r) * Math.floor(Math.abs(r) / 2 + 0.5),
+    p = Yi(a);
+  (u.z(`Liturgiekenntnis (LkW)`, c),
+    u.z([``, `Mirakel+`, `neutral`, `Mirakel−`][n], mitVorzeichen(d)),
+    r && u.z(`Umstände ${mitVorzeichen(r)}, halb`, mitVorzeichen(f)),
+    p && u.z(`Entrückung`, mitVorzeichen(-p)));
+  let m = probe3W20(
+      s.probe,
+      s.probe.map((e) => o.probe[e]),
+      c,
+      d + f - p + sfBoni(a, o, `TAL`, u),
+      u,
+      i, !0),
+    h,
+    g = 0;
+  return (
+    m.ok
+      ? ((g = Math.floor(m.tap / 2) + (l ? 2 : 5)),
+        u.z(`Wirkung: LkP*/2 + ${l ? 2 : 5}`, `+` + g),
+        J(a, `kap`, -5, !0),
+        Xi(a, 5),
+        (h = `Mirakel ${t}: gelungen (LkP* ${m.tap}) → ${t} +${g} für eine Handlung`))
+      : (J(a, `kap`, -1, !0),
+        Xi(a, 1),
+        (h = `Mirakel ${t}: ${m.text} → 1 KaP verloren`)),
+    {
+      erg: {
+        titel: `Mirakel: ${t}`,
+        ok: m.ok,
+        text: h,
+        wuerfel: m.wu.map((e, t) => ({
+          w: e,
+          eig: s.probe[t],
+        })),
+        schritte: u.schritte,
+        punkte: m.tap,
+      },
+      h: a,
+      bonus: g,
+    }
+  );
+}
+
+function oa(e, t, n, r = Math.random) {
+  let i = structuredClone(e),
+    a = berechneWerte(i);
+  if (($i(i, a), t in i.liturgien)) throw Error(`${t} ist bereits gelernt.`);
+  let o = i.liturgiekenntnis,
+    s = o.taw ?? 0,
+    c = aa(i, t),
+    l = !ia(i, t);
+  if (c * 3 > s)
+    throw Error(
+      `Grad ${Bi[c]} erfordert eine Liturgiekenntnis von mindestens ${c * 3} (vorhanden: ${s}).`,
+    );
+  if (i.ap.gesamt - i.ap.ausgegeben < n.ap)
+    throw Error(
+      `Nicht genug AP (${n.ap} nötig, frei ${i.ap.gesamt - i.ap.ausgegeben}).`,
+    );
+  let u = new RechenSchritte();
+  (u.z(`Unterricht`, `${2 * Math.max(1, c)} Tage`),
+    u.z(`Liturgiekenntnis (LkW)`, s),
+    u.z(`Grad ${Bi[c]}${l ? ` (fremde Kirche +1)` : ``}`, mitVorzeichen(Vi(c))),
+    n.ort && u.z(`Ort`, mitVorzeichen(n.ort)),
+    n.zeit && u.z(`Zeit`, mitVorzeichen(n.zeit)),
+    u.z(`Motivation/Umstände (eingegeben)`, mitVorzeichen(n.mod)));
+  let d = Yi(i);
+  d && u.z(`Entrückung`, mitVorzeichen(-d));
+  let f = probe3W20(
+      o.probe,
+      o.probe.map((e) => a.probe[e]),
+      s,
+      Vi(c) + n.ort + n.zeit + n.mod - d + sfBoni(i, a, `TAL`, u),
+      u,
+      r, !0),
+    p = Hi(c),
+    m = Math.min(a.kap, f.ok ? p : Wi(p));
+  m > 0 && (J(i, `kap`, -m, !0), Xi(i, m));
+  let h;
+  return (
+    f.ok
+      ? ((i.liturgien[t] = !0),
+        (i.ap.ausgegeben += n.ap),
+        Qi(i, Ui(c)),
+        (h = `${t} erlernt (${f.text.replace(`Punkte übrig`, `LkP*`)}), ${n.ap} AP, ${m} KaP`))
+      : (h = `${t}: Erlernen misslungen (${f.text}), ${m} KaP verloren; Wiederholung nach weiterer Lernperiode +3`),
+    {
+      erg: {
+        titel: `Liturgie erlernen: ${t}`,
+        ok: f.ok,
+        text: h,
+        wuerfel: f.wu.map((e, t) => ({
+          w: e,
+          eig: o.probe[t],
+        })),
+        schritte: u.schritte,
+        punkte: f.tap,
+      },
+      h: i,
+    }
+  );
+}
+
+function sa(e, t, n = Math.random) {
+  let r = structuredClone(e),
+    i = berechneWerte(r);
+  $i(r, i);
+  let a = r.liturgiekenntnis.taw ?? 0,
+    o = r.talente[`Götter/Kulte`]?.taw ?? 0;
+  if (a < 7 || o < 7)
+    throw Error(
+      `Karmalqueste: Voraussetzung Götter/Kulte 7 und Liturgiekenntnis 7 (vorhanden: ${o} / ${a}).`,
+    );
+  let s = qi(r);
+  if (!s) throw Error(`Bitte zuerst die Gottheit wählen.`);
+  let c = s.alveranisch ? 300 : 250;
+  if (r.ap.gesamt - r.ap.ausgegeben < c)
+    throw Error(`Nicht genug AP (${c} nötig).`);
+  let l = r.liturgiekenntnis,
+    u = new RechenSchritte(),
+    d = r.karma.pkapSeit;
+  (u.z(`Liturgiekenntnis (LkW)`, a),
+    t.ort && u.z(`Ort`, mitVorzeichen(t.ort)),
+    t.zeit && u.z(`Zeit`, mitVorzeichen(t.zeit)),
+    d && u.z(`pKaP seit der letzten Queste (Experte)`, mitVorzeichen(-d)),
+    u.z(`Motivation/Umstände (eingegeben)`, mitVorzeichen(t.mod)),
+    (r.ap.ausgegeben += c));
+  let f = probe3W20(
+    l.probe,
+    l.probe.map((e) => i.probe[e]),
+    a,
+    t.ort + t.zeit - d + t.mod + sfBoni(r, i, `TAL`, u),
+    u,
+    n, !0);
+  t.jahr > 0 && (r.karma.questeJahr = t.jahr);
+  let p = 0,
+    m;
+  if (f.ok) {
+    ((p =
+      Math.floor(i.eig.IN / (s.alveranisch ? 4 : 5)) + Math.floor(f.tap / 10)),
+      u.z(`Zugewinn: IN/${s.alveranisch ? 4 : 5} + LkP*/10`, `+` + p));
+    let e = r.energie.kap;
+    ((r.karma.queste += p),
+      (r.karma.pkapSeit = 0),
+      e !== null && (r.energie.kap = e + p),
+      Xi(r, 10 * p),
+      (m = `Karmalqueste gelungen (LkP* ${f.tap}): KaP-Grundwert +${p}${regelAn(r, `Entrueck`) ? `, Entrückung +${10 * p}` : ``}`));
+  } else m = `Karmalqueste misslungen: ${f.text} – kein Zugewinn`;
+  f.einsen >= 2 &&
+    (m += ` – ${f.einsen === 3 ? `Dreifach` : `Doppel`}-1: Der Meister kann eine inspirierte Liturgie gewähren (ohne AP, WdG S. 247).`);
+  return {
+    erg: {
+      titel: `Karmalqueste (Mirakelprobe)`,
+      ok: f.ok,
+      text: m,
+      wuerfel: f.wu.map((e, t) => ({
+        w: e,
+        eig: l.probe[t],
+      })),
+      schritte: u.schritte,
+      punkte: f.tap,
+    },
+    h: r,
+    gewinn: p,
+  };
+}
+
+function probe3W20(e, t, n, r, i, a, mir = !1) {
+  let o = [Y(20, a), Y(20, a), Y(20, a)],
+    s = o.filter((e) => e === 1).length,
+    c = o.filter((e) => e === 20).length,
+    l = n - r,
+    u,
+    d = 0,
+    f = 0;
+  if (
+    (i.z(`= Ausgleichspunkte (Wert ${n} − Erschwernis ${r})`, l),
+    eigModSchritte(e, t, n, i),
+    l >= 0)
+  ) {
+    f = l;
+    for (let n = 0; n < 3; n++) {
+      let r = Math.max(0, o[n] - t[n]);
+      ((f -= r),
+        i.z(
+          `Würfel ${n + 1}: ${e[n]} ${t[n]}, gewürfelt ${o[n]} (${r ? mitVorzeichen(-r) : `0`})`,
+          o[n],
+          e[n],
+        ));
+    }
+    (i.z(`= Restpunkte`, f),
+      (u = f >= 0),
+      u &&
+        ((d = f),
+        d > n && ((d = n), i.z(`TaP*/ZfP* höchstens Wert`, n)),
+        d < 1 && ((d = 1), i.z(`Gelungen mit 0 Punkten zählt als 1`, 1))));
+  } else {
+    ((u = !0),
+      i.z(
+        `Erschwernis über Wert: jede Eigenschaft um ${-l} gesenkt`,
+        mitVorzeichen(l),
+      ));
+    for (let n = 0; n < 3; n++) {
+      let r = t[n] + l;
+      (i.z(
+        `Würfel ${n + 1}: ${e[n]} ${t[n]}${mitVorzeichen(l)} = ${r}, gewürfelt ${o[n]} ${o[n] > r ? `(zu hoch)` : `(ok)`}`,
+        o[n],
+        e[n],
+      ),
+        o[n] > r && (u = !1));
+    }
+    u && ((d = 1), i.z(`Gelungen mit 0 Punkten zählt als 1`, 1));
+  }
+  let p = ``;
+  mir && (s >= 2 || c >= 2)
+    ? (i.z(`Mirakelprobe: ${s >= 2 ? (s === 3 ? `Dreifach-1` : `Doppel-1`) : c === 3 ? `Dreifach-20` : `Doppel-20`} ohne automatischen Erfolg/Patzer (WdG S. 242)`, `–`),
+      (p = s >= 2 ? (s === 3 ? `DREIFACH-1 ` : `DOPPEL-1 `) : ``))
+    : s >= 2
+    ? ((u = !0),
+      // 1.81: Doppel-/Dreifach-1 = meisterhaft: volle TaP*/ZfP* in Höhe des Werts (Hausentscheid der Runde)
+      (d = Math.max(n, 1)),
+      (p = s === 3 ? `DREIFACH-1! ` : `DOPPEL-1! `),
+      i.z(p + `automatisch gelungen, TaP*/ZfP* = voller Wert`, d))
+    : c >= 2 &&
+      ((u = !1),
+      (d = 0),
+      (p = c === 3 ? `DREIFACH-20 – PATZER! ` : `DOPPEL-20 – PATZER! `),
+      i.z(p + `automatisch misslungen`));
+  let m;
+  return (
+    (m = u
+      ? `${p}GELUNGEN, Punkte übrig: ${d}`
+      : p
+        ? p + `MISSLUNGEN`
+        : l >= 0
+          ? `MISSLUNGEN (${-f} Punkte zu wenig)`
+          : `MISSLUNGEN`),
+    {
+      ok: u,
+      tap: u ? d : 0,
+      wu: o,
+      einsen: s,
+      zwanziger: c,
+      text: m,
+    }
+  );
+}
+
+function talentProbe(e, t, n, r, i = Math.random) {
+  let a = talentDaten.get(n),
+    o = e.talente[n],
+    s = new RechenSchritte(),
+    c = o.taw,
+    l = effektiveBE(a.be, t.beEff);
+  (s.z(`Talentwert (TaW)`, c),
+    r.spez &&
+      o.spez &&
+      ((c += 2), s.z(`Talentspezialisierung ${o.spez} (TaW)`, `+2`)),
+    s.z(`Erschwernis (eingegeben)`, mitVorzeichen(r.mod)),
+    s.z(`eBE (effektive Behinderung)`, mitVorzeichen(l)));
+  let u = pa(fa(e, `Talentprobe`, n, a.gruppe), r.sf ?? {}, s),
+    d = Zi(e, n);
+  d &&
+    s.z(
+      `Entrückung (${d < 0 ? `Mirakel+` : d > Yi(e) ? `Mirakel−` : `neutral`})`,
+      mitVorzeichen(d),
+    );
+  let f = r.mod + l - u + sfBoni(e, t, `TAL`, s) + d,
+    p = a.probe,
+    m = probe3W20(
+      p,
+      p.map((e) => t.probe[e]),
+      c,
+      f,
+      s,
+      i,
+    );
+  return {
+    titel: `Talentprobe ${n} (${p.join(`/`)})`,
+    ok: m.ok,
+    text: `${n}: ${m.text.replace(`Punkte übrig`, `TaP*`)}`,
+    wuerfel: m.wu.map((e, t) => ({
+      w: e,
+      eig: p[t],
+    })),
+    schritte: s.schritte,
+    punkte: m.tap,
+    einsen: m.einsen,
+    zwanziger: m.zwanziger,
+  };
+}
+
+function va(e, t, n, r, i = Math.random) {
+  let a = zauberDaten.get(n),
+    o = e.zauber[n],
+    s = new RechenSchritte(),
+    c = o.zfw,
+    l = r.mod;
+  if (
+    (s.z(`Zauberfertigkeitswert (ZfW)`, c),
+    r.spez &&
+      o.spez &&
+      ((c += 2), s.z(`Zauberspezialisierung ${o.spez} (ZfW)`, `+2`)),
+    r.mod && s.z(`Erschwernis (eingegeben)`, mitVorzeichen(r.mod)),
+    /\+MR/i.test(a.notiz) &&
+      r.mr &&
+      (s.z(`MR des Ziels`, mitVorzeichen(r.mr)), (l += r.mr)),
+    regelAn(e, `ZauberOpt`) &&
+      (r.folgeversuche &&
+        (s.z(
+          `Folgeversuch Nr. ${r.folgeversuche} (je +3)`,
+          mitVorzeichen(3 * r.folgeversuche),
+        ),
+        (l += 3 * r.folgeversuche)),
+      r.gesten &&
+        t.beEff > 2 &&
+        (s.z(`Behinderung (BE−2)`, mitVorzeichen(t.beEff - 2)),
+        (l += t.beEff - 2)),
+      r.gewandung && (s.z(`Passende Gewandung`, `−2`), (l -= 2))),
+    r.spontan)
+  ) {
+    if (fremdRep(e, o) > 0 && !P(e, `Matrixverständnis`))
+      throw Error(
+        `Spontane Modifikationen sind bei Zaubern in fremder Repräsentation (${o.rep}) nur mit der SF Matrixverständnis möglich (WdZ S. 18).`,
+      );
+    for (let [e, t] of r.spontan.schritte) s.z(e, t);
+    l += r.spontan.erschw;
+  }
+  let u = pa(fa(e, `Zauberprobe`, n, ``, a.merkmale), r.sf ?? {}, s),
+    d = a.probe.map((e) => (e === `*` ? r.attrEig || `KK` : e)),
+    f = probe3W20(
+      d,
+      d.map((e) => t.probe[e]),
+      c,
+      l - u + sfBoni(e, t, `ZAU`, s),
+      s,
+      i,
+    ),
+    p = `${n}: ${f.text.replace(`Punkte übrig`, `ZfP*`)}${r.spontan?.text ?? ``}`;
+  return (
+    f.zwanziger >= 2 &&
+      (p += ` – ZAUBERPATZER: Folgen nach Meisterentscheid (WdZ), Kosten wie bei Misslingen.`),
+    {
+      titel: `Zauber ${n} (${d.join(`/`)})`,
+      ok: f.ok,
+      text: p,
+      wuerfel: f.wu.map((e, t) => ({
+        w: e,
+        eig: d[t],
+      })),
+      schritte: s.schritte,
+      punkte: f.tap,
+      einsen: f.einsen,
+      zwanziger: f.zwanziger,
+    }
+  );
+}
+
+function ya(e, t, n, r, i = Math.random) {
+  let a = e.liturgiekenntnis,
+    o = new RechenSchritte(),
+    s = n ?? `Liturgiekenntnis`,
+    c = (n && Number(liturgieDaten.get(n)?.mod)) || 0;
+  (o.z(`Liturgiekenntnis (TaW)`, a.taw ?? 0),
+    c && o.z(`Probe-Mod. laut Liste`, mitVorzeichen(c)),
+    o.z(`Erschwernis (eingegeben)`, mitVorzeichen(r.mod)));
+  let l = pa(fa(e, `Liturgieprobe`, s), r.sf ?? {}, o),
+    u = probe3W20(
+      a.probe,
+      a.probe.map((e) => t.probe[e]),
+      a.taw ?? 0,
+      r.mod + c - l + sfBoni(e, t, `TAL`, o),
+      o,
+      i, !0);
+  return {
+    titel: `Liturgie ${s}`,
+    ok: u.ok,
+    text: `${s}: ${u.text}`,
+    wuerfel: u.wu.map((e, t) => ({
+      w: e,
+      eig: a.probe[t],
+    })),
+    schritte: o.schritte,
+    punkte: u.tap,
+    einsen: u.einsen,
+    zwanziger: u.zwanziger,
+  };
+}
+
+function Fa(e, t, n, r, i = Math.random) {
+  let a = Pa(e, n);
+  if (!a || a.rkw === null)
+    throw Error(
+      `${n.name}: Bitte die Ritualkenntnis wählen und deren RkW eintragen.`,
+    );
+  let o = new RechenSchritte();
+  (o.z(`${a.name} (RkW)`, a.rkw),
+    r && o.z(`Erschwernis (eingegeben)`, mitVorzeichen(r)));
+  let s = probe3W20(
+      n.probe,
+      n.probe.map((e) => t.probe[e]),
+      a.rkw,
+      r + sfBoni(e, t, `ZAU`, o),
+      o,
+      i,
+    ),
+    c = `${n.name}: ${s.text.replace(`Punkte übrig`, `RkP*`)}`;
+  return (
+    s.zwanziger >= 2 && (c += ` – PATZER: Folgen nach Meisterentscheid (WdZ).`),
+    {
+      titel: `Ritual ${n.name} (${n.probe.join(`/`)})`,
+      ok: s.ok,
+      text: c,
+      wuerfel: s.wu.map((e, t) => ({
+        w: e,
+        eig: n.probe[t],
+      })),
+      schritte: o.schritte,
+      punkte: s.tap,
+      einsen: s.einsen,
+      zwanziger: s.zwanziger,
+      ritual: n,
+    }
+  );
+}
+
+function Ra(e, t, n, r = Math.random) {
+  if (!t.magiebegabt) throw Error(`Nur für magiebegabte Helden.`);
+  if (!P(e, `Astrale Meditation`))
+    throw Error(`Die Sonderfertigkeit Astrale Meditation fehlt.`);
+  if (!n.thonnys && t.asp < 1)
+    throw Error(`Zum Anstoßen der Umwandlung wird 1 AsP benötigt.`);
+  if (n.n <= 0) throw Error(`Bitte die Zahl der umzuwandelnden LeP angeben.`);
+  let i = new RechenSchritte();
+  (i.z(
+    `Erleichterung (halber RkW / halber TaW Musizieren)`,
+    mitVorzeichen(-n.erl),
+  ),
+    n.thonnys && i.z(`Thonnys`, `−3`));
+  let a = [`IN`, `CH`, `KO`],
+    o = probe3W20(
+      a,
+      a.map((e) => t.probe[e]),
+      0,
+      -n.erl - (n.thonnys ? 3 : 0) + sfBoni(e, t, `ZAU`, i),
+      i,
+      r,
+    ),
+    s = 0;
+  o.ok &&
+    (n.thonnys || i.z(`Einsatz zum Anstoßen`, `−1 AsP`),
+    i.z(`Umwandlung (${n.n} Spielrunden)`, `${n.n} LeP → ${n.n} AsP`),
+    n.thonnys ||
+      ((s = Y(3, r) - 1),
+      i.z(`Erschöpfung der Meditation: 1W3−1 LeP`, mitVorzeichen(-s))));
+  let c = t.lep - n.n - s,
+    l = Math.min(t.aspMax, t.asp - +!n.thonnys + n.n),
+    u = o.ok
+      ? `Astrale Meditation gelungen: ${n.n} LeP in AsP umgewandelt (${n.n} SR)${s > 0 ? `, danach −${s} LeP` : ``}. LeP ${c}, AsP ${l}`
+      : `Astrale Meditation misslungen: ${o.text}`;
+  return {
+    erg: {
+      titel: `Astrale Meditation (IN/CH/KO)`,
+      ok: o.ok,
+      text: u,
+      wuerfel: o.wu.map((e, t) => ({
+        w: e,
+        eig: a[t],
+      })),
+      schritte: i.schritte,
+    },
+    aenderung: (e) => {
+      o.ok && ((e.energie.lep = c), (e.energie.asp = l >= t.aspMax ? null : l));
+    },
+  };
+}
+
+function Ja(e, t, n, r, i = Math.random) {
+  let a = new RechenSchritte();
+  (a.z(`Beschwörungsschwierigkeit`, mitVorzeichen(r.bs)),
+    r.wn > 0 && a.z(`Wahrer Name Qualität ${r.wn}`, mitVorzeichen(-r.wn)));
+  let o = r.ausr + r.faeh + r.zeit + r.ort + r.gesch + r.mat + r.eig + r.sonst,
+    s = r.bs - r.wn + o;
+  (r.typ === 2 &&
+    P(e, `Elementarist`) &&
+    (a.z(`SF Elementarist (EG S. 142)`, `−3`), (s -= 3)),
+    o && a.z(`weitere Modifikatoren`, mitVorzeichen(o)));
+  let c = Aa(e);
+  if (e.magie.ort.typ === `in einem Nodix` && c > 0 && r.typ !== 4) {
+    let e = r.typ === 2 ? Math.floor(c / 4) : Math.floor(c / 2);
+    e > 0 && (a.z(`Nodix (KS ${c})`, mitVorzeichen(-e)), (s -= e));
+  }
+  let l = va(
+    e,
+    t,
+    n,
+    {
+      mod: s,
+    },
+    i,
+  );
+  return {
+    ...l,
+    titel: `Anrufung: ${n}`,
+    schritte: [...a.schritte, ...l.schritte],
+    text: `Anrufung ${l.text.replace(`${n}: `, `${n}: `)}`,
+  };
+}
+
+function to(e, t, n = Math.random) {
+  let r = e.magie.werkstatt;
+  if (!r) throw Error(`Keine laufende Forschung.`);
+  let i = {
+    ...r,
+  };
+  if (!e.zauber[i.zauber]) throw Error(`${i.zauber} ist nicht gelernt.`);
+  if (!e.talente.Magiekunde)
+    throw Error(`Talent Magiekunde ist nicht eingetragen.`);
+  let a = new RechenSchritte(),
+    o = Math.floor(i.zuschlag / 2),
+    s = 0,
+    c = 0,
+    l = 0,
+    u = !1,
+    d = [];
+  for (let r = 0; r < 2; r++) {
+    let f = talentProbe(
+      e,
+      t,
+      `Magiekunde`,
+      {
+        mod: o,
+      },
+      n,
+    );
+    (a.z(`Magiekunde Probe ${r + 1}`, f.ok ? `${f.punkte} TaP*` : `misslungen`),
+      f.wuerfel.forEach((e) => d.push(e)),
+      (f.zwanziger ?? 0) >= 2 && (u = !0),
+      f.ok ? (s += f.punkte ?? 0) : l++);
+    let p = va(
+      e,
+      t,
+      i.zauber,
+      {
+        mod: o,
+      },
+      n,
+    );
+    (p.wuerfel.forEach((e) => d.push(e)),
+      a.z(
+        `${i.zauber} Probe ${r + 1}`,
+        p.ok ? `${p.punkte} ZfP*` : `misslungen`,
+      ),
+      (p.zwanziger ?? 0) >= 2 && (u = !0),
+      p.ok ? (c += p.punkte ?? 0) : l++);
+  }
+  i.monate++;
+  let f;
+  if (u || l === 4) {
+    ((i.schritt = 0), (i.tap = 0), (i.zfp = 0));
+    let e = i.art === `groß` ? Y(6, n) + 1 : Math.floor((Y(6, n) + 1) / 2) + 1;
+    ((i.kosten += e),
+      (f = `Zauberwerkstatt: ${u ? `Patzer` : `alle vier Proben misslungen`} – zurück auf Schritt 1; Grundkosten +${e} AsP`));
+  } else if (l > 0) {
+    let e = i.art === `groß` ? Y(6, n) - 1 : Math.floor((Y(6, n) + 1) / 2) - 1;
+    ((i.kosten += e),
+      (f = `Zauberwerkstatt: ${l} Probe(n) misslungen – die Punkte dieses Monats verfallen; Grundkosten +${e} AsP`));
+  } else
+    ((i.tap = Math.min(i.zuschlag, i.tap + s)),
+      (i.zfp = Math.min(i.zuschlag, i.zfp + c)),
+      (f = `Zauberwerkstatt Monat ${i.monate}: TaP* ${i.tap} / ${i.zuschlag}, ZfP* ${i.zfp} / ${i.zuschlag}`),
+      i.tap >= i.zuschlag &&
+        i.zfp >= i.zuschlag &&
+        (i.schritt++,
+        (i.tap = 0),
+        (i.zfp = 0),
+        (f += ` – Schritt ${i.schritt} von ${i.schritte} geschafft`),
+        i.schritt >= i.schritte &&
+          (f += `. FORSCHUNG ABGESCHLOSSEN: neuen Zauber eintragen (ZfW = niedrigster ZfW − ${o}, mind. 0; Kosten ${mitVorzeichen(i.kosten)} AsP) und ${i.ap} AP bezahlen.`)));
+  return (
+    a.z(`Ergebnis`, ``),
+    {
+      erg: {
+        titel: `Zauberwerkstatt: Monat ${i.monate}`,
+        ok: l === 0,
+        text: f,
+        wuerfel: d,
+        schritte: a.schritte,
+      },
+      neu: i,
+    }
+  );
+}
+
+function ro(e, t, n, r, i, a, o = Math.random) {
+  if (!e.talente[n] || !e.talente[r])
+    throw Error(`Beide Talente müssen aktiviert sein.`);
+  let s = new RechenSchritte(),
+    c = talentProbe(
+      e,
+      t,
+      r,
+      {
+        mod: i,
+      },
+      o,
+    ),
+    l = c.ok ? Math.floor((c.punkte ?? 0) / 2) : -7;
+  s.z(
+    c.ok
+      ? `Hilfstalent ${r} gelungen (${c.punkte} TaP*): halbe TaP* als Erleichterung`
+      : `Hilfstalent ${r} misslungen: Hauptprobe erschwert`,
+    c.ok ? mitVorzeichen(-l) : `+7`,
+  );
+  let u = talentProbe(
+    e,
+    t,
+    n,
+    {
+      mod: a - l,
+    },
+    o,
+  );
+  return {
+    ...u,
+    titel: `${n} mit Hilfstalent ${r}`,
+    schritte: [...s.schritte, ...u.schritte],
+    wuerfel: [...c.wuerfel, ...u.wuerfel],
+    text: `${n} (Hilfstalent ${r}: ${c.ok ? `${c.punkte} TaP*` : `misslungen`}): ${no(u.text.replace(`${n}: `, ``))}`,
+  };
+}
+
+function ao(e, t, n, r, i, a = Math.random) {
+  let o = talentProbe(
+      e,
+      t,
+      n,
+      {
+        mod: r,
+      },
+      a,
+    ),
+    s = io(o.ok ? (o.punkte ?? 0) : 0, i);
+  return {
+    ...o,
+    titel: `${n} – Zusammenarbeit`,
+    ok: s.summe > 0,
+    punkte: s.summe,
+    schritte: [...o.schritte, ...s.schritte],
+    text: `${n} – Zusammenarbeit: eigene Probe ${no(o.text.replace(`${n}: `, ``))}; zusammen ${s.summe} TaP*`,
+  };
+}
+
+function oo(e, t, n, r, i, a, o, s, c = Math.random) {
+  let l = new RechenSchritte(),
+    u = i && vnWirkungS(e, `Unstet`) ? 3 : 0;
+  u && l.z(`Unstet (über 6 Stunden)`, `+3`);
+  let d = talentProbe(
+      e,
+      t,
+      n,
+      {
+        mod: r + u,
+      },
+      c,
+    ),
+    f = e.talente[n]?.taw ?? 0,
+    p = a;
+  if (d.einsen === 3)
+    (l.z(`Dreifach-1: Aufgabe sofort erfolgreich beendet`, ``), (p = o));
+  else if (d.einsen === 2)
+    (l.z(`Doppel-1: alle TaP zählen als TaP*`, f), (p += f));
+  else if (d.zwanziger === 3)
+    (l.z(`Dreifach-20: angesammelte TaP* auf 0`, ``), (p = 0));
+  else if (d.zwanziger === 2) {
+    let e = Y(6, c) + Y(6, c);
+    (l.z(`Doppel-20: 2W6 angesammelte TaP* verloren`, mitVorzeichen(-e)),
+      (p = Math.max(0, p - e)));
+  } else d.ok && (p += d.punkte ?? 0);
+  return (
+    l.z(`= angesammelt`, `${p} / ${o}`),
+    {
+      erg: {
+        ...d,
+        titel: `${n} – längerfristig, Probe ${s}`,
+        schritte: [...d.schritte, ...l.schritte],
+        text: `${n} längerfristig, Probe ${s}: ${no(d.text.replace(`${n}: `, ``))} – angesammelt ${p} / ${o}`,
+      },
+      summe: p,
+      fertig: p >= o,
+    }
+  );
+}
+
+function so(e, t, n, r, i, a, o = Math.random) {
+  if (r && i <= 0)
+    throw Error(
+      `Die gegnerische Probe ist misslungen – keine Gegenprobe nötig.`,
+    );
+  let s = talentProbe(
+      e,
+      t,
+      n,
+      {
+        mod: a + (r ? i : 0),
+      },
+      o,
+    ),
+    c = no(s.text.replace(`${n}: `, ``));
+  return {
+    ...s,
+    titel: `${n} – vergleichende Probe`,
+    schritte: r
+      ? [
+          {
+            text: `TaP* des Gegners`,
+            wert: mitVorzeichen(i),
+          },
+          ...s.schritte,
+        ]
+      : s.schritte,
+    text: r
+      ? `${n} (gegen ${i} TaP* des Gegners): ${c}${s.ok ? ` – abgewehrt` : ` – der Gegner setzt sich durch`}`
+      : `${n}: ${c}${s.ok ? ` – die Gegenprobe ist um ${s.punkte} erschwert` : ` – keine Gegenprobe nötig`}`,
+  };
+}
+
+function fo({ l: e, v: t, set: n, min: r = -99 }) {
+  return jsx(`div`, {
+    class: `row`,
+    style: `margin-top:10px`,
+    children: [
+      jsx(`span`, {
+        class: `grow small`,
+        children: e,
+      }),
+      jsx(Zaehler, {
+        value: t,
+        onChange: n,
+        min: r,
+      }),
+    ],
+  });
+}
+
+function po() {
+  let e = lo.value,
+    t = aktHeld.value,
+    n = heldWerte.value,
+    [r, i] = useState(`hilf`),
+    [a, o] = useState(0),
+    [s, c] = useState(``),
+    [l, u] = useState(0),
+    [d, f] = useState(``),
+    [p, m] = useState(10),
+    [h, g] = useState(`1 Stunde`),
+    [_, v] = useState(!1),
+    [y, b] = useState(null),
+    [x, S] = useState(!1),
+    [C, ee] = useState(0),
+    [te, w] = useState(null),
+    [T, ne] = useState(``);
+  if (
+    (useEffect(() => {
+      (w(null), ne(``), b(null), o(0));
+    }, [e]),
+    !e || !t || !n)
+  )
+    return null;
+  let re = (e) => {
+      (w(e),
+        (letzterWurf.value = e),
+        heldAendern(() => {}, {
+          art: `Talentprobe`,
+          text: e.text,
+        }));
+    },
+    D = () => {
+      ne(``);
+      try {
+        if (r === `hilf`) {
+          if (!s) throw Error(`Bitte ein Hilfstalent wählen.`);
+          re(ro(t, n, e, s, l, a));
+        } else if (r === `zus`)
+          re(
+            ao(
+              t,
+              n,
+              e,
+              a,
+              d
+                .split(/[;,\s]+/)
+                .map(Number)
+                .filter((e) => e > 0),
+            ),
+          );
+        else if (r === `vgl`) re(so(t, n, e, x, C, a));
+        else if (r === `zeit`) re(co(t, e));
+        else {
+          let r = y ?? {
+              n: 0,
+              summe: 0,
+              fertig: !1,
+            },
+            i = oo(t, n, e, a, _, r.summe, p, r.n + 1);
+          ((i.erg.text =
+            i.erg.text.replace(`längerfristig,`, `längerfristig (${h}),`) +
+            (i.fertig ? ` – Aufgabe erledigt nach ${r.n + 1} Probe(n)` : ``)),
+            b({
+              n: r.n + 1,
+              summe: i.summe,
+              fertig: i.fertig,
+            }),
+            re(i.erg));
+        }
+      } catch (e) {
+        ne(e.message);
+      }
+    },
+    ie = TALENTE.filter((n) => n.name !== e && n.name in t.talente).map(
+      (e) => ({
+        name: e.name,
+        info: `TaW ${t.talente[e.name].taw}`,
+      }),
+    );
+  return jsx(Sheet, {
+    open: !0,
+    onClose: () => {
+      lo.value = null;
+    },
+    children: [
+      jsx(`h3`, {
+        children: [e, ` – erweiterte Probe`],
+      }),
+      jsx(`div`, {
+        class: `small muted`,
+        children: [`TaW `, t.talente[e]?.taw ?? `–`, ` · WdS S. 15f.`],
+      }),
+      jsx(`div`, {
+        class: `chips`,
+        style: `margin-top:10px`,
+        children: [
+          [`hilf`, `Hilfstalent`],
+          [`zus`, `Zusammenarbeit`],
+          [`lang`, `Längerfristig`],
+          [`vgl`, `Vergleichend`],
+          [`zeit`, `Sich Zeit lassen`],
+        ].map(([e, t]) =>
+          jsx(
+            `button`,
+            {
+              class: `chip` + (r === e ? ` on` : ``),
+              onClick: () => {
+                (i(e), w(null), ne(``), b(null));
+              },
+              children: t,
+            },
+            e,
+          ),
+        ),
+      }),
+      r === `hilf` &&
+        jsx(Fragment, {
+          children: [
+            jsx(`div`, {
+              class: `small muted`,
+              style: `margin-top:8px`,
+              children: `Gelingt das Hilfstalent, erleichtern seine halben TaP* die Hauptprobe; misslingt es, ist sie um 7 erschwert.`,
+            }),
+            jsx(Lr, {
+              label: `Hilfstalent`,
+              value: s,
+              optionen: ie,
+              onChange: c,
+              leerText: `Talent wählen …`,
+            }),
+            jsx(fo, {
+              l: `Erschwernis der Hilfstalent-Probe`,
+              v: l,
+              set: u,
+            }),
+          ],
+        }),
+      r === `zus` &&
+        jsx(Fragment, {
+          children: [
+            jsx(`div`, {
+              class: `small muted`,
+              style: `margin-top:8px`,
+              children: `Vorarbeiter (höchste TaP*) zählt voll, der erste Mitarbeiter halb, der zweite ein Drittel …`,
+            }),
+            jsx(`label`, {
+              class: `fl`,
+              children: `TaP* der anderen Beteiligten (z. B. 6;4;2)`,
+            }),
+            jsx(`input`, {
+              class: `f`,
+              inputMode: `numeric`,
+              value: d,
+              onInput: (e) => f(e.target.value),
+            }),
+          ],
+        }),
+      r === `lang` &&
+        jsx(Fragment, {
+          children: [
+            jsx(fo, {
+              l: `Benötigte TaP* insgesamt`,
+              v: p,
+              set: (e) => {
+                (m(e), b(null));
+              },
+              min: 1,
+            }),
+            jsx(`label`, {
+              class: `fl`,
+              children: `Zeit je Probe`,
+            }),
+            jsx(`input`, {
+              class: `f`,
+              value: h,
+              onInput: (e) => g(e.target.value),
+            }),
+            vnWirkungS(t, `Unstet`) &&
+              jsx(`div`, {
+                class: `row`,
+                style: `margin-top:10px`,
+                children: [
+                  jsx(`span`, {
+                    class: `grow small`,
+                    children: `Unstet: Aufgabe dauert mehr als sechs Stunden (+3)`,
+                  }),
+                  jsx(SchalterFeld, {
+                    checked: _,
+                    onChange: v,
+                  }),
+                ],
+              }),
+            y &&
+              jsx(`div`, {
+                class: `hinweis`,
+                children: [
+                  `Angesammelt: `,
+                  y.summe,
+                  ` / `,
+                  p,
+                  ` TaP* nach `,
+                  y.n,
+                  ` Probe(n)`,
+                  y.fertig ? ` – erledigt` : ``,
+                ],
+              }),
+          ],
+        }),
+      r === `vgl` &&
+        jsx(Fragment, {
+          children: [
+            jsx(`div`, {
+              style: `margin-top:8px`,
+              children: jsx(G, {
+                value: x ? `a` : `w`,
+                options: [
+                  [`w`, `${e} wirkt`],
+                  [`a`, `${e} wehrt ab`],
+                ],
+                onChange: (e) => S(e === `a`),
+              }),
+            }),
+            jsx(`div`, {
+              class: `small muted`,
+              style: `margin-top:6px`,
+              children: x
+                ? `Meine Probe ist um die TaP* des Gegners erschwert.`
+                : `Der Gegner muss danach eine Probe um meine TaP* erschwert schaffen.`,
+            }),
+            x &&
+              jsx(fo, {
+                l: `TaP* der gegnerischen Probe`,
+                v: C,
+                set: ee,
+                min: 0,
+              }),
+          ],
+        }),
+      r === `zeit` &&
+        jsx(`div`, {
+          class: `small muted`,
+          style: `margin-top:8px`,
+          children: `Ab TaW 10, ganz ohne Erschwernis und mit doppelter Zeit: gelingt ohne Wurf mit TaW − 10 TaP* (mindestens 1).`,
+        }),
+      r !== `zeit` &&
+        (r === `hilf` || r === `lang`
+          ? jsx(fo, {
+              l: r === `hilf` ? `Erschwernis der Hauptprobe` : `Erschwernis je Probe`,
+              v: a,
+              set: o,
+            })
+          : jsx(ModWahl, { value: a, onChange: o })),
+      T &&
+        jsx(`div`, {
+          class: `hinweis`,
+          children: T,
+        }),
+      te &&
+        jsx(WurfErgebnis, {
+          e: te,
+          kompakt: !0,
+        }),
+      jsx(`div`, {
+        class: `row`,
+        style: `margin-top:16px`,
+        children: [
+          jsx(`button`, {
+            class: `btn ton grow`,
+            onClick: sheetSchliessen,
+            children: `Fertig`,
+          }),
+          !(r === `lang` && y?.fertig) &&
+            jsx(`button`, {
+              class: `btn grow`,
+              onClick: D,
+              children:
+                r === `lang` && y
+                  ? `Nächste Probe`
+                  : r === `zeit`
+                    ? `Anwenden`
+                    : `Würfeln`,
+            }),
+        ],
+      }),
+    ],
+  });
+}
+
+// 1.42: Einheitliche Auswahl für Erschwernis / Erleichterung
+function ModWahl({ value: v = 0, onChange: set, label: lbl = `Modifikator` }) {
+  let [richt, setRicht] = useState(v < 0 ? -1 : 1),
+    r = v < 0 ? -1 : v > 0 ? 1 : richt,
+    b = Math.abs(v);
+  return jsx(`div`, {
+    class: `modwahl`,
+    children: [
+      jsx(`div`, {
+        class: `row`,
+        style: `align-items:baseline;margin-top:12px`,
+        children: [
+          jsx(`label`, { class: `fl grow`, style: `margin:0`, children: lbl }),
+          jsx(`span`, { class: `modwahl-txt` + (v > 0 ? ` schwer` : v < 0 ? ` leicht` : ``), children: v === 0 ? `ohne Modifikator` : v > 0 ? `um ${b} erschwert` : `um ${b} erleichtert` }),
+        ],
+      }),
+      jsx(`div`, {
+        class: `seg`,
+        style: `margin-top:6px`,
+        children: [
+          [1, `Erschwert`],
+          [-1, `Erleichtert`],
+        ].map(([k, t]) => jsx(`button`, { type: `button`, class: r === k ? `on` : ``, onClick: () => (setRicht(k), set(k * b)), children: t }, k)),
+      }),
+      jsx(`div`, {
+        class: `modwahl-chips`,
+        children: [0, 1, 2, 3, 5, 7].map((k) => jsx(`button`, { type: `button`, class: `chip` + (b === k ? ` on` : ``), "aria-label": k ? `um ${k}` : `ohne Modifikator`, onClick: () => set(r * k), children: k || `0` }, k)),
+      }),
+      jsx(`div`, {
+        class: `row modwahl-reihe`,
+        children: [
+          jsx(`span`, { class: `small muted grow`, children: `Anderer Wert` }),
+          jsx(Zaehler, { value: b, onChange: (x) => set(r * Math.max(0, x)), min: 0, max: 30 }),
+        ],
+      }),
+    ],
+  });
+}
+
+function _o({ l: e, s: t, v: n, set: r, min: i = -99, max: a = 999 }) {
+  return jsx(`div`, {
+    class: `row`,
+    style: `margin-top:10px`,
+    children: [
+      jsx(`div`, {
+        class: `grow`,
+        children: [
+          jsx(`div`, {
+            class: `small`,
+            children: e,
+          }),
+          t &&
+            jsx(`div`, {
+              class: `small muted`,
+              children: t,
+            }),
+        ],
+      }),
+      jsx(Zaehler, {
+        value: n,
+        onChange: r,
+        min: i,
+        max: a,
+      }),
+    ],
+  });
+}
+
+function vo({ ort: e, zeit: t, setOrt: n, setZeit: r }) {
+  return jsx(Fragment, {
+    children: [
+      jsx(`label`, {
+        class: `fl`,
+        children: `Ort`,
+      }),
+      jsx(`select`, {
+        class: `f`,
+        value: e,
+        onChange: (e) => n(Number(e.target.value)),
+        children: Gi.map(([e, t], n) =>
+          jsx(
+            `option`,
+            {
+              value: n,
+              children: [e, ` (`, t === 0 ? `±0` : mitVorzeichen(t), `)`],
+            },
+            n,
+          ),
+        ),
+      }),
+      jsx(`label`, {
+        class: `fl`,
+        children: `Zeit`,
+      }),
+      jsx(`select`, {
+        class: `f`,
+        value: t,
+        onChange: (e) => r(Number(e.target.value)),
+        children: Ki.map(([e, t], n) =>
+          jsx(
+            `option`,
+            {
+              value: n,
+              children: [e, ` (`, t === 0 ? `±0` : mitVorzeichen(t), `)`],
+            },
+            n,
+          ),
+        ),
+      }),
+    ],
+  });
+}
+
+function yo() {
+  let e = mo.value,
+    t = aktHeld.value,
+    n = heldWerte.value,
+    [r, i] = useState(null),
+    [a, o] = useState(``),
+    [s, c] = useState(``),
+    [l, u] = useState(`2`),
+    [d, f] = useState(0),
+    [p, m] = useState(0),
+    [h, g] = useState(0),
+    [_, v] = useState(0),
+    [y, b] = useState(0),
+    [x, S] = useState(0),
+    [C, ee] = useState(1),
+    [te, w] = useState(!1);
+  if (
+    (useEffect(() => {
+      (i(null),
+        o(``),
+        c(``),
+        u(`2`),
+        f(0),
+        m(0),
+        g(0),
+        v(0),
+        ee(1),
+        w(!1),
+        e?.art === `lernen` &&
+          e.name &&
+          t &&
+          b(50 * Math.max(1, aa(t, e.name))),
+        e?.art === `queste` &&
+          t &&
+          S(t.karma.questeJahr ? t.karma.questeJahr + 1 : 0));
+    }, [e?.art, e?.name]),
+    !e || !t || !n)
+  )
+    return null;
+  let T = qi(t),
+    ne = (e) => {
+      o(``);
+      try {
+        e();
+      } catch (e) {
+        o(e.message);
+      }
+    },
+    re = (e) => {
+      (c(e), u(String(Ji(t, e, la(e)))));
+    },
+    D = Object.keys(t.talente).sort((e, t) => e.localeCompare(t, `de`));
+  return jsx(Sheet, {
+    open: !0,
+    onClose: () => {
+      mo.value = null;
+    },
+    children: [
+      e.art === `mirakel` &&
+        jsx(Fragment, {
+          children: [
+            jsx(`h3`, {
+              children: `Mirakel erbitten`,
+            }),
+            jsx(`div`, {
+              class: `small muted`,
+              children: `5 KaP; gelungen: Talent oder Gabe +LkP*/2+5, Eigenschaft +LkP*/2+2 für eine Handlung (WdG S. 241f.). Misslungen: 1 KaP.`,
+            }),
+            !r &&
+              jsx(Fragment, {
+                children: [
+                  jsx(`label`, {
+                    class: `fl`,
+                    children: `Eigenschaft`,
+                  }),
+                  jsx(`div`, {
+                    class: `chips`,
+                    children: EIGENSCHAFTEN.map((e) =>
+                      jsx(
+                        `button`,
+                        {
+                          class: `chip` + (s === e ? ` on` : ``),
+                          onClick: () => re(e),
+                          children: e,
+                        },
+                        e,
+                      ),
+                    ),
+                  }),
+                  jsx(`label`, {
+                    class: `fl`,
+                    children: `oder Talent / Gabe`,
+                  }),
+                  jsx(`input`, {
+                    class: `f`,
+                    list: `mir-tal`,
+                    value: la(s) ? `` : s,
+                    onInput: (e) => re(e.target.value),
+                    placeholder: `Talentname`,
+                  }),
+                  jsx(`datalist`, {
+                    id: `mir-tal`,
+                    children: D.map((e) =>
+                      jsx(
+                        `option`,
+                        {
+                          value: e,
+                        },
+                        e,
+                      ),
+                    ),
+                  }),
+                  jsx(`label`, {
+                    class: `fl`,
+                    children: [`Einstufung`, T ? ` bei ${T.name}` : ``],
+                  }),
+                  jsx(G, {
+                    value: l,
+                    options: [
+                      [`1`, `Mirakel+ (±0)`],
+                      [`2`, `neutral (+6)`],
+                      [`3`, `Mirakel− (+18)`],
+                    ],
+                    onChange: u,
+                  }),
+                  T &&
+                    jsx(`div`, {
+                      class: `small muted`,
+                      style: `margin-top:6px`,
+                      children: [
+                        `Vorschlag nach der Kirchenliste. Mirakel+: `,
+                        T.mirakel_plus,
+                        ` · Mirakel−: `,
+                        T.mirakel_minus,
+                      ],
+                    }),
+                  jsx(_o, {
+                    l: `Ort, Zeit, Motivation (Summe; zählt halb)`,
+                    s: `Notlage −3, göttlicher Auftrag bis −7, eigensüchtig bis +7, beherrscht +12, frisch konvertiert +3, Eidbrecher +3 / Frevler +7, Harmonie mit der Gottheit −2 bis +7, Ziel ist Eidbrecher +2 / Frevler +5 (WdG S. 244)`,
+                    v: d,
+                    set: f,
+                  }),
+                  jsx(`button`, {
+                    class: `btn block`,
+                    style: `margin-top:16px`,
+                    disabled: !s.trim(),
+                    onClick: () =>
+                      ne(() => {
+                        let e = ra(t, s.trim(), Number(l), d);
+                        (i(e.erg), go(e.erg, `Mirakel`, e.h));
+                      }),
+                    children: `Mirakelprobe würfeln`,
+                  }),
+                ],
+              }),
+          ],
+        }),
+      e.art === `lernen` &&
+        e.name &&
+        jsx(Fragment, {
+          children: [
+            jsx(`h3`, {
+              children: [`Liturgie erlernen: `, e.name],
+            }),
+            jsx(`div`, {
+              class: `small muted`,
+              children: [
+                `Grad `,
+                Bi[aa(t, e.name)],
+                ia(t, e.name)
+                  ? ``
+                  : ` (fremde Kirche: ein Grad höher; bekannt bei ${liturgieDaten.get(e.name)?.bekannt})`,
+                ` · LkW mind. `,
+                3 * aa(t, e.name),
+                ` · `,
+                2 * Math.max(1, aa(t, e.name)),
+                ` Tage Unterricht · Mirakelprobe, KaP je Grad (WdG S. 242).`,
+              ],
+            }),
+            !ia(t, e.name) &&
+              jsx(`div`, {
+                class: `hinweis`,
+                children: `Spezielle Liturgien anderer Kulte können nicht erlernt werden – nur allgemeine (Meisterentscheid).`,
+              }),
+            !r &&
+              jsx(Fragment, {
+                children: [
+                  jsx(vo, {
+                    ort: p,
+                    zeit: h,
+                    setOrt: m,
+                    setZeit: g,
+                  }),
+                  jsx(_o, {
+                    l: `Motivation, Umstände`,
+                    s: `Notlage −3, göttlicher Auftrag bis −7, eigensüchtig bis +7, beherrscht +12, frisch konvertiert +3, Eidbrecher +3 / Frevler +7, Harmonie mit der Gottheit −2 bis +7, Ziel ist Eidbrecher +2 / Frevler +5 (WdG S. 244); Wiederholung nach weiterer Lernperiode +3`,
+                    v: _,
+                    set: v,
+                  }),
+                  jsx(_o, {
+                    l: `AP-Kosten (50 je Grad; Varianten 50 je Grad Unterschied)`,
+                    v: y,
+                    set: b,
+                    min: 0,
+                  }),
+                  jsx(`button`, {
+                    class: `btn block`,
+                    style: `margin-top:16px`,
+                    onClick: () =>
+                      ne(() => {
+                        let n = oa(t, e.name, {
+                          ort: Gi[p][1],
+                          zeit: Ki[h][1],
+                          mod: _,
+                          ap: y,
+                        });
+                        (i(n.erg), go(n.erg, `Liturgie`, n.h));
+                      }),
+                    children: `Mirakelprobe würfeln`,
+                  }),
+                ],
+              }),
+          ],
+        }),
+      e.art === `queste` &&
+        jsx(Fragment, {
+          children: [
+            jsx(`h3`, {
+              children: `Karmalqueste`,
+            }),
+            jsx(`div`, {
+              class: `small muted`,
+              children: [
+                `Zwei Wochen Meditation, einmal im Jahr; `,
+                T?.alveranisch === !1 ? 250 : 300,
+                ` AP. Gelungen: IN/`,
+                T?.alveranisch === !1 ? 5 : 4,
+                ` + LkP*/10 KaP dauerhaft, Entrückung ×10. Jeder seit der letzten Queste permanent eingesetzte KaP erleichtert um 1 (WdG S. 240).`,
+              ],
+            }),
+            jsx(`div`, {
+              class: `small`,
+              style: `margin-top:6px`,
+              children: [
+                `Bisher: `,
+                t.karma.queste,
+                ` KaP aus Questen · pKaP seit der letzten Queste: `,
+                t.karma.pkapSeit,
+                t.karma.questeJahr
+                  ? ` · letzte Queste ${t.karma.questeJahr} BF`
+                  : ``,
+              ],
+            }),
+            !r &&
+              jsx(Fragment, {
+                children: [
+                  jsx(_o, {
+                    l: `Jahr (BF; 0 = nicht erfassen)`,
+                    v: x,
+                    set: S,
+                    min: 0,
+                    max: 9999,
+                  }),
+                  x > 0 &&
+                    x <= t.karma.questeJahr &&
+                    jsx(`div`, {
+                      class: `hinweis`,
+                      children: `In diesem Jahr gab es schon eine Karmalqueste – nur mit Zustimmung des Meisters.`,
+                    }),
+                  jsx(vo, {
+                    ort: p,
+                    zeit: h,
+                    setOrt: m,
+                    setZeit: g,
+                  }),
+                  jsx(_o, {
+                    l: `Motivation, Umstände`,
+                    s: `Notlage −3, göttlicher Auftrag bis −7, eigensüchtig bis +7, beherrscht +12, frisch konvertiert +3, Eidbrecher +3 / Frevler +7, Harmonie mit der Gottheit −2 bis +7, Ziel ist Eidbrecher +2 / Frevler +5 (WdG S. 244)`,
+                    v: _,
+                    set: v,
+                  }),
+                  jsx(`button`, {
+                    class: `btn block`,
+                    style: `margin-top:16px`,
+                    onClick: () =>
+                      ne(() => {
+                        let e = sa(t, {
+                          ort: Gi[p][1],
+                          zeit: Ki[h][1],
+                          mod: _,
+                          jahr: x,
+                        });
+                        (i(e.erg), go(e.erg, `Karmalqueste`, e.h));
+                      }),
+                    children: `Mirakelprobe würfeln`,
+                  }),
+                ],
+              }),
+          ],
+        }),
+      e.art === `entr` &&
+        jsx(Fragment, {
+          children: [
+            jsx(`h3`, {
+              children: `Entrückung`,
+            }),
+            jsx(`div`, {
+              class: `small muted`,
+              children: [
+                regelAn(t, `Entrueck`) ? `` : `Optionalregel ist aus. `,
+                `+1 je eingesetztem oder regeneriertem KaP. Abbau: 1 je Stunde weltlicher Tätigkeit, 1 je 2 Stunden Schlaf; Meditation und Gebet bauen nichts ab (WdG S. 243f.).`,
+              ],
+            }),
+            jsx(`div`, {
+              class: `row`,
+              style: `margin-top:10px`,
+              children: [
+                jsx(`span`, {
+                  class: `grow`,
+                  children: `Entrückung`,
+                }),
+                jsx(`span`, {
+                  class: `wert`,
+                  children: t.karma.entrueckung,
+                }),
+              ],
+            }),
+            jsx(`div`, {
+              class: `small muted`,
+              children: [
+                `Bonus/Malus `,
+                Yi(t),
+                `: Mirakel, Liturgien und Mirakel+-Talente leichter, übrige Proben schwerer, Mirakel− doppelt.`,
+                t.karma.entrueckung >= 20
+                  ? ` Ab 20 deutlich weltabgewandt (Meisterentscheid).`
+                  : ``,
+              ],
+            }),
+            jsx(`div`, {
+              style: `margin-top:12px`,
+              children: jsx(G, {
+                value: te ? `s` : `w`,
+                options: [
+                  [`w`, `Weltliche Tätigkeit`],
+                  [`s`, `Schlaf`],
+                ],
+                onChange: (e) => w(e === `s`),
+              }),
+            }),
+            jsx(_o, {
+              l: `Stunden`,
+              v: C,
+              set: ee,
+              min: 1,
+              max: 48,
+            }),
+            jsx(`div`, {
+              class: `row`,
+              style: `margin-top:14px`,
+              children: [
+                jsx(`button`, {
+                  class: `btn ton grow`,
+                  onClick: () =>
+                    heldAendern(
+                      (e) => {
+                        ca(e, C, te);
+                      },
+                      {
+                        art: `Entrückung`,
+                        text: `Entrückung −${te ? Math.floor(C / 2) : C} (${C} Std. ${te ? `Schlaf` : `weltlich`})`,
+                      },
+                    ),
+                  children: `Abbauen`,
+                }),
+                jsx(`button`, {
+                  class: `btn ton grow`,
+                  onClick: () =>
+                    heldAendern(
+                      (e) => {
+                        e.karma.entrueckung = 0;
+                      },
+                      {
+                        art: `Entrückung`,
+                        text: `Entrückung auf 0`,
+                      },
+                    ),
+                  children: `Auf 0`,
+                }),
+              ],
+            }),
+            jsx(_o, {
+              l: `Wert direkt setzen`,
+              v: t.karma.entrueckung,
+              set: (e) =>
+                heldAendern((t) => {
+                  t.karma.entrueckung = Math.max(0, e);
+                }),
+              min: 0,
+            }),
+          ],
+        }),
+      a &&
+        jsx(`div`, {
+          class: `hinweis`,
+          children: a,
+        }),
+      r &&
+        jsx(WurfErgebnis, {
+          e: r,
+        }),
+      jsx(`div`, {
+        class: `row`,
+        style: `margin-top:14px`,
+        children: [
+          r &&
+            e.art === `mirakel` &&
+            jsx(`button`, {
+              class: `btn ton grow`,
+              onClick: () => i(null),
+              children: `Neues Mirakel`,
+            }),
+          jsx(`button`, {
+            class: `btn grow`,
+            onClick: sheetSchliessen,
+            children: `Fertig`,
+          }),
+        ],
+      }),
+    ],
+  });
+}
+
+function wurfArt(e) {
+  let t = e?.text || ``;
+  return e?.patzer || /PATZER/.test(t)
+    ? `patzer`
+    : e?.kritisch || /DOPPEL-1|DREIFACH-1|GLÜCKLICHER|KRITISCH/.test(t)
+      ? `krit`
+      : e?.ok
+        ? `ok`
+        : `bad`;
+}
+
+function wurfVibrieren(e) {
+  if (!e || wurfVibriert.has(e) || !e.wuerfel?.length) return;
+  wurfVibriert.add(e);
+  let t = wurfArt(e);
+  try {
+    t === `krit`
+      ? navigator.vibrate?.([60, 50, 60, 50, 160])
+      : t === `patzer` && navigator.vibrate?.([350, 80, 120]);
+  } catch {}
+}
+
+function WurfErgebnis({ e, kompakt: t = !1 }) {
+  let [n, r] = useState(!t),
+    _a = wurfArt(e);
+  useEffect(() => {
+    t || wurfVibrieren(e);
+  }, [e]);
+  return jsx(`div`, {
+    class: `wurf wurf-` + _a + (t ? `` : ` wurf-neu`),
+    children: [
+      e.wuerfel?.length > 0 &&
+        jsx(`div`, {
+          class: `wurf-art`,
+          children: wurfLabel[_a],
+        }),
+      jsx(`div`, {
+        class: `wuerfel`,
+        children: e.wuerfel.map((e, t) =>
+          jsx(
+            `div`,
+            {
+              class: `w20`,
+              style: {
+                "--c": e.eig ? EIG_FARBEN[e.eig] : void 0,
+              },
+              title: e.lbl ?? e.eig,
+              children: e.lbl ? [e.w, jsx(`small`, { class: `w-lbl`, children: e.lbl })] : e.w,
+            },
+            t,
+          ),
+        ),
+      }),
+      jsx(`div`, {
+        class: `ergebnis ` + (e.ok ? `ok` : `bad`) + ` ` + _a,
+        children: e.text,
+      }),
+      jsx(`button`, {
+        class: `btn txt`,
+        style: `padding-left:0`,
+        onClick: () => r(!n),
+        children: n ? `Berechnung ausblenden` : `Berechnung zeigen`,
+      }),
+      n &&
+        jsx(`div`, {
+          class: `schritte`,
+          children: e.schritte.map((e, t) =>
+            jsx(
+              `div`,
+              {
+                children: [
+                  jsx(`span`, {
+                    children: e.text,
+                  }),
+                  jsx(`span`, {
+                    children: e.wert,
+                  }),
+                ],
+              },
+              t,
+            ),
+          ),
+        }),
+    ],
+  });
+}
+
+export {
+  Dr,
+  Or,
+  kr,
+  useScrollSperre,
+  ScrollSperre,
+  Sheet,
+  Zaehler,
+  SchalterFeld,
+  G,
+  Suchfeld,
+  Lr,
+  kulturFarbe,
+  _wn,
+  profFarbe,
+  vnFarbe,
+  sfPruefen,
+  sfFarbe,
+  FarbLegende,
+  Br,
+  spaetKosten,
+  spaetBegabung,
+  SpaetKnopf,
+  SpaetSheet,
+  Klappkarte,
+  kampftalentWerte,
+  Zr,
+  nahkampfWerte,
+  fernkampfWerte,
+  gi,
+  vi,
+  yi,
+  initiativeWurf,
+  Ti,
+  Ei,
+  Ni,
+  zi,
+  ta,
+  ra,
+  oa,
+  sa,
+  probe3W20,
+  talentProbe,
+  va,
+  ya,
+  Fa,
+  Ra,
+  Ja,
+  to,
+  ro,
+  ao,
+  oo,
+  so,
+  fo,
+  po,
+  ModWahl,
+  _o,
+  vo,
+  yo,
+  wurfArt,
+  wurfVibrieren,
+  WurfErgebnis,
+};

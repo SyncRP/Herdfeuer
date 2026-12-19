@@ -1,0 +1,5148 @@
+// Herdfeuer – Oberfläche: status (seit 1.93.4 aus app.js ausgelagert)
+import {
+  Dd,
+  EIG_FARBEN,
+  Fragment,
+  Gc,
+  Icon,
+  NUTZ_KEY,
+  Nc,
+  Rc,
+  TRANK_ICON,
+  aktHeld,
+  anmeldung,
+  figurBild,
+  firebaseKonfig,
+  heldAendern,
+  heldLoeschenId,
+  heldWerte,
+  jsx,
+  letzterWurf,
+  mc,
+  nutzSig,
+  ol,
+  probeOeffnen,
+  rl,
+  sheetSchliessen,
+  spielerGebunden,
+  ul,
+  useEffect,
+  useRef,
+  useState,
+  zc,
+  zonenPunkt,
+} from '../app.js';
+import {
+  J,
+} from '../kern/kampf.js';
+import {
+  $a,
+  Ba,
+  Ga,
+  Ha,
+  Ia,
+  Ka,
+  La,
+  Pa,
+  Qa,
+  Ua,
+  Va,
+  Wa,
+  Xa,
+  Ya,
+  Za,
+  eo,
+  qa,
+  za,
+} from '../kern/magie.js';
+import {
+  Sa,
+  eigeneReps,
+  leitEig,
+  mitVorzeichen,
+  xa,
+} from '../kern/proben.js';
+import {
+  EIGENSCHAFTEN,
+  EIG_NAMEN,
+  Js,
+  P,
+  Rn,
+  ZONEN,
+  ZONEN_INFO,
+  en,
+  liturgieDaten,
+  nn,
+  regelAn,
+  rn,
+  ruestungWerte,
+  talentDaten,
+  tn,
+  zauberDaten,
+} from '../kern/werte.js';
+import {
+  Fa,
+  G,
+  Ja,
+  Klappkarte,
+  Lr,
+  ModWahl,
+  Ra,
+  SchalterFeld,
+  Sheet,
+  SpaetKnopf,
+  Suchfeld,
+  WurfErgebnis,
+  Zaehler,
+  fernkampfWerte,
+  initiativeWurf,
+  kampftalentWerte,
+  kulturFarbe,
+  nahkampfWerte,
+  to,
+  va,
+} from './bausteine.js';
+import {
+  ImportOffenKarte,
+} from './einlesen.js';
+import {
+  Prof2Wahl,
+} from './erschaffung.js';
+import {
+  ErholungSheet,
+  Fo,
+  Io,
+  Lo,
+  Po,
+  Ro,
+  figurSchluessel,
+  gc,
+  heldPortrait,
+} from './held.js';
+import {
+  KampfProbe,
+  gefuehrteWaffe,
+} from './kampf.js';
+import {
+  Hp,
+  Vp,
+} from './konto.js';
+
+function EigenschaftsTasten() {
+  let e = heldWerte.value;
+  return jsx(`div`, {
+    class: `eig-grid`,
+    children: EIGENSCHAFTEN.map((t) =>
+      jsx(
+        `button`,
+        {
+          class: `eig`,
+          style: {
+            "--c": EIG_FARBEN[t],
+          },
+          onClick: () => probeOeffnen(`eig`, t),
+          "aria-label": `${t}-Probe`,
+          children: [
+            jsx(`span`, {
+              class: `k`,
+              children: t,
+            }),
+            jsx(`span`, {
+              class: `v` + (e.probe[t] < e.eig[t] ? ` red` : ``),
+              children: e.probe[t],
+            }),
+          ],
+        },
+        t,
+      ),
+    ),
+  });
+}
+
+function EnergieKarte({ trank: _trank } = {}) {
+  let e = heldWerte.value,
+    [t, n] = useState(null),
+    [r, i] = useState(1),
+    a = Nc.filter((t) =>
+      t.k === `asp` ? e.aspMax > 0 : t.k !== `kap` || e.kapMax > 0,
+    ),
+    o = (t) =>
+      t === `lep`
+        ? e.lepMax
+        : t === `aup`
+          ? e.aupMax
+          : t === `asp`
+            ? e.aspMax
+            : e.kapMax,
+    s = (t) => e[t],
+    c = (e, t) =>
+      heldAendern(
+        (n) => {
+          n.energie[e] = s(e) + t;
+        },
+        {
+          art: e
+            .toUpperCase()
+            .replace(`LEP`, `LeP`)
+            .replace(`AUP`, `AuP`)
+            .replace(`ASP`, `AsP`)
+            .replace(`KAP`, `KaP`),
+          text: `${t > 0 ? `+` : ``}${t}`,
+        },
+      ),
+    l = Nc.find((e) => e.k === t);
+  return jsx(Fragment, {
+    children: [
+      jsx(`div`, {
+        class: `energie`,
+        children: a.map((e) =>
+          jsx(
+            `div`,
+            {
+              class: `en-feld`,
+              children: [
+          jsx(
+            `button`,
+            {
+              class: `en`,
+              style: {
+                "--c": e.c,
+              },
+              onClick: () => {
+                (i(1), n(e.k));
+              },
+              children: [
+                jsx(`div`, {
+                  class: `k`,
+                  children: e.n,
+                }),
+                jsx(`div`, {
+                  class: `v`,
+                  children: [
+                    s(e.k),
+                    jsx(`small`, {
+                      children: [` / `, o(e.k)],
+                    }),
+                  ],
+                }),
+                jsx(`div`, {
+                  class: `bar`,
+                  children: jsx(`i`, {
+                    style: {
+                      width: `${Math.max(0, Math.min(100, (s(e.k) / Math.max(1, o(e.k))) * 100))}%`,
+                    },
+                  }),
+                }),
+              ],
+            },
+          ),
+          _trank &&
+            (e.k === `lep` || (e.k === `asp` ) || (e.k === `kap` && !a.some((e) => e.k === `asp`))) &&
+            jsx(`button`, {
+              class: `trank trank-` + e.k,
+              "aria-label": e.k === `lep` ? `Heiltrank oder Erholung` : e.k === `asp` ? `Zaubertrank oder Erholung` : `Karma-Regeneration`,
+              title: e.k === `lep` ? `Trank & Erholung` : e.k === `asp` ? `Zaubertrank` : `Karma-Regeneration`,
+              onClick: () => _trank(e.k),
+              children: TRANK_ICON,
+            }),
+              ],
+            },
+            e.k,
+          ),
+        ),
+      }),
+      jsx(Sheet, {
+        open: !!t,
+        onClose: () => n(null),
+        children:
+          l &&
+          t &&
+          jsx(Fragment, {
+            children: [
+              jsx(`h3`, {
+                children: l.n,
+              }),
+              jsx(`div`, {
+                class: `muted`,
+                children: [`Aktuell `, s(t), ` von `, o(t)],
+              }),
+              jsx(`label`, {
+                class: `fl`,
+                children: `Punkte`,
+              }),
+              jsx(`div`, {
+                class: `row`,
+                children: [
+                  jsx(Zaehler, {
+                    value: r,
+                    onChange: i,
+                    min: 0,
+                  }),
+                  jsx(`div`, {
+                    class: `chips grow`,
+                    style: `justify-content:flex-end`,
+                    children: [1, 3, 5, 10].map((e) =>
+                      jsx(
+                        `button`,
+                        {
+                          class: `chip` + (r === e ? ` on` : ``),
+                          onClick: () => i(e),
+                          children: e,
+                        },
+                        e,
+                      ),
+                    ),
+                  }),
+                ],
+              }),
+              jsx(`div`, {
+                class: `row`,
+                style: `margin-top:16px`,
+                children: [
+                  jsx(`button`, {
+                    class: `btn ton grow`,
+                    onClick: () => {
+                      (c(t, -r), sheetSchliessen());
+                    },
+                    children: [`− `, r, ` abziehen`],
+                  }),
+                  jsx(`button`, {
+                    class: `btn grow`,
+                    onClick: () => {
+                      (c(t, r), sheetSchliessen());
+                    },
+                    children: [`+ `, r, ` dazu`],
+                  }),
+                ],
+              }),
+              jsx(`button`, {
+                class: `btn txt`,
+                style: `margin-top:8px`,
+                onClick: () => {
+                  (heldAendern(
+                    (e) => {
+                      e.energie[t] = null;
+                    },
+                    {
+                      art: `Energie`,
+                      text: `${l.n} auf Maximum`,
+                    },
+                  ),
+                    sheetSchliessen());
+                },
+                children: `Auf Maximum setzen`,
+              }),
+            ],
+          }),
+      }),
+    ],
+  });
+}
+
+function WundenKarte() {
+  let e = aktHeld.value,
+    t = heldWerte.value,
+    [n, r] = useState(null),
+    i = !regelAn(e, `Wunden`),
+    a = regelAn(e, `Zonen`),
+    o = figurSchluessel(e, t),
+    s = (e) =>
+      e === 0
+        ? `var(--surface2)`
+        : e === 1
+          ? `#e6b428`
+          : e === 2
+            ? `#e66e1e`
+            : `#c81e28`,
+    c = (e) => (e === 0 ? `var(--muted)` : e === 1 ? `#1b1d23` : `#fff`),
+    l = (e, t) =>
+      heldAendern(
+        (n) => {
+          n.wunden[e] = Math.max(0, n.wunden[e] + t);
+        },
+        {
+          art: `Wunden`,
+          text: `${ZONEN[e]} ${t > 0 ? `+` : ``}${t}`,
+        },
+      );
+  return jsx(Klappkarte, {
+    id: `tisch.wunden`,
+    titel: `Wunden`,
+    start: !1,
+    info: i
+      ? `aus`
+      : t.wunden > 0
+        ? jsx(`b`, {
+            style: `color:var(--bad)`,
+            children: [t.wunden, ` `, t.wunden === 1 ? `Wunde` : `Wunden`],
+          })
+        : `keine`,
+    children: [
+      i
+        ? jsx(`div`, {
+            class: `muted small`,
+            children: `Optionalregel „Wunden“ ist ausgeschaltet.`,
+          })
+        : jsx(`div`, {
+            class: `koerper`,
+            children: [
+              jsx(`div`, {
+                class: `figur`,
+                role: `group`,
+                "aria-label": `Trefferzonen (${o.split(`_`)[0]})`,
+                children: [
+                  jsx(`img`, {
+                    src: figurBild(o),
+                    alt: ``,
+                    width: `336`,
+                    height: `528`,
+                  }),
+                  a &&
+                    ZONEN.map((t, n) => {
+                      let [i, a] = zonenPunkt(o, n);
+                      return jsx(
+                        `button`,
+                        {
+                          class: `zone-pkt` + (n === 7 ? ` zone-allg` : n === 0 ? ` zone-kopf` : ``),
+                          style: {
+                            left: n === 7 ? `` : `${i * 100}%`,
+                            top: n === 7 ? `` : `${a * 100}%`,
+                            background: s(e.wunden[n]),
+                            color: c(e.wunden[n]),
+                          },
+                          onClick: () => r(n),
+                          "aria-label": `${t}: ${e.wunden[n]} Wunden`,
+                          children: n === 7 ? [jsx(`span`, { children: `Ohne Trefferzone` }), e.wunden[n] > 0 && jsx(`b`, { children: e.wunden[n] })] : e.wunden[n] || ``,
+                        },
+                        n,
+                      );
+                    }),
+                  a && jsx(AlleWundenWeg, { held: e }),
+                ],
+              }),
+              jsx(`div`, {
+                class: `grow`,
+                children: [
+                  a
+                    ? jsx(`div`, {
+                        class: `list`,
+                        style: `box-shadow:none;background:var(--surface2)`,
+                        children: ZONEN.map(
+                          (t, n) =>
+                            (e.wunden[n] > 0 || n === 7) &&
+                            jsx(
+                              `button`,
+                              {
+                                class: `item`,
+                                onClick: () => r(n),
+                                children: [
+                                  jsx(`span`, {
+                                    class: `grow`,
+                                    children: t,
+                                  }),
+                                  jsx(`span`, {
+                                    class: `wert`,
+                                    children: e.wunden[n],
+                                  }),
+                                ],
+                              },
+                              n,
+                            ),
+                        ),
+                      })
+                    : jsx(`button`, {
+                        class: `item`,
+                        onClick: () => r(7),
+                        children: [
+                          jsx(`span`, {
+                            class: `grow`,
+                            children: `Wunden (ohne Zonen)`,
+                          }),
+                          jsx(`span`, {
+                            class: `wert`,
+                            children: e.wunden[7],
+                          }),
+                        ],
+                      }),
+                  jsx(`div`, {
+                    class: `small muted`,
+                    style: `margin-top:8px`,
+                    children: `Zone antippen, um Wunden einzutragen oder zu heilen.`,
+                  }),
+                ],
+              }),
+            ],
+          }),
+      jsx(Sheet, {
+        open: n !== null,
+        onClose: () => r(null),
+        children:
+          n !== null &&
+          jsx(Fragment, {
+            children: [
+              jsx(`h3`, {
+                children: ZONEN[n],
+              }),
+              jsx(`div`, {
+                class: `muted small`,
+                children: ZONEN_INFO[n],
+              }),
+              jsx(`div`, {
+                class: `row`,
+                style: `margin-top:16px;justify-content:center`,
+                children: jsx(Zaehler, {
+                  value: e.wunden[n],
+                  onChange: (t) => l(n, t - e.wunden[n]),
+                  min: 0,
+                  max: 9,
+                  eingabe: !1,
+                }),
+              }),
+              jsx(`button`, {
+                class: `btn block`,
+                style: `margin-top:16px`,
+                onClick: sheetSchliessen,
+                children: `Fertig`,
+              }),
+            ],
+          }),
+      }),
+    ],
+  });
+}
+
+function ProbenListe() {
+  let e = aktHeld.value,
+    [t, n] = useState(``),
+    [r, i] = useState(!1),
+    a = t.trim().toLowerCase(),
+    o = Object.entries(e.talente)
+      .filter(([e]) => !a || e.toLowerCase().includes(a))
+      .sort(
+        (e, t) =>
+          (a ? 0 : (t[1].taw ?? 0) - (e[1].taw ?? 0)) ||
+          e[0].localeCompare(t[0], `de`),
+      ),
+    s = a || r ? o : o.slice(0, 12),
+    c = Object.entries(e.zauber)
+      .filter(([e]) => !a || e.toLowerCase().includes(a))
+      .sort((e, t) => e[0].localeCompare(t[0], `de`)),
+    l = Object.keys(e.liturgien)
+      .filter((e) => !a || e.toLowerCase().includes(a))
+      .sort((e, t) => e.localeCompare(t, `de`));
+  return jsx(Klappkarte, {
+    id: `tisch.proben`,
+    titel: `Proben`,
+    info: `${o.length} Talente${c.length ? ` · ${c.length} Zauber` : ``}${l.length ? ` · ${l.length} Liturgien` : ``}`,
+    children: [
+      jsx(`div`, {
+        class: `small muted`,
+        style: `margin:-4px 0 4px`,
+        children: `Antippen zum Würfeln. Ohne Suche stehen deine besten Talente oben.`,
+      }),
+      jsx(Suchfeld, {
+        value: t,
+        onInput: n,
+        placeholder: `Talent, Zauber oder Liturgie suchen …`,
+      }),
+      jsx(`div`, {
+        class: `list`,
+        children: [
+          s.slice(0, a ? 60 : 400).map(([e, t]) =>
+            jsx(
+              `button`,
+              {
+                class: `item`,
+                onClick: () => probeOeffnen(`tal`, e),
+                children: [
+                  jsx(`div`, {
+                    class: `grow`,
+                    children: [
+                      jsx(`div`, {
+                        class: `t`,
+                        children: e,
+                      }),
+                      jsx(`div`, {
+                        class: `s`,
+                        children: talentDaten.get(e)?.probe.join(` / `),
+                      }),
+                    ],
+                  }),
+                  jsx(`span`, {
+                    class: `wert`,
+                    children: t.taw,
+                  }),
+                ],
+              },
+              `t` + e,
+            ),
+          ),
+          !a &&
+            !r &&
+            o.length > 12 &&
+            jsx(`button`, {
+              class: `item`,
+              onClick: () => i(!0),
+              children: jsx(`span`, {
+                class: `grow`,
+                style: `color:var(--accent)`,
+                children: [`Alle `, o.length, ` Talente zeigen`],
+              }),
+            }),
+          c.length > 0 &&
+            jsx(`div`, {
+              class: `grp`,
+              children: `Zauber`,
+            }),
+          c.map(([e, t]) =>
+            jsx(
+              `button`,
+              {
+                class: `item`,
+                onClick: () => probeOeffnen(`zau`, e),
+                children: [
+                  jsx(`div`, {
+                    class: `grow`,
+                    children: [
+                      jsx(`div`, {
+                        class: `t`,
+                        children: e,
+                      }),
+                      jsx(`div`, {
+                        class: `s`,
+                        children: [
+                          zauberDaten.get(e)?.probe.join(` / `),
+                          ` · `,
+                          zauberDaten.get(e)?.kosten,
+                          ` AsP`,
+                        ],
+                      }),
+                    ],
+                  }),
+                  jsx(`span`, {
+                    class: `wert`,
+                    children: t.zfw,
+                  }),
+                ],
+              },
+              `z` + e,
+            ),
+          ),
+          (l.length > 0 || e.liturgiekenntnis.taw !== null) &&
+            jsx(`div`, {
+              class: `grp`,
+              children: `Liturgien`,
+            }),
+          e.liturgiekenntnis.taw !== null &&
+            !a &&
+            jsx(`button`, {
+              class: `item`,
+              onClick: () => probeOeffnen(`lit`, null),
+              children: [
+                jsx(`div`, {
+                  class: `grow`,
+                  children: [
+                    jsx(`div`, {
+                      class: `t`,
+                      children: `Liturgiekenntnis`,
+                    }),
+                    jsx(`div`, {
+                      class: `s`,
+                      children: e.liturgiekenntnis.gottheit,
+                    }),
+                  ],
+                }),
+                jsx(`span`, {
+                  class: `wert`,
+                  children: e.liturgiekenntnis.taw,
+                }),
+              ],
+            }),
+          l.map((e) =>
+            jsx(
+              `button`,
+              {
+                class: `item`,
+                onClick: () => probeOeffnen(`lit`, e),
+                children: jsx(`div`, {
+                  class: `grow`,
+                  children: jsx(`div`, {
+                    class: `t`,
+                    children: e,
+                  }),
+                }),
+              },
+              `l` + e,
+            ),
+          ),
+        ],
+      }),
+    ],
+  });
+}
+
+function Bc(e) {
+  try {
+    Rc.forEach((t) => localStorage.setItem(`dsa41.klapp.` + t, e ? `1` : `0`));
+  } catch {}
+  zc.value++;
+}
+
+function nutzLesen(e) {
+  try {
+    return JSON.parse(localStorage.getItem(NUTZ_KEY(e)) || `{}`);
+  } catch {
+    return {};
+  }
+}
+
+function nutzZaehlen(e, t) {
+  let n = aktHeld.peek();
+  if (!n || !t || ![`tal`, `zau`, `lit`].includes(e)) return;
+  let r = nutzLesen(n.id),
+    i = e + `:` + t;
+  r[i] = (r[i] ?? 0) + 1;
+  try {
+    localStorage.setItem(NUTZ_KEY(n.id), JSON.stringify(r));
+  } catch {}
+  nutzSig.value++;
+}
+
+function favIst(e, t, n) {
+  return (e.favoriten ?? []).includes(t + `:` + n);
+}
+
+function favUmschalten(e, t) {
+  let n = e + `:` + t;
+  heldAendern((e) => {
+    let t = e.favoriten ?? [];
+    e.favoriten = t.includes(n) ? t.filter((e) => e !== n) : [...t, n];
+  });
+}
+
+function probeEintrag(e, t, n) {
+  return t === `tal`
+    ? e.talente[n] && {
+        art: t,
+        name: n,
+        wert: e.talente[n].taw,
+        s: talentDaten.get(n)?.probe.join(`/`),
+      }
+    : t === `zau`
+      ? e.zauber[n] && {
+          art: t,
+          name: n,
+          wert: e.zauber[n].zfw,
+          s: zauberDaten.get(n)?.probe.join(`/`),
+        }
+      : t === `lit`
+        ? n in e.liturgien && {
+            art: t,
+            name: n,
+            wert: e.liturgiekenntnis.taw ?? ``,
+            s:
+              liturgieDaten.get(n)?.grad !== void 0
+                ? `Grad ${liturgieDaten.get(n).grad}`
+                : ``,
+          }
+        : null;
+}
+
+// 1.58: alle Wundenzähler (und ignorierte Wunden) auf 0
+function AlleWundenWeg({ held: e }) {
+  let n = e.wunden.reduce((s, x) => s + x, 0);
+  return jsx(`button`, {
+    class: `zone-alle-weg`,
+    disabled: n === 0,
+    onClick: () =>
+      heldAendern(
+        (h) => {
+          ((h.wunden = [0, 0, 0, 0, 0, 0, 0, 0]),
+            h.kampf && (h.kampf.wundIgn = [0, 0, 0, 0, 0, 0, 0, 0]));
+        },
+        { art: `Wunden`, text: `Alle Wunden gelöscht (${n})` },
+      ),
+    children: `Alle Wunden löschen`,
+  });
+}
+
+function IcFigur() {
+  let e = aktHeld.value,
+    t = heldWerte.value,
+    [n, r] = useState(null);
+  if (!regelAn(e, `Wunden`)) return null;
+  let i = regelAn(e, `Zonen`),
+    a = figurSchluessel(e, t),
+    o = (e) =>
+      e === 0
+        ? `var(--surface2)`
+        : e === 1
+          ? `#e6b428`
+          : e === 2
+            ? `#e66e1e`
+            : `#c81e28`,
+    s = (e) => (e === 0 ? `var(--muted)` : e === 1 ? `#1b1d23` : `#fff`),
+    c = (t, n) =>
+      heldAendern(
+        (e) => {
+          e.wunden[t] = Math.max(0, e.wunden[t] + n);
+        },
+        {
+          art: `Wunden`,
+          text: `${ZONEN[t]} ${n > 0 ? `+` : ``}${n}`,
+        },
+      );
+  return jsx(Fragment, {
+    children: [
+      jsx(`div`, {
+        class: `figur hud-figur`,
+        role: `group`,
+        "aria-label": `Trefferzonen`,
+        children: [
+          jsx(`img`, {
+            src: figurBild(a),
+            alt: ``,
+            width: `336`,
+            height: `528`,
+          }),
+          i
+            ? ZONEN.map((t, n) => {
+                let [i, a] = zonenPunkt(figurSchluessel(e, heldWerte.value), n);
+                return jsx(
+                  `button`,
+                  {
+                    class: `zone-pkt` + (n === 7 ? ` zone-allg` : n === 0 ? ` zone-kopf` : ``),
+                    style: {
+                      left: n === 7 ? `` : `${i * 100}%`,
+                      top: n === 7 ? `` : `${a * 100}%`,
+                      background: o(e.wunden[n]),
+                      color: s(e.wunden[n]),
+                    },
+                    onClick: () => r(n),
+                    "aria-label": `${t}: ${e.wunden[n]} Wunden`,
+                    children: n === 7 ? [jsx(`span`, { children: `Ohne Trefferzone` }), e.wunden[n] > 0 && jsx(`b`, { children: e.wunden[n] })] : e.wunden[n] || ``,
+                  },
+                  n,
+                );
+              })
+            : jsx(`button`, {
+                class: `zone-pkt zone-allg`,
+                style: {
+                  background: o(e.wunden[7]),
+                  color: s(e.wunden[7]),
+                },
+                onClick: () => r(7),
+                "aria-label": `Wunden: ${e.wunden[7]}`,
+                children: [jsx(`span`, { children: `Wunden` }), e.wunden[7] > 0 && jsx(`b`, { children: e.wunden[7] })],
+              }),
+          jsx(AlleWundenWeg, { held: e }),
+        ],
+      }),
+      jsx(Sheet, {
+        open: n !== null,
+        onClose: () => r(null),
+        children:
+          n !== null &&
+          jsx(Fragment, {
+            children: [
+              jsx(`h3`, {
+                children: i ? ZONEN[n] : `Wunden`,
+              }),
+              jsx(`div`, {
+                class: `muted small`,
+                children: ZONEN_INFO[n],
+              }),
+              jsx(`div`, {
+                class: `row`,
+                style: `margin-top:16px;justify-content:center`,
+                children: jsx(Zaehler, {
+                  value: e.wunden[n],
+                  onChange: (t) => c(n, t - e.wunden[n]),
+                  min: 0,
+                  max: 9,
+                  eingabe: !1,
+                }),
+              }),
+              jsx(`button`, {
+                class: `btn block`,
+                style: `margin-top:16px`,
+                onClick: sheetSchliessen,
+                children: `Fertig`,
+              }),
+            ],
+          }),
+      }),
+    ],
+  });
+}
+
+// 1.58: Auswirkungen der aktuellen Wunden (Werte wie in berechneWerte)
+function WundEffekte({ held: h, werte: w }) {
+  let c = w.wundenAktiv ?? [0, 0, 0, 0, 0, 0, 0, 0],
+    m = w.wundMali ?? {},
+    n = w.wunden,
+    ign = h.wunden.reduce((s, x) => s + x, 0) - n,
+    zonen = regelAn(h, `Zonen`),
+    zeilen = [
+      [`AT / PA (Nahkampf)`, -m.atpa],
+      m.schild !== m.atpa && [`PA mit Schild / Parierwaffe`, -m.schild],
+      [`Fernkampf (FK)`, -m.fk],
+      [`INI-Basis`, -m.ini],
+      [`MU, KL, IN`, -m.geist],
+      [`GE`, -m.ge],
+      [`KO, KK`, -m.kokk],
+      [`GS`, -m.gs],
+      w.magiebegabt && n > 0 && [`Zauberproben (je Wunde +2)`, `+${2 * n}`],
+      n > 0 && [`Reiten-Proben (je Wunde +3)`, `+${3 * n}`],
+    ].filter((z) => z && z[1] !== 0 && z[1] !== -0 && z[1] !== void 0 && !Number.isNaN(z[1])),
+    drei = c.map((x, i) => [i, x]).filter(([i, x]) => x >= 3 && i < 7);
+  return jsx(Fragment, {
+    children: [
+      jsx(`h3`, { children: [n, n === 1 ? ` Wunde` : ` Wunden`, ` – Auswirkungen`] }),
+      n === 0
+        ? jsx(`div`, { class: `muted small`, children: `Keine wirksamen Wunden.` })
+        : jsx(Fragment, {
+            children: [
+              jsx(`table`, {
+                class: `schirm-tab wund-effekte`,
+                children: jsx(`tbody`, {
+                  children: zeilen.map(([l, v]) =>
+                    jsx(`tr`, { children: [jsx(`td`, { children: l }), jsx(`td`, { children: typeof v == `number` ? mitVorzeichen(v) : v })] }, l),
+                  ),
+                }),
+              }),
+              drei.length > 0 &&
+                jsx(`div`, {
+                  class: `hinweis`,
+                  style: `margin-top:10px`,
+                  children: drei.map(([i]) =>
+                    jsx(`div`, { children: [jsx(`b`, { children: `3. Wunde ${ZONEN[i]}: ` }), ZONEN_INFO[i].split(`| 3.:`)[1]?.trim() ?? ``] }, i),
+                  ),
+                }),
+              jsx(`div`, { class: `fl`, style: `margin-top:12px`, children: zonen ? `Nach Trefferzone` : `Regel` }),
+              jsx(`div`, {
+                class: `small`,
+                children: c
+                  .map((x, i) => [i, x])
+                  .filter(([, x]) => x > 0)
+                  .map(([i, x]) =>
+                    jsx(`div`, { style: `margin-bottom:6px`, children: [jsx(`b`, { children: [ZONEN[i], ` ×`, x, `: `] }), jsx(`span`, { class: `muted`, children: ZONEN_INFO[i] })] }, i),
+                  ),
+              }),
+            ],
+          }),
+      ign > 0 &&
+        jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: `${ign} Wunde(n) per Selbstbeherrschung ignoriert – ohne Auswirkung.` }),
+      jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: `Quelle: WdS S. 57 und 107 ff. Die Abzüge sind in allen Werten und Proben der App schon eingerechnet.` }),
+      jsx(`button`, { class: `btn block`, style: `margin-top:16px`, onClick: sheetSchliessen, children: `Fertig` }),
+    ],
+  });
+}
+
+function HudZustand({ kopf: e = !0, onErholung: _erhOeffnen }) {
+  let [wundSheet, setWundSheet] = useState(!1);
+  let t = aktHeld.value,
+    n = heldWerte.value,
+    r = n.zustand.split(` · `),
+    i = r[0],
+    a = r.slice(1),
+    o = regelAn(t, `Wunden`);
+  return jsx(`div`, {
+    class: `card hud`,
+    children: [
+      jsx(`div`, {
+        class: `hud-mitte` + (o ? `` : ` ohne-figur`),
+        children: [
+          o &&
+            jsx(`div`, {
+              class: `hud-links`,
+              children: jsx(IcFigur, {}),
+            }),
+          jsx(`div`, {
+            class: `hud-rechts`,
+            children: [
+              jsx(EnergieKarte, { trank: (k) => _erhOeffnen?.(k === `kap` ? `kap` : `trank-` + k) }),
+              jsx(Sheet, { open: wundSheet, onClose: () => setWundSheet(!1), children: wundSheet && jsx(WundEffekte, { held: t, werte: n }) }),
+              e && jsx(`div`, { class: `hud-zustand-box`, children: [jsx(`div`, { class: `hud-unter`, children: `Zustand` }), jsx(`div`, {
+                  class: `chips hud-zustand`,
+                  children: [
+                    !(i.startsWith(`in Ordnung`) && a.length) &&
+                      jsx(`span`, {
+                        class:
+                          `chip` +
+                          (i.startsWith(`in Ordnung`) ? ` gut` : ` warn`),
+                        children: i,
+                      }),
+                    a.map((e) =>
+                      /Wunde\(n\)$/.test(e)
+                        ? jsx(
+                            `button`,
+                            {
+                              class: `chip warn chip-knopf`,
+                              "aria-label": `${e} – Auswirkungen anzeigen`,
+                              onClick: () => setWundSheet(!0),
+                              children: [e, ` ›`],
+                            },
+                            e,
+                          )
+                        : jsx(
+                            `span`,
+                            {
+                              class: `chip warn`,
+                              children: e,
+                            },
+                            e,
+                          ),
+                    ),
+                  ],
+                })] }),
+            ],
+          }),
+        ],
+      }),
+    ],
+  });
+}
+
+function HudWerte() {
+  let e = aktHeld.value,
+    t = heldWerte.value,
+    n = kampftalentWerte(e, t),
+    r = nahkampfWerte(e, t, n),
+    i = fernkampfWerte(e, t, n),
+    a = r.find((t) => t.w.id === e.kampf.waffe) ?? r[0],
+    o = i.find((t) => t.w.id === e.kampf.waffe) ?? i[0],
+    s = e.kampf.kr,
+    [c, l] = useState(null),
+    [u, d] = useState(null),
+    f = gefuehrteWaffe(e),
+    p = [
+      [
+        `AT`,
+        a?.at ?? t.atBasis,
+        () =>
+          l({
+            art: `AT`,
+            wahl: f,
+          }),
+      ],
+      [
+        `PA`,
+        a?.pa ?? t.paBasis,
+        () =>
+          l({
+            art: `PA`,
+            wahl: f,
+          }),
+      ],
+      [
+        `AW`,
+        t.ausweichen,
+        () =>
+          l({
+            art: `AW`,
+            wahl: f,
+          }),
+      ],
+      ...(i.length
+        ? [
+            [
+              `FK`,
+              o?.fk ?? t.fkBasis,
+              () =>
+                l({
+                  art: `FK`,
+                  wahl: o
+                    ? {
+                        typ: `fk`,
+                        id: o.w.id,
+                      }
+                    : f,
+                }),
+            ],
+          ]
+        : []),
+      [
+        `INI`,
+        typeof s.ini == `number` ? s.ini : a ? a.ini : t.iniEff,
+        () => {
+          let t = initiativeWurf(e, f?.typ === `nk` ? f.id : null);
+          (heldAendern(t.aenderung, {
+            art: `Initiative`,
+            text: t.text,
+          }),
+            d(t),
+            (letzterWurf.value = t));
+        },
+      ],
+    ],
+    m = [
+      [`RS`, ruestungWerte(e.kampf).grs],
+      [`WS`, String(t.ws).replace(`.`, `,`)],
+      [`MR`, t.mr],
+      [`GS`, t.gs],
+      [`BE`, t.beEff],
+    ];
+  return jsx(`div`, {
+    class: `card hud-block`,
+    children: [
+      jsx(`div`, {
+        class: `hud-titel`,
+        children: [
+          `Kampf`,
+          a &&
+            jsx(`span`, {
+              class: `small muted`,
+              children: [` · `, a.w.name],
+            }),
+        ],
+      }),
+      jsx(`div`, {
+        class: `hud-tasten`,
+        children: p.map(([e, t, n]) =>
+          jsx(
+            `button`,
+            {
+              class: `hud-taste`,
+              onClick: n,
+              children: [
+                jsx(`span`, {
+                  class: `k`,
+                  children: e,
+                }),
+                jsx(`b`, {
+                  children: t ?? `–`,
+                }),
+              ],
+            },
+            e,
+          ),
+        ),
+      }),
+      jsx(`div`, {
+        class: `hud-mini`,
+        children: m.map(([e, t]) =>
+          jsx(
+            `span`,
+            {
+              children: [
+                e,
+                ` `,
+                jsx(`b`, {
+                  children: t,
+                }),
+              ],
+            },
+            e,
+          ),
+        ),
+      }),
+      u &&
+        jsx(WurfErgebnis, {
+          e: u,
+        }),
+      jsx(KampfProbe, {
+        anf: c,
+        onClose: () => l(null),
+      }),
+    ],
+  });
+}
+
+function HudProben() {
+  let e = aktHeld.value,
+    t = heldWerte.value;
+  nutzSig.value;
+  let [n, r] = useState(``),
+    [i, a] = useState(!1),
+    o = nutzLesen(e.id),
+    s = (e.favoriten ?? [])
+      .map((t) => probeEintrag(e, ...t.split(/:(.*)/s)))
+      .filter(Boolean),
+    c = (t) =>
+      Object.entries(o)
+        .filter(([e]) => e.startsWith(t + `:`))
+        .sort((e, t) => t[1] - e[1])
+        .map(([t]) => probeEintrag(e, ...t.split(/:(.*)/s)))
+        .filter((e) => e && !favIst(aktHeld.value, e.art, e.name)),
+    l = c(`tal`),
+    u =
+      l.length < 6
+        ? Object.entries(e.talente)
+            .sort((e, t) => (t[1].taw ?? 0) - (e[1].taw ?? 0))
+            .map(([t]) => probeEintrag(e, `tal`, t))
+            .filter(
+              (e) =>
+                !l.some((t) => t.name === e.name) &&
+                !favIst(aktHeld.value, `tal`, e.name),
+            )
+        : [],
+    d = [...l, ...u].slice(0, 6),
+    f = t.magiebegabt && Object.keys(e.zauber).length > 0,
+    p =
+      t.geweiht &&
+      (Object.keys(e.liturgien).length > 0 || e.liturgiekenntnis.taw !== null),
+    m = f
+      ? [
+          ...c(`zau`),
+          ...Object.entries(e.zauber)
+            .sort((e, t) => (t[1].zfw ?? 0) - (e[1].zfw ?? 0))
+            .map(([t]) => probeEintrag(e, `zau`, t)),
+        ]
+          .filter(
+            (e, t, n) =>
+              n.findIndex((t) => t.name === e.name) === t &&
+              !favIst(aktHeld.value, `zau`, e.name),
+          )
+          .slice(0, 4)
+      : [],
+    h = p
+      ? [
+          ...c(`lit`),
+          ...Object.keys(e.liturgien).map((t) => probeEintrag(e, `lit`, t)),
+        ]
+          .filter(
+            (e, t, n) =>
+              n.findIndex((t) => t.name === e.name) === t &&
+              !favIst(aktHeld.value, `lit`, e.name),
+          )
+          .slice(0, 4)
+      : [],
+    g = n.trim().toLowerCase(),
+    _ = g
+      ? [
+          ...Object.keys(e.talente)
+            .filter((e) => e.toLowerCase().includes(g))
+            .map((t) => probeEintrag(e, `tal`, t)),
+          ...Object.keys(e.zauber)
+            .filter((e) => e.toLowerCase().includes(g))
+            .map((t) => probeEintrag(e, `zau`, t)),
+          ...Object.keys(e.liturgien)
+            .filter((e) => e.toLowerCase().includes(g))
+            .map((t) => probeEintrag(e, `lit`, t)),
+        ].slice(0, 24)
+      : [],
+    v = (e) =>
+      jsx(
+        `button`,
+        {
+          class:
+            `hud-chip` +
+            (e.art === `zau` ? ` zau` : e.art === `lit` ? ` lit` : ``),
+          onClick: () => probeOeffnen(e.art, e.name),
+          children: [
+            jsx(`span`, {
+              class: `t`,
+              children: e.name,
+            }),
+            e.wert !== `` &&
+              jsx(`b`, {
+                children: e.wert,
+              }),
+          ],
+        },
+        e.art + e.name,
+      ),
+    y = (e, t) =>
+      t.length > 0 &&
+      jsx(Fragment, {
+        children: [
+          jsx(`div`, {
+            class: `hud-unter`,
+            children: e,
+          }),
+          jsx(`div`, {
+            class: `hud-chips`,
+            children: t.map(v),
+          }),
+        ],
+      });
+  return jsx(`div`, {
+    class: `card hud-block`,
+    children: [
+      jsx(`div`, {
+        class: `hud-titel row`,
+        children: [
+          jsx(`span`, {
+            class: `grow`,
+            children: `Proben`,
+          }),
+          jsx(`button`, {
+            class: `icon-btn`,
+            "aria-label": `Probe suchen`,
+            onClick: () => a(!i),
+            children: jsx(`svg`, {
+              class: `i`,
+              viewBox: `0 0 24 24`,
+              children: [
+                jsx(`circle`, {
+                  cx: `11`,
+                  cy: `11`,
+                  r: `6`,
+                }),
+                jsx(`path`, {
+                  d: `M20 20l-4.5-4.5`,
+                }),
+              ],
+            }),
+          }),
+        ],
+      }),
+      i &&
+        jsx(Suchfeld, {
+          value: n,
+          onInput: r,
+          placeholder: `Talent, Zauber oder Liturgie …`,
+        }),
+      g
+        ? jsx(`div`, {
+            class: `hud-chips`,
+            style: `margin-top:8px`,
+            children: _.length
+              ? _.map(v)
+              : jsx(`span`, {
+                  class: `small muted`,
+                  children: `Nichts gefunden.`,
+                }),
+          })
+        : null,
+      jsx(`div`, {
+        class: `hud-unter`,
+        children: `Eigenschaften`,
+      }),
+      jsx(EigenschaftsTasten, {}),
+      y(`★ Favoriten`, s),
+      s.length === 0 &&
+        jsx(`div`, {
+          class: `small muted`,
+          style: `margin-top:6px`,
+          children: `Tipp: In jeder Probe mit ☆ als Favorit anheften.`,
+        }),
+      y(`Häufig`, d),
+      y(`Zauber`, m),
+      y(`Liturgien`, h),
+    ],
+  });
+}
+
+function StatusSeite() {
+  let [e, t] = useState(!1),
+    n = aktHeld.value,
+    r = heldWerte.value;
+  return jsx(`div`, {
+    class: `hud-seite`,
+    children: [
+      jsx(ImportOffenKarte, {}),
+      jsx(HudZustand, { onErholung: (k) => t(k || `nacht`) }),
+      jsx(HudWerte, {}),
+      jsx(HudProben, {}),
+      jsx(ErholungSheet, {
+        open: !!e,
+        start: e || void 0,
+        onClose: () => t(!1),
+      }),
+    ],
+  });
+}
+
+function KampfwerteKarte() {
+  let e = aktHeld.value,
+    t = heldWerte.value,
+    n = kampftalentWerte(e, t),
+    r = nahkampfWerte(e, t, n),
+    i = fernkampfWerte(e, t, n),
+    a = r.find((t) => t.w.id === e.kampf.waffe) ?? r[0],
+    o = i.find((t) => t.w.id === e.kampf.waffe) ?? i[0],
+    s = [
+      [`INI`, a ? a.ini : t.iniEff],
+      [`AT`, a?.at ?? t.atBasis],
+      [`PA`, a?.pa ?? t.paBasis],
+      [`FK`, o?.fk ?? t.fkBasis],
+      [`Ausw.`, t.ausweichen],
+      [`RS`, ruestungWerte(e.kampf).grs],
+      [`WS`, String(t.ws).replace(`.`, `,`)],
+      [`MR`, t.mr],
+    ];
+  let [_ir, _sir] = useState(null),
+    _kr = e.kampf.kr,
+    _iniW = () => {
+      let t = gefuehrteWaffe(e),
+        n = initiativeWurf(e, t?.typ === `nk` ? t.id : null);
+      (heldAendern(n.aenderung, {
+        art: `Initiative`,
+        text: n.text,
+      }),
+        _sir(n),
+        (letzterWurf.value = n));
+    };
+  return jsx(Klappkarte, {
+    id: `tisch.kampf`,
+    titel: `Kampfwerte`,
+    info: `${a ? a.w.name + ` · ` : ``}AT ${a?.at ?? t.atBasis} · PA ${a?.pa ?? t.paBasis} · INI ${a ? a.ini : t.iniEff}`,
+    children: [
+      a &&
+        jsx(`div`, {
+          class: `small muted`,
+          style: `margin:-4px 0 8px`,
+          children: [`mit `, a.w.name],
+        }),
+      jsx(`div`, {
+        class: `row`,
+        style: `justify-content:space-between;text-align:center`,
+        children: s.map(([e, t]) =>
+          jsx(
+            `div`,
+            {
+              children: [
+                jsx(`div`, {
+                  class: `small muted`,
+                  children: e,
+                }),
+                jsx(`div`, {
+                  class: `wert`,
+                  style: `text-align:center;font-size:18px`,
+                  children: t,
+                }),
+              ],
+            },
+            e,
+          ),
+        ),
+      }),
+      !a &&
+        jsx(`div`, {
+          class: `small muted`,
+          style: `margin-top:6px`,
+          children: `Basiswerte – Waffen und Kampftalente trägst du auf der Seite „Kampf“ ein.`,
+        }),
+      jsx(`div`, {
+        class: `row`,
+        style: `margin-top:12px;align-items:center`,
+        children: [
+          jsx(`div`, {
+            class: `grow`,
+            children: [
+              jsx(`div`, {
+                class: `small muted`,
+                children: `Initiative im Kampf`,
+              }),
+              jsx(`div`, {
+                style: `font-size:20px;font-weight:700`,
+                children:
+                  _kr.ini !== null && _kr.ini !== void 0 ? _kr.ini : `–`,
+              }),
+            ],
+          }),
+          jsx(`button`, {
+            class: `btn`,
+            onClick: _iniW,
+            children: `INI würfeln (Kampfbeginn)`,
+          }),
+        ],
+      }),
+      _ir &&
+        jsx(WurfErgebnis, {
+          e: _ir,
+        }),
+    ],
+  });
+}
+
+function Uc(e, t, n, r, i) {
+  let a = Math.min(e, t) / Math.min(4, Math.max(1, n || 1)),
+    o = (e - a) / 2,
+    s = (t - a) / 2,
+    c = (e) => Math.min(1, Math.max(-1, e || 0));
+  return {
+    sx: o + c(r) * o,
+    sy: s + c(i) * s,
+    s: a,
+  };
+}
+
+function Wc(e) {
+  let t = (e || ``)
+    .replace(/\(.*?\)/g, ``)
+    .trim()
+    .split(/\s+/)
+    .filter((e) => /\p{L}/u.test(e));
+  return t.length
+    ? ((t[0][0] ?? ``) + (t.length > 1 ? t[t.length - 1][0] : ``)).toUpperCase()
+    : `?`;
+}
+
+// 1.78: Anmeldestatus als farbiger Punkt am Profilbild oben links
+function kontoStatus() {
+  if (!firebaseKonfig.value) return [`lokal`, `Nur auf diesem Gerät gespeichert`];
+  let a = anmeldung.value;
+  if (!Dd.value) return [`pruef`, `Anmeldung wird geprüft`];
+  return a && !a.anonym ? [`an`, `Angemeldet als ${a.name || a.email || `Konto`}`] : [`gast`, `Nicht angemeldet`];
+}
+
+function AvatarMitStatus(p) {
+  let [st, txt] = kontoStatus();
+  return jsx(`span`, { class: `avatar-status`, title: txt, children: [jsx(Avatar, { ...p, label: `${p.label} – ${txt}` }), jsx(`i`, { class: `status-punkt ` + st, "aria-hidden": `true` })] });
+}
+
+function Avatar({ bild: e, name: t, groesse: n = 40, onClick: r, label: i }) {
+  let a = {
+      width: `${n}px`,
+      height: `${n}px`,
+      borderRadius: `50%`,
+      flex: `none`,
+      overflow: `hidden`,
+      display: `grid`,
+      placeItems: `center`,
+      background: `var(--accent-soft)`,
+      color: `var(--text)`,
+      fontWeight: 600,
+      fontSize: `${Math.round(n * 0.38)}px`,
+      border: 0,
+      padding: 0,
+    },
+    o = e
+      ? jsx(`img`, {
+          src: e,
+          alt: ``,
+          width: n,
+          height: n,
+          style: `width:100%;height:100%;object-fit:cover;display:block`,
+        })
+      : jsx(`span`, {
+          "aria-hidden": `true`,
+          children: Wc(t),
+        });
+  return r
+    ? jsx(`button`, {
+        type: `button`,
+        style: a,
+        onClick: r,
+        "aria-label":
+          i ??
+          (e ? `Profilbild von ${t || `Held`} ändern` : `Profilbild festlegen`),
+        children: o,
+      })
+    : jsx(`span`, {
+        style: a,
+        role: `img`,
+        "aria-label": `Profilbild von ${t || `Held`}`,
+        children: o,
+      });
+}
+
+function qc(e) {
+  return new Promise((t, n) => {
+    let r = URL.createObjectURL(e),
+      i = new Image();
+    ((i.onload = () => t(i)),
+      (i.onerror = () => {
+        (URL.revokeObjectURL(r),
+          n(
+            Error(
+              `Das Bild konnte nicht gelesen werden (Format nicht unterstützt?).`,
+            ),
+          ));
+      }),
+      (i.src = r));
+  });
+}
+
+function Jc(e, t, n, r, i, a) {
+  let o = document.createElement(`canvas`);
+  ((o.width = i), (o.height = i));
+  let s = o.getContext(`2d`);
+  s.imageSmoothingQuality = `high`;
+  let c = Uc(e.naturalWidth, e.naturalHeight, t, n, r);
+  return (
+    (s.fillStyle = `#ffffff`),
+    s.fillRect(0, 0, i, i),
+    s.drawImage(e, c.sx, c.sy, c.s, c.s, 0, 0, i, i),
+    o.toDataURL(`image/jpeg`, a)
+  );
+}
+
+function Yc({ open: e, onClose: t }) {
+  let [n, r] = useState(null),
+    [i, a] = useState(1),
+    [o, s] = useState({
+      x: 0,
+      y: 0,
+    }),
+    [c, l] = useState(``),
+    u = useRef(null),
+    d = useRef(null),
+    f = useRef(null);
+  return (
+    useEffect(() => {
+      let e = f.current;
+      if (!e || !n) return;
+      let t = e.getContext(`2d`),
+        r = Uc(n.naturalWidth, n.naturalHeight, i, o.x, o.y);
+      (t.clearRect(0, 0, 480, 480),
+        t.drawImage(n, r.sx, r.sy, r.s, r.s, 0, 0, 480, 480));
+    }, [n, i, o]),
+    useEffect(() => {
+      e ||
+        (r(null),
+        a(1),
+        s({
+          x: 0,
+          y: 0,
+        }),
+        l(``));
+    }, [e]),
+    jsx(Sheet, {
+      open: e,
+      onClose: t,
+      children: [
+        jsx(`h3`, {
+          children: `Profilbild`,
+        }),
+        jsx(`input`, {
+          ref: u,
+          type: `file`,
+          accept: `image/*`,
+          style: `display:none`,
+          onChange: async (e) => {
+            let t = e.target.files?.[0];
+            if (((e.target.value = ``), t)) {
+              l(``);
+              try {
+                let e = await qc(t);
+                (r(e),
+                  a(1),
+                  s({
+                    x: 0,
+                    y: 0,
+                  }));
+              } catch (e) {
+                l(e.message);
+              }
+            }
+          },
+        }),
+        !n &&
+          jsx(Fragment, {
+            children: [
+              jsx(`p`, {
+                class: `small muted`,
+                children: `Ein Foto, eine Zeichnung oder ein Bild aus der Galerie. Es wird quadratisch zugeschnitten und nur klein gespeichert (mit Konto auch online).`,
+              }),
+              jsx(`button`, {
+                class: `btn block`,
+                onClick: () => u.current?.click(),
+                children: `Foto aufnehmen oder Bild wählen`,
+              }),
+              jsx(Xc, {}),
+            ],
+          }),
+        n &&
+          jsx(Fragment, {
+            children: [
+              jsx(`p`, {
+                class: `small muted`,
+                style: `text-align:center`,
+                children: `Mit dem Finger verschieben, mit dem Regler vergrößern.`,
+              }),
+              jsx(`div`, {
+                style: `width:240px;height:240px;margin:8px auto;border-radius:50%;overflow:hidden;touch-action:none;cursor:grab;box-shadow:0 0 0 3px var(--accent)`,
+                onPointerDown: (e) => {
+                  (e.currentTarget.setPointerCapture(e.pointerId),
+                    (d.current = {
+                      x: e.clientX,
+                      y: e.clientY,
+                      dx: o.x,
+                      dy: o.y,
+                    }));
+                },
+                onPointerMove: (e) => {
+                  let t = d.current;
+                  if (!t || !n) return;
+                  let r = Uc(n.naturalWidth, n.naturalHeight, i, 0, 0),
+                    a = (n.naturalWidth - r.s) / 2,
+                    o = (n.naturalHeight - r.s) / 2,
+                    c = r.s / 240;
+                  s({
+                    x: a ? t.dx - ((e.clientX - t.x) * c) / a : 0,
+                    y: o ? t.dy - ((e.clientY - t.y) * c) / o : 0,
+                  });
+                },
+                onPointerUp: () => {
+                  d.current = null;
+                },
+                onPointerCancel: () => {
+                  d.current = null;
+                },
+                children: jsx(`canvas`, {
+                  ref: f,
+                  width: 480,
+                  height: 480,
+                  style: `width:240px;height:240px;display:block`,
+                  "aria-label": `Vorschau des Zuschnitts`,
+                }),
+              }),
+              jsx(`label`, {
+                class: `fl`,
+                for: `bild-zoom`,
+                children: `Vergrößern`,
+              }),
+              jsx(`input`, {
+                id: `bild-zoom`,
+                type: `range`,
+                min: `1`,
+                max: `4`,
+                step: `0.05`,
+                value: i,
+                onInput: (e) => a(Number(e.target.value)),
+                style: `width:100%`,
+              }),
+              jsx(`div`, {
+                class: `row`,
+                style: `margin-top:12px`,
+                children: [
+                  jsx(`button`, {
+                    class: `btn ton grow`,
+                    onClick: () => u.current?.click(),
+                    children: `Anderes Bild`,
+                  }),
+                  jsx(`button`, {
+                    class: `btn grow`,
+                    onClick: () => {
+                      if (!n) return;
+                      let e = 0.85,
+                        t = Jc(n, i, o.x, o.y, 320, e);
+                      for (; Gc(t) > 6e4 && e > 0.4;)
+                        ((e -= 0.15), (t = Jc(n, i, o.x, o.y, 320, e)));
+                      let r = Jc(n, i, o.x, o.y, 64, 0.7);
+                      (heldAendern(
+                        (e) => {
+                          ((e.bild = t), (e.bildMini = r));
+                        },
+                        {
+                          art: `Held`,
+                          text: `Profilbild festgelegt`,
+                        },
+                      ),
+                        sheetSchliessen());
+                    },
+                    children: `Übernehmen`,
+                  }),
+                ],
+              }),
+            ],
+          }),
+        c &&
+          jsx(`div`, {
+            class: `hinweis`,
+            children: c,
+          }),
+      ],
+    })
+  );
+}
+
+function Xc() {
+  return aktHeld.value?.bild
+    ? jsx(`button`, {
+        class: `btn txt block`,
+        style: `margin-top:8px;color:var(--bad)`,
+        onClick: () => {
+          (heldAendern(
+            (e) => {
+              (delete e.bild, delete e.bildMini);
+            },
+            {
+              art: `Held`,
+              text: `Profilbild entfernt`,
+            },
+          ),
+            sheetSchliessen());
+        },
+        children: `Bild entfernen`,
+      })
+    : null;
+}
+
+function Zc({ label: e, k: t }) {
+  let n = aktHeld.value;
+  return jsx(Fragment, {
+    children: [
+      jsx(`label`, {
+        class: `fl`,
+        children: e,
+      }),
+      jsx(`input`, {
+        class: `f`,
+        type: `text`,
+        value: String(n[t] ?? ``),
+        onChange: (e) =>
+          heldAendern((n) => {
+            n[t] = e.target.value;
+          }),
+      }),
+    ],
+  });
+}
+
+function Qc({ label: e, wert: t, set: n, min: r = -99, hinweis: i }) {
+  return jsx(`div`, {
+    class: `row`,
+    style: `margin-top:10px`,
+    children: [
+      jsx(`div`, {
+        class: `grow`,
+        children: [
+          jsx(`div`, {
+            children: e,
+          }),
+          i &&
+            jsx(`div`, {
+              class: `small muted`,
+              children: i,
+            }),
+        ],
+      }),
+      jsx(Zaehler, {
+        value: t,
+        onChange: n,
+        min: r,
+      }),
+    ],
+  });
+}
+
+function $c() {
+  let e = aktHeld.value,
+    t = heldWerte.value,
+    [n, r] = useState(null);
+  return jsx(Klappkarte, {
+    id: `held.eig`,
+    titel: `Eigenschaften`,
+    info: EIGENSCHAFTEN.map((e) => `${e} ${t.eig[e]}`).join(` · `),
+    children: [
+      jsx(`div`, {
+        class: `small muted`,
+        style: `margin:-4px 0 6px`,
+        children: `Eigenschaft antippen, um Startwert, Steigerung oder Modifikator zu ändern.`,
+      }),
+      jsx(`div`, {
+        class: `list`,
+        style: `box-shadow:none`,
+        children: EIGENSCHAFTEN.map((n) =>
+          jsx(
+            `button`,
+            {
+              class: `item`,
+              onClick: () => r(n),
+              children: [
+                jsx(`span`, {
+                  style: {
+                    width: `6px`,
+                    height: `28px`,
+                    borderRadius: `3px`,
+                    background: EIG_FARBEN[n],
+                  },
+                }),
+                jsx(`div`, {
+                  class: `grow`,
+                  children: [
+                    jsx(`div`, {
+                      class: `t`,
+                      children: [EIG_NAMEN[n], ` (`, n, `)`],
+                    }),
+                    jsx(`div`, {
+                      class: `s`,
+                      children: [
+                        `Start `,
+                        t.startwert[n],
+                        e.eig[n].gest
+                          ? ` · gesteigert ${e.eig[n].gest > 0 ? `+` : ``}${e.eig[n].gest}`
+                          : ``,
+                        e.eig[n].temp
+                          ? ` · temp. ${e.eig[n].temp > 0 ? `+` : ``}${e.eig[n].temp}`
+                          : ``,
+                        ` · max `,
+                        t.max[n],
+                      ],
+                    }),
+                  ],
+                }),
+                jsx(`span`, {
+                  class: `wert`,
+                  style: `font-size:18px`,
+                  children: t.eig[n],
+                }),
+              ],
+            },
+            n,
+          ),
+        ),
+      }),
+      jsx(Sheet, {
+        open: !!n,
+        onClose: () => r(null),
+        children:
+          n &&
+          jsx(Fragment, {
+            children: [
+              jsx(`h3`, {
+                children: [EIG_NAMEN[n], ` (`, n, `)`],
+              }),
+              jsx(`div`, {
+                class: `muted small`,
+                children: [
+                  `Aktuell `,
+                  t.eig[n],
+                  ` · Maximum `,
+                  t.max[n],
+                  ` (Startwert × 1,5)`,
+                ],
+              }),
+              jsx(Qc, {
+                label: `Startwert (Eingabe)`,
+                hinweis: `zzgl. Rasse/Kultur = ${t.startwert[n]}`,
+                wert: e.eig[n].start,
+                set: (e) =>
+                  heldAendern((t) => {
+                    t.eig[n].start = e;
+                  }),
+                min: 1,
+              }),
+              jsx(Qc, {
+                label: `Gesteigert`,
+                wert: e.eig[n].gest,
+                set: (e) =>
+                  heldAendern((t) => {
+                    t.eig[n].gest = e;
+                  }),
+              }),
+              jsx(Qc, {
+                label: `Temporärer Modifikator`,
+                wert: e.eig[n].temp,
+                set: (e) =>
+                  heldAendern((t) => {
+                    t.eig[n].temp = e;
+                  }),
+              }),
+              jsx(`button`, {
+                class: `btn block`,
+                style: `margin-top:16px`,
+                onClick: sheetSchliessen,
+                children: `Fertig`,
+              }),
+            ],
+          }),
+      }),
+    ],
+  });
+}
+
+function el() {
+  let e = aktHeld.value,
+    t = heldWerte.value,
+    [n, r] = useState(!1),
+    [_fo, _setFo] = useState(null),
+    i = [
+      [`Lebensenergie`, t.lepMax, `(KO+KO+KK)/2`],
+      [`Ausdauer`, t.aupMax, `(MU+KO+GE)/2`],
+      [
+        `Astralenergie`,
+        t.aspMax,
+        t.magiebegabt ? `(MU+IN+CH)/2` : `nicht magiebegabt`,
+      ],
+      [
+        `Karmaenergie`,
+        t.kapMax,
+        t.geweiht ? `Startwert der Weihe` : `nicht geweiht`,
+      ],
+      [`Magieresistenz`, t.mr, `(MU+KL+KO)/5`],
+      [`INI-Basis`, t.iniBasis, `(MU+MU+IN+GE)/5`],
+      [`AT-Basis`, t.atBasis, `(MU+GE+KK)/5`],
+      [`PA-Basis`, t.paBasis, `(IN+GE+KK)/5`],
+      [`FK-Basis`, t.fkBasis, `(IN+FF+KK)/5`],
+      [`Wundschwelle`, String(t.ws).replace(`.`, `,`), `KO/2`],
+      [`Geschwindigkeit`, t.gs, `nach GE`],
+    ],
+    a = (t) => ({
+      wert: e.mods[t],
+      set: (e) =>
+        heldAendern((n) => {
+          n.mods[t] = e;
+        }),
+    }),
+    o = (t) => ({
+      wert: e.zukauf[t],
+      set: (e) =>
+        heldAendern((n) => {
+          n.zukauf[t] = e;
+        }),
+    });
+  return jsx(Klappkarte, {
+    id: `held.basis`,
+    titel: `Basiswerte`,
+    info: `LeP ${t.lepMax} · AuP ${t.aupMax} · MR ${t.mr} · INI ${t.iniBasis}`,
+    aktion: jsx(rl, {
+      onClick: () => r(!0),
+      label: `Anpassen`,
+    }),
+    children: [
+      jsx(`table`, {
+        class: `werte`,
+        children: jsx(`tbody`, {
+          children: i.map(([e, t, n]) =>
+            jsx(
+              `tr`,
+              {
+                onClick: () => _setFo((t) => (t === e ? null : e)),
+                style: `cursor:pointer`,
+                title: `Antippen für die Formel`,
+                children: [
+                  jsx(`td`, {
+                    children: [
+                      e,
+                      _fo === e &&
+                        jsx(`div`, {
+                          class: `f`,
+                          children: n,
+                        }),
+                    ],
+                  }),
+                  jsx(`td`, {
+                    class: `n`,
+                    children: t,
+                  }),
+                ],
+              },
+              e,
+            ),
+          ),
+        }),
+      }),
+      jsx(`div`, {
+        class: `small muted`,
+        style: `margin-top:8px`,
+        children: `Rasse, Kultur, Profession und Vor-/Nachteile werden automatisch eingerechnet. Wert antippen zeigt die Formel.`,
+      }),
+      jsx(Sheet, {
+        open: n,
+        onClose: () => r(!1),
+        children: [
+          jsx(`h3`, {
+            children: `Basiswerte anpassen`,
+          }),
+          jsx(`div`, {
+            class: `small muted`,
+            children: `Zugekaufte Punkte und sonstige Modifikatoren`,
+          }),
+          jsx(`h2`, {
+            class: `sec`,
+            children: `Zugekauft`,
+          }),
+          jsx(Qc, {
+            label: `LeP`,
+            ...o(`lep`),
+            min: 0,
+          }),
+          jsx(Qc, {
+            label: `AuP`,
+            ...o(`aup`),
+            min: 0,
+          }),
+          jsx(Qc, {
+            label: `AsP`,
+            ...o(`asp`),
+            min: 0,
+          }),
+          jsx(Qc, {
+            label: `KaP`,
+            ...o(`kap`),
+            min: 0,
+          }),
+          jsx(Qc, {
+            label: `MR`,
+            ...o(`mr`),
+            min: 0,
+          }),
+          jsx(`h2`, {
+            class: `sec`,
+            children: `Sonstige Modifikatoren`,
+          }),
+          jsx(Qc, {
+            label: `LeP`,
+            ...a(`lep`),
+          }),
+          jsx(Qc, {
+            label: `AuP`,
+            ...a(`aup`),
+          }),
+          jsx(Qc, {
+            label: `AsP`,
+            ...a(`asp`),
+          }),
+          jsx(Qc, {
+            label: `KaP`,
+            hinweis: `z. B. Startwert der Weihe`,
+            ...a(`kap`),
+          }),
+          jsx(Qc, {
+            label: `MR`,
+            ...a(`mr`),
+          }),
+          jsx(Qc, {
+            label: `INI-Basis`,
+            ...a(`ini`),
+          }),
+          jsx(Qc, {
+            label: `AT-Basis`,
+            ...a(`at`),
+          }),
+          jsx(Qc, {
+            label: `PA-Basis`,
+            ...a(`pa`),
+          }),
+          jsx(Qc, {
+            label: `FK-Basis`,
+            ...a(`fk`),
+          }),
+          jsx(Qc, {
+            label: `Wundschwelle`,
+            ...a(`ws`),
+          }),
+          jsx(Qc, {
+            label: `Geschwindigkeit`,
+            ...a(`gs`),
+          }),
+          jsx(`button`, {
+            class: `btn block`,
+            style: `margin-top:16px`,
+            onClick: sheetSchliessen,
+            children: `Fertig`,
+          }),
+        ],
+      }),
+    ],
+  });
+}
+
+function tl() {
+  let e = aktHeld.value,
+    [t, n] = useState(!1);
+  return jsx(`div`, {
+    class: `card`,
+    style: `display:flex;align-items:center;gap:14px`,
+    children: [
+      jsx(Avatar, {
+        bild: e.bild || heldPortrait(e, heldWerte.value),
+        name: e.name,
+        groesse: 72,
+        onClick: () => n(!0),
+        label: e.bild ? void 0 : `Eigenes Profilbild festlegen`,
+      }),
+      jsx(`div`, {
+        class: `grow`,
+        children: [
+          jsx(`div`, {
+            style: `font-size:18px;font-weight:600`,
+            children: e.name || `Unbenannt`,
+          }),
+          jsx(`div`, {
+            class: `small muted`,
+            children:
+              [e.rasse, e.kultur, e.profession].filter(Boolean).join(` · `) ||
+              `Herkunft noch offen`,
+          }),
+          jsx(`button`, {
+            class: `btn txt`,
+            style: `padding:6px 0`,
+            onClick: () => n(!0),
+            children: e.bild ? `Bild ändern` : `Profilbild festlegen`,
+          }),
+        ],
+      }),
+      jsx(Yc, {
+        open: t,
+        onClose: () => n(!1),
+      }),
+    ],
+  });
+}
+
+function nl({ k: e, v: t }) {
+  let n = t == null || t === ``;
+  return jsx(`div`, {
+    class: `angabe`,
+    children: [
+      jsx(`span`, {
+        class: `small muted`,
+        children: e,
+      }),
+      jsx(`span`, {
+        class: n ? `muted` : ``,
+        children: n ? `–` : t,
+      }),
+    ],
+  });
+}
+
+function il() {
+  let [_rt, _setRtS] = useState(
+      () => localStorage.getItem(`dsa41.heldreiter`) || `ueb`,
+    ),
+    _setRt = (e) => {
+      (_setRtS(e),
+        localStorage.setItem(`dsa41.heldreiter`, e),
+        window.scrollTo(0, 0));
+    },
+    e = aktHeld.value,
+    t = heldWerte.value,
+    [n, r] = useState(``),
+    i = () => r(``);
+  return jsx(Fragment, {
+    children: [
+      jsx(`div`, {
+        class: `char-reiter`,
+        children: jsx(G, {
+          value: _rt,
+          options: [
+            [`ueb`, `Übersicht`],
+            [`eig`, `Werte`],
+            [`vn`, `Vor- & Nachteile`],
+            [`sf`, `Sonderfertigkeiten`],
+            [`ap`, `Abenteuerpunkte`],
+          ],
+          onChange: _setRt,
+        }),
+      }),
+      _rt === `ueb` &&
+        jsx(Fragment, {
+          children: [
+            jsx(tl, {}),
+            jsx(Klappkarte, {
+              id: `held.pers`,
+              titel: `Persönliches`,
+              start: !e.ers.fertig,
+              info:
+                [e.geschlecht, e.alter && `${e.alter} J.`, e.titel]
+                  .filter(Boolean)
+                  .join(` · `) || `Name, Aussehen, Stand`,
+              aktion: jsx(rl, {
+                onClick: () => r(`pers`),
+              }),
+              children: jsx(`div`, {
+                class: `angaben`,
+                children: [
+                  jsx(nl, {
+                    k: `Name`,
+                    v: e.name,
+                  }),
+                  jsx(nl, {
+                    k: `Spieler`,
+                    v: e.spieler,
+                  }),
+                  jsx(nl, {
+                    k: `Geschlecht`,
+                    v: e.geschlecht,
+                  }),
+                  jsx(nl, {
+                    k: `Alter`,
+                    v: e.alter && `${e.alter} Jahre`,
+                  }),
+                  jsx(nl, {
+                    k: `Größe`,
+                    v: e.groesse && `${e.groesse} Schritt`,
+                  }),
+                  jsx(nl, {
+                    k: `Gewicht`,
+                    v: e.gewicht && `${e.gewicht} Stein`,
+                  }),
+                  jsx(nl, {
+                    k: `Haarfarbe`,
+                    v: e.haar,
+                  }),
+                  jsx(nl, {
+                    k: `Augenfarbe`,
+                    v: e.augen,
+                  }),
+                  jsx(nl, {
+                    k: `Stand`,
+                    v: e.stand,
+                  }),
+                  jsx(nl, {
+                    k: `Titel`,
+                    v: e.titel,
+                  }),
+                ],
+              }),
+            }),
+            jsx(Klappkarte, {
+              id: `held.herkunft`,
+              titel: `Herkunft`,
+              start: !e.ers.fertig,
+              info:
+                [e.rasse, e.kultur, e.profession].filter(Boolean).join(` · `) ||
+                `offen`,
+              aktion: jsx(rl, {
+                onClick: () => r(`herk`),
+              }),
+              children: jsx(`div`, {
+                class: `angaben`,
+                children: [
+                  jsx(nl, {
+                    k: `Rasse`,
+                    v: e.rasse,
+                  }),
+                  jsx(nl, {
+                    k: `Kultur`,
+                    v: e.kultur,
+                  }),
+                  jsx(nl, {
+                    k: `Profession`,
+                    v: e.profession,
+                  }),
+                  jsx(nl, {
+                    k: `Magiebegabt`,
+                    v: t.magiebegabt ? `ja` : `nein`,
+                  }),
+                  jsx(nl, {
+                    k: `Geweiht`,
+                    v: t.geweiht ? `ja` : `nein`,
+                  }),
+                ],
+              }),
+            }),
+            jsx(SpaetKnopf, {}),
+            jsx(`button`, { class: `btn ton block held-loeschen-knopf`, onClick: () => (heldLoeschenId.value = aktHeld.value?.id), children: `Diesen Helden löschen` }),
+          ],
+        }),
+      _rt === `eig` && jsx(Fragment, { children: [jsx($c, {}), jsx(el, {})] }),
+      _rt === `vn` && jsx(Vp, {}),
+      _rt === `sf` && jsx(Hp, {}),
+      _rt === `ap` &&
+        jsx(Fragment, {
+          children: [
+            jsx(gc, {}),
+            jsx(Klappkarte, {
+              id: `held.ap`,
+              titel: `Abenteuerpunkte`,
+              info: `${t.apFrei} frei von ${e.ap.gesamt}`,
+              aktion: jsx(rl, {
+                onClick: () => r(`ap`),
+              }),
+              children: jsx(`div`, {
+                class: `angaben`,
+                children: [
+                  jsx(nl, {
+                    k: `AP gesamt`,
+                    v: e.ap.gesamt,
+                  }),
+                  jsx(nl, {
+                    k: `ausgegeben`,
+                    v: e.ap.ausgegeben,
+                  }),
+                  jsx(nl, {
+                    k: `frei`,
+                    v: t.apFrei,
+                  }),
+                ],
+              }),
+            }),
+            jsx(Klappkarte, {
+              id: `held.zustand`,
+              titel: `Belastung`,
+              start: !1,
+              info: `BE ${t.beEff}${regelAn(e, `Erschoepfung`) ? ` · Erschöpfung ${e.erschoepfung}` : ``}${e.aufrecht ? ` · ${e.aufrecht} Zauber aufrecht` : ``}`,
+              aktion: jsx(rl, {
+                onClick: () => r(`last`),
+              }),
+              children: jsx(`div`, {
+                class: `angaben`,
+                children: [
+                  jsx(nl, {
+                    k: `BE effektiv`,
+                    v: t.beEff,
+                  }),
+                  jsx(nl, {
+                    k: `davon Rüstung`,
+                    v: t.beRuest,
+                  }),
+                  jsx(nl, {
+                    k: `Zusätzliche BE`,
+                    v: e.be,
+                  }),
+                  regelAn(e, `Erschoepfung`) &&
+                    jsx(nl, {
+                      k: `Erschöpfung`,
+                      v: e.erschoepfung,
+                    }),
+                  regelAn(e, `Erschoepfung`) &&
+                    jsx(nl, {
+                      k: `Überanstrengung`,
+                      v: t.ueberanstrengung || 0,
+                    }),
+                  jsx(nl, {
+                    k: `Zauber aufrecht`,
+                    v: e.aufrecht,
+                  }),
+                ],
+              }),
+            }),
+          ],
+        }),
+      jsx(Sheet, {
+        open: n === `pers`,
+        onClose: i,
+        children: [
+          jsx(`h3`, {
+            children: `Persönliches bearbeiten`,
+          }),
+          jsx(Zc, {
+            label: `Name`,
+            k: `name`,
+          }),
+          jsx(Zc, {
+            label: `Spieler`,
+            k: `spieler`,
+          }),
+          jsx(`label`, {
+            class: `fl`,
+            children: `Geschlecht`,
+          }),
+          jsx(G, {
+            value: e.geschlecht || ``,
+            options: [
+              [`männlich`, `männlich`],
+              [`weiblich`, `weiblich`],
+              [``, `offen`],
+            ],
+            onChange: (e) =>
+              heldAendern((t) => {
+                t.geschlecht = e;
+              }),
+          }),
+          jsx(`div`, {
+            class: `row`,
+            children: [
+              jsx(`div`, {
+                class: `grow`,
+                children: jsx(Zc, {
+                  label: `Alter (Jahre)`,
+                  k: `alter`,
+                }),
+              }),
+              jsx(`div`, {
+                class: `grow`,
+                children: jsx(Zc, {
+                  label: `Größe (Schritt)`,
+                  k: `groesse`,
+                }),
+              }),
+              jsx(`div`, {
+                class: `grow`,
+                children: jsx(Zc, {
+                  label: `Gewicht (Stein)`,
+                  k: `gewicht`,
+                }),
+              }),
+            ],
+          }),
+          jsx(`div`, {
+            class: `row`,
+            children: [
+              jsx(`div`, {
+                class: `grow`,
+                children: jsx(Zc, {
+                  label: `Haarfarbe`,
+                  k: `haar`,
+                }),
+              }),
+              jsx(`div`, {
+                class: `grow`,
+                children: jsx(Zc, {
+                  label: `Augenfarbe`,
+                  k: `augen`,
+                }),
+              }),
+            ],
+          }),
+          jsx(`div`, {
+            class: `row`,
+            children: [
+              jsx(`div`, {
+                class: `grow`,
+                children: jsx(Zc, {
+                  label: `Stand`,
+                  k: `stand`,
+                }),
+              }),
+              jsx(`div`, {
+                class: `grow`,
+                children: jsx(Zc, {
+                  label: `Titel`,
+                  k: `titel`,
+                }),
+              }),
+            ],
+          }),
+          jsx(`button`, {
+            class: `btn block`,
+            style: `margin-top:16px`,
+            onClick: sheetSchliessen,
+            children: `Fertig`,
+          }),
+        ],
+      }),
+      jsx(Sheet, {
+        open: n === `herk`,
+        onClose: i,
+        children: [
+          jsx(`h3`, {
+            children: `Herkunft bearbeiten`,
+          }),
+          !e.ers.fertig &&
+            jsx(`div`, {
+              class: `small muted`,
+              children: `Tipp: Während der Erschaffung führt dich der Assistent durch Rasse, Kultur und Profession.`,
+            }),
+          jsx(Lr, {
+            label: `Rasse`,
+            value: e.rasse,
+            optionen: en.map((e) => ({
+              name: e.name,
+              info: `${e.gp} GP`,
+            })),
+            onChange: (e) =>
+              heldAendern((t) => {
+                t.rasse = e;
+              }),
+          }),
+          jsx(Lr, {
+            label: `Kultur`,
+            value: e.kultur,
+            farbInfo: e.rasse ? `Grün: übliche Kultur für ${e.rasse}, ohne Farbe: möglich, rot: nicht vorgesehen (Wege der Helden S. 25–38).` : ``,
+            optionen: ((r) => tn.map((e) => ({
+              name: e.name,
+              info: `${e.gp} GP`,
+              farbe: kulturFarbe(r, e.name),
+            })))(e.rasse),
+            onChange: (e) =>
+              heldAendern((t) => {
+                t.kultur = e;
+              }),
+          }),
+          jsx(Lr, {
+            label: `Profession`,
+            value: e.profession,
+            optionen: nn.map((e) => ({
+              gruppe: e.gruppe,
+              name: e.name,
+              info: [`${e.gp} GP`, e.typ, e.voraussetzung]
+                .filter(Boolean)
+                .join(` · `),
+            })),
+            onChange: (e) =>
+              heldAendern((t) => {
+                t.profession = e;
+              }),
+          }),
+          e.profession && jsx(Prof2Wahl, {}),
+          jsx(`div`, {
+            class: `row`,
+            style: `margin-top:14px`,
+            children: [
+              jsx(`div`, {
+                class: `grow`,
+                children: [
+                  `Magiebegabt`,
+                  t.magiebegabt && !e.magiebegabt
+                    ? jsx(`div`, {
+                        class: `small muted`,
+                        children: `aus Profession bzw. Vorteil`,
+                      })
+                    : null,
+                ],
+              }),
+              jsx(SchalterFeld, {
+                checked: t.magiebegabt,
+                onChange: (e) =>
+                  heldAendern((t) => {
+                    t.magiebegabt = e;
+                  }),
+              }),
+            ],
+          }),
+          jsx(`div`, {
+            class: `row`,
+            style: `margin-top:10px`,
+            children: [
+              jsx(`div`, {
+                class: `grow`,
+                children: [
+                  `Geweiht`,
+                  t.geweiht && !e.geweiht
+                    ? jsx(`div`, {
+                        class: `small muted`,
+                        children: `aus Profession bzw. Vorteil`,
+                      })
+                    : null,
+                ],
+              }),
+              jsx(SchalterFeld, {
+                checked: t.geweiht,
+                onChange: (e) =>
+                  heldAendern((t) => {
+                    t.geweiht = e;
+                  }),
+              }),
+            ],
+          }),
+          jsx(`button`, {
+            class: `btn block`,
+            style: `margin-top:16px`,
+            onClick: sheetSchliessen,
+            children: `Fertig`,
+          }),
+        ],
+      }),
+      jsx(Sheet, {
+        open: n === `ap`,
+        onClose: i,
+        children: [
+          jsx(`h3`, {
+            children: `Abenteuerpunkte`,
+          }),
+          spielerGebunden(e)
+            ? jsx(Fragment, {
+                children: [
+                  jsx(`div`, { class: `row`, style: `margin-top:10px`, children: [jsx(`span`, { class: `grow`, children: `AP gesamt 🔒` }), jsx(`span`, { class: `wert`, children: e.ap.gesamt })] }),
+                  jsx(`div`, { class: `small muted`, children: `In der Party vergibt der Meister die AP (Belohnung).` }),
+                ],
+              })
+            : jsx(Qc, {
+                label: `AP gesamt`,
+                wert: e.ap.gesamt,
+                set: (e) =>
+                  heldAendern((t) => {
+                    t.ap.gesamt = e;
+                  }),
+                min: 0,
+              }),
+          jsx(Qc, {
+            label: `AP ausgegeben`,
+            wert: e.ap.ausgegeben,
+            set: (e) =>
+              heldAendern((t) => {
+                t.ap.ausgegeben = e;
+              }),
+            min: 0,
+          }),
+          jsx(`div`, {
+            class: `row`,
+            style: `margin-top:10px`,
+            children: [
+              jsx(`span`, {
+                class: `grow`,
+                children: `AP frei`,
+              }),
+              jsx(`span`, {
+                class: `wert`,
+                style: {
+                  color: t.apFrei < 0 ? `var(--bad)` : void 0,
+                },
+                children: t.apFrei,
+              }),
+            ],
+          }),
+          jsx(`button`, {
+            class: `btn block`,
+            style: `margin-top:16px`,
+            onClick: sheetSchliessen,
+            children: `Fertig`,
+          }),
+        ],
+      }),
+      jsx(Sheet, {
+        open: n === `last`,
+        onClose: i,
+        children: [
+          jsx(`h3`, {
+            children: `Belastung`,
+          }),
+          jsx(Qc, {
+            label: `Zusätzliche BE (Last u. a.)`,
+            hinweis: `Rüstung ${t.beRuest} (Seite Kampf) · effektiv ${t.beEff}`,
+            wert: e.be,
+            set: (e) =>
+              heldAendern((t) => {
+                t.be = e;
+              }),
+            min: 0,
+          }),
+          regelAn(e, `Erschoepfung`) &&
+            jsx(Qc, {
+              label: `Erschöpfung`,
+              hinweis: t.ueberanstrengung
+                ? `Überanstrengung ${t.ueberanstrengung}`
+                : `bis zur Höhe der KO folgenlos`,
+              wert: e.erschoepfung,
+              set: (e) =>
+                heldAendern((t) => {
+                  t.erschoepfung = e;
+                }),
+              min: 0,
+            }),
+          jsx(Qc, {
+            label: `Aufrechterhaltene Zauber`,
+            wert: e.aufrecht,
+            set: (e) =>
+              heldAendern((t) => {
+                t.aufrecht = e;
+              }),
+            min: 0,
+          }),
+          jsx(`button`, {
+            class: `btn block`,
+            style: `margin-top:16px`,
+            onClick: sheetSchliessen,
+            children: `Fertig`,
+          }),
+        ],
+      }),
+    ],
+  });
+}
+
+function ausgeblendeteBereiche(e, t) {
+  if (!ol(e) || !e.ers?.fertig) return [];
+  let n = [`ers`, `prot`],
+    r = t.aspMax <= 0 && Object.keys(e.zauber).length === 0,
+    i = t.kapMax <= 0 && Object.keys(e.liturgien).length === 0;
+  return (
+    r && n.push(`zauber`),
+    i && n.push(`liturgien`),
+    r && i && n.push(`magie`),
+    n
+  );
+}
+
+function cl({ t: e, s: t, children: n }) {
+  return jsx(`div`, {
+    class: `row`,
+    style: `margin-top:12px`,
+    children: [
+      jsx(`div`, {
+        class: `grow`,
+        children: [
+          jsx(`div`, {
+            children: e,
+          }),
+          t &&
+            jsx(`div`, {
+              class: `small muted`,
+              children: t,
+            }),
+        ],
+      }),
+      n,
+    ],
+  });
+}
+
+function $({ l: e, v: t, set: n, min: r = -99, max: i = 999 }) {
+  return jsx(`div`, {
+    class: `row`,
+    style: `margin-top:10px`,
+    children: [
+      jsx(`span`, {
+        class: `grow small`,
+        children: e,
+      }),
+      jsx(Zaehler, {
+        value: t,
+        onChange: n,
+        min: r,
+        max: i,
+      }),
+    ],
+  });
+}
+
+function ll({ l: e, v: t, set: n }) {
+  return jsx(Fragment, {
+    children: [
+      jsx(`label`, {
+        class: `fl`,
+        children: e,
+      }),
+      jsx(`input`, {
+        class: `f`,
+        value: t,
+        onInput: (e) => n(e.target.value),
+      }),
+    ],
+  });
+}
+
+function dl() {
+  let e = aktHeld.value.magie.ort;
+  return jsx(`div`, {
+    class: `card`,
+    children: [
+      jsx(`h2`, {
+        children: `Ort der Zauberei`,
+      }),
+      jsx(G, {
+        value: e.typ,
+        options: [
+          [`normal`, `normal`],
+          [`auf einer Kraftlinie`, `Kraftlinie`],
+          [`in einem Nodix`, `Nodix`],
+        ],
+        onChange: (e) =>
+          heldAendern((t) => {
+            t.magie.ort.typ = e;
+          }),
+      }),
+      e.typ !== `normal` &&
+        jsx(Fragment, {
+          children: [
+            jsx($, {
+              l:
+                e.typ === `in einem Nodix`
+                  ? `Knotenstärke (KS)`
+                  : `Linienstärke (LS)`,
+              v: e.staerke,
+              set: (e) =>
+                heldAendern((t) => {
+                  t.magie.ort.staerke = e;
+                }),
+              min: 0,
+              max: 30,
+            }),
+            jsx(`div`, {
+              class: `small muted`,
+              style: `margin-top:8px`,
+              children: `Beim Abziehen der AsP rechnet die App Kraftlinienmagie und Nodix-Würfel ein und würfelt die Kritische Essenz aus (WdZ S. 367f.).`,
+            }),
+          ],
+        }),
+    ],
+  });
+}
+
+function fl({ r: e, onClose: t }) {
+  let n = aktHeld.value,
+    r = heldWerte.value,
+    [i, a] = useState(0),
+    [o, s] = useState(null),
+    [c, l] = useState(``),
+    [u, d] = useState(0),
+    [f, p] = useState(!1),
+    [m, h] = useState(!1);
+  if (!e) return null;
+  let g = Pa(n, e),
+    _ = (t) =>
+      heldAendern((n) => t(n.magie.rituale.find((t) => t.id === e.id)));
+  return jsx(Sheet, {
+    open: !0,
+    onClose: () => {
+      (a(0), s(null), l(``), p(!1), h(!1), t());
+    },
+    children: [
+      jsx(`h3`, {
+        children: e.name || `Neues Ritual`,
+      }),
+      jsx(`div`, {
+        class: `muted small`,
+        children: [
+          e.probe.join(` / `),
+          ` · `,
+          g ? `${g.name} ${g.rkw ?? `–`}` : `Ritualkenntnis fehlt`,
+        ],
+      }),
+      jsx(`div`, {
+        class: `muted small`,
+        children: [
+          e.kosten && `Kosten ${e.kosten}`,
+          e.dauer && `Dauer ${e.dauer}`,
+          e.rw && `RW ${e.rw}`,
+          e.wd && `WD ${e.wd}`,
+          e.notiz,
+        ]
+          .filter(Boolean)
+          .join(` · `),
+      }),
+      m || !e.name
+        ? jsx(Fragment, {
+            children: [
+              jsx(ll, {
+                l: `Name`,
+                v: e.name,
+                set: (e) =>
+                  _((t) => {
+                    t.name = e;
+                  }),
+              }),
+              jsx(`label`, {
+                class: `fl`,
+                children: `Ritualkenntnis`,
+              }),
+              jsx(`div`, {
+                class: `chips`,
+                children: n.magie.rk.map((t) =>
+                  jsx(
+                    `button`,
+                    {
+                      class: `chip` + (e.rk === t.id ? ` on` : ``),
+                      onClick: () =>
+                        _((e) => {
+                          e.rk = t.id;
+                        }),
+                      children: t.name.replace(/^Ritualkenntnis /, ``),
+                    },
+                    t.id,
+                  ),
+                ),
+              }),
+              jsx(`label`, {
+                class: `fl`,
+                children: `Probe`,
+              }),
+              jsx(`div`, {
+                class: `row`,
+                children: [0, 1, 2].map((t) =>
+                  jsx(
+                    `select`,
+                    {
+                      class: `f`,
+                      value: e.probe[t],
+                      onChange: (e) =>
+                        _((n) => {
+                          n.probe[t] = e.target.value;
+                        }),
+                      children: EIGENSCHAFTEN.map((e) =>
+                        jsx(
+                          `option`,
+                          {
+                            children: e,
+                          },
+                          e,
+                        ),
+                      ),
+                    },
+                    t,
+                  ),
+                ),
+              }),
+              jsx(`div`, {
+                class: `row`,
+                children: [
+                  jsx(`div`, {
+                    class: `grow`,
+                    children: jsx(ll, {
+                      l: `Kosten (AsP)`,
+                      v: e.kosten,
+                      set: (e) =>
+                        _((t) => {
+                          t.kosten = e;
+                        }),
+                    }),
+                  }),
+                  jsx(`div`, {
+                    class: `grow`,
+                    children: jsx(ll, {
+                      l: `Dauer`,
+                      v: e.dauer,
+                      set: (e) =>
+                        _((t) => {
+                          t.dauer = e;
+                        }),
+                    }),
+                  }),
+                ],
+              }),
+              jsx(`div`, {
+                class: `row`,
+                children: [
+                  jsx(`div`, {
+                    class: `grow`,
+                    children: jsx(ll, {
+                      l: `Reichweite`,
+                      v: e.rw,
+                      set: (e) =>
+                        _((t) => {
+                          t.rw = e;
+                        }),
+                    }),
+                  }),
+                  jsx(`div`, {
+                    class: `grow`,
+                    children: jsx(ll, {
+                      l: `Wirkungsdauer`,
+                      v: e.wd,
+                      set: (e) =>
+                        _((t) => {
+                          t.wd = e;
+                        }),
+                    }),
+                  }),
+                ],
+              }),
+              jsx(ll, {
+                l: `Notiz`,
+                v: e.notiz,
+                set: (e) =>
+                  _((t) => {
+                    t.notiz = e;
+                  }),
+              }),
+              jsx(`div`, {
+                class: `row`,
+                style: `margin-top:16px`,
+                children: [
+                  jsx(`button`, {
+                    class: `btn ton grow`,
+                    onClick: () => {
+                      (heldAendern((t) => {
+                        t.magie.rituale = t.magie.rituale.filter(
+                          (t) => t.id !== e.id,
+                        );
+                      }),
+                        sheetSchliessen());
+                    },
+                    children: `Löschen`,
+                  }),
+                  jsx(`button`, {
+                    class: `btn grow`,
+                    onClick: () => h(!1),
+                    children: `Übernehmen`,
+                  }),
+                ],
+              }),
+            ],
+          })
+        : o
+          ? jsx(Fragment, {
+              children: [
+                jsx(WurfErgebnis, {
+                  e: o,
+                }),
+                o.einsen === 3 &&
+                  jsx(`div`, {
+                    class: `hinweis`,
+                    children: `Dreifach-1: Ritualkenntnis wurde um 1 gesteigert.`,
+                  }),
+                jsx(`div`, {
+                  class: `card`,
+                  style: `background:var(--surface2);box-shadow:none`,
+                  children: [
+                    jsx(`div`, {
+                      class: `small muted`,
+                      children: [
+                        o.ok
+                          ? `Gelungen`
+                          : `Misslungen (Vorgabe: halbe Kosten, bitte nach Regelwerk prüfen)`,
+                        ` – AsP abziehen`,
+                      ],
+                    }),
+                    jsx(`div`, {
+                      class: `row`,
+                      style: `margin-top:8px`,
+                      children: [
+                        jsx(Zaehler, {
+                          value: u,
+                          onChange: d,
+                          min: 0,
+                        }),
+                        jsx(`button`, {
+                          class: `btn grow`,
+                          disabled: f || u <= 0,
+                          onClick: () => {
+                            (heldAendern(
+                              (e) => {
+                                J(e, `asp`, -u, !0);
+                              },
+                              {
+                                art: `AsP`,
+                                text: `${e.name}: −${u} AsP`,
+                              },
+                            ),
+                              p(!0));
+                          },
+                          children: f ? `Abgezogen` : `Abziehen`,
+                        }),
+                      ],
+                    }),
+                  ],
+                }),
+                jsx(`div`, {
+                  class: `row`,
+                  style: `margin-top:14px`,
+                  children: [
+                    jsx(`button`, {
+                      class: `btn ton grow`,
+                      onClick: () => s(null),
+                      children: `Nochmal`,
+                    }),
+                    jsx(`button`, {
+                      class: `btn grow`,
+                      onClick: sheetSchliessen,
+                      children: `Fertig`,
+                    }),
+                  ],
+                }),
+              ],
+            })
+          : jsx(Fragment, {
+              children: [
+                jsx(ModWahl, { value: i, onChange: a }),
+                c &&
+                  jsx(`div`, {
+                    class: `hinweis`,
+                    children: c,
+                  }),
+                jsx(`div`, {
+                  class: `row`,
+                  style: `margin-top:18px`,
+                  children: [
+                    jsx(`button`, {
+                      class: `btn ton`,
+                      onClick: () => h(!0),
+                      children: Icon.stift,
+                    }),
+                    jsx(`button`, {
+                      class: `btn grow`,
+                      onClick: () => {
+                        l(``);
+                        try {
+                          let t = Fa(n, r, e, i);
+                          (s(t), ul(t, `Ritual`), p(!1));
+                          let a = /\d+/.exec(e.kosten),
+                            o = a ? Number(a[0]) : 0;
+                          (d(t.ok ? o : Math.ceil(o / 2)),
+                            t.einsen === 3 &&
+                              g &&
+                              heldAendern(
+                                (e) => {
+                                  let t = e.magie.rk.find((e) => e.id === g.id);
+                                  t && t.rkw !== null && t.rkw++;
+                                },
+                                {
+                                  art: `Steigerung`,
+                                  text: `${g.name} +1 (Dreifach-1)`,
+                                },
+                              ));
+                        } catch (e) {
+                          l(e.message);
+                        }
+                      },
+                      children: `Würfeln`,
+                    }),
+                  ],
+                }),
+              ],
+            }),
+    ],
+  });
+}
+
+function pl() {
+  let e = aktHeld.value,
+    [t, n] = useState(null),
+    r = e.magie.rk.find((e) => e.id === t),
+    i = (e) => heldAendern((n) => e(n.magie.rk.find((e) => e.id === t)));
+  return jsx(Fragment, {
+    children: [
+      jsx(`h2`, { class: `sec`, children: `Eigene Repräsentation` }),
+      jsx(`div`, {
+        class: `card`,
+        children: [
+          jsx(`div`, {
+            class: `chips`,
+            children: xa.map((n) =>
+              jsx(
+                `button`,
+                {
+                  class: `chip` + (eigeneReps(e).includes(n) ? ` on` : ``),
+                  title: Sa[n],
+                  onClick: () =>
+                    heldAendern((e) => {
+                      let t = eigeneReps(e).slice(),
+                        r = t.indexOf(n);
+                      (r >= 0 ? t.splice(r, 1) : t.push(n), (e.magie.reps = t));
+                    }),
+                  children: n,
+                },
+                n,
+              ),
+            ),
+          }),
+          jsx(`div`, {
+            class: `small muted`,
+            style: `margin-top:6px`,
+            children: eigeneReps(e).length
+              ? `Leiteigenschaft ${leitEig(e)}. Zauber anderer Repräsentation: +2 Spalten (Mag↔Srl/Bor +1, Schelme +3), Maximum = niedrigste Probe-Eigenschaft, spontane Modifikationen nur mit Matrixverständnis (WdZ S. 18, 73).`
+              : `Repräsentation(en) wählen, die der Held beherrscht – dann rechnet die App Fremdzauber, Leiteigenschaft und Ritualkenntnis-Maximum nach WdZ.`,
+          }),
+        ],
+      }),
+      jsx(`h2`, {
+        class: `sec`,
+        children: `Ritualkenntnisse`,
+      }),
+      jsx(`div`, {
+        class: `list`,
+        children: [
+          e.magie.rk.map((e) =>
+            jsx(
+              `button`,
+              {
+                class: `item`,
+                onClick: () => n(e.id),
+                children: [
+                  jsx(`div`, {
+                    class: `grow`,
+                    children: [
+                      jsx(`div`, {
+                        class: `t`,
+                        children: e.name,
+                      }),
+                      jsx(`div`, {
+                        class: `s`,
+                        children: [`Spalte `, e.spalte],
+                      }),
+                    ],
+                  }),
+                  jsx(`span`, {
+                    class: `wert`,
+                    children: e.rkw ?? `–`,
+                  }),
+                ],
+              },
+              e.id,
+            ),
+          ),
+          jsx(`button`, {
+            class: `item`,
+            onClick: () => {
+              let e = Rn();
+              (heldAendern((t) => {
+                t.magie.rk.push({
+                  id: e,
+                  name: `Ritualkenntnis ()`,
+                  spalte: `E`,
+                  rkw: 0,
+                });
+              }),
+                n(e));
+            },
+            children: jsx(`span`, {
+              class: `grow t`,
+              style: `color:var(--accent)`,
+              children: `+ Ritualkenntnis`,
+            }),
+          }),
+        ],
+      }),
+      jsx(Sheet, {
+        open: !!r,
+        onClose: () => n(null),
+        children:
+          r &&
+          jsx(Fragment, {
+            children: [
+              jsx(`h3`, {
+                children: `Ritualkenntnis`,
+              }),
+              jsx(ll, {
+                l: `Tradition`,
+                v: r.name,
+                set: (e) =>
+                  i((t) => {
+                    t.name = e;
+                  }),
+              }),
+              jsx(`label`, {
+                class: `fl`,
+                children: `Steigerungsspalte`,
+              }),
+              jsx(`div`, {
+                class: `chips`,
+                children: rn.spalten.map((e) =>
+                  jsx(
+                    `button`,
+                    {
+                      class: `chip` + (r.spalte === e ? ` on` : ``),
+                      onClick: () =>
+                        i((t) => {
+                          t.spalte = e;
+                        }),
+                      children: e,
+                    },
+                    e,
+                  ),
+                ),
+              }),
+              jsx(cl, {
+                t: `Aktiviert`,
+                children: jsx(SchalterFeld, {
+                  checked: r.rkw !== null,
+                  onChange: (e) =>
+                    i((t) => {
+                      t.rkw = e ? 0 : null;
+                    }),
+                }),
+              }),
+              r.rkw !== null &&
+                jsx($, {
+                  l: `Ritualkenntniswert (RkW)`,
+                  v: r.rkw,
+                  set: (e) =>
+                    i((t) => {
+                      t.rkw = e;
+                    }),
+                  min: 0,
+                  max: 30,
+                }),
+              jsx(`div`, {
+                class: `row`,
+                style: `margin-top:16px`,
+                children: [
+                  jsx(`button`, {
+                    class: `btn ton grow`,
+                    onClick: () => {
+                      (heldAendern((e) => {
+                        e.magie.rk = e.magie.rk.filter((e) => e.id !== r.id);
+                      }),
+                        sheetSchliessen());
+                    },
+                    children: `Löschen`,
+                  }),
+                  r.rkw !== null &&
+                    jsx(`button`, {
+                      class: `btn ton grow`,
+                      onClick: () => {
+                        let e = r.id;
+                        (sheetSchliessen(), setTimeout(() => mc(`rk`, e), 50));
+                      },
+                      children: `Steigern`,
+                    }),
+                  jsx(`button`, {
+                    class: `btn grow`,
+                    onClick: sheetSchliessen,
+                    children: `Fertig`,
+                  }),
+                ],
+              }),
+            ],
+          }),
+      }),
+    ],
+  });
+}
+
+function ml({ open: e, onClose: t }) {
+  let n = aktHeld.value,
+    r = heldWerte.value,
+    [i, a] = useState(Math.floor(Ia(n) / 2)),
+    [o, s] = useState(!1),
+    [c, l] = useState(null),
+    [u, d] = useState(null),
+    [f, p] = useState(``);
+  if (!e) return null;
+  let m = La(n, r, o),
+    h = c ?? m;
+  return jsx(Sheet, {
+    open: !0,
+    onClose: () => {
+      (d(null), l(null), t());
+    },
+    children: [
+      jsx(`h3`, {
+        children: `Astrale Meditation`,
+      }),
+      jsx(`div`, {
+        class: `small muted`,
+        children: `Probe IN/CH/KO; danach je Spielrunde 1 LeP → 1 AsP (WdZ S. 10)`,
+      }),
+      u
+        ? jsx(Fragment, {
+            children: [
+              jsx(WurfErgebnis, {
+                e: u,
+              }),
+              jsx(`button`, {
+                class: `btn block`,
+                style: `margin-top:14px`,
+                onClick: sheetSchliessen,
+                children: `Fertig`,
+              }),
+            ],
+          })
+        : jsx(Fragment, {
+            children: [
+              jsx($, {
+                l: `Erleichterung (halber RkW; Elfen: halber TaW Musizieren)`,
+                v: i,
+                set: a,
+                min: 0,
+              }),
+              jsx(cl, {
+                t: `Thonnys`,
+                s: `Probe −3, kein AsP-Einsatz, kein LeP-Verlust danach`,
+                children: jsx(SchalterFeld, {
+                  checked: o,
+                  onChange: s,
+                }),
+              }),
+              jsx($, {
+                l: `LeP umwandeln (sinnvoll höchstens ${m})`,
+                v: h,
+                set: l,
+                min: 0,
+              }),
+              !P(n, `Astrale Meditation`) &&
+                jsx(`div`, {
+                  class: `hinweis`,
+                  children: `Die Sonderfertigkeit Astrale Meditation ist nicht eingetragen.`,
+                }),
+              f &&
+                jsx(`div`, {
+                  class: `hinweis`,
+                  children: f,
+                }),
+              jsx(`button`, {
+                class: `btn block`,
+                style: `margin-top:18px`,
+                onClick: () => {
+                  p(``);
+                  try {
+                    let e = Ra(n, r, {
+                      erl: i,
+                      thonnys: o,
+                      n: h,
+                    });
+                    (d(e.erg),
+                      heldAendern(e.aenderung, {
+                        art: `Magie`,
+                        text: e.erg.text,
+                      }),
+                      (letzterWurf.value = e.erg));
+                  } catch (e) {
+                    p(e.message);
+                  }
+                },
+                children: `Würfeln`,
+              }),
+            ],
+          }),
+    ],
+  });
+}
+
+function hl({ open: e, onClose: t }) {
+  let n = aktHeld.value,
+    r = heldWerte.value,
+    i = Object.keys(n.zauber).sort((e, t) => e.localeCompare(t, `de`)),
+    [a, o] = useState(``),
+    [s, c] = useState(qa()),
+    [l, u] = useState(null),
+    [d, f] = useState({
+      gefolgschaft: !1,
+      lo: 10,
+      schwierigkeit: 4,
+      gesin: 0,
+      dauer: 0,
+      verst: 0,
+      bez: 0,
+      gk: 0,
+      blut: 0,
+      zfpEinsatz: 0,
+    }),
+    [p, m] = useState(null);
+  if (!e) return null;
+  let h = (e) => (t) =>
+      c({
+        ...s,
+        [e]: t,
+      }),
+    g = (e) => (t) =>
+      f({
+        ...d,
+        [e]: t,
+      });
+  return jsx(Sheet, {
+    open: !0,
+    onClose: () => {
+      (u(null), m(null), t());
+    },
+    children: [
+      jsx(`h3`, {
+        children: `Beschwörung`,
+      }),
+      jsx(`div`, {
+        class: `small muted`,
+        children: `Anrufung und Kontrollprobe (WdZ S. 176ff.)`,
+      }),
+      !l &&
+        jsx(Fragment, {
+          children: [
+            jsx(Lr, {
+              label: `Beschwörungszauber`,
+              value: a,
+              optionen: i.map((e) => ({
+                name: e,
+                info: zauberDaten.get(e)?.merkmale,
+              })),
+              onChange: o,
+              leerText: `Zauber wählen …`,
+            }),
+            jsx(`label`, {
+              class: `fl`,
+              children: `Wesen`,
+            }),
+            jsx(`div`, {
+              class: `chips`,
+              children: Ka.map((e, t) =>
+                jsx(
+                  `button`,
+                  {
+                    class: `chip` + (s.typ === t + 1 ? ` on` : ``),
+                    onClick: () =>
+                      c({
+                        ...s,
+                        typ: t + 1,
+                      }),
+                    children: e,
+                  },
+                  e,
+                ),
+              ),
+            }),
+            jsx($, {
+              l: `Beschwörungsschwierigkeit`,
+              v: s.bs,
+              set: h(`bs`),
+            }),
+            jsx($, {
+              l: `Wahrer Name: Qualität (0 = keiner)`,
+              v: s.wn,
+              set: h(`wn`),
+              min: 0,
+              max: 7,
+            }),
+            jsx($, {
+              l: `Ausrüstung (− = Erleichterung)`,
+              v: s.ausr,
+              set: h(`ausr`),
+            }),
+            jsx($, {
+              l: `Fähigkeiten des Beschwörers`,
+              v: s.faeh,
+              set: h(`faeh`),
+            }),
+            jsx($, {
+              l: `Zeit / Sternkonstellation (−3 bis +7)`,
+              v: s.zeit,
+              set: h(`zeit`),
+              min: -3,
+              max: 7,
+            }),
+            jsx($, {
+              l: `Ort (−7 bis +7)`,
+              v: s.ort,
+              set: h(`ort`),
+              min: -7,
+              max: 7,
+            }),
+            jsx($, {
+              l: `Geschenke / Donarien`,
+              v: s.gesch,
+              set: h(`gesch`),
+              min: -7,
+              max: 7,
+            }),
+            jsx($, {
+              l: `Qualität der Materialien`,
+              v: s.mat,
+              set: h(`mat`),
+              min: -7,
+              max: 7,
+            }),
+            jsx($, {
+              l: `Besondere Eigenschaften (Punkte)`,
+              v: s.eig,
+              set: h(`eig`),
+            }),
+            jsx($, {
+              l: `Sonstiges`,
+              v: s.sonst,
+              set: h(`sonst`),
+            }),
+            jsx(`button`, {
+              class: `btn block`,
+              style: `margin-top:18px`,
+              disabled: !a,
+              onClick: () => {
+                let e = Ja(n, r, a, s);
+                (u(e), ul(e, `Beschwörung`));
+                let t = e.punkte ?? 0;
+                f({
+                  ...d,
+                  schwierigkeit: s.bs,
+                  zfpEinsatz: t - (t % 3),
+                });
+              },
+              children: `Anrufung würfeln`,
+            }),
+          ],
+        }),
+      l &&
+        jsx(WurfErgebnis, {
+          e: l,
+          kompakt: !0,
+        }),
+      l &&
+        !l.ok &&
+        jsx(Fragment, {
+          children: [
+            jsx(`div`, {
+              class: `hinweis`,
+              children: `Die Anrufung ist misslungen. Folgen je nach Zauber (WdZ S. 178ff.); AsP-Kosten nach Zauberbeschreibung abbuchen.`,
+            }),
+            jsx(`button`, {
+              class: `btn block`,
+              onClick: sheetSchliessen,
+              children: `Fertig`,
+            }),
+          ],
+        }),
+      l &&
+        l.ok &&
+        !p &&
+        jsx(Fragment, {
+          children: [
+            jsx(`h3`, {
+              style: `margin-top:16px`,
+              children: `Kontrollprobe`,
+            }),
+            jsx(`div`, {
+              class: `small muted`,
+              children: [
+                `Kontrollwert `,
+                Ya(r, s.typ, n.zauber[a]?.zfw ?? 0, d),
+              ],
+            }),
+            s.typ === 4 &&
+              jsx(cl, {
+                t: `Dienst „Gefolgschaft“`,
+                children: jsx(SchalterFeld, {
+                  checked: d.gefolgschaft,
+                  onChange: (e) =>
+                    f({
+                      ...d,
+                      gefolgschaft: e,
+                    }),
+                }),
+              }),
+            s.typ === 4 &&
+              !d.gefolgschaft &&
+              jsx($, {
+                l: `Loyalität (LO) der Kreatur`,
+                v: d.lo,
+                set: g(`lo`),
+                min: 0,
+              }),
+            jsx($, {
+              l: `ZfP* für die Kontrolle (je 3 = 1 Punkt, max. 7; erzielt ${l.punkte ?? 0})`,
+              v: d.zfpEinsatz,
+              set: g(`zfpEinsatz`),
+              min: 0,
+            }),
+            jsx($, {
+              l: `Kontrollschwierigkeit`,
+              v: d.schwierigkeit,
+              set: g(`schwierigkeit`),
+            }),
+            jsx($, {
+              l: `Gesinnung des Befehls (−3 bis +7)`,
+              v: d.gesin,
+              set: g(`gesin`),
+              min: -3,
+              max: 7,
+            }),
+            jsx(`label`, {
+              class: `fl`,
+              children: `Dauer der Ausführung`,
+            }),
+            jsx(`select`, {
+              class: `f`,
+              value: d.dauer,
+              onChange: (e) =>
+                f({
+                  ...d,
+                  dauer: Number(e.target.value),
+                }),
+              children: [
+                `ein Kampf`,
+                `bis 1 SR`,
+                `bis 1 Std.`,
+                `bis 8 Std.`,
+                `bis Sonnenauf-/untergang`,
+              ].map((e, t) =>
+                jsx(
+                  `option`,
+                  {
+                    value: t,
+                    children: [e, ` (+`, t, `)`],
+                  },
+                  t,
+                ),
+              ),
+            }),
+            s.typ === 4 &&
+              jsx($, {
+                l: `Verständnis des Befehls (0 bis +10)`,
+                v: d.verst,
+                set: g(`verst`),
+                min: 0,
+                max: 10,
+              }),
+            jsx($, {
+              l: `AsP-Bezahlung (je 20 % über Normalkosten 1, max. 3)`,
+              v: d.bez,
+              set: g(`bez`),
+              min: 0,
+              max: 3,
+            }),
+            jsx($, {
+              l: `Geschenke (0 bis −2)`,
+              v: d.gk,
+              set: g(`gk`),
+              min: -2,
+              max: 0,
+            }),
+            jsx(`label`, {
+              class: `fl`,
+              children: `Blutmagie`,
+            }),
+            jsx(G, {
+              value: String(d.blut),
+              options: [
+                [`0`, `nein`],
+                [`2`, `ja`],
+                [`12`, `ja (Elementar)`],
+              ],
+              onChange: (e) =>
+                f({
+                  ...d,
+                  blut: Number(e),
+                }),
+            }),
+            jsx(`button`, {
+              class: `btn block`,
+              style: `margin-top:18px`,
+              onClick: () => {
+                let e = Xa(n, r, a, s, d);
+                (m(e), ul(e, `Beschwörung`));
+              },
+              children: `Kontrollprobe würfeln`,
+            }),
+          ],
+        }),
+      p &&
+        jsx(Fragment, {
+          children: [
+            jsx(WurfErgebnis, {
+              e: p,
+            }),
+            jsx(`button`, {
+              class: `btn block`,
+              style: `margin-top:14px`,
+              onClick: sheetSchliessen,
+              children: `Fertig`,
+            }),
+          ],
+        }),
+    ],
+  });
+}
+
+function gl({ open: e, onClose: t }) {
+  let n = aktHeld.value,
+    r = heldWerte.value,
+    i = n.magie.werkstatt,
+    [a, o] = useState($a()),
+    [s, c] = useState(null),
+    [l, u] = useState(``);
+  if (!e) return null;
+  let d = a.zauber ? eo(n, a) : null;
+  return jsx(Sheet, {
+    open: !0,
+    onClose: () => {
+      (c(null), t());
+    },
+    children: [
+      jsx(`h3`, {
+        children: `Zauberwerkstatt`,
+      }),
+      jsx(`div`, {
+        class: `small muted`,
+        children: `WdZ S. 38–43`,
+      }),
+      i
+        ? jsx(Fragment, {
+            children: [
+              jsx(`div`, {
+                class: `card`,
+                style: `background:var(--surface2);box-shadow:none`,
+                children: [
+                  jsx(`div`, {
+                    class: `t`,
+                    style: `font-weight:600`,
+                    children: [i.zauber, ` (`, i.art, `e Modifikation)`],
+                  }),
+                  jsx(`div`, {
+                    class: `small`,
+                    children: [
+                      `Zuschlag `,
+                      i.zuschlag,
+                      ` · Schritt `,
+                      Math.min(i.schritt + 1, i.schritte),
+                      ` von `,
+                      i.schritte,
+                      ` · Monat `,
+                      i.monate,
+                    ],
+                  }),
+                  jsx(`div`, {
+                    class: `small`,
+                    children: [
+                      `TaP* `,
+                      i.tap,
+                      ` / `,
+                      i.zuschlag,
+                      ` · ZfP* `,
+                      i.zfp,
+                      ` / `,
+                      i.zuschlag,
+                      ` · Kosten `,
+                      mitVorzeichen(i.kosten),
+                      ` AsP · `,
+                      i.ap,
+                      ` AP`,
+                    ],
+                  }),
+                ],
+              }),
+              s &&
+                jsx(WurfErgebnis, {
+                  e: s,
+                  kompakt: !0,
+                }),
+              l &&
+                jsx(`div`, {
+                  class: `hinweis`,
+                  children: l,
+                }),
+              i.schritt < i.schritte &&
+                jsx(`button`, {
+                  class: `btn block`,
+                  style: `margin-top:12px`,
+                  onClick: () => {
+                    u(``);
+                    try {
+                      let e = to(n, r);
+                      (c(e.erg),
+                        heldAendern(
+                          (t) => {
+                            t.magie.werkstatt = e.neu;
+                          },
+                          {
+                            art: `Zauberwerkstatt`,
+                            text: e.erg.text,
+                          },
+                        ),
+                        (letzterWurf.value = e.erg));
+                    } catch (e) {
+                      u(e.message);
+                    }
+                  },
+                  children: `Forschungsmonat würfeln`,
+                }),
+              jsx(`button`, {
+                class: `btn txt`,
+                style: `margin-top:8px`,
+                onClick: () =>
+                  heldAendern(
+                    (e) => {
+                      e.magie.werkstatt = null;
+                    },
+                    {
+                      art: `Zauberwerkstatt`,
+                      text: `Forschung an ${i.zauber} beendet`,
+                    },
+                  ),
+                children:
+                  i.schritt >= i.schritte
+                    ? `Abschließen`
+                    : `Forschung verwerfen`,
+              }),
+            ],
+          })
+        : jsx(Fragment, {
+            children: [
+              jsx(Lr, {
+                label: `Zauber`,
+                value: a.zauber,
+                optionen: Object.keys(n.zauber)
+                  .sort((e, t) => e.localeCompare(t, `de`))
+                  .map((e) => ({
+                    name: e,
+                    info: `Spalte ${zauberDaten.get(e)?.spalte} · AF ${Qa(zauberDaten.get(e)?.spalte ?? ``)}`,
+                  })),
+                onChange: (e) =>
+                  o({
+                    ...a,
+                    zauber: e,
+                  }),
+                leerText: `Zauber wählen …`,
+              }),
+              jsx(`label`, {
+                class: `fl`,
+                children: `Art`,
+              }),
+              jsx(G, {
+                value: a.gross ? `g` : `k`,
+                options: [
+                  [`k`, `Kleine Modifikation`],
+                  [`g`, `Große Modifikation`],
+                ],
+                onChange: (e) =>
+                  o({
+                    ...a,
+                    gross: e === `g`,
+                  }),
+              }),
+              a.gross
+                ? jsx($, {
+                    l: `Zuschlag der großen Modifikation (WdZ S. 41ff.)`,
+                    v: a.grossZuschlag,
+                    set: (e) =>
+                      o({
+                        ...a,
+                        grossZuschlag: e,
+                      }),
+                    min: 0,
+                  })
+                : jsx(Fragment, {
+                    children: [
+                      jsx(`label`, {
+                        class: `fl`,
+                        children: `Kleine Modifikation (WdZ S. 40)`,
+                      }),
+                      jsx(`select`, {
+                        class: `f`,
+                        value: a.klein,
+                        onChange: (e) =>
+                          o({
+                            ...a,
+                            klein: Number(e.target.value),
+                          }),
+                        children: Za.map((e) =>
+                          jsx(
+                            `option`,
+                            {
+                              value: e.id,
+                              children: e.name,
+                            },
+                            e.id,
+                          ),
+                        ),
+                      }),
+                      !Za.find((e) => e.id === a.klein)?.fix &&
+                        jsx($, {
+                          l: `Wie oft (Stufen/Komponenten/Bonuspunkte)`,
+                          v: a.anzahl,
+                          set: (e) =>
+                            o({
+                              ...a,
+                              anzahl: e,
+                            }),
+                          min: 1,
+                        }),
+                      a.klein === 1 &&
+                        jsx(cl, {
+                          t: `Komponente weglassen statt verändern`,
+                          children: jsx(SchalterFeld, {
+                            checked: a.weglassen,
+                            onChange: (e) =>
+                              o({
+                                ...a,
+                                weglassen: e,
+                              }),
+                          }),
+                        }),
+                      jsx(cl, {
+                        t: `Auch spontan durchführbar`,
+                        s: `sonst +8`,
+                        children: jsx(SchalterFeld, {
+                          checked: a.spontan,
+                          onChange: (e) =>
+                            o({
+                              ...a,
+                              spontan: e,
+                            }),
+                        }),
+                      }),
+                    ],
+                  }),
+              jsx(cl, {
+                t: `Merkmalskenntnis Metamagie (−1)`,
+                children: jsx(SchalterFeld, {
+                  checked: a.metamagie,
+                  onChange: (e) =>
+                    o({
+                      ...a,
+                      metamagie: e,
+                    }),
+                }),
+              }),
+              jsx(cl, {
+                t: `Spezialisierung Magiekunde: Zauberwerkstatt (−2)`,
+                children: jsx(SchalterFeld, {
+                  checked: a.spezZW,
+                  onChange: (e) =>
+                    o({
+                      ...a,
+                      spezZW: e,
+                    }),
+                }),
+              }),
+              jsx($, {
+                l: `Passende Merkmalskenntnisse (ab der zweiten je −2)`,
+                v: a.merkmale,
+                set: (e) =>
+                  o({
+                    ...a,
+                    merkmale: e,
+                  }),
+                min: 0,
+              }),
+              jsx(cl, {
+                t: `Hauszauber (−2)`,
+                children: jsx(SchalterFeld, {
+                  checked: a.hauszauber,
+                  onChange: (e) =>
+                    o({
+                      ...a,
+                      hauszauber: e,
+                    }),
+                }),
+              }),
+              jsx(cl, {
+                t: `Begabung für ein passendes Merkmal (−2)`,
+                children: jsx(SchalterFeld, {
+                  checked: a.begabung,
+                  onChange: (e) =>
+                    o({
+                      ...a,
+                      begabung: e,
+                    }),
+                }),
+              }),
+              jsx($, {
+                l: `Arbeitsbedingungen (−2 optimal bis +10 reisend)`,
+                v: a.bedingungen,
+                set: (e) =>
+                  o({
+                    ...a,
+                    bedingungen: e,
+                  }),
+                min: -2,
+                max: 10,
+              }),
+              d &&
+                jsx(`div`, {
+                  class: `schritte`,
+                  style: `margin-top:12px`,
+                  children: d.schritte.map(([e, t], n) =>
+                    jsx(
+                      `div`,
+                      {
+                        children: [
+                          jsx(`span`, {
+                            children: e,
+                          }),
+                          jsx(`span`, {
+                            children: t,
+                          }),
+                        ],
+                      },
+                      n,
+                    ),
+                  ),
+                }),
+              d?.fehler &&
+                jsx(`div`, {
+                  class: `hinweis`,
+                  children: d.fehler,
+                }),
+              jsx(`button`, {
+                class: `btn block`,
+                style: `margin-top:16px`,
+                disabled: !d || !!d.fehler,
+                onClick: () =>
+                  heldAendern(
+                    (e) => {
+                      e.magie.werkstatt = d.w;
+                    },
+                    {
+                      art: `Zauberwerkstatt`,
+                      text: `Forschung angelegt: ${a.zauber}, Zuschlag ${d.w.zuschlag}, ${d.w.schritte} Schritte`,
+                    },
+                  ),
+                children: `Forschung anlegen`,
+              }),
+            ],
+          }),
+    ],
+  });
+}
+
+function _l() {
+  let e = aktHeld.value,
+    t = heldWerte.value,
+    [n, r] = useState(null),
+    [i, a] = useState(``),
+    o = e.magie.rituale.find((e) => e.id === n) ?? null;
+  return jsx(Fragment, {
+    children: [
+      jsx(dl, {}),
+      jsx(pl, {}),
+      jsx(`h2`, {
+        class: `sec`,
+        children: `Rituale`,
+      }),
+      jsx(`div`, {
+        class: `list`,
+        children: [
+          e.magie.rituale.map((t) => {
+            let n = Pa(e, t);
+            return jsx(
+              `button`,
+              {
+                class: `item`,
+                onClick: () => r(t.id),
+                children: [
+                  jsx(`div`, {
+                    class: `grow`,
+                    children: [
+                      jsx(`div`, {
+                        class: `t`,
+                        children: t.name || `Unbenannt`,
+                      }),
+                      jsx(`div`, {
+                        class: `s`,
+                        children: [
+                          t.probe.join(`/`),
+                          t.kosten ? ` · ${t.kosten} AsP` : ``,
+                          n
+                            ? ` · ${n.name.replace(/^Ritualkenntnis /, ``)}`
+                            : ``,
+                        ],
+                      }),
+                    ],
+                  }),
+                  jsx(`span`, {
+                    class: `wert`,
+                    children: n?.rkw ?? `–`,
+                  }),
+                ],
+              },
+              t.id,
+            );
+          }),
+          jsx(`button`, {
+            class: `item`,
+            onClick: () => {
+              let e = Rn();
+              (heldAendern((t) => {
+                t.magie.rituale.push({
+                  id: e,
+                  name: ``,
+                  rk: t.magie.rk[0]?.id ?? ``,
+                  probe: [`KL`, `IN`, `CH`],
+                  kosten: ``,
+                  dauer: ``,
+                  rw: ``,
+                  wd: ``,
+                  notiz: ``,
+                });
+              }),
+                r(e));
+            },
+            children: jsx(`span`, {
+              class: `grow t`,
+              style: `color:var(--accent)`,
+              children: `+ Ritual`,
+            }),
+          }),
+        ],
+      }),
+      jsx(`h2`, {
+        class: `sec`,
+        children: `Werkzeuge`,
+      }),
+      jsx(`div`, {
+        class: `list`,
+        children: [
+          jsx(`button`, {
+            class: `item`,
+            onClick: () => a(`med`),
+            children: [
+              jsx(`div`, {
+                class: `grow`,
+                children: [
+                  jsx(`div`, {
+                    class: `t`,
+                    children: `Astrale Meditation`,
+                  }),
+                  jsx(`div`, {
+                    class: `s`,
+                    children: `LeP in AsP umwandeln`,
+                  }),
+                ],
+              }),
+              Icon.pfeil,
+            ],
+          }),
+          jsx(`button`, {
+            class: `item`,
+            onClick: () => a(`besch`),
+            children: [
+              jsx(`div`, {
+                class: `grow`,
+                children: [
+                  jsx(`div`, {
+                    class: `t`,
+                    children: `Beschwörung`,
+                  }),
+                  jsx(`div`, {
+                    class: `s`,
+                    children: `Anrufung und Kontrollprobe`,
+                  }),
+                ],
+              }),
+              Icon.pfeil,
+            ],
+          }),
+          jsx(`button`, {
+            class: `item`,
+            onClick: () => a(`werk`),
+            children: [
+              jsx(`div`, {
+                class: `grow`,
+                children: [
+                  jsx(`div`, {
+                    class: `t`,
+                    children: `Zauberwerkstatt`,
+                  }),
+                  jsx(`div`, {
+                    class: `s`,
+                    children: e.magie.werkstatt
+                      ? `Forschung: ${e.magie.werkstatt.zauber}`
+                      : `Zauber verändern`,
+                  }),
+                ],
+              }),
+              Icon.pfeil,
+            ],
+          }),
+        ],
+      }),
+      jsx(`div`, {
+        class: `card`,
+        children: [
+          jsx(`h2`, {
+            children: `Permanente AsP`,
+          }),
+          jsx($, {
+            l: `Durch Artefakte u. a. dauerhaft gebunden`,
+            v: e.magie.aspPerm,
+            set: (e) =>
+              heldAendern((t) => {
+                t.magie.aspPerm = e;
+              }),
+            min: 0,
+          }),
+          jsx(`div`, {
+            class: `small muted`,
+            style: `margin-top:6px`,
+            children: [
+              `Senkt die maximale Astralenergie (jetzt `,
+              t.aspMax,
+              `).`,
+            ],
+          }),
+        ],
+      }),
+      jsx(fl, {
+        r: o,
+        onClose: () => r(null),
+      }),
+      jsx(ml, {
+        open: i === `med`,
+        onClose: () => a(``),
+      }),
+      jsx(hl, {
+        open: i === `besch`,
+        onClose: () => a(``),
+      }),
+      jsx(gl, {
+        open: i === `werk`,
+        onClose: () => a(``),
+      }),
+    ],
+  });
+}
+
+function vl({ af: e, onClose: t }) {
+  aktHeld.value;
+  let n = heldWerte.value,
+    [r, i] = useState(1),
+    [a, o] = useState(null),
+    [s, c] = useState(``),
+    [l, u] = useState(!1);
+  if (!e) return null;
+  let d = (t) =>
+      heldAendern((n) => t(n.magie.artefakte.find((t) => t.id === e.id))),
+    f = a ?? r * e.aspJe;
+  return jsx(Sheet, {
+    open: !0,
+    onClose: () => {
+      (c(``), u(!1), o(null), t());
+    },
+    children: [
+      jsx(`h3`, {
+        children: e.name || `Neues Artefakt`,
+      }),
+      jsx(`div`, {
+        class: `small muted`,
+        children: [e.art, e.wd && `WD ${e.wd}`, e.notiz]
+          .filter(Boolean)
+          .join(` · `),
+      }),
+      l || !e.name
+        ? jsx(Fragment, {
+            children: [
+              jsx(ll, {
+                l: `Name`,
+                v: e.name,
+                set: (e) =>
+                  d((t) => {
+                    t.name = e;
+                  }),
+              }),
+              jsx(ll, {
+                l: `Art / Wirkung`,
+                v: e.art,
+                set: (e) =>
+                  d((t) => {
+                    t.art = e;
+                  }),
+              }),
+              jsx($, {
+                l: `Ladungen max. (0 = keine Ladungen)`,
+                v: e.max,
+                set: (e) =>
+                  d((t) => {
+                    t.max = e;
+                  }),
+                min: 0,
+              }),
+              jsx($, {
+                l: `Ladungen aktuell`,
+                v: e.akt,
+                set: (e) =>
+                  d((t) => {
+                    t.akt = e;
+                  }),
+                min: 0,
+              }),
+              jsx($, {
+                l: `AsP je Ladung`,
+                v: e.aspJe,
+                set: (e) =>
+                  d((t) => {
+                    t.aspJe = e;
+                  }),
+                min: 0,
+              }),
+              jsx(ll, {
+                l: `Auslösung`,
+                v: e.ausl,
+                set: (e) =>
+                  d((t) => {
+                    t.ausl = e;
+                  }),
+              }),
+              jsx(ll, {
+                l: `Wirkungsdauer`,
+                v: e.wd,
+                set: (e) =>
+                  d((t) => {
+                    t.wd = e;
+                  }),
+              }),
+              jsx(ll, {
+                l: `Notiz`,
+                v: e.notiz,
+                set: (e) =>
+                  d((t) => {
+                    t.notiz = e;
+                  }),
+              }),
+              jsx(`div`, {
+                class: `row`,
+                style: `margin-top:16px`,
+                children: [
+                  jsx(`button`, {
+                    class: `btn ton grow`,
+                    onClick: () => {
+                      (heldAendern((t) => {
+                        t.magie.artefakte = t.magie.artefakte.filter(
+                          (t) => t.id !== e.id,
+                        );
+                      }),
+                        sheetSchliessen());
+                    },
+                    children: `Löschen`,
+                  }),
+                  jsx(`button`, {
+                    class: `btn grow`,
+                    onClick: () => u(!1),
+                    children: `Übernehmen`,
+                  }),
+                ],
+              }),
+            ],
+          })
+        : jsx(Fragment, {
+            children: [
+              jsx(`div`, {
+                style: `font-size:28px;font-weight:600;margin:10px 0`,
+                children: [
+                  e.akt,
+                  jsx(`span`, {
+                    class: `muted`,
+                    style: `font-size:16px;font-weight:400`,
+                    children: [e.max > 0 ? ` / ${e.max}` : ``, ` Ladung(en)`],
+                  }),
+                ],
+              }),
+              jsx(`button`, {
+                class: `btn block`,
+                onClick: () => {
+                  if (e.akt <= 0) {
+                    c(`${e.name} hat keine Ladung mehr.`);
+                    return;
+                  }
+                  d((e) => {
+                    e.akt--;
+                  });
+                  let t = `${e.name} ausgelöst${e.ausl ? ` (${e.ausl})` : ``} – noch ${e.akt - 1} Ladung(en)`;
+                  (c(t),
+                    heldAendern(() => {}, {
+                      art: `Artefakt`,
+                      text: t,
+                    }));
+                },
+                children: `Ladung auslösen`,
+              }),
+              jsx(`div`, {
+                class: `card`,
+                style: `background:var(--surface2);box-shadow:none`,
+                children: [
+                  jsx(`div`, {
+                    class: `small muted`,
+                    children: `Aufladen (AsP werden abgezogen)`,
+                  }),
+                  jsx($, {
+                    l: `Ladungen`,
+                    v: r,
+                    set: (e) => {
+                      (i(e), o(null));
+                    },
+                    min: 1,
+                  }),
+                  jsx($, {
+                    l: `AsP-Kosten`,
+                    v: f,
+                    set: o,
+                    min: 0,
+                  }),
+                  jsx(`button`, {
+                    class: `btn block ton`,
+                    style: `margin-top:10px`,
+                    onClick: () => {
+                      let t = r;
+                      if (
+                        (e.max > 0 && e.akt + t > e.max && (t = e.max - e.akt),
+                        t <= 0)
+                      )
+                        return;
+                      if (f > n.asp) {
+                        c(`Nicht genug AsP (${n.asp}).`);
+                        return;
+                      }
+                      let i = za(e.akt, e.max);
+                      i.ok
+                        ? (heldAendern(
+                            (n) => {
+                              (f > 0 && J(n, `asp`, -f, !0),
+                                (n.magie.artefakte.find(
+                                  (t) => t.id === e.id,
+                                ).akt += t));
+                            },
+                            {
+                              art: `Artefakt`,
+                              text: `${e.name}: +${t} Ladung(en), −${f} AsP`,
+                            },
+                          ),
+                          c(
+                            `${i.text ? i.text + ` ` : ``}+${t} Ladung(en), −${f} AsP`,
+                          ))
+                        : (c(i.text),
+                          heldAendern(() => {}, {
+                            art: `Artefakt`,
+                            text: `${e.name}: ${i.text}`,
+                          }));
+                    },
+                    children: `Aufladen`,
+                  }),
+                ],
+              }),
+              e.max > 0 &&
+                jsx(`button`, {
+                  class: `btn txt`,
+                  onClick: () =>
+                    d((e) => {
+                      e.akt = e.max;
+                    }),
+                  children: `Ladungen auf Maximum setzen (ohne AsP)`,
+                }),
+              s &&
+                jsx(`div`, {
+                  class: `hinweis`,
+                  children: s,
+                }),
+              jsx(`div`, {
+                class: `row`,
+                style: `margin-top:10px`,
+                children: [
+                  jsx(`button`, {
+                    class: `btn ton`,
+                    onClick: () => u(!0),
+                    children: Icon.stift,
+                  }),
+                  jsx(`button`, {
+                    class: `btn grow`,
+                    onClick: sheetSchliessen,
+                    children: `Fertig`,
+                  }),
+                ],
+              }),
+            ],
+          }),
+    ],
+  });
+}
+
+function yl({ open: e, onClose: t }) {
+  let n = aktHeld.value,
+    r = heldWerte.value,
+    [i, a] = useState(``),
+    [o, s] = useState(Ha()),
+    [c, l] = useState(null),
+    [u, d] = useState(null),
+    [f, p] = useState(0),
+    [m, h] = useState(``);
+  if (!e) return null;
+  let g = Ua(n),
+    _ = g ? n.zauber[g.name] : void 0,
+    v = _?.zfw ?? 0,
+    y = Wa(n, v, o),
+    b = (e) => (t) =>
+      s({
+        ...o,
+        [e]: t,
+      }),
+    x = () => {
+      (l(null), d(null), h(``), t());
+    },
+    S = () => {
+      if (!g || !_) return;
+      if (r.asp < 10) {
+        d({
+          titel: `ARCANOVI`,
+          ok: !1,
+          text: `Nicht genug AsP für eine ARCANOVI-Probe (10).`,
+          wuerfel: [],
+          schritte: [],
+        });
+        return;
+      }
+      let e = c ?? {
+          proben: 0,
+          summe: 0,
+          fehl: 0,
+          aspA: 0,
+          ende: ``,
+        },
+        t = va(n, r, g.name, {
+          mod: y.m,
+        }),
+        i = Math.min(t.punkte ?? 0, 2 * v),
+        a = {
+          proben: e.proben + 1,
+          summe: e.summe + (t.ok ? i : 0),
+          fehl: t.ok ? 0 : e.fehl + 1,
+          aspA: e.aspA + 10,
+          ende: ``,
+        };
+      (a.fehl >= 3
+        ? (a.ende = `verdorben`)
+        : a.summe >= y.noetig && (a.ende = `fertig`),
+        (t.text = `ARCANOVI Probe ${a.proben}: ${t.text} – ${a.summe} / ${y.noetig} ZfP*${a.fehl ? ` (${a.fehl} Fehlschlag/Fehlschläge in Folge)` : ``}${a.ende === `verdorben` ? ` – drei misslungene Proben hintereinander: das Artefakt ist verdorben (WdA S. 80).` : ``}`),
+        heldAendern(
+          (e) => {
+            J(e, `asp`, -10, !0);
+          },
+          {
+            art: `Artefakt`,
+            text: t.text,
+          },
+        ),
+        l(a),
+        d(t),
+        (letzterWurf.value = t));
+    };
+  return jsx(Sheet, {
+    open: !0,
+    onClose: x,
+    children: [
+      jsx(`h3`, {
+        children: `Artefakt erschaffen`,
+      }),
+      jsx(`div`, {
+        class: `small muted`,
+        children: [
+          `ARCANOVI nach Wege der Alchimie S. 77–86`,
+          g ? ` · ZfW ${_ ? v : `nicht gelernt`}` : ``,
+        ],
+      }),
+      _
+        ? m
+          ? jsx(Fragment, {
+              children: [
+                jsx(`div`, {
+                  class: `hinweis`,
+                  children: m,
+                }),
+                jsx(`button`, {
+                  class: `btn block`,
+                  onClick: sheetSchliessen,
+                  children: `Fertig`,
+                }),
+              ],
+            })
+          : c
+            ? jsx(Fragment, {
+                children: [
+                  jsx(`div`, {
+                    class: `card`,
+                    style: `background:var(--surface2);box-shadow:none`,
+                    children: [
+                      jsx(`b`, {
+                        children: i,
+                      }),
+                      ` · `,
+                      c.summe,
+                      ` / `,
+                      y.noetig,
+                      ` ZfP* nach `,
+                      c.proben,
+                      ` Probe(n) · `,
+                      c.aspA,
+                      ` AsP`,
+                    ],
+                  }),
+                  u &&
+                    jsx(WurfErgebnis, {
+                      e: u,
+                      kompakt: !0,
+                    }),
+                  c.ende === `` &&
+                    jsx(`button`, {
+                      class: `btn block`,
+                      style: `margin-top:10px`,
+                      onClick: S,
+                      children: `Weitere Probe (10 AsP)`,
+                    }),
+                  c.ende === `verdorben` &&
+                    jsx(`button`, {
+                      class: `btn block`,
+                      style: `margin-top:10px`,
+                      onClick: sheetSchliessen,
+                      children: `Schließen`,
+                    }),
+                  c.ende === `fertig` &&
+                    jsx(Fragment, {
+                      children: [
+                        jsx(`div`, {
+                          class: `hinweis`,
+                          children: [
+                            `Matrix fertig; überzählige ZfP*: `,
+                            c.summe - y.noetig,
+                            v >= 12
+                              ? ` (ab ZfW 12: je 1 ZfP* = 1 Punkt Erleichterung für Wirkende Sprüche)`
+                              : ``,
+                            `. Jetzt bis zum nächsten Sonnenaufgang die Wirkenden Sprüche sprechen (je Probe +2).`,
+                          ],
+                        }),
+                        jsx($, {
+                          l: `AsP-Kosten aller gelungenen Wirkenden Sprüche`,
+                          v: f,
+                          set: p,
+                          min: 0,
+                        }),
+                        jsx(`button`, {
+                          class: `btn block`,
+                          style: `margin-top:12px`,
+                          onClick: () => {
+                            let e = Ba.find((e) => e.k === o.kat),
+                              t = c.aspA + f,
+                              { pasp: n, zusatz: r } = Ga(o.kat, y.teiler, t),
+                              a = `Artefakt ${i} (${y.katTxt}) erschaffen: Gesamtkosten ${t} AsP → ${n} permanente AsP (1/${y.teiler}${r ? `, +1W3 = ${r}` : ``})`;
+                            (heldAendern(
+                              (t) => {
+                                ((t.magie.aspPerm += n),
+                                  t.magie.artefakte.push({
+                                    id: Rn(),
+                                    name: i,
+                                    art:
+                                      y.katTxt +
+                                      (o.kat === 6
+                                        ? ``
+                                        : `, ${o.n} Wirkende(r) Spruch/Sprüche`),
+                                    max: o.kat <= 2 ? o.ladungen : 0,
+                                    akt: o.kat <= 2 ? o.ladungen : 0,
+                                    aspJe: 0,
+                                    ausl:
+                                      Va.find(([e]) => e === o.ausl)?.[1] ?? ``,
+                                    wd: ``,
+                                    notiz: e.name,
+                                  }));
+                              },
+                              {
+                                art: `Artefakt`,
+                                text: a,
+                              },
+                            ),
+                              h(a));
+                          },
+                          children: `Permanente AsP buchen und Artefakt eintragen`,
+                        }),
+                      ],
+                    }),
+                ],
+              })
+            : jsx(Fragment, {
+                children: [
+                  jsx(ll, {
+                    l: `Name des Artefakts`,
+                    v: i,
+                    set: a,
+                  }),
+                  jsx(`label`, {
+                    class: `fl`,
+                    children: `Kategorie`,
+                  }),
+                  jsx(`select`, {
+                    class: `f`,
+                    value: o.kat,
+                    onChange: (e) => b(`kat`)(Number(e.target.value)),
+                    children: Ba.map((e) =>
+                      jsx(
+                        `option`,
+                        {
+                          value: e.k,
+                          children: [e.name, ` (`, e.info, `)`],
+                        },
+                        e.k,
+                      ),
+                    ),
+                  }),
+                  o.kat === 3 &&
+                    jsx(Fragment, {
+                      children: [
+                        jsx(`label`, {
+                          class: `fl`,
+                          children: `Anwendungsintervall`,
+                        }),
+                        jsx(G, {
+                          value: String(o.intervall),
+                          options: [
+                            [`1`, `Jahr`],
+                            [`2`, `Monat`],
+                            [`3`, `Woche`],
+                            [`4`, `Tag`],
+                          ],
+                          onChange: (e) => b(`intervall`)(Number(e)),
+                        }),
+                        jsx($, {
+                          l: `Anwendungen je Intervall (jede weitere +1)`,
+                          v: o.proIntervall,
+                          set: b(`proIntervall`),
+                          min: 1,
+                        }),
+                      ],
+                    }),
+                  (o.kat === 4 || o.kat === 5) &&
+                    jsx(Fragment, {
+                      children: [
+                        jsx(`label`, {
+                          class: `fl`,
+                          children: `Stabilität der Schablone`,
+                        }),
+                        jsx(G, {
+                          value: String(o.stabil),
+                          options: [
+                            [`1`, `labil`],
+                            [`2`, `stabil`],
+                            [`3`, `sehr st.`],
+                            [`4`, `unempf.`],
+                          ],
+                          onChange: (e) => b(`stabil`)(Number(e)),
+                        }),
+                      ],
+                    }),
+                  o.kat === 5 &&
+                    jsx(cl, {
+                      t: `Merkmalstalisman`,
+                      s: `+2, pAsP 1/15`,
+                      children: jsx(SchalterFeld, {
+                        checked: o.merkmal,
+                        onChange: (e) =>
+                          s({
+                            ...o,
+                            merkmal: e,
+                          }),
+                      }),
+                    }),
+                  o.kat === 6
+                    ? jsx($, {
+                        l: `Benötigte ZfP* für den Kraftspeicher (WdA S. 89f.)`,
+                        v: o.kraftZfP,
+                        set: b(`kraftZfP`),
+                        min: 1,
+                      })
+                    : jsx(Fragment, {
+                        children: [
+                          jsx($, {
+                            l: `Wirkende Sprüche (höchstens ${Math.floor(v / 2)})`,
+                            v: o.n,
+                            set: b(`n`),
+                            min: 1,
+                          }),
+                          jsx($, {
+                            l: `davon Komplexität B oder C`,
+                            v: o.b,
+                            set: b(`b`),
+                            min: 0,
+                          }),
+                          jsx($, {
+                            l: `davon Komplexität D oder E`,
+                            v: o.de,
+                            set: b(`de`),
+                            min: 0,
+                          }),
+                          jsx($, {
+                            l: `davon Komplexität F oder höher`,
+                            v: o.f,
+                            set: b(`f`),
+                            min: 0,
+                          }),
+                          o.kat <= 2 &&
+                            jsx($, {
+                              l: `Anzahl der Ladungen`,
+                              v: o.ladungen,
+                              set: b(`ladungen`),
+                              min: 1,
+                            }),
+                          jsx($, {
+                            l: `Stapeleffekt: gestapelte Zauber (0, 2, 3 …)`,
+                            v: o.stapel,
+                            set: b(`stapel`),
+                            min: 0,
+                          }),
+                        ],
+                      }),
+                  jsx(`label`, {
+                    class: `fl`,
+                    children: `Auslöser (WdA S. 82)`,
+                  }),
+                  jsx(`select`, {
+                    class: `f`,
+                    value: o.ausl,
+                    onChange: (e) => b(`ausl`)(Number(e.target.value)),
+                    children: Va.map(([e, t]) =>
+                      jsx(
+                        `option`,
+                        {
+                          value: e,
+                          children: [`+`, e, `: `, t],
+                        },
+                        e,
+                      ),
+                    ),
+                  }),
+                  jsx($, {
+                    l: `Variationen des Auslösers`,
+                    v: o.variation,
+                    set: b(`variation`),
+                    min: 0,
+                  }),
+                  jsx($, {
+                    l: `Material und Form (− = Erleichterung)`,
+                    v: o.material,
+                    set: b(`material`),
+                  }),
+                  jsx(`div`, {
+                    class: `card`,
+                    style: `background:var(--surface2);box-shadow:none`,
+                    children: [
+                      jsx(`div`, {
+                        children: [
+                          `Benötigte ZfP*: `,
+                          jsx(`b`, {
+                            children: y.noetig,
+                          }),
+                          ` · ARCANOVI-Probe `,
+                          jsx(`b`, {
+                            children: mitVorzeichen(y.m),
+                          }),
+                        ],
+                      }),
+                      jsx(`div`, {
+                        class: `small muted`,
+                        children: [
+                          `Je Probe 10 AsP und höchstens `,
+                          2 * v,
+                          ` ZfP*; drei misslungene Proben hintereinander verderben das Artefakt. Zeitbedarf mindestens `,
+                          Math.floor((y.noetig + 1) / 2),
+                          ` Zeiteinheiten.`,
+                        ],
+                      }),
+                    ],
+                  }),
+                  y.fehler &&
+                    jsx(`div`, {
+                      class: `hinweis`,
+                      children: y.fehler,
+                    }),
+                  jsx(`button`, {
+                    class: `btn block`,
+                    style: `margin-top:12px`,
+                    disabled: !i || !!y.fehler,
+                    onClick: S,
+                    children: `Erste ARCANOVI-Probe (10 AsP)`,
+                  }),
+                ],
+              })
+        : jsx(`div`, {
+            class: `hinweis`,
+            children: `ARCANOVI ist nicht gelernt.`,
+          }),
+    ],
+  });
+}
+
+function bl() {
+  let e = aktHeld.value,
+    [t, n] = useState(null),
+    [r, i] = useState(!1),
+    a = e.magie.artefakte.find((e) => e.id === t) ?? null;
+  return jsx(Fragment, {
+    children: [
+      jsx(`div`, {
+        style: `height:10px`,
+      }),
+      e.magie.artefakte.length === 0 &&
+        jsx(`div`, {
+          class: `leer`,
+          children: `Noch keine Artefakte.`,
+        }),
+      jsx(`div`, {
+        class: `list`,
+        children: [
+          e.magie.artefakte.map((e) =>
+            jsx(
+              `button`,
+              {
+                class: `item`,
+                onClick: () => n(e.id),
+                children: [
+                  jsx(`div`, {
+                    class: `grow`,
+                    children: [
+                      jsx(`div`, {
+                        class: `t`,
+                        children: e.name || `Unbenannt`,
+                      }),
+                      jsx(`div`, {
+                        class: `s`,
+                        children: [e.art, e.ausl].filter(Boolean).join(` · `),
+                      }),
+                    ],
+                  }),
+                  jsx(`span`, {
+                    class: `wert`,
+                    children:
+                      e.max > 0 || e.akt > 0
+                        ? `${e.akt}${e.max > 0 ? `/` + e.max : ``}`
+                        : ``,
+                  }),
+                ],
+              },
+              e.id,
+            ),
+          ),
+          jsx(`button`, {
+            class: `item`,
+            onClick: () => {
+              let e = Rn();
+              (heldAendern((t) => {
+                t.magie.artefakte.push({
+                  id: e,
+                  name: ``,
+                  art: ``,
+                  max: 0,
+                  akt: 0,
+                  aspJe: 0,
+                  ausl: ``,
+                  wd: ``,
+                  notiz: ``,
+                });
+              }),
+                n(e));
+            },
+            children: jsx(`span`, {
+              class: `grow t`,
+              style: `color:var(--accent)`,
+              children: `+ Artefakt eintragen`,
+            }),
+          }),
+        ],
+      }),
+      jsx(`button`, {
+        class: `btn block ton`,
+        style: `margin-top:14px`,
+        onClick: () => i(!0),
+        children: `Artefakt erschaffen (ARCANOVI) …`,
+      }),
+      jsx(vl, {
+        af: a,
+        onClose: () => n(null),
+      }),
+      jsx(yl, {
+        open: r,
+        onClose: () => i(!1),
+      }),
+    ],
+  });
+}
+
+// Schnelles Steigern/Senken um eine Stufe mit AP-Buchung (v. a. in der Erschaffung)
+function paketMin(e, t, n) {
+  let r = t === `tal` ? e.talente[n] : t === `kt` ? e.kampf.talente[n] : t === `zau` ? e.zauber[n] : null;
+  return r?.pk ?? (t === `tal` && talentDaten.get(n)?.basis ? 0 : null);
+}
+
+function schnellSchritt(e, t, n) {
+  let r = aktHeld.value,
+    i = heldWerte.value,
+    a = Po(r, i, e, t);
+  if (n) {
+    let n = { stufen: 1, verschiebung: a.vorschlag, seEinsatz: 0, lern: 0, lehren: 10 },
+      o = Fo(r, i, a, n);
+    if (o.fehler) return o.fehler;
+    let s = Js(r, i);
+    if (o.kosten > s) return `Nicht genug ${r.ers.fertig ? `AP` : `Talent-AP`} (${s}).`;
+    heldAendern((e) => Io(e, a, o, n, Math.floor((o.neu - (a.wert ?? 0) + 1) / 2)), {
+      art: `Steigerung`,
+      text: `${o.text}; −${o.kosten} AP`,
+    });
+    return ``;
+  }
+  let o = paketMin(r, e, t);
+  if (a.wert === null || (o !== null && a.wert <= o))
+    return o !== null && a.wert !== null ? `Unter ${o} geht nicht – so viel bringen Rasse, Kultur oder Profession mit.` : `Nicht aktiviert.`;
+  let s = Lo(r, a);
+  if (s.fehler) return s.fehler;
+  heldAendern((e) => Ro(e, a, s, !1), { art: `Senkung`, text: `${s.text}` });
+  return ``;
+}
+
+export {
+  EigenschaftsTasten,
+  EnergieKarte,
+  WundenKarte,
+  ProbenListe,
+  Bc,
+  nutzLesen,
+  nutzZaehlen,
+  favIst,
+  favUmschalten,
+  probeEintrag,
+  AlleWundenWeg,
+  IcFigur,
+  WundEffekte,
+  HudZustand,
+  HudWerte,
+  HudProben,
+  StatusSeite,
+  KampfwerteKarte,
+  Uc,
+  Wc,
+  kontoStatus,
+  AvatarMitStatus,
+  Avatar,
+  qc,
+  Jc,
+  Yc,
+  Xc,
+  Zc,
+  Qc,
+  $c,
+  el,
+  tl,
+  nl,
+  il,
+  ausgeblendeteBereiche,
+  cl,
+  $,
+  ll,
+  dl,
+  fl,
+  pl,
+  ml,
+  hl,
+  gl,
+  _l,
+  vl,
+  yl,
+  bl,
+  paketMin,
+  schnellSchritt,
+};
