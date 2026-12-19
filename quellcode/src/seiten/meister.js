@@ -102,6 +102,8 @@ import {
   ScrollSperre,
   Sheet,
   Zaehler,
+  EffektWerte,
+  effektKurz,
 } from './bausteine.js';
 import {
   BildBubble,
@@ -903,6 +905,7 @@ function LaufendeEffekte() {
     [name, setName] = useState(``),
     [dauer, setDauer] = useState(5),
     [einheit, setEinheit] = useState(`KR`),
+    [mods, setMods] = useState({}),
     setEff = (fn, log) =>
       heldAendern((h) => {
         h.kampf.effekte = fn([...(h.kampf.effekte ?? [])]).filter((x) => x.rest > 0);
@@ -917,7 +920,7 @@ function LaufendeEffekte() {
         jsx(`div`, {
           class: `eff-zeile` + (x.rest <= 1 ? ` endet` : ``),
           children: [
-            jsx(`span`, { class: `grow`, children: [jsx(`b`, { children: x.name }), jsx(`span`, { class: `small muted`, style: `display:block`, children: `noch ${x.rest} ${x.einheit}` })] }),
+            jsx(`span`, { class: `grow`, children: [jsx(`b`, { children: x.name }), jsx(`span`, { class: `small muted`, style: `display:block`, children: [`noch ${x.rest} ${x.einheit}`, effektKurz(x) ? ` · ${effektKurz(x)}` : ``] })] }),
             jsx(`button`, { class: `btn ton`, onClick: () => setEff((l) => ((l[i] = { ...l[i], rest: l[i].rest - 1 }), l), { art: `Effekt`, text: `${x.name}: noch ${x.rest - 1} ${x.einheit}` }), children: `−1` }),
             jsx(`button`, { class: `btn txt`, "aria-label": `${x.name} beenden`, onClick: () => setEff((l) => (l.splice(i, 1), l), { art: `Effekt`, text: `${x.name} beendet` }), children: `✕` }),
           ],
@@ -936,11 +939,12 @@ function LaufendeEffekte() {
               jsx(`button`, {
                 class: `btn grow`,
                 disabled: !name.trim(),
-                onClick: () => (setEff((l) => [...l, { id: Kn(), name: name.trim(), rest: dauer, einheit }], { art: `Effekt`, text: `${name.trim()}: ${dauer} ${einheit}` }), setName(``)),
+                onClick: () => (setEff((l) => [...l, { id: Kn(), name: name.trim(), rest: dauer, einheit, mods }], { art: `Effekt`, text: `${name.trim()}: ${dauer} ${einheit}${effektKurz({ mods }) ? ` (${effektKurz({ mods })})` : ``}` }), setName(``), setMods({})),
                 children: `Starten`,
               }),
             ],
           }),
+          name.trim() && jsx(EffektWerte, { mods, onChange: setMods }),
         ],
       }),
     ],

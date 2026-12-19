@@ -168,7 +168,9 @@ function KampfAktion({ onAktion: e }) {
   }
   let f =
       o?.typ === `nk` ||
-      (o?.typ === `kt` && _n.get(o.id.slice(3))?.art === `NK` && ![`Raufen`, `Ringen`].includes(o.id.slice(3))),
+      (o?.typ === `kt` && _n.get(o.id.slice(3))?.art === `NK`),
+    // 1.94: Fernkampf nur, wenn wirklich eine Fernkampfwaffe bzw. ein Fernkampftalent gewählt ist
+    istFK = o?.typ === `fk` || (o?.typ === `kt` && _n.get(o.id.slice(3))?.art === `FK`),
     p =
       t.kampf.neben === `Schild`
         ? ei(t, n)
@@ -387,8 +389,7 @@ function KampfAktion({ onAktion: e }) {
                         }),
                       ],
                     }),
-                  !f &&
-                    o &&
+                  istFK &&
                     jsx(`button`, {
                       class: `akt`,
                       onClick: () =>
@@ -1558,6 +1559,15 @@ function Yl() {
     titel: `Fernkampf-Modifikatoren`,
     info: `Summe ${mitVorzeichen(si(e))}`,
     children: [
+      // 1.94: Hausregel – Entfernung immer auf die günstigste Stufe (Erschwernis und Trefferpunkte)
+      jsx(`label`, {
+        class: `row schalter-zeile`,
+        style: `gap:10px;align-items:center;margin:4px 0 8px`,
+        children: [
+          jsx(`input`, { type: `checkbox`, checked: !!t.maxEntf, onChange: (x) => heldAendern((n) => { n.kampf.fkm.maxEntf = x.target.checked; }) }),
+          jsx(`span`, { class: `grow`, children: [jsx(`b`, { children: `Immer günstigste Entfernung` }), jsx(`span`, { class: `small muted`, style: `display:block`, children: `Erschwernis wie „sehr nah“ und der höchste TP-Bonus der Waffe – unabhängig von der gewählten Entfernung.` })] }),
+        ],
+      }),
       Object.keys(jn).map((e) =>
         jsx(
           `div`,
@@ -3684,62 +3694,39 @@ function fu({ children: e }) {
 }
 
 function pu() {
+  // 1.94: kompakte Bilanz; „Probleme“ klappt die konkreten Fehler und offenen Punkte auf
   let e = aktHeld.value,
     t = heldWerte.value,
     n = Gs(e),
     r = qs(e, t),
-    i = Qs(e, t).filter((e) => e.s === `fehler`).length;
-  return jsx(Fragment, { children: [jsx(`div`, {
-    class: `ers-bilanz`,
-    children: [
-      jsx(`div`, {
-        children: [
-          jsx(`span`, {
-            children: `Punkte übrig`,
-          }),
-          jsx(`b`, {
-            style: {
-              color:
-                n.rest < 0
-                  ? `var(--bad)`
-                  : n.rest > 0
-                    ? `var(--warn)`
-                    : `var(--ok)`,
-            },
-            children: n.rest,
-          }),
-        ],
+    pr = Qs(e, t).filter((e) => e.s === `fehler` || e.s === `offen`),
+    i = pr.filter((e) => e.s === `fehler`).length,
+    [auf, setAuf] = useState(!1),
+    farbe = (v) => (v < 0 ? `var(--bad)` : v > 0 ? `var(--warn)` : `var(--ok)`);
+  return jsx(Fragment, { children: [
+    jsx(`div`, {
+      class: `ers-bilanz`,
+      children: [
+        jsx(`div`, { title: `Generierungspunkte: am Ende sollte 0 übrig sein`, children: [jsx(`span`, { children: `GP übrig` }), jsx(`b`, { style: { color: farbe(n.rest) }, children: n.rest })] }),
+        jsx(`div`, { title: `Talent-AP: für Talente und Sonderfertigkeiten in der Erschaffung`, children: [jsx(`span`, { children: `Talent-AP` }), jsx(`b`, { style: { color: r < 0 ? `var(--bad)` : void 0 }, children: r })] }),
+        jsx(`button`, {
+          class: `ers-probleme` + (auf ? ` auf` : ``),
+          "aria-expanded": auf,
+          disabled: !pr.length,
+          onClick: () => setAuf(!auf),
+          children: [
+            jsx(`span`, { children: i ? `Fehler` : `Offen` }),
+            jsx(`b`, { style: { color: i ? `var(--bad)` : pr.length ? `var(--warn)` : `var(--ok)` }, children: pr.length ? [pr.length, ` ▾`] : `keine ✓` }),
+          ],
+        }),
+      ],
+    }),
+    auf && pr.length > 0 &&
+      jsx(`ul`, {
+        class: `ers-problemliste`,
+        children: pr.map((p) => jsx(`li`, { class: p.s, children: p.t }, p.t)),
       }),
-      jsx(`div`, {
-        title: `Talent-AP: für Talente und Sonderfertigkeiten in der Erschaffung`,
-        children: [
-          jsx(`span`, {
-            children: `AP für Talente`,
-          }),
-          jsx(`b`, {
-            style: {
-              color: r < 0 ? `var(--bad)` : void 0,
-            },
-            children: r,
-          }),
-        ],
-      }),
-      jsx(`div`, {
-        title: `Regelcheck: offene Punkte stehen im Schritt Abschluss`,
-        children: [
-          jsx(`span`, {
-            children: `Fehler`,
-          }),
-          jsx(`b`, {
-            style: {
-              color: i ? `var(--bad)` : `var(--ok)`,
-            },
-            children: i ? `${i} offen` : `keine ✓`,
-          }),
-        ],
-      }),
-    ],
-  }), jsx(`details`, { class: `ers-erkl small muted`, children: [jsx(`summary`, { children: `Was bedeuten die Zahlen?` }), jsx(`div`, { children: `Punkte übrig: Generierungspunkte (GP) für Rasse, Kultur, Profession, Eigenschaften und Vorteile – am Ende sollte 0 übrig sein. AP für Talente: Abenteuerpunkte, mit denen du in der Erschaffung Talente und Sonderfertigkeiten steigerst. Fehler: Regelverstöße, die der Schritt „Abschluss“ auflistet.` })] })] });
+  ] });
 }
 
 export {

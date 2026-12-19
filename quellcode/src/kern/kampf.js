@@ -277,7 +277,8 @@ function si(e, notiz = []) {
   k && notiz.push(`Kampfgetümmel (${t.kaempfer ?? 1} Kämpfer, ${g === 1 ? `+2` : `+3`} je Kämpfer; kein Bewegungszuschlag): +${k}`);
   w && notiz.push(`Fernkampf unter Wasser: +3`);
   return (
-    [-2, 0, 4, 8, 12][ni(jn.entf, t.entf)] +
+    // 1.94: Schalter „immer günstigste Entfernung“ (Hausregel)
+    [-2, 0, 4, 8, 12][t.maxEntf ? 0 : ni(jn.entf, t.entf)] +
     (n >= 5 ? -2 : 8 - 2 * n) +
     [0, 0, 4, 2][ni(jn.schuss, t.schuss)] +
     (t.schuss === `Schnellschuss` ? (i ? 0 : r ? 1 : 2) : 0) -

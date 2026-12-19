@@ -58,6 +58,7 @@ import {
   Sheet,
   Suchfeld,
   Zaehler,
+  WikiLink,
 } from './bausteine.js';
 import {
   BearbeitenKnopf,
@@ -696,7 +697,7 @@ function Cl() {
                               class: `item grow`,
                               style: `border:0`,
                               onClick: () =>
-                                n ? probeOeffnen(`zau`, t.name) : f(t.name),
+                                n && e.ers.fertig ? probeOeffnen(`zau`, t.name) : f(t.name),
                               children: [
                                 jsx(`div`, {
                                   class: `grow`,
@@ -728,6 +729,7 @@ function Cl() {
                                 }),
                               ],
                             }),
+                            jsx(WikiLink, { name: t.name }),
                             bearbeitenModus.value &&
                               jsx(`button`, {
                                 class: `icon-btn`,
@@ -757,7 +759,7 @@ function Cl() {
                           class: `item grow`,
                           style: `border:0`,
                           onClick: () =>
-                            S.taw === null ? m(!0) : probeOeffnen(`lit`, null),
+                            S.taw === null || !e.ers.fertig ? m(!0) : probeOeffnen(`lit`, null),
                           children: [
                             jsx(`div`, {
                               class: `grow`,
@@ -868,7 +870,7 @@ function Cl() {
                           children: [
                             jsx(`button`, {
                               class: `chip`,
-                              onClick: () => ho(`mirakel`),
+                              onClick: () => ho(`mirakel`), disabled: !e.ers.fertig, title: e.ers.fertig ? void 0 : `Erst nach der Erschaffung`,
                               children: `Mirakel erbitten`,
                             }),
                             jsx(`button`, {
@@ -932,7 +934,7 @@ function Cl() {
                                 style: `background:none;border:0;text-align:left;padding:0`,
                                 onClick: () =>
                                   r
-                                    ? probeOeffnen(`lit`, n.name)
+                                    ? e.ers.fertig && probeOeffnen(`lit`, n.name)
                                     : t.geweiht
                                       ? ho(`lernen`, n.name)
                                       : null,
@@ -975,6 +977,7 @@ function Cl() {
                                     }),
                                 ],
                               }),
+                              jsx(WikiLink, { name: n.name }),
                               jsx(SchalterFeld, {
                                 checked: r,
                                 onChange: (e) =>
@@ -1004,7 +1007,7 @@ function Cl() {
                               jsx(`button`, {
                                 class: `grow`,
                                 style: `background:none;border:0;text-align:left;padding:0`,
-                                onClick: () => probeOeffnen(`lit`, null),
+                                onClick: () => aktHeld.value.ers.fertig && probeOeffnen(`lit`, null),
                                 children: [
                                   jsx(`div`, {
                                     class: `t`,

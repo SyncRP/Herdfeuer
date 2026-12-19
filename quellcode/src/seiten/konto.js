@@ -62,6 +62,7 @@ import {
   sfFarbe,
   sfPruefen,
   vnFarbe,
+  WikiLink,
 } from './bausteine.js';
 import {
   Ls,
@@ -1055,6 +1056,7 @@ function Vp() {
                     }),
                   ],
                 }),
+                jsx(WikiLink, { name: t.name }),
                 jsx(SchalterFeld, {
                   checked: !!n,
                   onChange: (e) => {
@@ -1062,7 +1064,7 @@ function Vp() {
                       (n) => {
                         e
                           ? (n.vn[t.name] = {
-                              stufe: t.stufig || t.typ === `S` ? 1 : 0,
+                              stufe: t.typ === `S` ? 5 : t.stufig ? 1 : 0, // WdH S. 268: Schlechte Eigenschaften ab 5
                             })
                           : delete n.vn[t.name];
                       },
@@ -1117,8 +1119,8 @@ function Vp() {
                     }),
                     jsx(Zaehler, {
                       value: e.vn[a.name].stufe,
-                      min: 0,
-                      max: 20,
+                      min: a.typ === `S` && !e.ers.fertig ? 5 : a.stufig ? 1 : 0,
+                      max: a.typ === `S` && !e.ers.fertig ? 12 : 20,
                       onChange: (e) =>
                         heldAendern((t) => {
                           t.vn[a.name].stufe = e;
@@ -1284,8 +1286,12 @@ function Hp() {
                           class: `grow`,
                           children: [
                             jsx(`div`, {
-                              class: `t`,
-                              children: t.name,
+                              class: `t sf-kopf`,
+                              children: [
+                                jsx(`span`, { class: `grow`, children: t.name }),
+                                jsx(`span`, { class: `sf-kosten`, title: `Kosten: ${t.ap} AP, bei Bezahlung mit GP ${Math.ceil(t.ap / 50)} GP`, children: t.ap ? `${t.ap} AP · ${Math.ceil(t.ap / 50)} GP` : `frei` }),
+                                jsx(WikiLink, { name: t.name }),
+                              ],
                             }),
                             _p &&
                               jsx(`div`, {

@@ -2423,3 +2423,58 @@ button.check-punkt:focus-visible { outline: 2px solid var(--accent); outline-off
 .sheet, .sheet-scroll, .sheet-liste { overscroll-behavior: contain; }
 .scrim { touch-action: none; overscroll-behavior: contain; }
 html.scroll-gesperrt { overflow: hidden; }
+
+/* 1.94: Erschaffung – Schrittleiste, kompakte Bilanz mit Problemliste, einklappbare Hilfen */
+.ers-schritte { list-style: none; margin: 0 -14px 10px; padding: 0 14px 2px; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+.ers-schritte::-webkit-scrollbar { display: none; }
+.ers-schritte li { flex: none; }
+.ers-schritte button { display: flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; padding: 4px 8px 4px 4px; border-radius: 999px; white-space: nowrap; }
+.ers-schritte button:disabled { opacity: .55; }
+.ers-schritte .nr { width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--surface2); font-variant-numeric: tabular-nums; }
+.ers-schritte .fertig button { color: var(--text); }
+.ers-schritte .fertig .nr { background: var(--accent-soft); color: var(--accent); }
+.ers-schritte .akt button { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+.ers-schritte .akt .nr { background: var(--accent); color: var(--surface); }
+.ers-schritte button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ers-titel { margin: 0 0 10px; font-size: 22px; display: flex; align-items: baseline; gap: 10px; }
+.ers-nr { font-size: 13px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ers-bilanz { margin-top: 0; }
+.ers-bilanz button { background: var(--surface2); border-radius: 10px; flex-direction: column; padding: 6px 4px; display: flex; border: 0; font: inherit; color: inherit; align-items: center; }
+.ers-bilanz button:disabled { cursor: default; }
+.ers-bilanz button.auf { box-shadow: inset 0 0 0 2px var(--accent); }
+.ers-bilanz button span { color: var(--muted); font-size: 12px; }
+.ers-problemliste { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.ers-problemliste li { font-size: 13px; padding: 6px 10px 6px 26px; border-radius: 8px; background: var(--surface2); position: relative; }
+.ers-problemliste li::before { content: '!'; position: absolute; left: 10px; font-weight: 800; }
+.ers-problemliste li.fehler::before { color: var(--bad); }
+.ers-problemliste li.offen::before { color: var(--warn); }
+.ers-lead { margin: 4px 2px 12px; line-height: 1.5; }
+.ers-hilfe { margin: 2px 2px 12px; font-size: 13px; color: var(--muted); }
+.ers-hilfe summary { cursor: pointer; color: var(--accent); font-weight: 600; list-style: none; }
+.ers-hilfe summary::-webkit-details-marker { display: none; }
+.ers-hilfe summary::before { content: 'ⓘ '; }
+.ers-hilfe[open] summary { margin-bottom: 6px; }
+.ers-hilfe > div { line-height: 1.5; }
+.ers-punkt { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+.ers-punkt + .ers-punkt { border-top: 1px solid var(--line); }
+.ers-punkt .t { font-weight: 600; }
+/* Wiki-Links und SF-Kosten */
+.wiki-link { flex: none; align-self: center; font-size: 11px; font-weight: 600; color: var(--accent); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; margin: 0 6px; }
+.wiki-link:focus-visible { outline: 2px solid var(--accent); }
+.sf-kopf { display: flex; align-items: center; gap: 6px; }
+.sf-kosten { flex: none; font-size: 12px; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 2px 8px; font-variant-numeric: tabular-nums; }
+.eff-werte { margin-top: 8px; }
+.eff-wert { align-items: center; gap: 8px; padding: 4px 0; }
+.eff-chip { background: var(--accent-soft); color: var(--text); }
+.eff-chip small { color: var(--muted); }
+/* 1.94: Glücksstatistik */
+.glueck-wahl { gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.glueck-diagramm { width: 100%; max-width: 520px; display: block; margin: 10px 0 4px; overflow: visible; }
+.glueck-band { fill: var(--accent-soft); }
+.glueck-balken { fill: color-mix(in srgb, var(--accent) 70%, var(--surface)); }
+.glueck-balken.viel { fill: var(--ok); }
+.glueck-balken.wenig { fill: var(--bad); }
+.glueck-erwartung { stroke: var(--text); stroke-width: 1; stroke-dasharray: 4 3; opacity: .7; }
+.glueck-gauss { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+.glueck-achse { font-size: 10px; fill: var(--muted); }
+.glueck-legende { line-height: 1.45; }

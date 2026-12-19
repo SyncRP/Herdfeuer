@@ -91,6 +91,8 @@ import {
   xd,
   zeigeMeldung,
   zeitKurz,
+  heuteText,
+  wuerfelStatKurz,
 } from '../app.js';
 import {
   WESEN,
@@ -2202,11 +2204,12 @@ function WuerfeKarte() {
           style: `margin-bottom:8px`,
           children: [jsx(`button`, { class: `chip` + (!wer ? ` on` : ``), onClick: () => setWer(``), children: `Alle` }), ...personen.map((p) => jsx(`button`, { class: `chip` + (wer === p ? ` on` : ``), onClick: () => setWer(p), children: p }, p))],
         }),
-      i.length > 0 &&
-        jsx(`details`, {
+      jsx(`details`, {
           class: `wurf-statistik`,
           children: [
             jsx(`summary`, { children: `Glücksstatistik` }),
+            jsx(GlueckStatistik, {}),
+            jsx(`div`, { class: `small muted`, style: `margin:12px 0 4px;font-weight:600`, children: `Letzte geteilte Würfe` }),
             jsx(`div`, {
               class: `lage-scroll`,
               style: `margin-top:8px`,
@@ -4185,7 +4188,77 @@ function Uf(e, t, n, r) {
   };
 }
 
+// 1.94: Glücksstatistik – alle W20/W6 je Person und Party, heute (Kalendertag) oder gesamt, mit Gauß-Erwartung
+function statZahlen(txt, n) {
+  let a = String(txt ?? ``).split(`,`).map(Number);
+  return Array.from({ length: n }, (_, i) => a[i] || 0);
+}
+function GlueckStatistik() {
+  let pd = partyDaten.value,
+    [zeit, setZeit] = useState(`h`),
+    [wuerfel, setWuerfel] = useState(20),
+    [wer, setWer] = useState(``),
+    heute = heuteText(),
+    quellen = [];
+  if (pd) {
+    pd.info?.stat && quellen.push([`Meister`, pd.info.stat]);
+    for (let m of Object.values(pd.mitglieder ?? {})) m?.stat && quellen.push([m.held || m.name || `Held`, m.stat]);
+  } else quellen.push([`Dieses Gerät`, wuerfelStatKurz()]);
+  let zahlen = (st) => (zeit === `h` && st.d !== heute ? Array(wuerfel).fill(0) : statZahlen(st[(zeit === `h` ? `h` : `g`) + wuerfel], wuerfel)),
+    zeilen = quellen.map(([n, st]) => [n, zahlen(st)]),
+    summe = (l) => l.reduce((a, b) => a.map((x, i) => x + b[i]), Array(wuerfel).fill(0)),
+    party = summe(zeilen.map(([, z]) => z)),
+    gezeigt = wer ? (zeilen.find(([n]) => n === wer)?.[1] ?? party) : party,
+    N = gezeigt.reduce((a, b) => a + b, 0),
+    kenn = (z) => {
+      let n = z.reduce((a, b) => a + b, 0);
+      return { n, schnitt: n ? z.reduce((a, c, i) => a + c * (i + 1), 0) / n : null, tief: z[0], hoch: z[wuerfel - 1] };
+    },
+    zahl = (v) => (v === null ? `–` : v.toFixed(2).replace(`.`, `,`));
+  // Diagramm: Balken je Augenzahl, gestrichelt der Erwartungswert, Band = ±1σ (Normalnäherung der Binomialverteilung)
+  let B = 320, H = 120, gap = wuerfel === 20 ? 2 : 8, bw = (B - gap * (wuerfel - 1)) / wuerfel,
+    p = 1 / wuerfel, E = N * p, sig = Math.sqrt(N * p * (1 - p)),
+    maxY = Math.max(1, ...gezeigt, E + 2 * sig),
+    y = (v) => H - (v / maxY) * H,
+    gauss = N > 0 ? Array.from({ length: 41 }, (_, k) => { let v = E + ((k - 20) / 10) * sig; return [v, Math.exp(-((v - E) ** 2) / (2 * sig * sig || 1))]; }) : [];
+  return jsx(`div`, {
+    class: `glueck`,
+    children: [
+      jsx(`div`, { class: `row glueck-wahl`, children: [
+        jsx(G, { value: zeit, options: [[`h`, `Heute`], [`g`, `Gesamt`]], onChange: setZeit }),
+        jsx(G, { value: String(wuerfel), options: [[`20`, `W20`], [`6`, `W6`]], onChange: (v) => setWuerfel(Number(v)) }),
+      ] }),
+      zeilen.length > 1 && jsx(`div`, { class: `chips`, style: `margin:8px 0`, children: [jsx(`button`, { class: `chip` + (!wer ? ` on` : ``), onClick: () => setWer(``), children: `Ganze Party` }), ...zeilen.map(([n]) => jsx(`button`, { class: `chip` + (wer === n ? ` on` : ``), onClick: () => setWer(n), children: n }, n))] }),
+      N === 0
+        ? jsx(`div`, { class: `small muted`, style: `margin:10px 0`, children: zeit === `h` ? `Heute wurde noch kein ${wuerfel === 20 ? `W20` : `W6`} gezählt.` : `Noch keine Würfe gezählt.` })
+        : jsx(`svg`, {
+            class: `glueck-diagramm`,
+            viewBox: `-4 -6 ${B + 8} ${H + 26}`,
+            role: `img`,
+            "aria-label": `Verteilung von ${N} ${wuerfel === 20 ? `W20` : `W6`}-Würfen`,
+            children: [
+              jsx(`rect`, { class: `glueck-band`, x: 0, width: B, y: y(E + sig), height: Math.max(0, y(Math.max(0, E - sig)) - y(E + sig)) }),
+              gezeigt.map((v, i) => jsx(`g`, { children: [
+                jsx(`rect`, { class: `glueck-balken` + (Math.abs(v - E) > sig ? (v > E ? ` viel` : ` wenig`) : ``), x: i * (bw + gap), y: y(v), width: bw, height: H - y(v), rx: 2, children: jsx(`title`, { children: `${i + 1}: ${v}× (${N ? Math.round((v / N) * 100) : 0} %)` }) }),
+                (wuerfel === 6 || i === 0 || (i + 1) % 5 === 0) && jsx(`text`, { class: `glueck-achse`, x: i * (bw + gap) + bw / 2, y: H + 14, "text-anchor": `middle`, children: i + 1 }),
+              ] }, i)),
+              jsx(`line`, { class: `glueck-erwartung`, x1: 0, x2: B, y1: y(E), y2: y(E) }),
+              // Gauß-Kurve der erwarteten Häufigkeit je Augenzahl, liegend am rechten Rand
+              gauss.length > 0 && jsx(`polyline`, { class: `glueck-gauss`, points: gauss.map(([v, d]) => `${B - d * 26},${y(v)}`).join(` `) }),
+            ],
+          }),
+      N > 0 && jsx(`div`, { class: `small muted glueck-legende`, children: [`${N} Würfe · gestrichelt: erwartet ${zahl(E)}× je Zahl · Band und Glockenkurve: zufällige Schwankung nach Gauß (±1σ = ${zahl(sig)}). Balken außerhalb des Bands sind auffällig häufig bzw. selten.`] }),
+      jsx(`div`, { class: `lage-scroll`, style: `margin-top:8px`, children: jsx(`table`, { class: `lage-tab`, children: [
+        jsx(`thead`, { children: jsx(`tr`, { children: [jsx(`th`, {}), jsx(`th`, { children: `Würfe` }), jsx(`th`, { children: `Ø (erw. ${wuerfel === 20 ? `10,5` : `3,5`})` }), jsx(`th`, { children: wuerfel === 20 ? `Einsen` : `Einsen` }), jsx(`th`, { children: wuerfel === 20 ? `Zwanziger` : `Sechsen` })] }) }),
+        jsx(`tbody`, { children: [...zeilen, ...(zeilen.length > 1 ? [[`Party`, party]] : [])].map(([n, z]) => { let k = kenn(z); return jsx(`tr`, { children: [jsx(`th`, { children: n }), jsx(`td`, { children: k.n }), jsx(`td`, { children: zahl(k.schnitt) }), jsx(`td`, { children: k.tief }), jsx(`td`, { children: k.hoch })] }, n); }) }),
+      ] }) }),
+      jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: wuerfel === 20 ? `Bei W20 ist meist niedrig gut: Einsen = Glück, Zwanziger = Pech. Gezählt wird jeder W20 und W6 auf den Geräten der Runde.` : `Gezählt wird jeder W20 und W6 auf den Geräten der Runde (z. B. Schaden, Regeneration).` }),
+    ],
+  });
+}
+
 export {
+  GlueckStatistik,
   partyCodeNeu,
   partyStatus,
   $u,

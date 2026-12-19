@@ -165,6 +165,7 @@ import {
   pa,
   sfBoni,
   xa,
+  wuerfelHorcher,
 } from './kern/proben.js';
 import {
   $a,
@@ -5069,6 +5070,10 @@ Augen: golden 1-2, gelb 3-4, hellgrün 5-9, olivgrün 10-14, dunkelgrün 15-17, 
 
 
 var Hs = (e) => (e >= 140 ? 120 : e >= 130 ? 115 : e >= 120 ? 110 : 100),
+  // 1.94: im Schritt „Punkte festlegen“ einstellbare Grenzen (Standard WdH)
+  eigGPMax = (h) => h.ers.eigMax ?? Hs(h.ers.startGP),
+  nachteilGPMax = (h) => h.ers.maxNachteile ?? 50,
+  schlechtGPMax = (h) => h.ers.maxSchlecht ?? 30,
   Us = (e) => (e >= 140 ? 16 : e >= 120 ? 15 : 14),
   Ws = (e) => EIGENSCHAFTEN.reduce((t, n) => t + e.eig[n].start, 0);
 
@@ -5600,12 +5605,15 @@ function wdhRKHolen() {
 
 
 
-var ERSCHAFFUNG_SCHRITTE = [1, 2, 4, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+// 1.94: Punkte zuerst, Herkunft vor Persönlichem
+var ERSCHAFFUNG_SCHRITTE = [16, 1, 4, 2, 7, 8, 9, 10, 11, 12, 13, 14, 15],
   ERSCHAFFUNG_TITEL = {
+    16: `Punkte festlegen`,
     1: `Regeln der Runde`,
     2: `Name und Persönliches`,
     4: `Herkunft`,
   },
+  ERSCHAFFUNG_KURZ = { 16: `Punkte`, 1: `Regeln`, 4: `Herkunft`, 2: `Persönliches`, 7: `Eigenschaften`, 8: `Vor-/Nachteile`, 9: `Sprachen`, 10: `Pakete`, 11: `Talente`, 12: `SF`, 13: `Zauber/Liturgien`, 14: `Ausrüstung`, 15: `Abschluss` },
   wu = (e) => (e === 3 ? 2 : e === 5 || e === 6 ? 4 : e);
 
 
@@ -7624,7 +7632,7 @@ function partyEigenenHeldSenden() {
   if (!e || e.rolle !== `spieler` || !e.heldId) return;
   let t = alleHelden.value.find((t) => t.id === e.heldId);
   if (!t) return;
-  let n = partyStatus(t, berechneWerte(t)),
+  let n = { ...partyStatus(t, berechneWerte(t)), stat: wuerfelStatKurz() },
     r = JSON.stringify({
       ...n,
       t: 0,
@@ -7647,6 +7655,35 @@ function partyEigenenHeldSenden() {
           }));
       }));
 }
+// 1.94: Glücksstatistik – zählt jeden W20/W6 dieses Geräts (gesamt und je Kalendertag)
+var WSTAT_KEY = `dsa41.wuerfelstat`,
+  wuerfelStat = signal((() => { try { return JSON.parse(localStorage.getItem(WSTAT_KEY) || `null`) ?? { g: { w20: Array(20).fill(0), w6: Array(6).fill(0) }, tage: {} }; } catch { return { g: { w20: Array(20).fill(0), w6: Array(6).fill(0) }, tage: {} }; } })()),
+  wstatTimer = null;
+function heuteText(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, `0`)}-${String(d.getDate()).padStart(2, `0`)}`;
+}
+function wuerfelZaehlen(seiten, w) {
+  let s = wuerfelStat.value, k = seiten === 20 ? `w20` : `w6`, d = heuteText();
+  s.g[k][w - 1]++;
+  let t = (s.tage[d] ??= { w20: Array(20).fill(0), w6: Array(6).fill(0) });
+  t[k][w - 1]++;
+  clearTimeout(wstatTimer);
+  wstatTimer = setTimeout(wuerfelStatSichern, 1500);
+}
+function wuerfelStatSichern() {
+  let s = wuerfelStat.value;
+  s.tage = Object.fromEntries(Object.entries(s.tage).sort().slice(-30));
+  wuerfelStat.value = { ...s };
+  try { localStorage.setItem(WSTAT_KEY, JSON.stringify(s)); } catch {}
+  let p = partySitzung.value;
+  p && (p.rolle === `meister` ? partyServer.value?.setzen?.(p.code, `info/stat`, wuerfelStatKurz())?.catch?.(() => {}) : partyEigenenHeldSenden());
+}
+// kompakt für die Party: Zählungen als Text, „heute“ nur für den heutigen Tag
+function wuerfelStatKurz() {
+  let s = wuerfelStat.value, t = s.tage[heuteText()];
+  return { d: heuteText(), g20: s.g.w20.join(`,`), g6: s.g.w6.join(`,`), h20: (t?.w20 ?? Array(20).fill(0)).join(`,`), h6: (t?.w6 ?? Array(6).fill(0)).join(`,`) };
+}
+wuerfelHorcher.f = wuerfelZaehlen;
 var xf = !1;
 function Sf() {
   xf ||
@@ -8566,6 +8603,7 @@ var ZUSATZ_SICHTEN = [
   Lp = `dsa41.reiter`;
 
 var zusatzSichten = signal(zusatzSichtenLaden());
+queueMicrotask(() => offeneSicht.subscribe((v) => { try { v === `ers` ? sessionStorage.setItem(`dsa41.sicht`, `ers`) : sessionStorage.removeItem(`dsa41.sicht`); } catch {} }));
 // --- 1.16: untere Leiste frei sortier- und ausblendbar ---
 var LEISTE_KEY = `dsa41.leiste.v2`,
   LEISTE_ALLE = [
@@ -8652,7 +8690,16 @@ var REGEL_GRUPPEN = [
 
 
 
-var offeneSicht = signal(Df ? `party` : null),
+var offeneSicht = signal(Df ? `party` : (() => {
+  // 1.94: nach dem Neuladen zurück in die Erschaffung, solange der aktive Held nicht fertig ist
+  try {
+    if (sessionStorage.getItem(`dsa41.sicht`) !== `ers`) return null;
+    let l = JSON.parse(localStorage.getItem(`dsa41.helden.v1`) || `[]`), id = localStorage.getItem(`dsa41.aktiv`);
+    l = Array.isArray(l) ? l : Object.values(l);
+    let h = l.find((x) => x?.id === id) ?? l[0];
+    return h && h.ers && !h.ers.fertig ? `ers` : null;
+  } catch { return null; }
+})()),
   sichtHistorie = !1,
   Xp = !1;
 (effektAusfuehren(() => {
@@ -9977,6 +10024,13 @@ export { o as t };
 
 // Für die Seiten-Module (src/seiten/) freigegeben
 export {
+  heuteText,
+  wuerfelStat,
+  wuerfelStatKurz,
+  ERSCHAFFUNG_KURZ,
+  eigGPMax,
+  nachteilGPMax,
+  schlechtGPMax,
   $l,
   $s,
   AV_FEIERTAGE,

@@ -10,7 +10,7 @@ import { REGEL_DATEN } from '../daten/regeln.js';
 import { GOETTER_DATEN } from '../daten/goetter.js';
 
 // 1.29: Professionsliste nach Wege der Helden bereinigt (Namen, Fehleinträge, Hauptprofession)
-var PROF_WEG = new Set(["Besonderer Besitz", "Quecksilbers zu Festum", "Stammes krieger", "Zwerg mit seiner Resistenz gegen minemlische Gifte"]);
+var PROF_WEG = new Set(["Besonderer Besitz", "Breitgefächerte Bildung", "Quecksilbers zu Festum", "Stammes krieger", "Zwerg mit seiner Resistenz gegen minemlische Gifte"]);
 var Nt = TALENT_DATEN,
   Pt = [
     {
@@ -705,7 +705,7 @@ var Xn = [`Talent`, `Sprache`, `Schrift`, `Kampftalent`, `Zauber`, `SF`],
   Zn = [`Rasse`, `Kultur`, `Profession`, `sonstiges`],
   Qn = (e = !1) => ({
     fertig: e,
-    schritt: 1,
+    schritt: 16,
     startGP: 110,
     korrGP: 0,
     soKauf: 0,
@@ -926,6 +926,20 @@ function wzText(e, t) {
     ? `Wunden: ` + n.map(([e, t]) => `${e} (${t})`).join(`, `)
     : `Wunden`;
 }
+// 1.94: Werte aus laufenden Effekten (Spieltisch) und aktiven Zuständen (Status)
+var EFFEKT_WERTE = [[`MU`, `MU`], [`KL`, `KL`], [`IN`, `IN`], [`CH`, `CH`], [`FF`, `FF`], [`GE`, `GE`], [`KO`, `KO`], [`KK`, `KK`], [`at`, `AT`], [`pa`, `PA`], [`fk`, `FK`], [`ini`, `INI`], [`mr`, `MR`], [`gs`, `GS`], [`probe`, `alle Proben`]];
+function effektListe(e) {
+  let l = [];
+  for (let x of e.kampf?.effekte ?? []) x.rest > 0 && l.push({ name: x.name, mods: x.mods ?? {}, rest: x.rest, einheit: x.einheit, quelle: `Effekt` });
+  for (let x of e.verw?.zustaende ?? []) x.aktiv && l.push({ name: x.name || x.art, mods: x.mods ?? {}, rest: x.rest, einheit: `Tage`, quelle: x.art });
+  return l;
+}
+function effektSumme(e, k) {
+  return effektListe(e).reduce((s, x) => s + (Number(x.mods[k]) || 0), 0);
+}
+function effektZeilen(e, k) {
+  return effektListe(e).filter((x) => Number(x.mods[k])).map((x) => [x.name, Number(x.mods[k])]);
+}
 function eigModListe(e, t) {
   let n = [];
   [`MU`, `KL`, `IN`].includes(t) && n.push(...wzListe(e, `geist`));
@@ -947,7 +961,7 @@ function berechneWerte(e) {
     o = {};
   for (let r of EIGENSCHAFTEN)
     ((i[r] = e.eig[r].start + (t?.eig[r] ?? 0) + (n?.eig[r] ?? 0)),
-      (a[r] = i[r] + e.eig[r].gest + e.eig[r].temp),
+      (a[r] = i[r] + e.eig[r].gest + e.eig[r].temp + effektSumme(e, r)),
       (o[r] = runden(i[r] * 1.5)));
   let s = regelAn(e, `Selbstbeh`) ? (e.kampf.wundIgn ?? []) : [],
     c = regelAn(e, `Wunden`)
@@ -1023,22 +1037,24 @@ function berechneWerte(e) {
       S(`mr`) +
       vnWirkung(e, `MR`) +
       e.zukauf.mr +
-      e.mods.mr,
+      e.mods.mr +
+      effektSumme(e, `mr`),
     re =
       runden((a.MU * 2 + a.IN + a.GE) / 5) +
       (t?.ini ?? 0) +
       vnWirkung(e, `INI`) +
-      e.mods.ini,
-    E = runden((a.MU + a.GE + a.KK) / 5) + e.mods.at,
-    D = runden((a.IN + a.GE + a.KK) / 5) + e.mods.pa,
-    ie = runden((a.IN + a.FF + a.KK) / 5) + e.mods.fk,
+      e.mods.ini +
+      effektSumme(e, `ini`),
+    E = runden((a.MU + a.GE + a.KK) / 5) + e.mods.at + effektSumme(e, `at`),
+    D = runden((a.IN + a.GE + a.KK) / 5) + e.mods.pa + effektSumme(e, `pa`),
+    ie = runden((a.IN + a.FF + a.KK) / 5) + e.mods.fk + effektSumme(e, `fk`),
     ae =
       runden(a.KO / 2) +
       vnWirkung(e, `EISERN`) +
       vnWirkung(e, `GLAS`) +
       e.mods.ws -
       Math.floor(v / 2),
-    oe = (a.GE <= 10 ? 7 : a.GE <= 15 ? 8 : 9) + vnWirkung(e, `GS`) + e.mods.gs,
+    oe = (a.GE <= 10 ? 7 : a.GE <= 15 ? 8 : 9) + vnWirkung(e, `GS`) + e.mods.gs + effektSumme(e, `gs`),
     se = 0;
   for (let t of Object.keys(e.sf)) {
     let n = sfDaten.get(t);
@@ -1253,6 +1269,10 @@ var Ks = (e, h) => (e.startwert.KL + e.startwert.IN) * 20 + prof2Werte(h).ap,
   Js = (e, t) => (e.ers.fertig ? t.apFrei : qs(e, t));
 
 export {
+  EFFEKT_WERTE,
+  effektListe,
+  effektSumme,
+  effektZeilen,
   PROF_WEG,
   Nt,
   Pt,

@@ -3,7 +3,11 @@ import {
   $l,
   EIG_FARBEN,
   ERSCHAFFUNG_SCHRITTE,
+  ERSCHAFFUNG_KURZ,
   ERSCHAFFUNG_TITEL,
+  eigGPMax,
+  nachteilGPMax,
+  schlechtGPMax,
   El,
   Fragment,
   Hs,
@@ -327,10 +331,11 @@ function hu({ art: e }) {
                 ),
               }),
               Rs.farbtab[t.rasse] &&
-                jsx(fu, {
+                jsx(`details`, {
+                  class: `ers-hilfe small muted`,
                   children: [
-                    `Würfeltabelle (W20, Wege der Helden S. 24ff.): `,
-                    Rs.farbtab[t.rasse],
+                    jsx(`summary`, { children: `Würfeltabelle für Haar- und Augenfarbe (W20)` }),
+                    jsx(`div`, { children: [Rs.farbtab[t.rasse], ` (Wege der Helden S. 24ff.)`] }),
                   ],
                 }),
             ],
@@ -510,28 +515,11 @@ function gu() {
   let e = aktHeld.value,
     t = heldWerte.value,
     n = Us(e.ers.startGP),
-    r = Hs(e.ers.startGP),
+    r = eigGPMax(e),
     i = Ws(e);
   return jsx(Fragment, {
     children: [
-      jsx(`label`, {
-        class: `fl`,
-        children: `Start-GP (Expertenregel 120–140)`,
-      }),
-      jsx(G, {
-        value: String(e.ers.startGP),
-        options: [
-          [`110`, `110`],
-          [`120`, `120`],
-          [`130`, `130`],
-          [`140`, `140`],
-        ],
-        onChange: (e) =>
-          heldAendern((t) => {
-            t.ers.startGP = Number(e);
-          }),
-      }),
-      jsx(fu, {
+      jsx(ErsHilfe, {
         children: [
           `Je Eigenschaft 8 bis `,
           n,
@@ -805,7 +793,7 @@ function vu() {
       jsx(`div`, {
         class: `list`,
         children: [
-          e.ers.pakete.map((e) =>
+          e.ers.pakete.filter((e) => e.name || e.id === r).map((e) =>
             jsx(
               `button`,
               {
@@ -817,8 +805,10 @@ function vu() {
                     children: [
                       jsx(`div`, {
                         class: `t`,
-                        children: e.name || `Unbenannt`,
+                        children: e.name || `Neue Zeile`,
                       }),
+                      e.name && !e.gebucht && !ic(e.art).includes(e.name) &&
+                        jsx(`div`, { class: `small`, style: `color:var(--bad)`, children: `Kein gültiger Eintrag – antippen und aus der Liste wählen` }),
                       jsx(`div`, {
                         class: `s`,
                         children: [
@@ -892,7 +882,10 @@ function vu() {
         }),
       jsx(Sheet, {
         open: !!a,
-        onClose: () => i(null),
+        onClose: () => {
+          a && !a.name && heldAendern((e) => { e.ers.pakete = e.ers.pakete.filter((e) => e.id !== a.id); });
+          i(null);
+        },
         children:
           a &&
           jsx(Fragment, {
@@ -1269,8 +1262,8 @@ function xu(e, t, n) {
         (e.eig[n].start < 8 || e.eig[n].start > r) &&
           t.push(`${n} ${e.eig[n].start} liegt nicht zwischen 8 und ${r}.`);
       return (
-        Ws(e) > Hs(e.ers.startGP) &&
-          t.push(`Die Eigenschaften kosten mehr als ${Hs(e.ers.startGP)} GP.`),
+        Ws(e) > eigGPMax(e) &&
+          t.push(`Die Eigenschaften kosten ${Ws(e)} GP, erlaubt sind ${eigGPMax(e)} GP.`),
         Zs(e, n).fehl.length &&
           t.push(`Eine Voraussetzung der Profession ist nicht erfüllt.`),
         t.join(` `)
@@ -1281,8 +1274,8 @@ function xu(e, t, n) {
         n = Gs(e),
         r = [];
       return (
-        t.N + t.S < -50 && r.push(`Die Nachteile übersteigen 50 GP.`),
-        t.S < -30 && r.push(`Die Schlechten Eigenschaften übersteigen 30 GP.`),
+        t.N + t.S < -nachteilGPMax(e) && r.push(`Die Nachteile bringen ${-(t.N + t.S)} GP, erlaubt sind ${nachteilGPMax(e)} GP.`),
+        t.S < -schlechtGPMax(e) && r.push(`Die Schlechten Eigenschaften bringen ${-t.S} GP, erlaubt sind ${schlechtGPMax(e)} GP.`),
         n.rest < 0 && r.push(`Das GP-Konto ist um ${-n.rest} überzogen.`),
         r.join(` `)
       );
@@ -1309,6 +1302,75 @@ function erschaffungsStand(e, t) {
     von: n.length,
     titel: ERSCHAFFUNG_TITEL[i] ?? sc[i - 1],
   };
+}
+
+// 1.94: Erklärtexte der Erschaffung nur auf Wunsch
+function ErsHilfe({ children: e, titel: t = `So funktioniert dieser Schritt` }) {
+  return jsx(`details`, { class: `ers-hilfe`, children: [jsx(`summary`, { children: t }), jsx(`div`, { children: e })] });
+}
+
+// 1.94: Schritt „Punkte festlegen“ (WdH: 110 GP, Nachteile ≤ 50, Schlechte Eigenschaften ≤ 30, Eigenschaften ≤ 100 GP)
+function PunkteSchritt() {
+  let e = aktHeld.value,
+    setz = (fn) => heldAendern(fn),
+    standard = e.ers.startGP === 110 && eigGPMax(e) === 100 && nachteilGPMax(e) === 50 && schlechtGPMax(e) === 30,
+    zeile = (l, info, v, set, min, max, schritt = 1) =>
+      jsx(`div`, {
+        class: `ers-punkt`,
+        children: [
+          jsx(`div`, { class: `grow`, children: [jsx(`div`, { class: `t`, children: l }), jsx(`div`, { class: `small muted`, children: info })] }),
+          jsx(Zaehler, { value: v, min, max, step: schritt, onChange: set }),
+        ],
+      });
+  return jsx(Fragment, {
+    children: [
+      jsx(`p`, { class: `ers-lead`, children: `Legt fest, wie viele Punkte für diesen Helden zur Verfügung stehen. Im Zweifel die Standardwerte aus Wege der Helden lassen oder den Meister fragen.` }),
+      jsx(`label`, { class: `fl`, children: `Generierungspunkte (GP)` }),
+      jsx(G, {
+        value: String(e.ers.startGP),
+        options: [[`110`, `110 Standard`], [`120`, `120`], [`130`, `130`], [`140`, `140`]],
+        onChange: (v) => setz((t) => { t.ers.startGP = Number(v); t.ers.eigMax = Hs(Number(v)); }),
+      }),
+      jsx(`div`, { class: `small muted`, style: `margin:6px 2px 14px`, children: `Mehr als 110 GP sind eine Expertenregel (WdH); sie erhöhen auch die Grenze für Eigenschaften.` }),
+      jsx(`div`, {
+        class: `list`,
+        children: [
+          zeile(`Eigenschaften höchstens`, `GP für die acht Eigenschaften (Standard ${Hs(e.ers.startGP)})`, eigGPMax(e), (v) => setz((t) => { t.ers.eigMax = v; }), 64, 160),
+          zeile(`Nachteile höchstens`, `GP, die Nachteile insgesamt bringen dürfen (Standard 50)`, nachteilGPMax(e), (v) => setz((t) => { t.ers.maxNachteile = v; }), 0, 100),
+          zeile(`Schlechte Eigenschaften höchstens`, `davon aus Schlechten Eigenschaften (Standard 30)`, schlechtGPMax(e), (v) => setz((t) => { t.ers.maxSchlecht = v; }), 0, 100),
+        ],
+      }),
+      !standard &&
+        jsx(`button`, {
+          class: `btn ton block`,
+          style: `margin-top:12px`,
+          onClick: () => setz((t) => { t.ers.startGP = 110; t.ers.eigMax = 100; t.ers.maxNachteile = 50; t.ers.maxSchlecht = 30; }),
+          children: `Standardwerte wiederherstellen`,
+        }),
+    ],
+  });
+}
+
+// 1.94: Übersicht aller Schritte; erledigte Schritte lassen sich direkt anspringen
+function ErsSchrittLeiste({ schritte: s, aktuell: l, springe: d }) {
+  let ref = useRef(null),
+    u = s.indexOf(l);
+  useEffect(() => { ref.current?.querySelector(`.akt`)?.scrollIntoView({ inline: `center`, block: `nearest` }); }, [l]);
+  return jsx(`ol`, {
+    class: `ers-schritte`,
+    ref,
+    children: s.map((k, i) =>
+      jsx(`li`, {
+        class: i === u ? `akt` : i < u ? `fertig` : ``,
+        children: jsx(`button`, {
+          disabled: i > u,
+          "aria-current": i === u ? `step` : void 0,
+          onClick: () => d(k),
+          children: [jsx(`span`, { class: `nr`, children: i < u ? `✓` : i + 1 }), ERSCHAFFUNG_KURZ[k] ?? ERSCHAFFUNG_TITEL[k] ?? sc[k - 1]],
+        }),
+      }, k),
+    ),
+  });
 }
 
 function ErschaffungSeite({ fertig: e }) {
@@ -1374,30 +1436,19 @@ function ErschaffungSeite({ fertig: e }) {
           jsx(`div`, {
             class: `ers-kopf`,
             children: [
-              jsx(`div`, {
-                class: `small muted`,
-                children: [`Schritt `, u + 1, ` von `, s.length],
-              }),
+              jsx(ErsSchrittLeiste, { schritte: s, aktuell: l, springe: (k) => { i(``); d(k); } }),
               jsx(`h2`, {
-                style: `margin:2px 0 8px;font-size:22px`,
-                children: ERSCHAFFUNG_TITEL[l] ?? sc[l - 1],
-              }),
-              jsx(`div`, {
-                class: `bar`,
-                style: `--c:var(--accent)`,
-                children: jsx(`i`, {
-                  style: {
-                    width: `${((u + 1) / s.length) * 100}%`,
-                  },
-                }),
+                class: `ers-titel`,
+                children: [jsx(`span`, { class: `ers-nr`, children: [u + 1, `/`, s.length] }), ERSCHAFFUNG_TITEL[l] ?? sc[l - 1]],
               }),
               jsx(pu, {}),
             ],
           }),
+          l === 16 && jsx(PunkteSchritt, {}),
           l === 1 &&
             jsx(Fragment, {
               children: [
-                jsx(fu, {
+                jsx(ErsHilfe, {
                   children: `Leg zuerst fest, mit welchen Regeln eure Runde spielt – davon hängt ab, welche Werte, Proben und Knöpfe dein Held bekommt. Frag im Zweifel deinen Meister. Später änderst du sie unter Einstellungen → Optionale Regeln.`,
                 }),
                 regelnDerParty() &&
@@ -1475,7 +1526,7 @@ function ErschaffungSeite({ fertig: e }) {
                   l: `Titel`,
                   k: `titel`,
                 }),
-                jsx(fu, {
+                jsx(ErsHilfe, {
                   children: `Haar- und Augenfarbe folgen bei der Rasse, der Sozialstatus bei der Profession.`,
                 }),
               ],
@@ -1549,7 +1600,7 @@ function ErschaffungSeite({ fertig: e }) {
                   l: `Gewicht (Stein, z. B. 78)`,
                   k: `gewicht`,
                 }),
-                jsx(fu, {
+                jsx(ErsHilfe, {
                   children: `Richtwerte und Würfelformeln für Größe und Gewicht stehen bei der Rasse in Wege der Helden.`,
                 }),
               ],
@@ -1557,7 +1608,7 @@ function ErschaffungSeite({ fertig: e }) {
           l === 4 &&
             jsx(Fragment, {
               children: [
-                jsx(fu, {
+                jsx(ErsHilfe, {
                   children: `Wähle nacheinander Rasse, Kultur und Profession. Was sie mitbringen (Eigenschaften, Vor- und Nachteile, Talente), rechnet die App ein; die GP oben zeigen, was übrig bleibt.`,
                 }),
                 jsx(`h2`, {
@@ -1590,8 +1641,8 @@ function ErschaffungSeite({ fertig: e }) {
           l === 8 &&
             jsx(Fragment, {
               children: [
-                jsx(fu, {
-                  children: `Grenzen: Nachteile höchstens 50 GP, davon Schlechte Eigenschaften höchstens 30 GP. Was Rasse, Kultur oder Profession mitbringen, mit „aus R/K/P“ markieren (kostet keine GP).`,
+                jsx(ErsHilfe, {
+                  children: `Grenzen: Nachteile höchstens ${nachteilGPMax(t)} GP, davon Schlechte Eigenschaften höchstens ${schlechtGPMax(t)} GP (festgelegt im Schritt „Punkte festlegen“). Schlechte Eigenschaften beginnen bei 5 (WdH S. 268). Was Rasse, Kultur oder Profession mitbringen, mit „aus R/K/P“ markieren (kostet keine GP).`,
                 }),
                 jsx(Vp, {}),
                 jsx(`div`, {
@@ -1610,7 +1661,7 @@ function ErschaffungSeite({ fertig: e }) {
           l === 11 &&
             jsx(Fragment, {
               children: [
-                jsx(fu, {
+                jsx(ErsHilfe, {
                   children: [
                     `Talente steigerst du direkt mit + und − (die kleine Zahl am + sind die AP für den nächsten Punkt). Bezahlt wird aus den Talent-AP ((KL + IN) × 20 = `,
                     Ks(n, t),
@@ -1627,7 +1678,7 @@ function ErschaffungSeite({ fertig: e }) {
           l === 12 &&
             jsx(Fragment, {
               children: [
-                jsx(fu, {
+                jsx(ErsHilfe, {
                   children: `Bezahlart je Sonderfertigkeit: GP (AP ÷ 50, zählt im GP-Konto), AP (von den Talent-AP) oder frei (durch Rasse, Kultur oder Profession).`,
                 }),
                 jsx(Hp, {}),
@@ -1680,7 +1731,7 @@ function ErschaffungSeite({ fertig: e }) {
                 jsx(`button`, {
                   class: `btn grow`,
                   onClick: () => f(),
-                  children: `Weiter`,
+                  children: [`Weiter: `, ERSCHAFFUNG_KURZ[s[u + 1]] ?? ``],
                 }),
             ],
           }),

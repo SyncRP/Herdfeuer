@@ -1,8 +1,14 @@
 // Herdfeuer – Rechenkern: proben (seit 1.93.3 aus app.js ausgelagert)
-import { EIGENSCHAFTEN, berechneWerte, eigModListe, sfDaten } from './werte.js';
+import { EIGENSCHAFTEN, berechneWerte, effektZeilen, eigModListe, sfDaten } from './werte.js';
 
 var la = (e) => EIGENSCHAFTEN.includes(e),
-  Y = (e, t = Math.random) => 1 + Math.floor(t() * e),
+  // 1.94: jeder W20/W6 geht an die Glücksstatistik (wuerfelHorcher)
+  Y = (e, t = Math.random) => {
+    let w = 1 + Math.floor(t() * e);
+    (e === 20 || e === 6) && wuerfelHorcher.f?.(e, w);
+    return w;
+  },
+  wuerfelHorcher = { f: null },
   mitVorzeichen = (e) => (e > 0 ? `+${e}` : `${e}`),
   RechenSchritte = class {
     schritte = [];
@@ -57,6 +63,9 @@ function da(e, t, n = ``, r = ``) {
 }
 function fa(e, t, n, r = ``, i = ``) {
   let a = [];
+  // 1.94: laufende Effekte mit Wert „alle Proben“ (positiv = erleichtert)
+  if (/^(eigenschafts|talent|zauber|liturgie)probe$/i.test(t))
+    for (let [name, w] of effektZeilen(e, `probe`)) a.push({ name, wert: w, abfrage: ``, label: `Effekt ${name}` });
   for (let o of Object.keys(e.sf)) {
     let e = sfDaten.get(o);
     e &&
@@ -73,7 +82,7 @@ function pa(e, t, n) {
     if (!(i.abfrage !== `fragen` || (e !== void 0 && e !== !1))) continue;
     let a =
       String(i.wert).trim() === `?` ? Number(e) || 0 : Number(i.wert) || 0;
-    a && ((r += a), n.z(`SF ` + i.name, mitVorzeichen(-a)));
+    a && ((r += a), n.z(i.label ?? `SF ` + i.name, mitVorzeichen(-a)));
   }
   return r;
 }
@@ -137,9 +146,11 @@ function wuerfle3W20(e, t, n, r, i = ``) {
 function eigenschaftsProbe(e, t, n, r, i = Math.random) {
   let a = new RechenSchritte(),
     o = t.probe[n] ?? t.eig[n],
-    _t = e.eig[n]?.temp ?? 0;
-  a.z(`Eigenschaftswert ${n}`, t.eig[n] - _t);
+    _t = e.eig[n]?.temp ?? 0,
+    _ef = effektZeilen(e, n);
+  a.z(`Eigenschaftswert ${n}`, t.eig[n] - _t - _ef.reduce((s, [, w]) => s + w, 0));
   _t && a.z(`vorübergehende Änderung ${n}`, mitVorzeichen(_t));
+  for (let [name, w] of _ef) a.z(`Effekt ${name}`, mitVorzeichen(w));
   for (let [t, r] of eigModListe(e, n)) a.z(t, mitVorzeichen(r));
   o !== t.eig[n] && a.z(`= ${n} für die Probe`, o);
   a.z(`Erschwernis (eingegeben)`, mitVorzeichen(r.mod));
@@ -216,6 +227,7 @@ function fremdRep(e, z) {
 }
 
 export {
+  wuerfelHorcher,
   la,
   Y,
   mitVorzeichen,

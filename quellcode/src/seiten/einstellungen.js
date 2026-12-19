@@ -885,7 +885,7 @@ function NotizKnopf() {
   return e
     ? jsx(Fragment, {
         children: [
-          jsx(NotizPille, {}),
+          offeneSicht.value !== `ers` && jsx(NotizPille, {}),
           jsx(Sheet, {
             open: notizOffen.value,
             onClose: () => (notizOffen.value = !1),

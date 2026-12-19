@@ -52,6 +52,9 @@ import {
   useState,
   ws,
   zo,
+  eigGPMax,
+  nachteilGPMax,
+  schlechtGPMax,
 } from '../app.js';
 import {
   ZONEN_KOORD,
@@ -118,6 +121,7 @@ import {
   Zaehler,
   probe3W20,
   talentProbe,
+  EffektWerte,
 } from './bausteine.js';
 import {
   Wl,
@@ -1961,13 +1965,15 @@ function Qs(e, t) {
   let n = [],
     r = Gs(e),
     i = Bs(e),
-    a = Hs(e.ers.startGP),
-    o = Us(e.ers.startGP);
+    a = eigGPMax(e),
+    o = Us(e.ers.startGP),
+    nm = nachteilGPMax(e),
+    sm = schlechtGPMax(e);
   (n.push(
     r.eig > a
       ? {
           s: `fehler`,
-          t: `Eigenschaften über ${a} GP`,
+          t: `Eigenschaften ${r.eig} GP – erlaubt sind höchstens ${a} GP`,
         }
       : {
           s: `ok`,
@@ -1980,25 +1986,25 @@ function Qs(e, t) {
         t: `Eigenschaft unter 8 oder über ${o}`,
       }),
     n.push(
-      i.N + i.S < -50
+      i.N + i.S < -nm
         ? {
             s: `fehler`,
-            t: `Nachteile über 50 GP`,
+            t: `Nachteile ${-(i.N + i.S)} GP – erlaubt sind höchstens ${nm} GP`,
           }
         : {
             s: `ok`,
-            t: `Nachteile ${-(i.N + i.S)} / 50 GP`,
+            t: `Nachteile ${-(i.N + i.S)} / ${nm} GP`,
           },
     ),
     n.push(
-      i.S < -30
+      i.S < -sm
         ? {
             s: `fehler`,
-            t: `Schlechte Eigenschaften über 30 GP`,
+            t: `Schlechte Eigenschaften ${-i.S} GP – erlaubt sind höchstens ${sm} GP`,
           }
         : {
             s: `ok`,
-            t: `Schlechte Eigenschaften ${-i.S} / 30 GP`,
+            t: `Schlechte Eigenschaften ${-i.S} / ${sm} GP`,
           },
     ),
     n.push(
@@ -4945,6 +4951,7 @@ function wc() {
                     t.wirkung = e;
                   }),
               }),
+              jsx(EffektWerte, { mods: r.mods ?? {}, onChange: (m) => i((t) => { t.mods = m; }) }),
               jsx(`div`, {
                 class: `row`,
                 children: [

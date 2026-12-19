@@ -131,6 +131,8 @@ import {
   wzText,
   xn,
   zauberDaten,
+  effektZeilen,
+  EFFEKT_WERTE,
 } from '../kern/werte.js';
 import {
   nHelden,
@@ -903,19 +905,19 @@ function gi(e, t, n = Math.random) {
       }
       let a;
       t === `FK`
-        ? (i.z(`FK-Basis`, r.fkBasis),
+        ? (i.z(`FK-Basis` + effHinweis(e, `fk`), r.fkBasis),
           i.z(`TaW ${f.name}`, mitVorzeichen(f.taw)),
           i.z(`eBE`, mitVorzeichen(-f.ebe)),
           (a = r.fkBasis + f.taw - f.ebe))
         : t === `PA`
-          ? (i.z(`PA-Basis`, r.paBasis),
+          ? (i.z(`PA-Basis` + effHinweis(e, `pa`), r.paBasis),
             i.z(`PA-Anteil ${f.name}`, mitVorzeichen(f.paA)),
             i.z(
               `eBE (halbe, aufgerundet – erster Punkt geht von der PA ab)`,
               mitVorzeichen(-Math.ceil(f.ebe / 2)),
             ),
             (a = r.paBasis + f.paA - Math.ceil(f.ebe / 2)))
-          : (i.z(`AT-Basis`, r.atBasis),
+          : (i.z(`AT-Basis` + effHinweis(e, `at`), r.atBasis),
             i.z(`AT-Anteil ${f.name}`, mitVorzeichen(f.atA)),
             i.z(
               `eBE (halbe, abgerundet)`,
@@ -1112,16 +1114,18 @@ function gi(e, t, n = Math.random) {
     w = si(e, _fn);
     let t = e.kampf.fkm;
     (i.z(
-      `Fernkampf-Modifikatoren (${t.entf}, Ziel ${t.gr}, ${t.deck}, ${t.bew}, ${t.sicht}, ${t.schuss})`,
+      `Fernkampf-Modifikatoren (${t.maxEntf ? `günstigste Entfernung` : t.entf}, Ziel ${t.gr}, ${t.deck}, ${t.bew}, ${t.sicht}, ${t.schuss})`,
       mitVorzeichen(-w),
     ),
       _fn.forEach((e) => i.z(e, `eingerechnet`)),
       vnWirkungS(e, `Einäugig`) &&
-        (Yr.includes(d) || ni(jn.entf, t.entf) === 0) &&
+        (Yr.includes(d) || (t.maxEntf ? 0 : ni(jn.entf, t.entf)) === 0) &&
         (i.z(`Nachteil Einäugig (Wurfwaffe bzw. unter 10 Schritt)`, `−4`), (w += 4)),
       l &&
         regelAn(e, `FKOpt`) &&
-        (T = ci(l.w.reichweiten, ni(jn.entf, t.entf) + 1)));
+        (T = t.maxEntf
+          ? Math.max(...[1, 2, 3, 4, 5].map((k) => ci(l.w.reichweiten, k)))
+          : ci(l.w.reichweiten, ni(jn.entf, t.entf) + 1)));
   }
   let ne = ``;
   if (u === `FK`) {
@@ -1380,7 +1384,8 @@ function yi(e, t, n = Math.random) {
     } else a = t.zone;
   }
   let o = Ln(e.kampf, a);
-  (i.z(`Trefferzone`, ZONEN[a]),
+  // 1.94: Trefferzone nur einmal im Rechenweg (gewürfelt oder gewählt)
+  (regelAn(e, `Zonen`) && t.zone === null ? 0 : i.z(`Trefferzone`, ZONEN[a]),
     i.z(
       `Rüstungsschutz ${a === 7 ? `(gRS)` : `der Zone`}`,
       t.rsAbziehen ? mitVorzeichen(-o) : `nicht abgezogen`,
@@ -1530,6 +1535,7 @@ function initiativeWurf(e, t, n = Math.random) {
     e.mods.ini &&
       (i.z(`eigene Anpassung (Charakter)`, mitVorzeichen(e.mods.ini)),
       (l += e.mods.ini));
+    for (let [t, n] of effektZeilen(e, `ini`)) (i.z(`Effekt ${t}`, mitVorzeichen(n)), (l += n));
     for (let t of Object.keys(e.sf)) {
       let n = sfDaten.get(t);
       n &&
@@ -3530,7 +3536,70 @@ function WurfErgebnis({ e, kompakt: t = !1 }) {
   });
 }
 
+// 1.94: Link ins Wiki Aventurica (Suche springt bei genauem Treffer direkt auf die Seite)
+function wikiUrl(name) {
+  let n = String(name ?? ``).replace(/\s*\[[^\]]*\]/g, ``).replace(/\s*\((?:Talente|GE-Proben|Parade)\)$/, ``).trim();
+  return `https://de.wiki-aventurica.de/index.php?title=Spezial:Suche&go=Seite&search=${encodeURIComponent(n)}`;
+}
+
+function WikiLink({ name }) {
+  return jsx(`a`, {
+    class: `wiki-link`,
+    href: wikiUrl(name),
+    target: `_blank`,
+    rel: `noopener`,
+    title: `„${name}“ im Wiki Aventurica`,
+    "aria-label": `${name} im Wiki Aventurica öffnen`,
+    onClick: (e) => e.stopPropagation(),
+    children: `Wiki`,
+  });
+}
+
+// 1.94: nennt laufende Effekte, die in einem Basiswert stecken
+function effHinweis(e, k) {
+  let z = effektZeilen(e, k);
+  return z.length ? ` (inkl. ${z.map(([n, w]) => `${n} ${mitVorzeichen(w)}`).join(`, `)})` : ``;
+}
+
+// 1.94: Werte eines Effekts oder Zustands (positiv = Bonus, negativ = Malus); wirken auf Werte und Proben
+function EffektWerte({ mods: m = {}, onChange: set }) {
+  let aktiv = EFFEKT_WERTE.filter(([k]) => Number(m[k])),
+    frei = EFFEKT_WERTE.filter(([k]) => !Number(m[k]));
+  return jsx(`div`, {
+    class: `eff-werte`,
+    children: [
+      jsx(`label`, { class: `fl`, children: `Auswirkung auf Werte` }),
+      aktiv.map(([k, l]) =>
+        jsx(`div`, { class: `row eff-wert`, children: [
+          jsx(`span`, { class: `grow`, children: l }),
+          jsx(Zaehler, { value: Number(m[k]) || 0, min: -20, max: 20, onChange: (v) => set({ ...m, [k]: v }) }),
+          jsx(`button`, { class: `btn txt`, "aria-label": `${l} entfernen`, onClick: () => { let n = { ...m }; delete n[k]; set(n); }, children: `✕` }),
+        ] }, k),
+      ),
+      frei.length > 0 &&
+        jsx(`select`, {
+          class: `f`,
+          value: ``,
+          "aria-label": `Wert hinzufügen`,
+          onChange: (x) => x.target.value && set({ ...m, [x.target.value]: x.target.value === `probe` ? -1 : 1 }),
+          children: [jsx(`option`, { value: ``, children: aktiv.length ? `Weiteren Wert hinzufügen …` : `Wert hinzufügen (z. B. AT +2, alle Proben −2) …` }), ...frei.map(([k, l]) => jsx(`option`, { value: k, children: l }, k))],
+        }),
+      aktiv.length > 0 && jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: `Plus = Bonus, Minus = Malus. Wirkt auf Werte, Proben und Rechenwege, solange der Effekt läuft.` }),
+    ],
+  });
+}
+
+function effektKurz(x) {
+  let w = EFFEKT_WERTE.filter(([k]) => Number(x.mods?.[k])).map(([k, l]) => `${l} ${mitVorzeichen(Number(x.mods[k]))}`);
+  return w.join(`, `);
+}
+
 export {
+  EffektWerte,
+  effektKurz,
+  effHinweis,
+  WikiLink,
+  wikiUrl,
   Dr,
   Or,
   kr,

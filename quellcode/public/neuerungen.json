@@ -1,5 +1,17 @@
 [
   {
+    "v": "1.94.0",
+    "d": "2026-12-19",
+    "p": [
+      "Neu: Erschaffung beginnt mit „Punkte festlegen“ (GP, Grenzen für Nachteile, Schlechte Eigenschaften und Eigenschaften); Herkunft kommt vor dem Persönlichen.",
+      "Verbessert: Erschaffung übersichtlicher – Schrittleiste, „GP übrig“, aufklappbare Fehlerliste, Hilfetexte nur auf Wunsch, SF-Kosten sichtbar, Wiki-Aventurica-Links.",
+      "Behoben: Neuladen wirft nicht mehr aus der Erschaffung; kein Würfeln von Zaubern und Liturgien in der Erschaffung; leere Paketzeilen; Schlechte Eigenschaften starten bei 5.",
+      "Neu: Laufende Effekte und Zustände mit Werten (z. B. PA +2, alle Proben −2) – sie stehen unter „Zustand“ und wirken auf Proben und Rechenwege.",
+      "Neu: Fernkampf-Schalter „Immer günstigste Entfernung“; Kampf zeigt nur die Würfe der gewählten Waffe; Trefferzone nur einmal im Rechenweg; nur ein Heilknopf.",
+      "Neu: Glücksstatistik mit allen W20/W6 je Person und Party, heute oder gesamt, mit Gauß-Erwartung."
+    ]
+  },
+  {
     "v": "1.93.4",
     "d": "2026-12-19",
     "p": [

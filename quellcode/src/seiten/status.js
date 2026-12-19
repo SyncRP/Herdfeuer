@@ -79,6 +79,8 @@ import {
   talentDaten,
   tn,
   zauberDaten,
+  effektListe,
+  _n,
 } from '../kern/werte.js';
 import {
   Fa,
@@ -101,6 +103,7 @@ import {
   nahkampfWerte,
   to,
   va,
+  effektKurz,
 } from './bausteine.js';
 import {
   ImportOffenKarte,
@@ -237,11 +240,11 @@ function EnergieKarte({ trank: _trank } = {}) {
             },
           ),
           _trank &&
-            (e.k === `lep` || (e.k === `asp` ) || (e.k === `kap` && !a.some((e) => e.k === `asp`))) &&
+            e.k === `lep` &&
             jsx(`button`, {
               class: `trank trank-` + e.k,
-              "aria-label": e.k === `lep` ? `Heiltrank oder Erholung` : e.k === `asp` ? `Zaubertrank oder Erholung` : `Karma-Regeneration`,
-              title: e.k === `lep` ? `Trank & Erholung` : e.k === `asp` ? `Zaubertrank` : `Karma-Regeneration`,
+              "aria-label": `Heilung und Erholung (Tränke, Rast, Regeneration)`,
+              title: `Heilung & Erholung`,
               onClick: () => _trank(e.k),
               children: TRANK_ICON,
             }),
@@ -966,13 +969,20 @@ function HudZustand({ kopf: e = !0, onErholung: _erhOeffnen }) {
               e && jsx(`div`, { class: `hud-zustand-box`, children: [jsx(`div`, { class: `hud-unter`, children: `Zustand` }), jsx(`div`, {
                   class: `chips hud-zustand`,
                   children: [
-                    !(i.startsWith(`in Ordnung`) && a.length) &&
+                    !(i.startsWith(`in Ordnung`) && (a.length || effektListe(t).length)) &&
                       jsx(`span`, {
                         class:
                           `chip` +
                           (i.startsWith(`in Ordnung`) ? ` gut` : ` warn`),
                         children: i,
                       }),
+                    effektListe(t).map((x) =>
+                      jsx(`span`, {
+                        class: `chip eff-chip`,
+                        title: [x.quelle, effektKurz(x)].filter(Boolean).join(` · `),
+                        children: [x.name, x.rest > 0 && x.einheit && x.einheit !== `Tage` ? jsx(`small`, { children: [` · ${x.rest} ${x.einheit}`] }) : null, effektKurz(x) ? jsx(`small`, { children: [` (${effektKurz(x)})`] }) : null],
+                      }, `eff-` + x.name),
+                    ),
                     a.map((e) =>
                       /Wunde\(n\)$/.test(e)
                         ? jsx(
@@ -1016,6 +1026,8 @@ function HudWerte() {
     [c, l] = useState(null),
     [u, d] = useState(null),
     f = gefuehrteWaffe(e),
+    // 1.94: nur die Würfe der geführten Waffe (Nahkampf: AT/PA, Fernkampf: FK)
+    istFK = f?.typ === `fk` || (f?.typ === `kt` && _n.get(f.id.slice(3))?.art === `FK`),
     p = [
       [
         `AT`,
@@ -1044,7 +1056,7 @@ function HudWerte() {
             wahl: f,
           }),
       ],
-      ...(i.length
+      ...(i.length || istFK
         ? [
             [
               `FK`,
@@ -1052,7 +1064,7 @@ function HudWerte() {
               () =>
                 l({
                   art: `FK`,
-                  wahl: o
+                  wahl: istFK ? f : o
                     ? {
                         typ: `fk`,
                         id: o.w.id,
@@ -1076,6 +1088,7 @@ function HudWerte() {
         },
       ],
     ],
+    pw = p.filter(([k]) => (istFK ? k !== `AT` && k !== `PA` : k !== `FK`)),
     m = [
       [`RS`, ruestungWerte(e.kampf).grs],
       [`WS`, String(t.ws).replace(`.`, `,`)],
@@ -1090,16 +1103,16 @@ function HudWerte() {
         class: `hud-titel`,
         children: [
           `Kampf`,
-          a &&
+          (istFK ? o : a) &&
             jsx(`span`, {
               class: `small muted`,
-              children: [` · `, a.w.name],
+              children: [` · `, (istFK ? o : a).w.name],
             }),
         ],
       }),
       jsx(`div`, {
         class: `hud-tasten`,
-        children: p.map(([e, t, n]) =>
+        children: pw.map(([e, t, n]) =>
           jsx(
             `button`,
             {
