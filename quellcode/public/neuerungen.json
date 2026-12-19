@@ -1,5 +1,12 @@
 [
   {
+    "v": "1.93.1",
+    "d": "2026-12-19",
+    "p": [
+      "Behoben: Bei offenem Fenster (z. B. Rüstungsteil, Auswahllisten, Menü) scrollt die Seite dahinter nicht mehr mit."
+    ]
+  },
+  {
     "v": "1.93.0",
     "d": "2026-12-15",
     "p": [

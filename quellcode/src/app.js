@@ -4957,7 +4957,37 @@ function sheetZurueck(e, t) {
     );
   }, [e]);
 }
+// 1.93.1: Solange ein Fenster offen ist, bleibt die Seite dahinter stehen (auch wenn das Fenster selbst nicht scrollt).
+// Zähler, weil Fenster übereinander liegen können; die Scrollposition wird beim Schließen wiederhergestellt.
+var scrollSperren = 0,
+  scrollSperrY = 0;
+function scrollSperre(an) {
+  let b = document.body;
+  if (an) {
+    if (scrollSperren++ === 0) {
+      scrollSperrY = window.scrollY;
+      Object.assign(b.style, { position: `fixed`, top: `-${scrollSperrY}px`, left: `0`, right: `0`, width: `100%` });
+      document.documentElement.classList.add(`scroll-gesperrt`);
+    }
+  } else if (scrollSperren > 0 && --scrollSperren === 0) {
+    Object.assign(b.style, { position: ``, top: ``, left: ``, right: ``, width: `` });
+    document.documentElement.classList.remove(`scroll-gesperrt`);
+    window.scrollTo(0, scrollSperrY);
+  }
+}
+function useScrollSperre(aktiv) {
+  useEffect(() => {
+    if (!aktiv) return;
+    scrollSperre(!0);
+    return () => scrollSperre(!1);
+  }, [aktiv]);
+}
+function ScrollSperre() {
+  useScrollSperre(!0);
+  return null;
+}
 function Sheet({ open: e, onClose: t, children: n, voll: r = !1 }) {
+  useScrollSperre(!!e);
   return (
     sheetZurueck(e, t),
     e
@@ -49170,6 +49200,7 @@ function Schublade({
     };
   return jsx(Fragment, {
     children: [
+      jsx(ScrollSperre, {}),
       jsx(`div`, {
         class: `scrim`,
         onClick: () => history.back(),
@@ -50526,6 +50557,7 @@ function MeisterApp() {
       meisterMenue.value &&
         jsx(Fragment, {
           children: [
+            jsx(ScrollSperre, {}),
             jsx(`div`, { class: `scrim`, onClick: () => (meisterMenue.value = !1) }),
             jsx(`nav`, {
               class: `schublade`,

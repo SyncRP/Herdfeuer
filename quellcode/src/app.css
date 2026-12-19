@@ -2418,3 +2418,8 @@ button.check-punkt:focus-visible { outline: 2px solid var(--accent); outline-off
 .prof2-seg button { font-size: 0.88em; }
 .prof2-summe { margin-top: 8px; }
 .prof2-warn { margin-top: 6px; color: var(--warn); }
+
+/* 1.93.1: Fenster halten das Scrollen bei sich */
+.sheet, .sheet-scroll, .sheet-liste { overscroll-behavior: contain; }
+.scrim { touch-action: none; overscroll-behavior: contain; }
+html.scroll-gesperrt { overflow: hidden; }
