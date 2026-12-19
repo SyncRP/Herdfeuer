@@ -1,6 +1,6 @@
 // Herdfeuer – Build: erzeugt die veröffentlichte App im Repository-Hauptordner.
 // Aufruf: cd quellcode && npm install && npm run build
-import { transform } from 'esbuild';
+import { build, transform } from 'esbuild';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,9 +11,27 @@ const lies = (p) => fs.readFileSync(path.join(Q, p), 'utf8');
 const md5 = (b) => createHash('md5').update(b).digest('hex');
 const version = JSON.parse(lies('package.json')).version;
 
-// 1. App-Code mit Version, minifiziert
-let app = lies('src/app.js').replace(/^const __APP_VERSION__ = `[^`]*`;/m, `const __APP_VERSION__ = \`${version}\`;`);
-const js = (await transform(app, { minify: true, format: 'esm', loader: 'js', legalComments: 'none' })).code;
+// 1. App-Code mit Version, gebündelt (src/app.js + src/daten/*.js) und minifiziert
+const versionEinsetzen = {
+  name: 'version',
+  setup(b) {
+    b.onLoad({ filter: /src[\\/]app\.js$/ }, () => ({ contents: lies('src/app.js').replace(/^const __APP_VERSION__ = `[^`]*`;/m, `const __APP_VERSION__ = \`${version}\`;`), loader: 'js' }));
+  },
+};
+const js = (
+  await build({
+    entryPoints: [path.join(Q, 'src/app.js')],
+    bundle: true,
+    write: false,
+    format: 'esm',
+    minify: true,
+    legalComments: 'none',
+    // Nachgeladene Bibliotheken liegen fertig in assets/ und bleiben eigene Dateien
+    external: ['./jsQR.js', './pdf-lib.esm.min.js', './index.esm-*', './pdf.min.mjs', './tesseract.esm.min.js', './xlsx.mjs', './workbox-*'],
+    plugins: [versionEinsetzen],
+    logLevel: 'error',
+  })
+).outputFiles[0].text;
 const css = (await transform(lies('src/app.css'), { minify: true, loader: 'css' })).code;
 let jsqr = lies('vendor/jsQR.js');
 

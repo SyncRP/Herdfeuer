@@ -4,7 +4,8 @@ Der ursprüngliche TypeScript-Quellcode ist verloren gegangen. Dieser Ordner ent
 aus der veröffentlichten App 1.15.1 zurückgewonnenen, lesbar formatierten Code. Ab hier
 wird hier weiterentwickelt.
 
-- `src/app.js` – gesamte App (Preact, Regeln, Daten); Variablennamen sind kurz
+- `src/app.js` – App-Code (Preact, Regeln, Oberfläche); Variablennamen sind teils kurz
+- `src/daten/` – Spieldaten als Module (seit 1.93.2): Talente, Zauber, Liturgien, Vor-/Nachteile, Sonderfertigkeiten, Rassen/Kulturen, Professionen, optionale Regeln, Götter, Arsenal, Bestiarium, Meisterschirm, Trefferzonen. Nur Werte, kein Buchtext. `build.mjs` bündelt alles mit esbuild zu einer Datei.
 - `src/app.css` – Stile
 - `vendor/` – Firebase-, QR- und Workbox-Bibliotheken (unverändert)
 - `public/` – Icons, Figuren, Portraits, Manifest
