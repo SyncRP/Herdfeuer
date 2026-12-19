@@ -134,6 +134,9 @@ import {
   ui,
   wmPunkte,
   wmVoraussetzungen,
+  fkReichweiten,
+  fkEntfIndex,
+  fkLadezeit,
 } from './kern/kampf.js';
 import {
   $i,
@@ -9955,6 +9958,10 @@ var Rm = document.getElementById(`app`);
     // 1.84: für die Online-Tests (tests/online) – Held ändern wie über die Oberfläche
     heldAendern,
     // 1.98: Waffenmeister
+    fkReichweiten,
+    fkEntfIndex,
+    fkLadezeit,
+    schildPA: (h) => ei(h, berechneWerte(h)),
     wmPunkte,
     wmVoraussetzungen,
     nahkampfWerteH: (h) => nahkampfWerte(h, berechneWerte(h)),

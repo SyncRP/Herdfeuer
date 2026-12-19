@@ -1,5 +1,14 @@
 [
   {
+    "v": "1.98.1",
+    "d": "2026-12-19",
+    "p": [
+      "Neu: Fernkampf mit „Entfernung in Schritt“ – die Stufe ergibt sich aus den Reichweiten der Waffe, mit Waffenmeister-Bonus +10 % je Punkt.",
+      "Neu: Waffenmeister mit Armbrust halbiert die Ladezeit; sie steht im Rechenweg und bei der Waffe.",
+      "Neu: Waffenmeister (Schild) nach WdS S. 191 – Schild-Parade +2 und Fernkampfabwehr erleichtert, mit Voraussetzungen."
+    ]
+  },
+  {
     "v": "1.98.0",
     "d": "2026-12-19",
     "p": [

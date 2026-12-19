@@ -47,6 +47,10 @@ import {
   wmManoeverListe,
   wmPunkte,
   wmVoraussetzungen,
+  fkReichweiten,
+  fkEntfIndex,
+  fkAktuelleWaffe,
+  fkLadezeit,
 } from '../kern/kampf.js';
 import {
   RechenSchritte,
@@ -1573,6 +1577,11 @@ function Yl() {
           jsx(`span`, { class: `grow`, children: [jsx(`b`, { children: `Immer günstigste Entfernung` }), jsx(`span`, { class: `small muted`, style: `display:block`, children: `Erschwernis wie „sehr nah“ und der höchste TP-Bonus der Waffe – unabhängig von der gewählten Entfernung.` })] }),
         ],
       }),
+      // 1.98.1: Entfernung in Schritt – die Stufe ergibt sich aus den Reichweiten der Waffe (mit Waffenmeister-Bonus)
+      !t.maxEntf && jsx(`div`, { class: `row`, style: `gap:8px;align-items:center;margin:0 0 6px`, children: [
+        jsx(`span`, { class: `grow`, children: [jsx(`b`, { children: `Entfernung in Schritt` }), jsx(`span`, { class: `small muted`, style: `display:block`, children: fkReichweiten(e) ? `${fkAktuelleWaffe(e)?.name}: ${fkReichweiten(e).join(` / `)} Schritt${Number(t.schritt) > 0 ? ` → ${jn.entf[fkEntfIndex(e)]}` : ` · 0 = Stufe von Hand wählen`}` : `Für die gewählte Fernwaffe sind keine Reichweiten eingetragen.` })] }),
+        jsx(Zaehler, { value: Number(t.schritt) || 0, min: 0, max: 999, onChange: (v) => heldAendern((n) => { n.kampf.fkm.schritt = v; }) }),
+      ] }),
       Object.keys(jn).map((e) =>
         jsx(
           `div`,
@@ -1585,6 +1594,8 @@ function Yl() {
               jsx(`select`, {
                 class: `f`,
                 value: t[e],
+                disabled: e === `entf` && (t.maxEntf || (Number(t.schritt) > 0 && !!fkReichweiten(aktHeld.value))),
+                title: e === `entf` && (t.maxEntf || Number(t.schritt) > 0) ? `Wird aus dem Schalter bzw. der Schritt-Angabe bestimmt` : void 0,
                 onChange: (t) =>
                   heldAendern((n) => {
                     n.kampf.fkm[e] = t.target.value;
@@ -2522,7 +2533,7 @@ function nu() {
                   class: `row`,
                   children: [
                     jsx(Xl, {
-                      l: `Ladezeit`,
+                      l: fkLadezeit(aktHeld.value, l).halb ? `Ladezeit (mit Waffenmeister ${fkLadezeit(aktHeld.value, l).n})` : `Ladezeit`,
                       v: l.ladezeit,
                       set: (e) =>
                         d((t) => {
@@ -3537,9 +3548,36 @@ function ou() {
   });
 }
 
+// 1.98.1: Waffenmeister (Schild) nach WdS S. 191 – feste Vorteile und Voraussetzungen
+function WmSchildKarte() {
+  let e = aktHeld.value, w = heldWerte.value;
+  if (!P(e, `Waffenmeister (Schild)`)) return null;
+  let vs = [
+    [`KK 16 (hat ${w.eig.KK})`, w.eig.KK >= 16],
+    [`GE 15 (hat ${w.eig.GE})`, w.eig.GE >= 15],
+    [`SF Schildkampf II`, P(e, `Schildkampf II`)],
+    [`SF Beidhändiger Kampf I`, P(e, `Beidhändiger Kampf I`)],
+    [`SF Parierwaffen I oder Binden`, P(e, `Parierwaffen I`) || P(e, `Binden`)],
+  ];
+  return jsx(ql, {
+    titel: `Waffenmeister (Schild)`,
+    info: `WdS S. 191`,
+    children: [
+      jsx(`ul`, { class: `small`, style: `margin:4px 0 8px;padding-left:18px;line-height:1.6`, children: [
+        jsx(`li`, { children: `Schild-Parade +2 (PA-Basis + 7 + PA-WM des Schilds) – wird automatisch eingerechnet.` }),
+        jsx(`li`, { children: `Fernkampfangriffe mit dem Schild abwehren: um 2 erleichtert – wird automatisch eingerechnet.` }),
+        jsx(`li`, { children: `Ausfall und Finte mit großen (nicht sehr großen) Schilden ohne Aufschlag von +2.` }),
+        jsx(`li`, { children: `Ansagen (Meisterparade) auf Schildparaden, auch bei zwei Schildparaden in einer KR.` }),
+        jsx(`li`, { children: `Gilt für alle Schilde (auch Schild-Parierwaffen); kein TaW 18 nötig.` }),
+      ] }),
+      jsx(`div`, { class: `wm-vs`, children: vs.map(([l, ok]) => jsx(`div`, { style: `color:${ok ? `var(--ok)` : `var(--bad)`}`, children: [ok ? `✓ ` : `✗ `, l] }, l)) }),
+    ],
+  });
+}
+
 function AusruestungSeite() {
   return jsx(Fragment, {
-    children: [jsx(nu, {}), jsx(ru, {}), jsx(Ql, {}), jsx(ou, {})],
+    children: [jsx(nu, {}), jsx(ru, {}), jsx(Ql, {}), jsx(ou, {}), jsx(WmSchildKarte, {})],
   });
 }
 

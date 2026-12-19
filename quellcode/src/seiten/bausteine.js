@@ -64,6 +64,9 @@ import {
   si,
   ti,
   ui,
+  fkEntfIndex,
+  fkLadezeit,
+  fkReichweiten,
 } from '../kern/kampf.js';
 import {
   $i,
@@ -983,9 +986,10 @@ function gi(e, t, n = Math.random) {
       i.z(`PA-Basis`, r.paBasis),
       i.z(`WM Schild`, mitVorzeichen(e.kampf.nebenWM)),
       r.wm.schild && i.z(wzText(e, `schild`), mitVorzeichen(-r.wm.schild)),
+      P(e, `Waffenmeister (Schild)`) && i.z(`Waffenmeister (Schild), WdS S. 191`, `+2`),
       i.z(
         `SF Linkhand/Schildkampf`,
-        mitVorzeichen(h - r.paBasis - e.kampf.nebenWM + r.wm.schild),
+        mitVorzeichen(h - r.paBasis - e.kampf.nebenWM + r.wm.schild - (P(e, `Waffenmeister (Schild)`) ? 2 : 0)),
       ),
       i.z(`= Schild-Parade`, h));
   else if (u === `PA` && p === `Parierwaffe` && c) {
@@ -1122,18 +1126,19 @@ function gi(e, t, n = Math.random) {
     w = si(e, _fn);
     let t = e.kampf.fkm;
     (i.z(
-      `Fernkampf-Modifikatoren (${t.maxEntf ? `günstigste Entfernung` : t.entf}, Ziel ${t.gr}, ${t.deck}, ${t.bew}, ${t.sicht}, ${t.schuss})`,
+      `Fernkampf-Modifikatoren (${t.maxEntf ? `günstigste Entfernung` : Number(t.schritt) > 0 && fkReichweiten(e) ? `${jn.entf[fkEntfIndex(e)]}, ${t.schritt} Schritt` : t.entf}, Ziel ${t.gr}, ${t.deck}, ${t.bew}, ${t.sicht}, ${t.schuss})`,
       mitVorzeichen(-w),
     ),
       _fn.forEach((e) => i.z(e, `eingerechnet`)),
       vnWirkungS(e, `Einäugig`) &&
-        (Yr.includes(d) || (t.maxEntf ? 0 : ni(jn.entf, t.entf)) === 0) &&
+        (Yr.includes(d) || fkEntfIndex(e) === 0) &&
         (i.z(`Nachteil Einäugig (Wurfwaffe bzw. unter 10 Schritt)`, `−4`), (w += 4)),
       l &&
         regelAn(e, `FKOpt`) &&
         (T = t.maxEntf
           ? Math.max(...[1, 2, 3, 4, 5].map((k) => ci(l.w.reichweiten, k)))
-          : ci(l.w.reichweiten, ni(jn.entf, t.entf) + 1)));
+          : ci(l.w.reichweiten, fkEntfIndex(e) + 1)),
+        l && fkLadezeit(e, l.w).n && i.z(`Ladezeit ${l.w.name}`, `${fkLadezeit(e, l.w).n} Aktionen${fkLadezeit(e, l.w).halb ? ` (Waffenmeister: halbiert von ${fkLadezeit(e, l.w).roh})` : ``}`));
   }
   let ne = ``;
   if (u === `FK`) {

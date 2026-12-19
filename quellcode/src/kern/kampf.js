@@ -70,7 +70,8 @@ function ei(e, t) {
       ? 5
       : P(e, `Schildkampf I`)
         ? 3
-        : +!!P(e, `Linkhand`))
+        : +!!P(e, `Linkhand`)) +
+    (P(e, `Waffenmeister (Schild)`) ? 2 : 0) // 1.98.1: WdS S. 191
   );
 }
 function ti(e, t) {
@@ -277,8 +278,8 @@ function si(e, notiz = []) {
   k && notiz.push(`Kampfgetümmel (${t.kaempfer ?? 1} Kämpfer, ${g === 1 ? `+2` : `+3`} je Kämpfer; kein Bewegungszuschlag): +${k}`);
   w && notiz.push(`Fernkampf unter Wasser: +3`);
   return (
-    // 1.94: Schalter „immer günstigste Entfernung“ (Hausregel)
-    [-2, 0, 4, 8, 12][t.maxEntf ? 0 : ni(jn.entf, t.entf)] +
+    // 1.94: Schalter „immer günstigste Entfernung“ (Hausregel); 1.98.1: Stufe aus Schritt-Angabe
+    [-2, 0, 4, 8, 12][fkEntfIndex(e, notiz)] +
     (n >= 5 ? -2 : 8 - 2 * n) +
     [0, 0, 4, 2][ni(jn.schuss, t.schuss)] +
     (t.schuss === `Schnellschuss` ? (i ? 0 : r ? 1 : 2) : 0) -
@@ -1140,6 +1141,7 @@ function hi(e, t, n, r, i, a, o) {
             `Fernkampfangriff mit dem Schild abwehren`,
             mitVorzeichen(-s.erschw),
           ),
+          P(e, `Waffenmeister (Schild)`) && ((s.erschw = Math.max(0, s.erschw - 2)), o.z(`Waffenmeister (Schild), WdS S. 191`, `+2`)),
           (s.effekt = ` – Fernkampfangriff mit dem Schild abgewehrt (nur wer nicht im Nahkampf gebunden ist)`));
         break;
       case 7:
@@ -1657,7 +1659,38 @@ function wmManText(w) {
   return Object.entries(w.manL ?? {}).filter(([, v]) => v > 0).map(([m, v]) => `${m}:${v}`).join(`; `);
 }
 
+// 1.98.1: Reichweiten (Schritt) der Fernwaffe; Waffenmeister +10 % je Punkt (WdS S. 190)
+function fkAktuelleWaffe(h) {
+  return h.kampf.fk.find((x) => x.id === h.kampf.waffe) ?? h.kampf.fk[0] ?? null;
+}
+function fkReichweiten(h, w = fkAktuelleWaffe(h)) {
+  let z = String(w?.reichweiten ?? ``).split(`(`)[0].match(/\d+/g)?.map(Number) ?? [];
+  if (z.length < 5) return null;
+  let f = w && Wr(h, w.name) && h.kampf.wms.reich ? 1 + 0.1 * Math.min(2, h.kampf.wms.reich) : 1;
+  return z.slice(0, 5).map((x) => Math.round(x * f));
+}
+function fkEntfIndex(h, notiz) {
+  let t = h.kampf.fkm;
+  if (t.maxEntf) return 0;
+  let s = Number(t.schritt) || 0, rw = s > 0 ? fkReichweiten(h) : null;
+  if (!rw) return ni(jn.entf, t.entf);
+  let i = rw.findIndex((x) => s <= x), aus = i < 0;
+  i < 0 && (i = 4);
+  notiz?.push?.(`Entfernung ${s} Schritt → ${jn.entf[i]} (Reichweiten ${rw.join(`/`)} Schritt${rw.join() !== String(fkReichweiten({ ...h, kampf: { ...h.kampf, wms: { ...h.kampf.wms, reich: 0 } } })) ? `, Waffenmeister` : ``})${aus ? ` – außer Reichweite!` : ``}`);
+  return i;
+}
+// Ladezeit in Aktionen; Waffenmeister bei Armbrüsten halbiert (WdS S. 190)
+function fkLadezeit(h, w) {
+  let n = parseInt(String(w?.ladezeit ?? ``)) || 0,
+    halb = !!(n && w && Wr(h, w.name) && h.kampf.wms.ladezeit && /Armbrust/.test(w.talent ?? ``));
+  return { n: halb ? Math.ceil(n / 2) : n, roh: n, halb };
+}
+
 export {
+  fkAktuelleWaffe,
+  fkEntfIndex,
+  fkLadezeit,
+  fkReichweiten,
   WM_PUNKTE,
   wmManText,
   wmManoeverListe,

@@ -625,3 +625,25 @@ test('1.98: Waffenmeister nach WdS S. 190f. – Beispiel Langdolch (15 Punkte), 
   assert.ok(r.tpkk[1] >= r.tpkk[0], 'TP/KK-Schwelle sinkt');
   assert.ok(r.q.some((g) => /höchstens je 2/.test(g)) && r.q.some((g) => /Nur ein Manöver/.test(g)) && r.q.some((g) => /zu viel/.test(g)));
 });
+
+test('1.98.1: Waffenmeister – Reichweite +10 %, Entfernung aus Schritt, Ladezeit halbiert; Waffenmeister (Schild)', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    const h = H.neuerHeld('S'); for (const k of Object.keys(h.eig)) h.eig[k].start = 14;
+    h.kampf.fk = [{ id: 'a', name: 'Leichte Armbrust', talent: 'Armbrust', tp: '1W6+6', reichweiten: '10/15/25/40/60 (+1/0/0/0/-1)', ladezeit: '15' }];
+    h.kampf.waffe = 'a';
+    const ohne = H.fkReichweiten(h);
+    h.kampf.fkm.schritt = 28;
+    const iOhne = H.fkEntfIndex(h);
+    h.sf.Waffenmeister = { bez: 'AP' };
+    h.kampf.wms = { waffe: 'Leichte Armbrust', reich: 2, ladezeit: true, man: '' };
+    const mit = H.fkReichweiten(h), iMit = H.fkEntfIndex(h), lz = H.fkLadezeit(h, h.kampf.fk[0]);
+    const pa0 = H.schildPA(h); h.sf['Waffenmeister (Schild)'] = { bez: 'AP' }; const pa1 = H.schildPA(h);
+    return { ohne, mit, iOhne, iMit, lz, pa: pa1 - pa0 };
+  });
+  assert.deepEqual(r.ohne, [10, 15, 25, 40, 60]);
+  assert.deepEqual(r.mit, [12, 18, 30, 48, 72], '+20 %');
+  assert.deepEqual([r.iOhne, r.iMit], [3, 2], '28 Schritt: ohne Bonus weit, mit Bonus mittel');
+  assert.deepEqual([r.lz.n, r.lz.roh, r.lz.halb], [8, 15, true]);
+  assert.equal(r.pa, 2);
+});
