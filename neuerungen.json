@@ -1,5 +1,14 @@
 [
   {
+    "v": "1.96.0",
+    "d": "2026-12-19",
+    "p": [
+      "Neu: Professionen bringen ihre Sonderfertigkeiten und automatischen Vor- und Nachteile nach Wege der Helden fest mit (ohne Kosten); verbilligte SF kosten die Hälfte.",
+      "Neu: Varianten wie „Akrobat“ zählen als Zuschlag zur Grundprofession – GP und Vorgaben kommen zusammen, Ersetztes entfällt.",
+      "Verbessert: Bei der Profession zeigt die Erschaffung, was sie fest mitbringt."
+    ]
+  },
+  {
     "v": "1.95.1",
     "d": "2026-12-19",
     "p": [

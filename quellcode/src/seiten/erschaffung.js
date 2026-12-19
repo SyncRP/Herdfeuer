@@ -64,6 +64,8 @@ import {
   rkpAnwenden,
   rkpSchluessel,
   vnDaten,
+  PROFESSION_VORGABEN,
+  professionGP,
 } from '../kern/werte.js';
 import {
   FarbLegende,
@@ -124,7 +126,8 @@ import {
 
 // 1.95: Eigenschaften mindestens auf die Voraussetzungen der Profession heben (Start-Wert ohne Rasse/Kultur, höchstens Maximum)
 function mindestwerteSetzen(h) {
-  let v = professionDaten.get(h.profession)?.voraussetzung ?? ``,
+  let b = PROFESSION_VORGABEN[h.profession]?.basis,
+    v = [professionDaten.get(h.profession)?.voraussetzung ?? ``, b ? (professionDaten.get(b)?.voraussetzung ?? ``) : ``].join(`, `),
     mx = Us(h.ers.startGP);
   for (let e of EIGENSCHAFTEN) {
     let i = v.indexOf(e + ` `);
@@ -144,12 +147,13 @@ function VorgabenKarte({ quelle: q }) {
     vn = v.vn.filter((x) => x.quelle.includes(q) && !wahl.some((w) => w.optionen.some((o) => o[0] === x.name))),
     sonst = v.sonst.filter((x) => x.quelle === q),
     sf = v.sfVerb.filter((x) => x.quelle === q),
+    sfFest = v.sf.filter((x) => x.quelle === q && !v.wahl.some((w) => w.sf && w.quelle === q && w.optionen.some((o) => o[0] === x.name))),
     txt = (x) => `${x.name.replace(/ für \[[^\]]+\]/, ``)}${x.ziel ? ` ${x.ziel}` : ``}${x.stufe ? ` ${x.stufe}` : ``}`;
-  if (!vn.length && !wahl.length && !sonst.length && !sf.length && q === `Rasse`) return jsx(`div`, { class: `vorgaben small muted`, children: `Keine automatischen Vor- und Nachteile.` });
+  if (!vn.length && !wahl.length && !sonst.length && !sf.length && !sfFest.length && q !== `Kultur`) return q === `Profession` ? null : jsx(`div`, { class: `vorgaben small muted`, children: `Keine automatischen Vor- und Nachteile.` });
   return jsx(`div`, {
     class: `vorgaben`,
     children: [
-      jsx(`div`, { class: `vorgaben-kopf`, children: [`Vorgaben ${q === `Rasse` ? `der Rasse` : `der Kultur`}`, jsx(`span`, { class: `small muted`, children: ` – fest gesetzt, kosten keine GP` })] }),
+      jsx(`div`, { class: `vorgaben-kopf`, children: [`Vorgaben ${q === `Rasse` ? `der Rasse` : q === `Kultur` ? `der Kultur` : `der Profession`}`, jsx(`span`, { class: `small muted`, children: ` – fest gesetzt, kosten keine GP` })] }),
       vn.length > 0 && jsx(`div`, { class: `chips`, children: vn.map((x) => jsx(`span`, { class: `chip ` + (vnDaten.get(x.name)?.typ === `V` ? `gut` : `warn`), children: txt(x) }, x.name)) }),
       wahl.map((w) =>
         jsx(`div`, { class: `vorgaben-wahl`, children: [
@@ -162,6 +166,7 @@ function VorgabenKarte({ quelle: q }) {
         ] }, w.key),
       ),
       sonst.length > 0 && jsx(`div`, { class: `small`, style: `margin-top:6px`, children: [jsx(`span`, { class: `muted`, children: `Außerdem (ohne eigenen Spielwert in der App): ` }), sonst.map((x) => x.t).join(`, `)] }),
+      sfFest.length > 0 && jsx(`div`, { class: `small`, style: `margin-top:6px`, children: [jsx(`span`, { class: `muted`, children: `Sonderfertigkeiten (fest): ` }), sfFest.map((x) => `${x.name}${x.ziel ? ` (${x.ziel})` : ``}`).join(`, `)] }),
       (sf.length > 0 || q === `Kultur`) && jsx(`div`, { class: `small`, style: `margin-top:6px`, children: [jsx(`span`, { class: `muted`, children: `Sonderfertigkeiten: ` }), [q === `Kultur` ? `Kulturkunde (${h.kultur}) automatisch` : null, ...sf.map((x) => `${x.name}${x.ziel ? ` (${x.ziel})` : ``} zum halben Preis`)].filter(Boolean).join(`, `)] }),
     ],
   });
@@ -509,7 +514,7 @@ function hu({ art: e }) {
           gruppe: e.gruppe,
           name: e.name,
           info: [
-            `${e.gp} GP`,
+            PROFESSION_VORGABEN[e.name]?.basis ? `Variante von ${PROFESSION_VORGABEN[e.name].basis}: ${professionGP(e.name)} GP (+${e.gp})` : `${e.gp} GP`,
             e.typ === `magie`
               ? `zauberkundig`
               : e.typ === `geweiht`
@@ -523,8 +528,10 @@ function hu({ art: e }) {
           heldAendern((t) => {
             t.profession = e;
             mindestwerteSetzen(t);
-          }, { art: `Erschaffung`, text: `Profession ${e}: Mindestwerte eingestellt` }),
+            rkpAnwenden(t);
+          }, { art: `Erschaffung`, text: `Profession ${e}: Mindestwerte und Vorgaben eingestellt` }),
       }),
+      t.profession && jsx(VorgabenKarte, { quelle: `Profession` }),
       a &&
         jsx(`div`, {
           class: `card`,
@@ -532,8 +539,10 @@ function hu({ art: e }) {
           children: [
             jsx(`div`, {
               children: [
-                a.gp,
-                ` GP · SO `,
+                professionGP(t.profession),
+                ` GP`,
+                PROFESSION_VORGABEN[t.profession]?.basis ? ` (${PROFESSION_VORGABEN[t.profession].basis} + ${a.gp})` : ``,
+                ` · SO `,
                 a.soMin ?? `–`,
                 ` bis `,
                 a.soMax ?? `–`,

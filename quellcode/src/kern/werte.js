@@ -1,4 +1,5 @@
 import { KULTUR_VORGABEN, RASSE_VORGABEN } from '../daten/vorgaben.js';
+import { PROFESSION_VORGABEN } from '../daten/professionsvorgaben.js';
 // Herdfeuer – Rechenkern: werte (seit 1.93.3 aus app.js ausgelagert)
 import { TALENT_DATEN } from '../daten/talente.js';
 import { ZAUBER_DATEN } from '../daten/zauber.js';
@@ -1243,7 +1244,7 @@ function or(e) {
 }
 // 1.95: Vorgaben von Rasse und Kultur (WdH) – automatische Vor-/Nachteile, Wahlmöglichkeiten, verbilligte SF, Größe
 function herkunftVorgaben(h) {
-  let erg = { vn: [], wahl: [], sonst: [], sfVerb: [], groesse: null, gewicht: null },
+  let erg = { vn: [], wahl: [], sonst: [], sfVerb: [], sf: [], groesse: null, gewicht: null },
     rein = (v, quelle) => {
       let [name, stufe = 0, ziel] = v,
         alt = erg.vn.find((x) => x.name === name);
@@ -1251,7 +1252,7 @@ function herkunftVorgaben(h) {
         ? ((alt.stufe = Math.max(alt.stufe, stufe)), alt.quelle.includes(quelle) || (alt.quelle += ` + ${quelle}`), ziel && !alt.ziel && (alt.ziel = ziel))
         : erg.vn.push({ name, stufe, ziel, quelle });
     };
-  for (let [quelle, d] of [[`Rasse`, RASSE_VORGABEN[h.rasse]], [`Kultur`, KULTUR_VORGABEN[h.kultur]]]) {
+  for (let [quelle, d] of [[`Rasse`, RASSE_VORGABEN[h.rasse]], [`Kultur`, KULTUR_VORGABEN[h.kultur]], [`Profession`, professionVorgaben(h.profession)]]) {
     if (!d) continue;
     for (let v of d.vn ?? []) rein(v, quelle);
     (d.wahl ?? []).forEach((opt, i) => {
@@ -1261,7 +1262,14 @@ function herkunftVorgaben(h) {
       rein(opt[g], quelle);
     });
     for (let [t] of d.sonst ?? []) erg.sonst.push({ t, quelle });
-    for (let [name, ziel] of d.sfVerb ?? []) erg.sfVerb.push({ name, ziel, quelle });
+    for (let [name, ziel] of d.sfVerb ?? []) erg.sfVerb.some((x) => x.name === name) || erg.sfVerb.push({ name, ziel, quelle });
+    for (let [name, ziel] of d.sf ?? []) erg.sf.some((x) => x.name === name) || erg.sf.push({ name, ziel, quelle });
+    (d.sfWahl ?? []).forEach((opt, i) => {
+      let key = `${quelle}:sf${i}`,
+        g = Math.min(opt.length - 1, Math.max(0, h.ers?.rkpWahl?.[key] ?? 0));
+      erg.wahl.push({ key, quelle, optionen: opt.map(([n, z]) => [n, 0, z]), gewaehlt: g, sf: !0 });
+      erg.sf.push({ name: opt[g][0], ziel: opt[g][1], quelle });
+    });
     quelle === `Rasse` && ((erg.groesse = d.groesse ?? null), (erg.gewicht = d.gewicht ?? null));
   }
   return erg;
@@ -1287,10 +1295,36 @@ function rkpAnwenden(h) {
   // Kulturkunde der eigenen Kultur gibt es automatisch (WdH S. 39)
   for (let [n, x] of Object.entries(h.sf)) x?.rkp && delete h.sf[n];
   h.kultur && sfDaten.has(`Kulturkunde`) && !h.sf.Kulturkunde && (h.sf.Kulturkunde = { bez: `frei`, rkp: `Kultur`, ziel: h.kultur });
+  // 1.96: Sonderfertigkeiten der Profession fest und ohne Kosten
+  for (let x of v.sf) sfDaten.has(x.name) && !h.sf[x.name] && (h.sf[x.name] = { bez: `frei`, rkp: x.quelle, ...(x.ziel ? { ziel: x.ziel } : {}) });
   h.ers.rkpFuer = rkpSchluessel(h);
 }
 function rkpSchluessel(h) {
-  return `${h.rasse}|${h.kultur}|${JSON.stringify(h.ers?.rkpWahl ?? {})}`;
+  return `${h.rasse}|${h.kultur}|${h.profession}|${JSON.stringify(h.ers?.rkpWahl ?? {})}`;
+}
+// 1.96: Vorgaben einer Profession; bei Varianten zusammen mit der Grundprofession (ohne, was die Variante ersetzt)
+function professionVorgaben(name) {
+  let d = PROFESSION_VORGABEN[name];
+  if (!d) return null;
+  let b = d.basis ? PROFESSION_VORGABEN[d.basis] : null;
+  if (!b) return { ...d, sonst: (d.sonst ?? []).map((t) => [t]) };
+  let ohne = new Set(d.ohne ?? []),
+    f = (l) => (l ?? []).filter((x) => !ohne.has(x[0]));
+  return {
+    vn: [...f(b.vn), ...(d.vn ?? [])],
+    wahl: [...(b.wahl ?? []), ...(d.wahl ?? [])],
+    sf: [...f(b.sf), ...(d.sf ?? [])],
+    sfWahl: [...(b.sfWahl ?? []), ...(d.sfWahl ?? [])],
+    sfVerb: [...f(b.sfVerb), ...(d.sfVerb ?? [])],
+    sonst: [...(b.sonst ?? []).map((t) => [t]), ...(d.sonst ?? []).map((t) => [t])],
+    basis: d.basis,
+  };
+}
+// GP einer Profession; Varianten mit „+N GP“ kommen zur Grundprofession dazu
+function professionGP(name) {
+  let p = professionDaten.get(name),
+    b = PROFESSION_VORGABEN[name]?.basis;
+  return (p?.gp ?? 0) + (b ? (professionDaten.get(b)?.gp ?? 0) : 0);
 }
 function sfVerbilligt(h, name) {
   return herkunftVorgaben(h).sfVerb.find((x) => x.name === name) ?? null;
@@ -1329,6 +1363,9 @@ var Ks = (e, h) => (e.startwert.KL + e.startwert.IN) * 20 + prof2Werte(h).ap,
   Js = (e, t) => (e.ers.fertig ? t.apFrei : qs(e, t));
 
 export {
+  PROFESSION_VORGABEN,
+  professionGP,
+  professionVorgaben,
   herkunftVorgaben,
   rkpAnwenden,
   rkpSchluessel,

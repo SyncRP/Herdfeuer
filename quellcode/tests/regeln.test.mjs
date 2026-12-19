@@ -567,3 +567,19 @@ test('1.94: Effekte mit Werten wirken auf Werte und Proben (mit Namen im Rechenw
   assert.deepEqual([r.pa, r.ini, r.kl, r.n], [2, 3, -1, 2]);
   assert.match(r.schritte, /Effekt Schnupfen/);
 });
+
+test('1.96: Vorgaben der Professionen (WdH) und Varianten als Zuschlag', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    const h = H.neuerHeld('A'); h.rasse = 'Mittelländer'; h.kultur = 'Amazonenburg'; h.profession = 'Amazone'; H.rkpAnwenden(h);
+    const a = H.neuerHeld('B'); a.profession = 'Akrobat'; H.rkpAnwenden(a);
+    const k = H.professionVorgaben('Krieger aus Gareth');
+    return { sf: Object.keys(h.sf).filter((n) => h.sf[n].rkp === 'Profession').sort(), bez: h.sf['Linkhand']?.bez, gpA: H.professionGP('Akrobat'), gpG: H.professionGP('Gaukler'), akrobat: Object.keys(a.sf).filter((n) => a.sf[n].rkp), kSf: (k?.sf ?? []).map((x) => x[0]), sfAP: H.sfAP(h, 'Finte'), gpKonto: H.gpKonto(h).sf };
+  });
+  assert.deepEqual(r.sf, ['Ausweichen I', 'Linkhand', 'Reiterkampf', 'Rüstungsgewöhnung I', 'Schildkampf I']);
+  assert.equal(r.bez, 'frei');
+  assert.equal(r.gpA, r.gpG + 4, 'Akrobat = Gaukler + 4 GP');
+  assert.ok(r.akrobat.includes('Ausweichen I') && r.akrobat.includes('Ausweichen II') && r.akrobat.includes('Aufmerksamkeit'), 'Variante übernimmt SF der Grundprofession');
+  assert.equal(r.sfAP, 100, 'Finte verbilligt bei Amazonen');
+  assert.equal(r.gpKonto, 0, 'feste SF kosten keine GP');
+});

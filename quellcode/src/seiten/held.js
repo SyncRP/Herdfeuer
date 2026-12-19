@@ -112,6 +112,7 @@ import {
   vnWirkungS,
   zauberDaten,
   sfAP,
+  professionGP,
 } from '../kern/werte.js';
 import {
   G,
@@ -1895,7 +1896,7 @@ function Gs(e) {
       start: e.ers.startGP,
       rasse: rassenDaten.get(e.rasse)?.gp ?? 0,
       kultur: hn.get(e.kultur)?.gp ?? 0,
-      prof: professionDaten.get(e.profession)?.gp ?? 0,
+      prof: professionGP(e.profession),
       prof2: prof2Werte(e).gp,
       korr: e.ers.korrGP,
       eig: Ws(e),

@@ -90,6 +90,8 @@ import {
   herkunftVorgaben,
   sfAP,
   effektListe,
+  professionGP,
+  professionVorgaben,
 } from './kern/werte.js';
 import {
   Ai,
@@ -9951,6 +9953,8 @@ var Rm = document.getElementById(`app`);
     // 1.84: für die Online-Tests (tests/online) – Held ändern wie über die Oberfläche
     heldAendern,
     // 1.95: Vorgaben von Rasse und Kultur
+    professionGP,
+    professionVorgaben,
     rkpAnwenden,
     herkunftVorgaben,
     sfAP,
