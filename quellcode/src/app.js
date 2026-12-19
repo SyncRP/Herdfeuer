@@ -132,6 +132,8 @@ import {
   si,
   ti,
   ui,
+  wmPunkte,
+  wmVoraussetzungen,
 } from './kern/kampf.js';
 import {
   $i,
@@ -9952,6 +9954,10 @@ var Rm = document.getElementById(`app`);
   (globalThis.__herdfeuer = {
     // 1.84: für die Online-Tests (tests/online) – Held ändern wie über die Oberfläche
     heldAendern,
+    // 1.98: Waffenmeister
+    wmPunkte,
+    wmVoraussetzungen,
+    nahkampfWerteH: (h) => nahkampfWerte(h, berechneWerte(h)),
     // 1.95: Vorgaben von Rasse und Kultur
     professionGP,
     professionVorgaben,

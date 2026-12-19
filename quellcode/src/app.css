@@ -2501,3 +2501,10 @@ html.scroll-gesperrt { overflow: hidden; }
 .wirkung-wert { color: var(--text); }
 .wirkung-wert.art { color: var(--bad); font-size: 1.1em; }
 .wirkung-wert small { font-weight: 400; color: var(--muted); }
+/* 1.98: Waffenmeister */
+.wm-h { margin: 14px 0 4px; font-size: 14px; }
+.wm-zeile { align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.wm-summe { margin: 10px 0 4px; padding: 8px 10px; border-radius: 10px; background: var(--surface2); }
+.wm-summe.voll { background: color-mix(in srgb, var(--ok) 16%, var(--surface)); }
+.wm-summe.zuviel { background: color-mix(in srgb, var(--bad) 16%, var(--surface)); }
+.wm-vs { font-size: 13px; line-height: 1.6; margin-top: 6px; }

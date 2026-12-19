@@ -1,11 +1,11 @@
 // Herdfeuer – Rechenkern: kampf (seit 1.93.3 aus app.js ausgelagert)
-import { Mn, P, berechneWerte, jn, kn, regelAn, vnWirkungS } from './werte.js';
+import { Mn, P, _n, berechneWerte, jn, kn, regelAn, sfDaten, vnWirkungS } from './werte.js';
 import { RechenSchritte, Y, mitVorzeichen } from './proben.js';
 
 var Wr = (e, t) =>
     P(e, `Waffenmeister`) &&
     !!e.kampf.wms.waffe.trim() &&
-    t.toLowerCase().includes(e.kampf.wms.waffe.trim().toLowerCase()),
+    [e.kampf.wms.waffe, ...(e.kampf.wms.waffen ?? [])].some((w) => w && t.toLowerCase().includes(w.trim().toLowerCase())),
   Gr = [`Dolche`, `Kettenstäbe`, `Kettenwaffen`, `Peitsche`, `Zweihandflegel`],
   Kr = (e, t) => regelAn(e, `PersWaffe`) && !!t.pers && !Gr.includes(t.talent),
   qr = (e) => 5 * [e.pers?.at, e.pers?.pa, e.pers?.ini].filter(Boolean).length,
@@ -1590,7 +1590,80 @@ var Ri = [
   [`Turnier`, 0],
 ];
 
+// 1.98: Waffenmeister nach WdS S. 190f. – 15 Punkte Boni, Grundkosten, Voraussetzungen
+var WM_PUNKTE = 15;
+function wmManoeverListe() {
+  // nur Manöver mit automatischem Zuschlag dürfen erleichtert werden (WdS S. 190)
+  return [...di, ...fi].filter((m) => m.id && (/^\+\s?\d/.test(m.hinweis ?? ``) || m.params?.some((p) => p.opts))).map((m) => m.name);
+}
+function wmWaffeInfo(h) {
+  let w = h.kampf.wms, n = (w.waffe ?? ``).trim().toLowerCase(),
+    nk = h.kampf.nk.find((x) => x.name?.toLowerCase() === n) ?? h.kampf.nk.find((x) => n && x.name?.toLowerCase().includes(n)),
+    fk = h.kampf.fk.find((x) => x.name?.toLowerCase() === n) ?? h.kampf.fk.find((x) => n && x.name?.toLowerCase().includes(n)),
+    waffe = nk ?? fk ?? null,
+    talent = waffe?.talent ?? ``,
+    kt = _n.get(talent);
+  return { waffe, talent, spalte: kt?.spalte ?? ``, fern: !!fk || kt?.art === `FK`, nk: !!nk };
+}
+function wmPunkte(h) {
+  let w = h.kampf.wms, i = wmWaffeInfo(h), z = [], grenze = [];
+  i.spalte === `C` && z.push([`Grundkosten: Talent ${i.talent} (Spalte C)`, 4]);
+  i.spalte === `D` && z.push([`Grundkosten: Talent ${i.talent} (Spalte D)`, 2]);
+  (i.fern || /Peitsche|Lanzenreiten/.test(i.talent)) && z.push([`Grundkosten: reine Angriffswaffe`, 4]);
+  (w.waffen ?? []).filter(Boolean).length && z.push([`Grundkosten: mehrere ähnliche Waffen`, 2]);
+  w.ini && z.push([`INI +${w.ini} (je 3)`, 3 * w.ini]);
+  w.at && z.push([`${i.fern ? `FK` : `AT`} +${w.at} (je 5)`, 5 * w.at]);
+  w.pa && z.push([`PA +${w.pa} (je 5)`, 5 * w.pa]);
+  w.tpkk && z.push([`TP/KK −${w.tpkk}/−${w.tpkk} (je 2)`, 2 * w.tpkk]);
+  let mm = Object.entries(w.manL ?? {}).filter(([, v]) => v > 0);
+  for (let [m, v] of mm) z.push([`${m} erleichtert um ${v}`, v]);
+  w.zusatz && z.push([`zusätzlich erlaubtes Manöver: ${w.zusatz}`, 5]);
+  w.reich && z.push([`Reichweite +${w.reich * 10} %`, w.reich]);
+  w.gezielt && z.push([`Zuschlag Gezielter Schuss −1`, 2]);
+  w.ladezeit && z.push([`Ladezeit halbiert`, 5]);
+  for (let x of w.sonder ?? []) x?.t && z.push([x.t, Math.max(2, Math.min(5, x.p || 2))]);
+  // Grenzen
+  (w.ini ?? 0) > 2 && grenze.push(`INI-Bonus höchstens 2`);
+  ((w.at ?? 0) > 2 || (w.pa ?? 0) > 2) && grenze.push(`AT-/PA-Bonus höchstens je 2`);
+  (w.tpkk ?? 0) > 2 && grenze.push(`TP/KK höchstens −2/−2`);
+  w.tpkk && ![`Dolche`, `Fechtwaffen`].includes(i.talent) && grenze.push(`TP/KK-Verbesserung nur bei Dolchen und Fechtwaffen`);
+  mm.filter(([, v]) => v > 2).length > 1 && grenze.push(`Nur ein Manöver darf um mehr als 2 (höchstens 4) erleichtert werden`);
+  mm.some(([, v]) => v > 4) && grenze.push(`Manöver höchstens um 4 erleichtert`);
+  (w.reich ?? 0) > 2 && grenze.push(`Reichweite höchstens +20 %`);
+  w.ladezeit && !/Armbrust/.test(i.talent) && grenze.push(`Ladezeit halbieren nur bei Armbrüsten`);
+  (w.waffen ?? []).filter(Boolean).length > 2 && grenze.push(`Höchstens drei ähnliche Waffen`);
+  let summe = z.reduce((a, [, p]) => a + p, 0);
+  summe > WM_PUNKTE && grenze.push(`${summe} von ${WM_PUNKTE} Punkten – zu viel`);
+  return { zeilen: z, summe, frei: WM_PUNKTE - summe, grenze, info: i };
+}
+function wmVoraussetzungen(h, werte) {
+  let w = h.kampf.wms, i = wmWaffeInfo(h),
+    kampfAP = Object.keys(h.sf).reduce((a, n) => a + (sfDaten.get(n)?.bereich === `Kampf` ? sfDaten.get(n)?.ap ?? 0 : 0), 0),
+    taw = h.kampf.talente?.[i.talent]?.taw ?? null,
+    eig = (w.eig ?? []).filter(([e, v]) => e && v),
+    summe = eig.reduce((a, [, v]) => a + Number(v), 0),
+    l = [
+      [`2.500 AP in Kampf-Sonderfertigkeiten (hat ${kampfAP})`, kampfAP >= 2500],
+      [`TaW ${i.talent || `der Waffe`} mindestens 18${taw !== null ? ` (hat ${taw})` : ``}`, (taw ?? 0) >= 18],
+      [`Spezialisierung auf die Waffe`, !!i.waffe?.spez],
+      [`Eigenschaften: zwei aus MU, IN, FF, GE, KK mit zusammen mindestens 32${eig.length ? ` (${eig.map(([e, v]) => `${e} ${v}`).join(`, `)})` : ` – bitte festlegen`}`, eig.length === 2 && summe >= 32],
+    ];
+  eig.some(([e]) => e === `GE`) && l.push([`GE-Anforderung mindestens 13`, eig.find(([e]) => e === `GE`)[1] >= 13]);
+  for (let [e, v] of eig) l.push([`${e} ${v} (hat ${werte?.eig?.[e] ?? `?`})`, (werte?.eig?.[e] ?? 0) >= v]);
+  return l;
+}
+// Manöver-Erleichterungen als Text für die Berechnung („Finte:2; Todesstoß:3“)
+function wmManText(w) {
+  return Object.entries(w.manL ?? {}).filter(([, v]) => v > 0).map(([m, v]) => `${m}:${v}`).join(`; `);
+}
+
 export {
+  WM_PUNKTE,
+  wmManText,
+  wmManoeverListe,
+  wmPunkte,
+  wmVoraussetzungen,
+  wmWaffeInfo,
   Wr,
   Gr,
   Kr,

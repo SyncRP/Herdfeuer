@@ -42,6 +42,11 @@ import {
   qr,
   si,
   ti,
+  WM_PUNKTE,
+  wmManText,
+  wmManoeverListe,
+  wmPunkte,
+  wmVoraussetzungen,
 } from '../kern/kampf.js';
 import {
   RechenSchritte,
@@ -3480,67 +3485,54 @@ function au() {
 }
 
 function ou() {
+  // 1.98: Waffenmeister nach WdS S. 190f. – Baukasten mit 15 Punkten
   let e = aktHeld.value;
   if (!P(e, `Waffenmeister`)) return null;
   let t = e.kampf.wms,
-    n = (e) => heldAendern((t) => e(t.kampf.wms));
+    n = (fn) => heldAendern((h) => { fn(h.kampf.wms); h.kampf.wms.man = wmManText(h.kampf.wms); }),
+    pk = wmPunkte(e),
+    vs = wmVoraussetzungen(e, heldWerte.value),
+    namen = [...e.kampf.nk, ...e.kampf.fk].map((w) => w.name).filter(Boolean),
+    manAlle = wmManoeverListe(),
+    manL = t.manL ?? Object.fromEntries((t.man ?? ``).replace(/,/g, `;`).split(`;`).map((x) => x.split(`:`)).filter(([m, v]) => m?.trim() && v !== void 0).map(([m, v]) => [m.trim(), Number(v) || 0])),
+    zeile = (l, info, wert, set, max) => jsx(`div`, { class: `row wm-zeile`, children: [jsx(`div`, { class: `grow`, children: [jsx(`div`, { children: l }), jsx(`div`, { class: `small muted`, children: info })] }), jsx(Zaehler, { value: wert || 0, min: 0, max, onChange: set })] });
   return jsx(ql, {
     titel: `Waffenmeister`,
-    info: t.waffe || `Waffe festlegen`,
+    info: t.waffe ? `${t.waffe} · ${pk.summe}/${WM_PUNKTE} Punkte` : `Waffe festlegen`,
     children: [
-      jsx(Xl, {
-        l: `Waffe (Name oder Teil des Namens)`,
-        v: t.waffe,
-        set: (e) =>
-          n((t) => {
-            t.waffe = e;
-          }),
-        breit: !0,
-      }),
-      jsx(`div`, {
-        class: `row`,
-        style: `flex-wrap:wrap`,
-        children: [
-          jsx(Zl, {
-            l: `INI`,
-            v: t.ini,
-            set: (e) =>
-              n((t) => {
-                t.ini = e;
-              }),
-          }),
-          jsx(Zl, {
-            l: `AT`,
-            v: t.at,
-            set: (e) =>
-              n((t) => {
-                t.at = e;
-              }),
-          }),
-          jsx(Zl, {
-            l: `PA`,
-            v: t.pa,
-            set: (e) =>
-              n((t) => {
-                t.pa = e;
-              }),
-          }),
-        ],
-      }),
-      jsx(Xl, {
-        l: `Manöver-Erleichterungen (z. B. Finte:2; Wuchtschlag:2)`,
-        v: t.man,
-        set: (e) =>
-          n((t) => {
-            t.man = e;
-          }),
-        breit: !0,
-      }),
-      jsx(`div`, {
-        class: `small muted`,
-        style: `margin-top:8px`,
-        children: `AT/PA-Bonus gilt für Waffen, deren Name den Text enthält (WdS S. 75).`,
-      }),
+      jsx(`div`, { class: `small muted`, style: `margin-bottom:8px`, children: `Nach Wege des Schwerts S. 190f.: 15 Punkte Boni nach festem Schlüssel; die Boni gelten automatisch beim Kampf mit dieser Waffe.` }),
+      jsx(Lr, { label: `Waffe`, value: t.waffe ?? ``, leerText: `– Waffe wählen –`, optionen: namen.map((x) => ({ name: x })), onChange: (v) => n((w) => { w.waffe = v; }) }),
+      pk.info.talent && jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: `Talent ${pk.info.talent} (Spalte ${pk.info.spalte || `?`})${pk.info.fern ? ` · Fernwaffe` : ``}` }),
+      namen.length > 1 && jsx(`div`, { style: `margin-top:8px`, children: [jsx(`label`, { class: `fl`, children: `Ähnliche Waffen (bis zu zwei weitere, kostet 2 Punkte)` }), jsx(`div`, { class: `chips`, children: namen.filter((x) => x !== t.waffe).map((x) => jsx(`button`, { class: `chip` + ((t.waffen ?? []).includes(x) ? ` on` : ``), onClick: () => n((w) => { let l = w.waffen ?? []; w.waffen = l.includes(x) ? l.filter((y) => y !== x) : [...l, x].slice(0, 2); }), children: x }, x)) })] }),
+      jsx(`div`, { class: `wm-summe` + (pk.summe > WM_PUNKTE ? ` zuviel` : pk.summe === WM_PUNKTE ? ` voll` : ``), children: [jsx(`b`, { children: [pk.summe, ` / `, WM_PUNKTE] }), ` Punkte verteilt`, pk.frei > 0 ? ` · ${pk.frei} frei` : ``] }),
+      jsx(`h4`, { class: `wm-h`, children: `Boni` }),
+      zeile(`INI-Bonus`, `je Punkt 3 · höchstens 2`, t.ini, (v) => n((w) => { w.ini = v; }), 2),
+      zeile(pk.info.fern ? `FK-Bonus` : `AT-Bonus`, `je Punkt 5 · höchstens 2`, t.at, (v) => n((w) => { w.at = v; }), 2),
+      !pk.info.fern && zeile(`PA-Bonus`, `je Punkt 5 · höchstens 2`, t.pa, (v) => n((w) => { w.pa = v; }), 2),
+      [`Dolche`, `Fechtwaffen`].includes(pk.info.talent) && zeile(`TP/KK −1/−1`, `je Stufe 2 · höchstens 2 · nur Dolche und Fechtwaffen`, t.tpkk, (v) => n((w) => { w.tpkk = v; }), 2),
+      pk.info.fern && zeile(`Reichweite +10 %`, `je Stufe 1 · höchstens +20 %`, t.reich, (v) => n((w) => { w.reich = v; }), 2),
+      pk.info.fern && jsx(`label`, { class: `row wm-zeile`, children: [jsx(`input`, { type: `checkbox`, checked: !!t.gezielt, onChange: (x) => n((w) => { w.gezielt = x.target.checked; }) }), jsx(`span`, { class: `grow`, children: `Zuschlag bei Gezielten Schüssen −1 (2 Punkte)` })] }),
+      /Armbrust/.test(pk.info.talent) && jsx(`label`, { class: `row wm-zeile`, children: [jsx(`input`, { type: `checkbox`, checked: !!t.ladezeit, onChange: (x) => n((w) => { w.ladezeit = x.target.checked; }) }), jsx(`span`, { class: `grow`, children: `Ladezeit halbiert (5 Punkte)` })] }),
+      jsx(`h4`, { class: `wm-h`, children: `Manöver-Erleichterungen` }),
+      jsx(`div`, { class: `small muted`, children: `Je Punkt Erleichterung 1 Punkt; höchstens 2 je Manöver, ein einziges Manöver bis 4. Nur Manöver mit festem Zuschlag (z. B. kein Wuchtschlag).` }),
+      Object.entries(manL).map(([m, v]) => jsx(`div`, { class: `row wm-zeile`, children: [jsx(`span`, { class: `grow`, children: m }), jsx(Zaehler, { value: v, min: 0, max: 4, onChange: (x) => n((w) => { w.manL = { ...manL, [m]: x }; x || delete w.manL[m]; }) })] }, m)),
+      jsx(`select`, { class: `f`, value: ``, "aria-label": `Manöver hinzufügen`, onChange: (x) => x.target.value && n((w) => { w.manL = { ...manL, [x.target.value]: 1 }; }), children: [jsx(`option`, { value: ``, children: `Manöver hinzufügen …` }), ...manAlle.filter((m) => !(m in manL)).map((m) => jsx(`option`, { value: m, children: m }, m))] }),
+      jsx(Xl, { l: `Zusätzlich erlaubtes Manöver (5 Punkte, nur eines)`, v: t.zusatz ?? ``, set: (v) => n((w) => { w.zusatz = v; }), breit: !0 }),
+      jsx(`h4`, { class: `wm-h`, children: `Besondere Vorteile (2–5 Punkte, mit dem Meister festlegen)` }),
+      (t.sonder ?? []).map((x, i) => jsx(`div`, { class: `row wm-zeile`, children: [
+        jsx(`input`, { class: `f grow`, value: x.t, placeholder: `z. B. verringerte Patzerchance`, onInput: (ev) => n((w) => { w.sonder[i] = { ...w.sonder[i], t: ev.target.value }; }) }),
+        jsx(Zaehler, { value: x.p || 2, min: 2, max: 5, onChange: (v) => n((w) => { w.sonder[i] = { ...w.sonder[i], p: v }; }) }),
+        jsx(`button`, { class: `btn txt`, "aria-label": `entfernen`, onClick: () => n((w) => { w.sonder.splice(i, 1); }), children: `✕` }),
+      ] }, i)),
+      jsx(`button`, { class: `btn txt`, onClick: () => n((w) => { w.sonder = [...(w.sonder ?? []), { t: ``, p: 2 }]; }), children: `+ Besonderer Vorteil` }),
+      pk.grenze.length > 0 && jsx(`ul`, { class: `ers-problemliste`, children: pk.grenze.map((g) => jsx(`li`, { class: `fehler`, children: g }, g)) }),
+      jsx(`details`, { class: `ers-hilfe`, children: [jsx(`summary`, { children: `Punkte im Einzelnen` }), jsx(`div`, { children: pk.zeilen.length ? pk.zeilen.map(([l, p]) => jsx(`div`, { class: `row`, children: [jsx(`span`, { class: `grow`, children: l }), jsx(`b`, { children: p })] }, l)) : `Noch nichts verteilt.` })] }),
+      jsx(`h4`, { class: `wm-h`, children: `Voraussetzungen` }),
+      jsx(`div`, { class: `row`, style: `gap:6px;flex-wrap:wrap;align-items:center`, children: [0, 1].map((k) => { let [ei, wv] = (t.eig ?? [])[k] ?? [``, 0]; return jsx(`div`, { class: `row`, style: `gap:4px;align-items:center`, children: [
+        jsx(`select`, { class: `f`, style: `width:auto`, value: ei, "aria-label": `Eigenschaft ${k + 1}`, onChange: (x) => n((w) => { let l = [...(w.eig ?? [[``, 0], [``, 0]])]; l[k] = [x.target.value, l[k]?.[1] || 16]; w.eig = l; }), children: [jsx(`option`, { value: ``, children: `Eigenschaft` }), ...[`MU`, `IN`, `FF`, `GE`, `KK`].map((x) => jsx(`option`, { value: x, children: x }, x))] }),
+        jsx(Zaehler, { value: wv || 0, min: 0, max: 21, onChange: (v) => n((w) => { let l = [...(w.eig ?? [[``, 0], [``, 0]])]; l[k] = [l[k]?.[0] ?? ``, v]; w.eig = l; }) }),
+      ] }, k); }) }),
+      jsx(`div`, { class: `wm-vs`, children: vs.map(([l, ok]) => jsx(`div`, { style: `color:${ok ? `var(--ok)` : `var(--bad)`}`, children: [ok ? `✓ ` : `✗ `, l] }, l)) }),
     ],
   });
 }

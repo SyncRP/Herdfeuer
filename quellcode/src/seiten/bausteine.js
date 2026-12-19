@@ -823,11 +823,14 @@ function nahkampfWerte(e, t, n = kampftalentWerte(e, t)) {
   return e.kampf.nk.map((r) => {
     let i = Math.max(0, Sn.indexOf(r.fuehrung)),
       a = regelAn(e, `Waffen`),
-      o = null;
+      o = null,
+      wmT = Wr(e, r.name) && [`Dolche`, `Fechtwaffen`].includes(r.talent) ? Math.min(2, e.kampf.wms.tpkk || 0) : 0;
     if (r.tpkk.includes(`/`)) {
       if (!regelAn(e, `TPKK`)) o = 0;
       else {
-        let [e, n] = r.tpkk.split(`/`).map((e) => Number(e.trim())),
+        let [e, n] = r.tpkk.split(`/`).map((e) => Number(e.trim()));
+        (e -= wmT), (n = Math.max(1, n - wmT));
+        let
           s = a ? En[i] : 0;
         o =
           Number.isFinite(e) && Number.isFinite(n) && n + s !== 0
@@ -865,9 +868,10 @@ function nahkampfWerte(e, t, n = kampftalentWerte(e, t)) {
 }
 
 function fernkampfWerte(e, t, n = kampftalentWerte(e, t)) {
+  let h = e;
   return e.kampf.fk.map((e) => ({
     w: e,
-    fk: n.get(e.talent) ? n.get(e.talent).at + (e.spez ? 2 : 0) : null,
+    fk: n.get(e.talent) ? n.get(e.talent).at + (e.spez ? 2 : 0) + (Wr(h, e.name) ? h.kampf.wms.at || 0 : 0) : null,
   }));
 }
 
@@ -945,11 +949,13 @@ function gi(e, t, n = Math.random) {
         let o = regelAn(e, `Waffen`) ? (t === `PA` ? wn : Cn)[n] : 0;
         (o && (i.z(`Führung: ${c.w.fuehrung}`, mitVorzeichen(o)), (a += o)),
           c.w.spez && (i.z(`Waffenspezialisierung`, `+1`), (a += 1)),
+          Wr(e, c.w.name) && (t === `PA` ? e.kampf.wms.pa : e.kampf.wms.at) && (i.z(`Waffenmeister (WdS S. 190)`, mitVorzeichen(t === `PA` ? e.kampf.wms.pa : e.kampf.wms.at)), (a += t === `PA` ? e.kampf.wms.pa : e.kampf.wms.at)),
           Kr(e, c.w) &&
             (t === `PA` ? c.w.pers?.pa : c.w.pers?.at) &&
             (i.z(`Persönliche Waffe`, `+1`), (a += 1)));
       } else
-        l && l.w.spez && (i.z(`Waffenspezialisierung (FK)`, `+2`), (a += 2));
+        (l && l.w.spez && (i.z(`Waffenspezialisierung (FK)`, `+2`), (a += 2)),
+          l && Wr(e, l.w.name) && e.kampf.wms.at && (i.z(`Waffenmeister (WdS S. 190)`, mitVorzeichen(e.kampf.wms.at)), (a += e.kampf.wms.at)));
       (n - a && i.z(`Kampfstil / sonstige SF`, mitVorzeichen(n - a)),
         i.z(`= ${t}-Wert`, n));
     };

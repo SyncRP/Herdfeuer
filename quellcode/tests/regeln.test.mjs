@@ -601,3 +601,27 @@ test('1.97: Wirkung nach gelungenem Zauber – ZfP* eingesetzt, Schaden gewürfe
   assert.match(r.text, /Wirkung: \d+ SP/);
   assert.deepEqual(r.mods, { mr: r.pz });
 });
+
+test('1.98: Waffenmeister nach WdS S. 190f. – Beispiel Langdolch (15 Punkte), TP/KK und Manöver', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    const h = H.neuerHeld('W'); for (const k of Object.keys(h.eig)) h.eig[k].start = 14;
+    h.sf.Waffenmeister = { bez: 'AP' };
+    h.kampf.talente = { Dolche: { taw: 18 } };
+    h.kampf.nk = [{ id: 'd', name: 'Langdolch', talent: 'Dolche', tp: '1W6+2', tpkk: '12/4', wmAt: 0, wmPa: -1, ini: 0, fuehrung: '', spez: true }];
+    const ohne = H.nahkampfWerteH(h)[0];
+    h.kampf.wms = { waffe: 'Langdolch', ini: 1, at: 0, pa: 0, tpkk: 1, manL: { 'Todesstoß': 3 }, zusatz: 'Wuchtschlag', man: 'Todesstoß:3', eig: [['GE', 18], ['KK', 14]] };
+    const p = H.wmPunkte(h);
+    const mit = H.nahkampfWerteH(h)[0];
+    const v = H.wmVoraussetzungen(h, H.berechneWerte(h));
+    // zu viel und unzulässig
+    h.kampf.wms.at = 3; h.kampf.wms.manL = { 'Todesstoß': 4, 'Gezielter Stich': 3 };
+    const q = H.wmPunkte(h);
+    return { summe: p.summe, grenze: p.grenze, iniPlus: mit.ini - ohne.ini, tpkk: [ohne.tpkk, mit.tpkk], v: v.map(([t, ok]) => ok), q: q.grenze };
+  });
+  assert.equal(r.summe, 15, 'Dolch 2 + INI 3 + TP/KK 2 + Wuchtschlag 5 + Todesstoß 3');
+  assert.deepEqual(r.grenze, []);
+  assert.equal(r.iniPlus, 1);
+  assert.ok(r.tpkk[1] >= r.tpkk[0], 'TP/KK-Schwelle sinkt');
+  assert.ok(r.q.some((g) => /höchstens je 2/.test(g)) && r.q.some((g) => /Nur ein Manöver/.test(g)) && r.q.some((g) => /zu viel/.test(g)));
+});
