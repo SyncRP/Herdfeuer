@@ -4215,12 +4215,29 @@ function GlueckStatistik() {
       return { n, schnitt: n ? z.reduce((a, c, i) => a + c * (i + 1), 0) / n : null, tief: z[0], hoch: z[wuerfel - 1] };
     },
     zahl = (v) => (v === null ? `–` : v.toFixed(2).replace(`.`, `,`));
-  // Diagramm: Balken je Augenzahl, gestrichelt der Erwartungswert, Band = ±1σ (Normalnäherung der Binomialverteilung)
-  let B = 320, H = 120, gap = wuerfel === 20 ? 2 : 8, bw = (B - gap * (wuerfel - 1)) / wuerfel,
-    p = 1 / wuerfel, E = N * p, sig = Math.sqrt(N * p * (1 - p)),
-    maxY = Math.max(1, ...gezeigt, E + 2 * sig),
-    y = (v) => H - (v / maxY) * H,
-    gauss = N > 0 ? Array.from({ length: 41 }, (_, k) => { let v = E + ((k - 20) / 10) * sig; return [v, Math.exp(-((v - E) ** 2) / (2 * sig * sig || 1))]; }) : [];
+  // 1.95.1: Diagramm 1 – Verteilung je Augenzahl mit Achsen; Diagramm 2 – Gauß-Kurve für den Durchschnitt
+  let p = 1 / wuerfel, E = N * p, sig = Math.sqrt(N * p * (1 - p)),
+    L = 36, T = 8, Bw = 320, Hh = 130,
+    gap = wuerfel === 20 ? 3 : 10, bw = (Bw - gap * (wuerfel - 1)) / wuerfel,
+    roh = Math.max(1, ...gezeigt, Math.ceil(E + sig)),
+    stufe = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].find((x) => roh / x <= 5) ?? 2000,
+    maxY = Math.ceil(roh / stufe) * stufe,
+    y = (v) => T + Hh - (v / maxY) * Hh,
+    xb = (i) => L + i * (bw + gap),
+    // Durchschnitt: Mittel μ = (s+1)/2, Streuung des Mittels σ/√N (zentraler Grenzwertsatz)
+    mu = (wuerfel + 1) / 2,
+    sdW = Math.sqrt((wuerfel * wuerfel - 1) / 12),
+    sdM = N ? sdW / Math.sqrt(N) : 1,
+    schnitt = N ? gezeigt.reduce((a, c, i) => a + c * (i + 1), 0) / N : mu,
+    z = (schnitt - mu) / sdM,
+    phi = (x) => 0.5 * (1 + Math.sign(x) * Math.sqrt(1 - Math.exp((-2 * x * x) / Math.PI))),
+    anteilTiefer = Math.round(phi(z) * 100),
+    GW = 300, GL = 20, GH = 90,
+    gx = (v) => GL + ((v - (mu - 3.5 * sdM)) / (7 * sdM)) * GW,
+    gy = (d) => T + GH - d * GH,
+    kurve = Array.from({ length: 71 }, (_, k) => { let v = mu - 3.5 * sdM + (k / 70) * 7 * sdM; return [gx(v), gy(Math.exp(-((v - mu) ** 2) / (2 * sdM * sdM)))]; }),
+    sx = Math.max(GL, Math.min(GL + GW, gx(schnitt))),
+    zahl1 = (v) => v.toFixed(1).replace(`.`, `,`);
   return jsx(`div`, {
     class: `glueck`,
     children: [
@@ -4231,23 +4248,57 @@ function GlueckStatistik() {
       zeilen.length > 1 && jsx(`div`, { class: `chips`, style: `margin:8px 0`, children: [jsx(`button`, { class: `chip` + (!wer ? ` on` : ``), onClick: () => setWer(``), children: `Ganze Party` }), ...zeilen.map(([n]) => jsx(`button`, { class: `chip` + (wer === n ? ` on` : ``), onClick: () => setWer(n), children: n }, n))] }),
       N === 0
         ? jsx(`div`, { class: `small muted`, style: `margin:10px 0`, children: zeit === `h` ? `Heute wurde noch kein ${wuerfel === 20 ? `W20` : `W6`} gezählt.` : `Noch keine Würfe gezählt.` })
-        : jsx(`svg`, {
+        : jsx(Fragment, { children: [
+          jsx(`div`, { class: `glueck-titel`, children: `Wie oft kam welche Zahl?` }),
+          jsx(`svg`, {
             class: `glueck-diagramm`,
-            viewBox: `-4 -6 ${B + 8} ${H + 26}`,
+            viewBox: `0 0 ${L + Bw + 8} ${T + Hh + 40}`,
             role: `img`,
-            "aria-label": `Verteilung von ${N} ${wuerfel === 20 ? `W20` : `W6`}-Würfen`,
+            "aria-label": `Balkendiagramm: Anzahl je Augenzahl bei ${N} ${wuerfel === 20 ? `W20` : `W6`}-Würfen`,
             children: [
-              jsx(`rect`, { class: `glueck-band`, x: 0, width: B, y: y(E + sig), height: Math.max(0, y(Math.max(0, E - sig)) - y(E + sig)) }),
+              // y-Achse mit Gitter
+              Array.from({ length: maxY / stufe + 1 }, (_, k) => k * stufe).map((v) => jsx(`g`, { children: [
+                jsx(`line`, { class: `glueck-gitter`, x1: L, x2: L + Bw, y1: y(v), y2: y(v) }),
+                jsx(`text`, { class: `glueck-achse`, x: L - 6, y: y(v) + 3, "text-anchor": `end`, children: v }),
+              ] }, v)),
+              jsx(`rect`, { class: `glueck-band`, x: L, width: Bw, y: y(Math.min(maxY, E + sig)), height: Math.max(0, y(Math.max(0, E - sig)) - y(Math.min(maxY, E + sig))) }),
               gezeigt.map((v, i) => jsx(`g`, { children: [
-                jsx(`rect`, { class: `glueck-balken` + (Math.abs(v - E) > sig ? (v > E ? ` viel` : ` wenig`) : ``), x: i * (bw + gap), y: y(v), width: bw, height: H - y(v), rx: 2, children: jsx(`title`, { children: `${i + 1}: ${v}× (${N ? Math.round((v / N) * 100) : 0} %)` }) }),
-                (wuerfel === 6 || i === 0 || (i + 1) % 5 === 0) && jsx(`text`, { class: `glueck-achse`, x: i * (bw + gap) + bw / 2, y: H + 14, "text-anchor": `middle`, children: i + 1 }),
+                jsx(`rect`, { class: `glueck-balken` + (Math.abs(v - E) > sig ? (v > E ? ` viel` : ` wenig`) : ``), x: xb(i), y: v ? y(v) : T + Hh - 2, width: bw, height: v ? Math.max(0, T + Hh - y(v)) : 2, rx: v ? 2 : 0, children: jsx(`title`, { children: `Zahl ${i + 1}: ${v}× (${Math.round((v / N) * 100)} %)` }) }),
+                jsx(`text`, { class: `glueck-achse`, x: xb(i) + bw / 2, y: T + Hh + 12, "text-anchor": `middle`, children: i + 1 }),
               ] }, i)),
-              jsx(`line`, { class: `glueck-erwartung`, x1: 0, x2: B, y1: y(E), y2: y(E) }),
-              // Gauß-Kurve der erwarteten Häufigkeit je Augenzahl, liegend am rechten Rand
-              gauss.length > 0 && jsx(`polyline`, { class: `glueck-gauss`, points: gauss.map(([v, d]) => `${B - d * 26},${y(v)}`).join(` `) }),
+              jsx(`line`, { class: `glueck-erwartung`, x1: L, x2: L + Bw, y1: y(E), y2: y(E) }),
+              jsx(`line`, { class: `glueck-achsenlinie`, x1: L, x2: L + Bw, y1: T + Hh, y2: T + Hh }),
+              jsx(`line`, { class: `glueck-achsenlinie`, x1: L, x2: L, y1: T, y2: T + Hh }),
+              jsx(`text`, { class: `glueck-achsentitel`, x: L + Bw / 2, y: T + Hh + 30, "text-anchor": `middle`, children: `gewürfelte Zahl` }),
+              jsx(`text`, { class: `glueck-achsentitel`, x: 10, y: T + Hh / 2, "text-anchor": `middle`, transform: `rotate(-90 10 ${T + Hh / 2})`, children: `Anzahl` }),
             ],
           }),
-      N > 0 && jsx(`div`, { class: `small muted glueck-legende`, children: [`${N} Würfe · gestrichelt: erwartet ${zahl(E)}× je Zahl · Band und Glockenkurve: zufällige Schwankung nach Gauß (±1σ = ${zahl(sig)}). Balken außerhalb des Bands sind auffällig häufig bzw. selten.`] }),
+          jsx(`div`, { class: `small muted glueck-legende`, children: [`${N} Würfe. Gestrichelt: erwartete Anzahl je Zahl (${zahl1(E)}); helles Band: normale Zufallsschwankung (±1σ). `, jsx(`span`, { class: `glueck-mark viel`, children: `grün` }), ` = auffällig oft, `, jsx(`span`, { class: `glueck-mark wenig`, children: `rot` }), ` = auffällig selten.`] }),
+          jsx(`div`, { class: `glueck-titel`, style: `margin-top:14px`, children: `Glück oder Pech? (Gauß-Kurve)` }),
+          jsx(`svg`, {
+            class: `glueck-diagramm`,
+            viewBox: `0 0 ${GL + GW + 16} ${T + GH + 40}`,
+            role: `img`,
+            "aria-label": `Normalverteilung des Durchschnitts bei ${N} Würfen, eigener Durchschnitt ${zahl1(schnitt)}`,
+            children: [
+              jsx(`path`, { class: `glueck-flaeche`, d: `M${GL},${gy(0)} ` + kurve.filter(([x]) => x <= sx).map(([x, yy]) => `L${x},${yy}`).join(` `) + ` L${sx},${gy(0)} Z` }),
+              jsx(`polyline`, { class: `glueck-gauss`, points: kurve.map(([x, yy]) => `${x},${yy}`).join(` `) }),
+              jsx(`line`, { class: `glueck-achsenlinie`, x1: GL, x2: GL + GW, y1: gy(0), y2: gy(0) }),
+              jsx(`line`, { class: `glueck-achsenlinie`, x1: GL, x2: GL, y1: T, y2: gy(0) }),
+              [-3, -2, -1, 0, 1, 2, 3].map((k) => jsx(`g`, { children: [
+                jsx(`line`, { class: `glueck-gitter`, x1: gx(mu + k * sdM), x2: gx(mu + k * sdM), y1: gy(0), y2: gy(0) + 4 }),
+                jsx(`text`, { class: `glueck-achse`, x: gx(mu + k * sdM), y: gy(0) + 14, "text-anchor": `middle`, children: zahl1(mu + k * sdM) }),
+              ] }, k)),
+              jsx(`line`, { class: `glueck-du`, x1: sx, x2: sx, y1: T, y2: gy(0) }),
+              jsx(`text`, { class: `glueck-du-text`, x: Math.min(GL + GW - 4, Math.max(GL + 4, sx)), y: T + 8, "text-anchor": sx > GL + GW * 0.7 ? `end` : sx < GL + GW * 0.3 ? `start` : `middle`, children: `Ø ${zahl1(schnitt)}` }),
+              jsx(`text`, { class: `glueck-achsentitel`, x: GL + GW / 2, y: T + GH + 32, "text-anchor": `middle`, children: `Durchschnitt aus ${N} Würfen` }),
+              jsx(`text`, { class: `glueck-achsentitel`, x: 8, y: T + GH / 2, "text-anchor": `middle`, transform: `rotate(-90 8 ${T + GH / 2})`, children: `Wahrscheinlichkeit` }),
+            ],
+          }),
+          jsx(`div`, { class: `small glueck-legende`, children: wuerfel === 20
+            ? `Erwartet ist ein Ø von ${zahl1(mu)}. Nur ${Math.min(anteilTiefer, 100 - anteilTiefer)} % aller zufälligen Serien mit ${N} Würfen liegen so weit ${schnitt <= mu ? `darunter` : `darüber`} oder weiter – ${Math.abs(z) < 1 ? `ganz normales Würfelglück.` : schnitt < mu ? `bei W20 ist niedrig gut: Glück!` : `bei W20 ist hoch schlecht: Pech.`}`
+            : `Erwartet ist ein Ø von ${zahl1(mu)}. ${Math.min(anteilTiefer, 100 - anteilTiefer)} % aller zufälligen Serien mit ${N} Würfen liegen so weit ${schnitt <= mu ? `darunter` : `darüber`} oder weiter – ${Math.abs(z) < 1 ? `ganz normal.` : schnitt > mu ? `auffällig hohe Würfe.` : `auffällig niedrige Würfe.`}` }),
+        ] }),
       jsx(`div`, { class: `lage-scroll`, style: `margin-top:8px`, children: jsx(`table`, { class: `lage-tab`, children: [
         jsx(`thead`, { children: jsx(`tr`, { children: [jsx(`th`, {}), jsx(`th`, { children: `Würfe` }), jsx(`th`, { children: `Ø (erw. ${wuerfel === 20 ? `10,5` : `3,5`})` }), jsx(`th`, { children: wuerfel === 20 ? `Einsen` : `Einsen` }), jsx(`th`, { children: wuerfel === 20 ? `Zwanziger` : `Sechsen` })] }) }),
         jsx(`tbody`, { children: [...zeilen, ...(zeilen.length > 1 ? [[`Party`, party]] : [])].map(([n, z]) => { let k = kenn(z); return jsx(`tr`, { children: [jsx(`th`, { children: n }), jsx(`td`, { children: k.n }), jsx(`td`, { children: zahl(k.schnitt) }), jsx(`td`, { children: k.tief }), jsx(`td`, { children: k.hoch })] }, n); }) }),

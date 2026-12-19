@@ -1,5 +1,13 @@
 [
   {
+    "v": "1.95.1",
+    "d": "2026-12-19",
+    "p": [
+      "Verbessert: Glücksstatistik mit beschrifteten Achsen und einer Zahl unter jedem Balken; die Gauß-Kurve zeigt jetzt, wie ungewöhnlich der eigene Durchschnitt ist.",
+      "Verbessert: Statt „Lage der Gruppe“ erscheint unter „Energie und Zustand“ nur noch ein Hinweis, wenn jemand wirklich Hilfe braucht."
+    ]
+  },
+  {
     "v": "1.95.0",
     "d": "2026-12-19",
     "p": [

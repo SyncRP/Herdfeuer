@@ -374,17 +374,11 @@ function Lagebild({ mitglieder: mit, eigeneId: _eig }) {
   return jsx(Fragment, {
     children: [
       jsx(`div`, {
-        class: `card lage-warnungen`,
-        children: [
-          jsx(`b`, { children: `Lage der Gruppe` }),
-          warn.length
-            ? jsx(`div`, { class: `lage-pillen`, children: warn.map(([a, t], i) => jsx(`span`, { class: `lage-pille ` + a, children: t }, i)) })
-            : jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: `Alle wohlauf – keine Warnungen.` }),
-        ],
-      }),
-      jsx(`div`, {
         class: `card`,
         children: [
+          // 1.95.1: statt eigener Karte nur eine Achtung-Zeile, wenn jemand Hilfe braucht
+          warn.some(([a]) => a !== `info`) &&
+            jsx(`div`, { class: `lage-achtung`, role: `status`, children: [jsx(`b`, { children: `Achtung: ` }), warn.filter(([a]) => a !== `info`).map(([, t]) => t).join(` · `)] }),
           jsx(LageTabelle, { titel: `Energie und Zustand`, zeilen: energie, helden }),
           jsx(`div`, { class: `small muted`, children: [jsx(`span`, { class: `lage-mark best`, children: `grün` }), ` = höchster Wert, `, jsx(`span`, { class: `lage-mark schwach`, children: `rot` }), ` = niedrigster Wert in der Gruppe.`] }),
         ],
