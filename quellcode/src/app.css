@@ -2494,3 +2494,10 @@ html.scroll-gesperrt { overflow: hidden; }
 .glueck-du-text { font-size: 11px; font-weight: 700; fill: var(--text); }
 .glueck-mark.viel { color: var(--ok); font-weight: 600; }
 .glueck-mark.wenig { color: var(--bad); font-weight: 600; }
+/* 1.97: Wirkung nach gelungener Zauber-/Liturgieprobe */
+.wirkung-block { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); }
+.wirkung-kopf { font-weight: 700; margin-bottom: 4px; }
+.wirkung-text { line-height: 1.5; }
+.wirkung-wert { color: var(--text); }
+.wirkung-wert.art { color: var(--bad); font-size: 1.1em; }
+.wirkung-wert small { font-weight: 400; color: var(--muted); }

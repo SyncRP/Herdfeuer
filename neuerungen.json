@@ -1,5 +1,14 @@
 [
   {
+    "v": "1.97.0",
+    "d": "2026-12-19",
+    "p": [
+      "Neu: Nach einem gelungenen Zauber oder einer gelungenen Liturgie rechnet die App die Wirkung aus (ZfP*/LkP* eingesetzt) und würfelt Schaden oder Heilung – mit Rechenweg.",
+      "Neu: Ignifaxius mit Würfelanzahl (höchstens ZfW) nach Liber Cantiones.",
+      "Neu: Bonus-Zauber lassen sich direkt als laufender Effekt starten und wirken dann auf Werte und Proben."
+    ]
+  },
+  {
     "v": "1.96.0",
     "d": "2026-12-19",
     "p": [

@@ -583,3 +583,21 @@ test('1.96: Vorgaben der Professionen (WdH) und Varianten als Zuschlag', async (
   assert.equal(r.sfAP, 100, 'Finte verbilligt bei Amazonen');
   assert.equal(r.gpKonto, 0, 'feste SF kosten keine GP');
 });
+
+test('1.97: Wirkung nach gelungenem Zauber – ZfP* eingesetzt, Schaden gewürfelt, Bonus als Effekt', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    const h = H.neuerHeld('M'); for (const k of Object.keys(h.eig)) h.eig[k].start = 14;
+    h.magiebegabt = true; h.zauber = { 'Fulminictus Donnerkeil': { zfw: 10 }, Psychostabilis: { zfw: 8 } };
+    const w = H.berechneWerte(h);
+    const f = H.zauberProbe(h, w, 'Fulminictus Donnerkeil', { mod: 0 }, () => 0.05);
+    const p = H.zauberProbe(h, w, 'Psychostabilis', { mod: 0 }, () => 0.05);
+    return { ok: f.ok, zfp: f.punkte, schaden: f.wirkung?.schaden, text: f.text, mods: p.wirkung?.mods, pz: p.punkte };
+  });
+  assert.ok(r.ok);
+  assert.equal(r.schaden.length, 1);
+  assert.equal(r.schaden[0].art, 'SP');
+  assert.equal(r.schaden[0].wert, 2 + r.zfp, '2W6 (je 1 bei Wurf 0,05) + ZfP*');
+  assert.match(r.text, /Wirkung: \d+ SP/);
+  assert.deepEqual(r.mods, { mr: r.pz });
+});

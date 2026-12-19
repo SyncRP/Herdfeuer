@@ -1,5 +1,5 @@
 // Herdfeuer – Rechenkern: magie (seit 1.93.3 aus app.js ausgelagert)
-import { P, Xt, rn, zauberDaten } from './werte.js';
+import { P, Xt, rn, runden, zauberDaten } from './werte.js';
 import { RechenSchritte, Y, mitVorzeichen } from './proben.js';
 
 var wa = [
@@ -762,7 +762,65 @@ function co(e, t) {
   };
 }
 
+// 1.97: Wirkung nach gelungener Probe – rechnet ZfP*/LkP*-Angaben aus und würfelt Schaden oder Heilung (LC, WdG)
+var WIRKUNG_SONDER = {
+  // LC S. 121: Würfelanzahl vor der Probe ansagen (höchstens ZfW), TP = Summe, Kosten = TP in AsP, je 10 TP −1 RS
+  'Ignifaxius Flammenstrahl': { anzahl: !0, text: (n) => `Schaden ${n}W6 TP (Rüstungsschutz zählt); je 10 TP sinkt der RS des Opfers um 1 (nicht natürlicher oder magischer RS). Kosten: so viele AsP wie TP.` },
+};
+var W_ATOM = String.raw`(?:\d+\s?[×x]\s?)?(?:\d*W\d+|ZfP\*|LkP\*|ZfW|LkW)(?:\s?[×x]\s?\d+)?(?:\/\d+)?`,
+  W_AUSDRUCK = new RegExp(`${W_ATOM}(?:\\s?[+−-]\\s?(?:${W_ATOM}|\\d+(?![\\d,.]|\\s?(?:Schritt|KR|SR|Stunde|Tag|Woche|Meile))))*`, `g`),
+  W_ZIEL = { MU: `MU`, KL: `KL`, IN: `IN`, CH: `CH`, FF: `FF`, GE: `GE`, KO: `KO`, KK: `KK`, AT: `at`, PA: `pa`, FK: `fk`, INI: `ini`, MR: `mr`, GS: `gs` };
+function wirkungAuswerten(text, { k = `ZfP*`, p = 0, w = 0, anzahl = null, name = `` } = {}, rnd = Math.random) {
+  let sonder = WIRKUNG_SONDER[name];
+  sonder?.anzahl && (text = sonder.text(Math.max(1, Math.min(w || 1, anzahl ?? w ?? 1))));
+  let teile = [],
+    schaden = [],
+    schritte = [],
+    pos = 0,
+    wert1 = (a) => {
+      let m = a.replace(/\s/g, ``).match(/^(?:(\d+)[×x])?(\d*W\d+|ZfP\*|LkP\*|ZfW|LkW)(?:[×x](\d+))?(?:\/(\d+))?$/);
+      if (!m) return { v: Number(a) || 0, w: [] };
+      let f = Number(m[1] || 1) * Number(m[3] || 1), d = Number(m[4] || 1), basis, wu = [];
+      if (/W/.test(m[2]) && !/^(ZfW|LkW)$/.test(m[2])) {
+        let [n, s] = m[2].split(`W`).map((x, i) => (x === `` ? (i ? 6 : 1) : Number(x)));
+        for (let i = 0; i < n; i++) wu.push(Y(s, rnd));
+        basis = wu.reduce((x, y) => x + y, 0);
+      } else basis = /P\*/.test(m[2]) ? p : w;
+      return { v: runden((basis * f) / d), w: wu };
+    };
+  for (let m of String(text ?? ``).matchAll(W_AUSDRUCK)) {
+    let ausdruck = m[0].trim();
+    if (!/W\d|P\*|ZfW|LkW/.test(ausdruck)) continue;
+    m.index > pos && teile.push({ t: text.slice(pos, m.index) });
+    let summe = 0, detail = [], alleW = [];
+    for (let [, vz, atom] of ausdruck.replace(/−/g, `-`).matchAll(/([+-]?)\s?([^+-]+)/g)) {
+      let r = wert1(atom.trim());
+      summe += vz === `-` ? -r.v : r.v;
+      alleW.push(...r.w);
+      detail.push(`${vz === `-` ? `−` : detail.length ? `+` : ``}${r.w.length ? `(${r.w.join(`+`)})` : r.v}`);
+    }
+    let nach = text.slice(m.index + m[0].length, m.index + m[0].length + 14),
+      vor = text.slice(Math.max(0, m.index - 12), m.index),
+      art = (nach.match(/^\s*(TP\(A\)|SP\(A\)|TP|SP|LeP|AuP|AsP|KaP)/) ?? [])[1] ?? (/Schaden\s*$/.test(vor) ? `SP` : void 0);
+    art && schaden.push({ wert: summe, art, ausdruck });
+    schritte.push([`${ausdruck}${alleW.length ? ` (Würfel: ${alleW.join(`, `)})` : ``}`, `${detail.join(` `)} = ${summe}`]);
+    teile.push({ expr: ausdruck, wert: summe, wuerfel: alleW, art });
+    pos = m.index + m[0].length;
+  }
+  pos < String(text ?? ``).length && teile.push({ t: String(text).slice(pos) });
+  // Boni auf eigene Werte (nur bei „Bonus:“) – für „Als Effekt starten“
+  let mods = {};
+  if (/^Bonus:/.test(text ?? ``)) {
+    let roh = teile.map((x) => (x.t ?? ` ${x.wert}`)).join(``);
+    for (let [, ziel, vz, zahl] of roh.matchAll(/\b(MU|KL|IN|CH|FF|GE|KO|KK|AT|PA|FK|INI|MR|GS)(?:-Basis)?\s*([+−-])\s*(\d+)/g))
+      W_ZIEL[ziel] && (mods[W_ZIEL[ziel]] = (vz === `+` ? 1 : -1) * Number(zahl));
+  }
+  return { teile, schaden, schritte, mods, k, p, sonder: sonder ?? null };
+}
+
 export {
+  WIRKUNG_SONDER,
+  wirkungAuswerten,
   wa,
   Ta,
   Ea,

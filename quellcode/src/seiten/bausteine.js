@@ -91,6 +91,7 @@ import {
   co,
   io,
   no,
+  wirkungAuswerten,
 } from '../kern/magie.js';
 import {
   RechenSchritte,
@@ -133,6 +134,7 @@ import {
   zauberDaten,
   effektZeilen,
   EFFEKT_WERTE,
+  Kn,
 } from '../kern/werte.js';
 import {
   nHelden,
@@ -1841,10 +1843,14 @@ function ta(e, t, n, r, i = Math.random) {
     ee = C.tap;
   C.ok && v && ((ee += v), f.z(`Bonus-LkP* mitwirkender Geweihter`, `+` + v));
   let te = Hi(u);
+  // 1.97: Wirkung nach gelungener Liturgie (LkP* einsetzen, Schaden/Heilung würfeln)
+  let wk = C.ok && o?.wirkung ? wirkungAuswerten(o.wirkung, { k: `LkP*`, p: ee, w: d, name: n }, i) : null;
+  wk && ((wk.name = n), (wk.wd = o.wd), wirkungSchritte(wk, f));
   return {
+    wirkung: wk,
     titel: `Liturgie ${n}`,
     ok: C.ok,
-    text: `${n}: ${C.ok ? C.text.replace(`Punkte übrig`, `LkP*`) : C.text}${C.ok && v ? ` (mit Bonus ${ee} LkP*)` : ``}`,
+    text: `${n}: ${C.ok ? C.text.replace(`Punkte übrig`, `LkP*`) : C.text}${C.ok && v ? ` (mit Bonus ${ee} LkP*)` : ``}${wk ? wirkungKurz(wk) : ``}`,
     wuerfel: C.wu.map((e, t) => ({
       w: e,
       eig: a.probe[t],
@@ -2209,10 +2215,14 @@ function va(e, t, n, r, i = Math.random) {
       i,
     ),
     p = `${n}: ${f.text.replace(`Punkte übrig`, `ZfP*`)}${r.spontan?.text ?? ``}`;
+  // 1.97: Wirkung nach gelungener Probe (ZfP* einsetzen, Schaden/Heilung würfeln)
+  let wk = f.ok && a.wirkung ? wirkungAuswerten(a.wirkung, { k: `ZfP*`, p: f.tap, w: c, name: n, anzahl: r.wuerfelAnzahl }, i) : null;
+  wk && (wk.name = n, wk.wd = a.wd, wirkungSchritte(wk, s), (p += wirkungKurz(wk)));
   return (
     f.zwanziger >= 2 &&
       (p += ` – ZAUBERPATZER: Folgen nach Meisterentscheid (WdZ), Kosten wie bei Misslingen.`),
     {
+      wirkung: wk,
       titel: `Zauber ${n} (${d.join(`/`)})`,
       ok: f.ok,
       text: p,
@@ -3506,6 +3516,7 @@ function WurfErgebnis({ e, kompakt: t = !1 }) {
         class: `ergebnis ` + (e.ok ? `ok` : `bad`) + ` ` + _a,
         children: e.text,
       }),
+      e.wirkung && jsx(WirkungBlock, { w: e.wirkung }),
       jsx(`button`, {
         class: `btn txt`,
         style: `padding-left:0`,
@@ -3594,7 +3605,57 @@ function effektKurz(x) {
   return w.join(`, `);
 }
 
+// 1.97: Wirkung im Rechenweg und als Kurztext
+function wirkungSchritte(wk, rs) {
+  rs.z(`— Wirkung (${wk.k} ${wk.p}) —`, ``);
+  for (let [t, v] of wk.schritte) rs.z(t, v);
+}
+function wirkungKurz(wk) {
+  let s = wk.schaden.map((x) => `${x.wert} ${x.art}`).join(`, `);
+  return s ? ` – Wirkung: ${s}` : ``;
+}
+// Dauer aus der Wirkungsdauer des Zaubers für „Als Effekt starten“ (ZfP*/LkP* eingesetzt)
+function wirkungDauer(wk) {
+  let t = String(wk.wd ?? ``), z = wirkungAuswerten(t, { k: wk.k, p: wk.p, w: 0 }, () => 0.5).teile.map((x) => x.t ?? ` ${x.wert} `).join(``),
+    m = z.match(/(\d+)\s*(KR|SR|Spielrunde|Stunde|Tag|Woche)/i),
+    einheit = m ? ({ kr: `KR`, sr: `SR`, spielrunde: `SR`, stunde: `Stunden`, tag: `Tage`, woche: `Tage` })[m[2].toLowerCase()] : `SR`;
+  return { rest: m ? Number(m[1]) * (/woche/i.test(m[2]) ? 7 : 1) : Math.max(1, wk.p), einheit };
+}
+function WirkungBlock({ w }) {
+  let [anzahl, setAnzahl] = useState(w.sonder?.anzahl ? Math.max(1, Math.min(w.p ? 99 : 1, w.teile.find((x) => x.wuerfel?.length)?.wuerfel.length ?? 1)) : null),
+    [wk, setWk] = useState(w),
+    [gestartet, setGestartet] = useState(!1),
+    h = aktHeld.value,
+    zfw = h?.zauber?.[w.name]?.zfw ?? 0,
+    mods = Object.keys(wk.mods ?? {}).length > 0;
+  return jsx(`div`, {
+    class: `wirkung-block`,
+    children: [
+      jsx(`div`, { class: `wirkung-kopf`, children: [`Wirkung `, jsx(`span`, { class: `small muted`, children: [`(${wk.k} ${wk.p})`] })] }),
+      jsx(`div`, { class: `wirkung-text`, children: wk.teile.map((x, i) => (x.t !== void 0 ? x.t : jsx(`b`, { class: `wirkung-wert` + (x.art ? ` art` : ``), title: `${x.expr}${x.wuerfel?.length ? ` – Würfel ${x.wuerfel.join(`, `)}` : ``}`, children: [x.wert, x.wuerfel?.length ? jsx(`small`, { children: [` (${x.expr}: ${x.wuerfel.join(`+`)})`] }) : null] }, i))) }),
+      w.sonder?.anzahl && jsx(`div`, { class: `small`, style: `margin-top:8px`, children: `Eingesetzte Würfel (vor der Probe angesagt, höchstens ZfW ${zfw}):` }),
+      w.sonder?.anzahl && jsx(`div`, { class: `row`, style: `gap:8px;align-items:center;margin-top:4px`, children: [
+        jsx(Zaehler, { value: anzahl, min: 1, max: Math.max(1, zfw), onChange: setAnzahl }),
+        jsx(`button`, { class: `btn ton`, onClick: () => setWk({ ...wirkungAuswerten(``, { k: w.k, p: w.p, w: zfw, name: w.name, anzahl }), name: w.name, wd: w.wd }), children: `Schaden würfeln` }),
+      ] }),
+      mods && h && jsx(`button`, {
+        class: `btn ton`,
+        style: `margin-top:8px`,
+        disabled: gestartet,
+        onClick: () => {
+          let d = wirkungDauer(wk);
+          heldAendern((t) => { t.kampf.effekte = [...(t.kampf.effekte ?? []), { id: Kn(), name: wk.name, rest: d.rest, einheit: d.einheit, mods: wk.mods }]; }, { art: `Effekt`, text: `${wk.name}: ${d.rest} ${d.einheit} (${effektKurz({ mods: wk.mods })})` });
+          setGestartet(!0);
+        },
+        children: gestartet ? `Als Effekt gestartet ✓` : `Als laufenden Effekt starten (${effektKurz({ mods: wk.mods })})`,
+      }),
+    ],
+  });
+}
+
 export {
+  WirkungBlock,
+  wirkungKurz,
   EffektWerte,
   effektKurz,
   effHinweis,
