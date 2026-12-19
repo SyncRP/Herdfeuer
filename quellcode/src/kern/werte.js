@@ -1,3 +1,4 @@
+import { KULTUR_VORGABEN, RASSE_VORGABEN } from '../daten/vorgaben.js';
 // Herdfeuer – Rechenkern: werte (seit 1.93.3 aus app.js ausgelagert)
 import { TALENT_DATEN } from '../daten/talente.js';
 import { ZAUBER_DATEN } from '../daten/zauber.js';
@@ -1240,12 +1241,71 @@ function or(e) {
     for (let t of Object.keys(r)) e.magie[t] === void 0 && (e.magie[t] = r[t]);
   return e;
 }
+// 1.95: Vorgaben von Rasse und Kultur (WdH) – automatische Vor-/Nachteile, Wahlmöglichkeiten, verbilligte SF, Größe
+function herkunftVorgaben(h) {
+  let erg = { vn: [], wahl: [], sonst: [], sfVerb: [], groesse: null, gewicht: null },
+    rein = (v, quelle) => {
+      let [name, stufe = 0, ziel] = v,
+        alt = erg.vn.find((x) => x.name === name);
+      alt
+        ? ((alt.stufe = Math.max(alt.stufe, stufe)), alt.quelle.includes(quelle) || (alt.quelle += ` + ${quelle}`), ziel && !alt.ziel && (alt.ziel = ziel))
+        : erg.vn.push({ name, stufe, ziel, quelle });
+    };
+  for (let [quelle, d] of [[`Rasse`, RASSE_VORGABEN[h.rasse]], [`Kultur`, KULTUR_VORGABEN[h.kultur]]]) {
+    if (!d) continue;
+    for (let v of d.vn ?? []) rein(v, quelle);
+    (d.wahl ?? []).forEach((opt, i) => {
+      let key = `${quelle}:${i}`,
+        g = Math.min(opt.length - 1, Math.max(0, h.ers?.rkpWahl?.[key] ?? 0));
+      erg.wahl.push({ key, quelle, optionen: opt, gewaehlt: g });
+      rein(opt[g], quelle);
+    });
+    for (let [t] of d.sonst ?? []) erg.sonst.push({ t, quelle });
+    for (let [name, ziel] of d.sfVerb ?? []) erg.sfVerb.push({ name, ziel, quelle });
+    quelle === `Rasse` && ((erg.groesse = d.groesse ?? null), (erg.gewicht = d.gewicht ?? null));
+  }
+  return erg;
+}
+// übernimmt die Vorgaben in den Helden: fest (ausRKP), ohne GP; höhere Werte Schlechter Eigenschaften bleiben erhalten
+function rkpAnwenden(h) {
+  let v = herkunftVorgaben(h),
+    alt = {};
+  for (let [n, x] of Object.entries(h.vn)) x?.rkp && ((alt[n] = x), delete h.vn[n]);
+  for (let x of v.vn) {
+    let vorher = h.vn[x.name] ?? alt[x.name],
+      d = vnDaten.get(x.name),
+      basis = d?.typ === `S` ? x.stufe : d?.stufig ? Math.max(1, x.stufe) : x.stufe;
+    h.vn[x.name] = {
+      ...(vorher ?? {}),
+      stufe: d?.typ === `S` || d?.stufig ? Math.max(basis, vorher?.stufe ?? 0) : 0,
+      ...(x.ziel ? { ziel: x.ziel } : {}),
+      ausRKP: !0,
+      rkp: x.quelle,
+      rkpStufe: basis,
+    };
+  }
+  // Kulturkunde der eigenen Kultur gibt es automatisch (WdH S. 39)
+  for (let [n, x] of Object.entries(h.sf)) x?.rkp && delete h.sf[n];
+  h.kultur && sfDaten.has(`Kulturkunde`) && !h.sf.Kulturkunde && (h.sf.Kulturkunde = { bez: `frei`, rkp: `Kultur`, ziel: h.kultur });
+  h.ers.rkpFuer = rkpSchluessel(h);
+}
+function rkpSchluessel(h) {
+  return `${h.rasse}|${h.kultur}|${JSON.stringify(h.ers?.rkpWahl ?? {})}`;
+}
+function sfVerbilligt(h, name) {
+  return herkunftVorgaben(h).sfVerb.find((x) => x.name === name) ?? null;
+}
+// AP-Kosten einer SF für diesen Helden (verbilligt = halbe Kosten)
+function sfAP(h, name) {
+  let ap = sfDaten.get(name)?.ap ?? 0;
+  return sfVerbilligt(h, name) ? Math.ceil(ap / 2) : ap;
+}
 function Vs(e) {
   let t = 0,
     n = 0;
   for (let [r, i] of Object.entries(e.sf)) {
-    let e = sfDaten.get(r)?.ap ?? 0;
-    i.bez === `GP` ? (t += Math.ceil(e / 50)) : i.bez === `AP` && (n += e);
+    let a = sfAP(e, r);
+    i.bez === `GP` ? (t += Math.ceil(a / 50)) : i.bez === `AP` && (n += a);
   }
   return {
     gp: t,
@@ -1269,6 +1329,11 @@ var Ks = (e, h) => (e.startwert.KL + e.startwert.IN) * 20 + prof2Werte(h).ap,
   Js = (e, t) => (e.ers.fertig ? t.apFrei : qs(e, t));
 
 export {
+  herkunftVorgaben,
+  rkpAnwenden,
+  rkpSchluessel,
+  sfAP,
+  sfVerbilligt,
   EFFEKT_WERTE,
   effektListe,
   effektSumme,

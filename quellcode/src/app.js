@@ -86,6 +86,10 @@ import {
   wzText,
   xn,
   zauberDaten,
+  rkpAnwenden,
+  herkunftVorgaben,
+  sfAP,
+  effektListe,
 } from './kern/werte.js';
 import {
   Ai,
@@ -254,6 +258,9 @@ import {
   trankAusName,
   trankTrinken,
   wuerfelFormel,
+  Gs,
+  zs,
+  Qs,
 } from './seiten/held.js';
 import {
   AvatarMitStatus,
@@ -369,6 +376,9 @@ import {
   pm,
   xm,
 } from './seiten/notizen.js';
+import {
+  mindestwerteSetzen,
+} from './seiten/erschaffung.js';
 // 1.21: Fehlerprotokoll – sammelt Abstürze lokal, damit sie gemeldet werden können
 var FEHLER_KEY = `dsa41.fehler`;
 function fehlerMerken(e, t) {
@@ -9940,6 +9950,16 @@ var Rm = document.getElementById(`app`);
   (globalThis.__herdfeuer = {
     // 1.84: für die Online-Tests (tests/online) – Held ändern wie über die Oberfläche
     heldAendern,
+    // 1.95: Vorgaben von Rasse und Kultur
+    rkpAnwenden,
+    herkunftVorgaben,
+    sfAP,
+    mindestwerteSetzen,
+    gpKonto: Gs,
+    vnKosten: zs,
+    neuerHeld: tr,
+    pruefung: Qs,
+    effektListe,
     zugEcke,
     HEX_ZUEGE,
     wesenWundregel,

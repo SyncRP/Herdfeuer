@@ -111,6 +111,7 @@ import {
   vnWirkung,
   vnWirkungS,
   zauberDaten,
+  sfAP,
 } from '../kern/werte.js';
 import {
   G,
@@ -1826,7 +1827,7 @@ function Is(e, t, n = Math.random) {
 }
 
 function Ls(e, t, n) {
-  let r = sfDaten.get(t)?.ap ?? 0,
+  let r = sfAP(e, t),
     i = e.sf[t]?.bez ?? null,
     a = e.ers.fertig ? (n === `AP` ? r : 0) - (i === `AP` ? r : 0) : 0,
     o = e.ap.gesamt - e.ap.ausgegeben - a,
@@ -1863,7 +1864,7 @@ function zs(e, t) {
   return !n || !r
     ? 0
     : r.typ === `S`
-      ? r.gp * Math.max(0, (n.stufe || 0) - (n.ausRKP ? r.wertJeStufe : 0))
+      ? r.gp * Math.max(0, (n.stufe || 0) - (n.ausRKP ? (n.rkpStufe ?? r.wertJeStufe) : 0)) // 1.95: nur Punkte über der Vorgabe bringen GP
       : n.ausRKP
         ? 0
         : r.stufig

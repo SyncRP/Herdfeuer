@@ -49,6 +49,8 @@ import {
   $t,
   Qt,
   or,
+  sfAP,
+  sfVerbilligt,
 } from '../kern/werte.js';
 import {
   FarbLegende,
@@ -1043,7 +1045,7 @@ function Vp() {
                   children: [
                     jsx(`div`, {
                       class: `t`,
-                      children: [t.name, n && t.stufig ? ` ${n.stufe}` : ``],
+                      children: [t.name, n && t.stufig ? ` ${n.stufe}` : ``, n?.ziel ? jsx(`small`, { class: `muted`, children: [` (`, n.ziel, `)`] }) : null, n?.rkp ? jsx(`span`, { class: `rkp-marke`, title: `Vorgabe von ${n.rkp} (WdH) – fest, kostet keine GP`, children: n.rkp }) : null],
                     }),
                     jsx(`div`, {
                       class: `s`,
@@ -1059,6 +1061,7 @@ function Vp() {
                 jsx(WikiLink, { name: t.name }),
                 jsx(SchalterFeld, {
                   checked: !!n,
+                  disabled: !!n?.rkp,
                   onChange: (e) => {
                     (heldAendern(
                       (n) => {
@@ -1119,7 +1122,7 @@ function Vp() {
                     }),
                     jsx(Zaehler, {
                       value: e.vn[a.name].stufe,
-                      min: a.typ === `S` && !e.ers.fertig ? 5 : a.stufig ? 1 : 0,
+                      min: e.vn[a.name].rkp ? (e.vn[a.name].rkpStufe ?? 0) : a.typ === `S` && !e.ers.fertig ? 5 : a.stufig ? 1 : 0,
                       max: a.typ === `S` && !e.ers.fertig ? 12 : 20,
                       onChange: (e) =>
                         heldAendern((t) => {
@@ -1207,7 +1210,7 @@ function Hp() {
     }, [e.sf, t, a]),
     s = Object.entries(e.sf).reduce(
       (e, [t, n]) =>
-        e + (n.bez === `AP` ? ($t.find((e) => e.name === t)?.ap ?? 0) : 0),
+        e + (n.bez === `AP` ? sfAP(aktHeld.value, t) : 0),
       0,
     );
   return jsx(Fragment, {
@@ -1289,7 +1292,7 @@ function Hp() {
                               class: `t sf-kopf`,
                               children: [
                                 jsx(`span`, { class: `grow`, children: t.name }),
-                                jsx(`span`, { class: `sf-kosten`, title: `Kosten: ${t.ap} AP, bei Bezahlung mit GP ${Math.ceil(t.ap / 50)} GP`, children: t.ap ? `${t.ap} AP · ${Math.ceil(t.ap / 50)} GP` : `frei` }),
+                                jsx(`span`, { class: `sf-kosten` + (sfVerbilligt(e, t.name) ? ` verb` : ``), title: sfVerbilligt(e, t.name) ? `Verbilligt durch ${sfVerbilligt(e, t.name).quelle} (halbe Kosten, WdH): ${sfAP(e, t.name)} statt ${t.ap} AP` : `Kosten: ${t.ap} AP, bei Bezahlung mit GP ${Math.ceil(t.ap / 50)} GP`, children: n?.rkp ? `aus ${n.rkp}` : t.ap ? `${sfAP(e, t.name)} AP · ${Math.ceil(sfAP(e, t.name) / 50)} GP${sfVerbilligt(e, t.name) ? ` · ½` : ``}` : `frei` }),
                                 jsx(WikiLink, { name: t.name }),
                               ],
                             }),
@@ -1320,7 +1323,8 @@ function Hp() {
                                           text: i.text,
                                         });
                                       },
-                                      children: r === `AP` ? `${t.ap} AP` : r,
+                                      disabled: !!n.rkp,
+                                      children: r === `AP` ? `${sfAP(e, t.name)} AP` : r,
                                     },
                                     r,
                                   ),

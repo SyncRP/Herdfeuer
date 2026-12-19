@@ -518,3 +518,52 @@ test('1.93: Zweite Profession – GP, AP-Bonus, Aktivierungen und Einlesen', asy
   assert.deepEqual(r.hx, { art: 'breit', name: r.p2 });
   assert.deepEqual(r.ht, { art: 'veteran' });
 });
+
+test('1.95: Vorgaben von Rasse und Kultur (WdH), verbilligte SF, Mindestwerte der Profession', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    const h = H.neuerHeld('Test');
+    h.rasse = 'Thorwaler'; h.kultur = 'Thorwal';
+    H.rkpAnwenden(h);
+    const vor = { jz: { ...h.vn['Jähzorn'] }, ab: { ...h.vn['Aberglaube'] }, kk: h.sf.Kulturkunde?.bez, gp: H.gpKonto(h) };
+    h.vn['Jähzorn'].stufe = 8; // zwei Punkte über der Vorgabe bringen GP
+    const jz8 = H.vnKosten(h, 'Jähzorn');
+    // Wechsel der Rasse entfernt alte Vorgaben
+    h.rasse = 'Zwerge (Erz-/Hügelzwerge)'; h.kultur = 'Erzzwerge'; H.rkpAnwenden(h);
+    const zw = Object.keys(h.vn).filter((n) => h.vn[n].rkp).sort();
+    // Auswahl „Herausragender Sinn“ bei Elfen
+    const e = H.neuerHeld('Elf'); e.rasse = 'Auelfen'; e.kultur = 'Auelfische Sippe'; e.ers.rkpWahl = { 'Rasse:0': 2 }; H.rkpAnwenden(e);
+    // verbilligte SF: Andergast – Geländekunde zum halben Preis
+    const a = H.neuerHeld('A'); a.kultur = 'Andergast und Nostria';
+    // Mindestwerte: Profession mit KO 13, KK 12
+    const p = H.neuerHeld('P'); p.rasse = 'Mittelländer'; p.kultur = 'Mittelländische Städte'; p.profession = 'Söldnerin – Schweres Fußvolk'; H.mindestwerteSetzen(p);
+    return { vor, jz8, zw, sinn: e.vn['Herausragender Sinn'], zechen: e.vn['Unfähigkeit für [Talent]']?.ziel, gel: H.sfAP(a, 'Geländekunde'), auf: H.sfAP(a, 'Aufmerksamkeit'), ko: p.eig.KO.start, kk: p.eig.KK.start, mu: p.eig.MU.start, g: H.herkunftVorgaben({ rasse: 'Zwerge (Erz-/Hügelzwerge)', ers: {} }) };
+  });
+  assert.deepEqual([r.vor.jz.stufe, r.vor.jz.rkpStufe, r.vor.jz.ausRKP, r.vor.jz.rkp], [6, 6, true, 'Rasse']);
+  assert.deepEqual([r.vor.ab.stufe, r.vor.ab.rkp], [5, 'Kultur']);
+  assert.equal(r.vor.kk, 'frei', 'Kulturkunde der eigenen Kultur automatisch');
+  assert.ok(r.vor.gp.nachteile + r.vor.gp.schlecht === 0, 'Vorgaben bringen keine GP');
+  assert.ok(r.jz8 < 0, 'nur Punkte über 6 zählen');
+  assert.ok(r.zw.includes('Goldgier') && r.zw.includes('Zwergenwuchs') && r.zw.includes('Höhenangst') && !r.zw.includes('Jähzorn'));
+  assert.deepEqual([r.sinn.stufe, r.sinn.ziel], [1, 'Sicht']);
+  assert.equal(r.zechen, 'Zechen');
+  assert.deepEqual([r.gel, r.auf], [75, 200]);
+  assert.deepEqual([r.ko, r.kk, r.mu], [13, 12, 10], 'MU bleibt beim Standardwert');
+  assert.deepEqual([r.g.groesse, r.g.gewicht], ['128+2W6', 80]);
+});
+
+test('1.94: Effekte mit Werten wirken auf Werte und Proben (mit Namen im Rechenweg)', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    const h = H.neuerHeld('E'); h.rasse = 'Mittelländer'; for (const k of Object.keys(h.eig)) h.eig[k].start = 12;
+    const vor = H.berechneWerte(h);
+    h.kampf.effekte = [{ id: 'a', name: 'Axxeleratus', rest: 3, einheit: 'KR', mods: { pa: 2, ini: 3 } }];
+    h.verw.zustaende.push({ id: 'z', name: 'Schnupfen', art: 'Krankheit', aktiv: true, rest: null, mods: { KL: -1, probe: -2 } });
+    const nach = H.berechneWerte(h);
+    let i = 0; const rnd = () => [0.45, 0.45, 0.45][i++ % 3];
+    const p = H.eigenschaftsProbe(h, nach, 'KL', { mod: 0 }, rnd);
+    return { pa: nach.paBasis - vor.paBasis, ini: nach.iniEff - vor.iniEff, kl: nach.eig.KL - vor.eig.KL, schritte: p.schritte.map((s) => s.text ?? s[0]).join(' | '), n: H.effektListe(h).length };
+  });
+  assert.deepEqual([r.pa, r.ini, r.kl, r.n], [2, 3, -1, 2]);
+  assert.match(r.schritte, /Effekt Schnupfen/);
+});

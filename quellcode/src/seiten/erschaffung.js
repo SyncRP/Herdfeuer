@@ -42,6 +42,7 @@ import {
 } from '../daten/professionen.js';
 import {
   mitVorzeichen,
+  Y,
 } from '../kern/proben.js';
 import {
   EIGENSCHAFTEN,
@@ -59,6 +60,10 @@ import {
   qs,
   rassenDaten,
   tn,
+  herkunftVorgaben,
+  rkpAnwenden,
+  rkpSchluessel,
+  vnDaten,
 } from '../kern/werte.js';
 import {
   FarbLegende,
@@ -116,6 +121,95 @@ import {
   Rl,
   Sl,
 } from './talente.js';
+
+// 1.95: Eigenschaften mindestens auf die Voraussetzungen der Profession heben (Start-Wert ohne Rasse/Kultur, höchstens Maximum)
+function mindestwerteSetzen(h) {
+  let v = professionDaten.get(h.profession)?.voraussetzung ?? ``,
+    mx = Us(h.ers.startGP);
+  for (let e of EIGENSCHAFTEN) {
+    let i = v.indexOf(e + ` `);
+    if (i < 0) continue;
+    let soll = parseInt(v.slice(i + 3, i + 5).replace(/[,;)]/g, ``).trim());
+    if (!(soll > 0)) continue;
+    let mod = (rassenDaten.get(h.rasse)?.eig?.[e] ?? 0) + (hn.get(h.kultur)?.eig?.[e] ?? 0);
+    h.eig[e].start = Math.min(mx, Math.max(h.eig[e].start, soll - mod));
+  }
+}
+
+// 1.95: zeigt, was Rasse bzw. Kultur laut WdH fest mitbringen; „A oder B“ als Auswahl
+function VorgabenKarte({ quelle: q }) {
+  let h = aktHeld.value,
+    v = herkunftVorgaben(h),
+    wahl = v.wahl.filter((x) => x.quelle === q),
+    vn = v.vn.filter((x) => x.quelle.includes(q) && !wahl.some((w) => w.optionen.some((o) => o[0] === x.name))),
+    sonst = v.sonst.filter((x) => x.quelle === q),
+    sf = v.sfVerb.filter((x) => x.quelle === q),
+    txt = (x) => `${x.name.replace(/ für \[[^\]]+\]/, ``)}${x.ziel ? ` ${x.ziel}` : ``}${x.stufe ? ` ${x.stufe}` : ``}`;
+  if (!vn.length && !wahl.length && !sonst.length && !sf.length && q === `Rasse`) return jsx(`div`, { class: `vorgaben small muted`, children: `Keine automatischen Vor- und Nachteile.` });
+  return jsx(`div`, {
+    class: `vorgaben`,
+    children: [
+      jsx(`div`, { class: `vorgaben-kopf`, children: [`Vorgaben ${q === `Rasse` ? `der Rasse` : `der Kultur`}`, jsx(`span`, { class: `small muted`, children: ` – fest gesetzt, kosten keine GP` })] }),
+      vn.length > 0 && jsx(`div`, { class: `chips`, children: vn.map((x) => jsx(`span`, { class: `chip ` + (vnDaten.get(x.name)?.typ === `V` ? `gut` : `warn`), children: txt(x) }, x.name)) }),
+      wahl.map((w) =>
+        jsx(`div`, { class: `vorgaben-wahl`, children: [
+          jsx(`span`, { class: `small muted`, children: `Wähle eins: ` }),
+          jsx(`div`, { class: `chips`, children: w.optionen.map((o, i) => jsx(`button`, {
+            class: `chip` + (w.gewaehlt === i ? ` on` : ``),
+            onClick: () => heldAendern((t) => { t.ers.rkpWahl = { ...(t.ers.rkpWahl ?? {}), [w.key]: i }; rkpAnwenden(t); }),
+            children: txt({ name: o[0], stufe: o[1], ziel: o[2] }),
+          }, i)) }),
+        ] }, w.key),
+      ),
+      sonst.length > 0 && jsx(`div`, { class: `small`, style: `margin-top:6px`, children: [jsx(`span`, { class: `muted`, children: `Außerdem (ohne eigenen Spielwert in der App): ` }), sonst.map((x) => x.t).join(`, `)] }),
+      (sf.length > 0 || q === `Kultur`) && jsx(`div`, { class: `small`, style: `margin-top:6px`, children: [jsx(`span`, { class: `muted`, children: `Sonderfertigkeiten: ` }), [q === `Kultur` ? `Kulturkunde (${h.kultur}) automatisch` : null, ...sf.map((x) => `${x.name}${x.ziel ? ` (${x.ziel})` : ``} zum halben Preis`)].filter(Boolean).join(`, `)] }),
+    ],
+  });
+}
+
+// 1.95: Körpergröße und Gewicht nach Rasse (WdH): Bereich anzeigen, würfeln, Abweichung melden
+function groesseFormel(f) {
+  let m = String(f ?? ``).match(/^(\d+)((?:\+\d+W\d+)+)$/);
+  if (!m) return null;
+  let wuerfel = [...m[2].matchAll(/\+(\d+)W(\d+)/g)].map((x) => [Number(x[1]), Number(x[2])]);
+  return { basis: Number(m[1]), wuerfel, min: Number(m[1]) + wuerfel.reduce((a, [n]) => a + n, 0), max: Number(m[1]) + wuerfel.reduce((a, [n, s]) => a + n * s, 0) };
+}
+function groesseCm(t) {
+  let v = parseFloat(String(t ?? ``).replace(`,`, `.`));
+  return !v ? null : v < 5 ? Math.round(v * 100) : Math.round(v);
+}
+function GroesseKarte() {
+  let h = aktHeld.value,
+    v = herkunftVorgaben(h),
+    f = groesseFormel(v.groesse),
+    cm = groesseCm(h.groesse),
+    schritt = (c) => (c / 100).toFixed(2).replace(`.`, `,`);
+  if (!f) return jsx(`div`, { class: `small muted`, style: `margin:8px 2px`, children: h.rasse ? `` : `Wähle zuerst eine Rasse – dann zeigt die App den passenden Bereich für Größe und Gewicht.` });
+  let aus = cm !== null && (cm < f.min || cm > f.max),
+    gw = cm !== null && v.gewicht !== null ? cm - v.gewicht : null,
+    gwAktuell = parseFloat(String(h.gewicht ?? ``).replace(`,`, `.`)) || null;
+  return jsx(`div`, {
+    class: `vorgaben`,
+    children: [
+      jsx(`div`, { class: `vorgaben-kopf`, children: [`Größe und Gewicht (${h.rasse})`] }),
+      jsx(`div`, { class: `small`, children: [`Größe ${v.groesse.replace(/\+/g, ` + `)} Halbfinger: `, jsx(`b`, { children: [schritt(f.min), `–`, schritt(f.max), ` Schritt`] }), `; Gewicht = Größe in Halbfingern − ${v.gewicht} Stein.`] }),
+      aus && jsx(`div`, { class: `small`, style: `color:var(--bad);margin-top:4px`, children: `${schritt(cm)} Schritt liegt außerhalb dessen, was für ${h.rasse} möglich ist (nur mit Zustimmung des Meisters).` }),
+      gw !== null && gwAktuell !== null && Math.abs(gwAktuell - gw) > 5 && jsx(`div`, { class: `small`, style: `color:var(--warn);margin-top:4px`, children: `Richtwert für ${schritt(cm)} Schritt: ${gw} Stein.` }),
+      jsx(`div`, { class: `row`, style: `gap:8px;margin-top:8px;flex-wrap:wrap`, children: [
+        jsx(`button`, {
+          class: `btn ton`,
+          onClick: () => {
+            let wurf = f.wuerfel.flatMap(([n, s]) => Array.from({ length: n }, () => Y(s))),
+              c = f.basis + wurf.reduce((a, b) => a + b, 0);
+            heldAendern((t) => { t.groesse = schritt(c); t.gewicht = String(c - v.gewicht); }, { art: `Erschaffung`, text: `Größe gewürfelt (${v.groesse}: ${wurf.join(`+`)}): ${schritt(c)} Schritt, ${c - v.gewicht} Stein` });
+          },
+          children: `Größe und Gewicht würfeln`,
+        }),
+        cm !== null && gw !== null && gwAktuell !== gw && jsx(`button`, { class: `btn txt`, onClick: () => heldAendern((t) => { t.gewicht = String(gw); }), children: `Gewicht auf ${gw} Stein setzen` }),
+      ] }),
+    ],
+  });
+}
 
 function Prof2Wahl() {
   let h = aktHeld.value,
@@ -251,7 +345,9 @@ function hu({ art: e }) {
           onChange: (e) =>
             heldAendern((t) => {
               t.rasse = e;
-            }),
+              rkpAnwenden(t);
+              mindestwerteSetzen(t);
+            }, { art: `Erschaffung`, text: `Rasse ${e}: Vorgaben übernommen` }),
         }),
         r &&
           jsx(`div`, {
@@ -340,9 +436,7 @@ function hu({ art: e }) {
                 }),
             ],
           }),
-        jsx(fu, {
-          children: `Vor- und Nachteile, die die Rasse automatisch mitbringt, kreuzt du im Schritt „Vor- und Nachteile“ mit „aus R/K/P“ an.`,
-        }),
+        t.rasse && jsx(VorgabenKarte, { quelle: `Rasse` }),
       ],
     });
   if (e === `kultur`)
@@ -363,8 +457,11 @@ function hu({ art: e }) {
           onChange: (e) =>
             heldAendern((t) => {
               t.kultur = e;
-            }),
+              rkpAnwenden(t);
+              mindestwerteSetzen(t);
+            }, { art: `Erschaffung`, text: `Kultur ${e}: Vorgaben übernommen` }),
         }),
+        t.kultur && jsx(VorgabenKarte, { quelle: `Kultur` }),
         i &&
           jsx(`div`, {
             class: `card`,
@@ -425,7 +522,8 @@ function hu({ art: e }) {
         onChange: (e) =>
           heldAendern((t) => {
             t.profession = e;
-          }),
+            mindestwerteSetzen(t);
+          }, { art: `Erschaffung`, text: `Profession ${e}: Mindestwerte eingestellt` }),
       }),
       a &&
         jsx(`div`, {
@@ -1374,6 +1472,10 @@ function ErsSchrittLeiste({ schritte: s, aktuell: l, springe: d }) {
 }
 
 function ErschaffungSeite({ fertig: e }) {
+  useEffect(() => {
+    let h = aktHeld.value;
+    h && !h.ers.fertig && (h.rasse || h.kultur) && h.ers.rkpFuer !== rkpSchluessel(h) && heldAendern((t) => rkpAnwenden(t), { art: `Erschaffung`, text: `Vorgaben von Rasse und Kultur übernommen` });
+  }, [aktHeld.value?.id]);
   let t = aktHeld.value,
     n = heldWerte.value,
     [r, i] = useState(``),
@@ -1600,9 +1702,7 @@ function ErschaffungSeite({ fertig: e }) {
                   l: `Gewicht (Stein, z. B. 78)`,
                   k: `gewicht`,
                 }),
-                jsx(ErsHilfe, {
-                  children: `Richtwerte und Würfelformeln für Größe und Gewicht stehen bei der Rasse in Wege der Helden.`,
-                }),
+                jsx(GroesseKarte, {}),
               ],
             }),
           l === 4 &&
@@ -1740,6 +1840,7 @@ function ErschaffungSeite({ fertig: e }) {
 }
 
 export {
+  mindestwerteSetzen,
   Prof2Wahl,
   mu,
   hu,

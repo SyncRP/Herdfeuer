@@ -1,5 +1,16 @@
 [
   {
+    "v": "1.95.0",
+    "d": "2026-12-19",
+    "p": [
+      "Neu: Rasse und Kultur bringen ihre automatischen Vor- und Nachteile nach Wege der Helden fest mit – ohne GP, „A oder B“ zum Auswählen.",
+      "Neu: Verbilligte Sonderfertigkeiten von Rasse und Kultur kosten die Hälfte; Kulturkunde der eigenen Kultur gibt es automatisch.",
+      "Neu: Größe und Gewicht nach Rasse würfeln; Werte außerhalb des Bereichs werden gemeldet.",
+      "Neu: Beim Wählen der Profession werden die Eigenschaften auf ihre Mindestwerte gehoben.",
+      "Verbessert: Bei Schlechten Eigenschaften aus Rasse oder Kultur bringen nur Punkte über der Vorgabe GP."
+    ]
+  },
+  {
     "v": "1.94.0",
     "d": "2026-12-19",
     "p": [
