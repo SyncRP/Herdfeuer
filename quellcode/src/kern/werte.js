@@ -1,0 +1,1356 @@
+// Herdfeuer – Rechenkern: werte (seit 1.93.3 aus app.js ausgelagert)
+import { TALENT_DATEN } from '../daten/talente.js';
+import { ZAUBER_DATEN } from '../daten/zauber.js';
+import { LITURGIE_DATEN } from '../daten/liturgien.js';
+import { VORTEIL_DATEN } from '../daten/vorteile.js';
+import { SF_DATEN } from '../daten/sonderfertigkeiten.js';
+import { KULTUR_DATEN, RASSEN_DATEN } from '../daten/herkunft.js';
+import { PROFESSION_DATEN, PROF_FIX, PROF_GRUPPE } from '../daten/professionen.js';
+import { REGEL_DATEN } from '../daten/regeln.js';
+import { GOETTER_DATEN } from '../daten/goetter.js';
+
+// 1.29: Professionsliste nach Wege der Helden bereinigt (Namen, Fehleinträge, Hauptprofession)
+var PROF_WEG = new Set(["Besonderer Besitz", "Quecksilbers zu Festum", "Stammes krieger", "Zwerg mit seiner Resistenz gegen minemlische Gifte"]);
+var Nt = TALENT_DATEN,
+  Pt = [
+    {
+      name: `Anderthalbhänder`,
+      art: `NK`,
+      spalte: `E`,
+      be: `-2`,
+    },
+    {
+      name: `Dolche`,
+      art: `NK`,
+      spalte: `D`,
+      be: `-1`,
+    },
+    {
+      name: `Fechtwaffen`,
+      art: `NK`,
+      spalte: `E`,
+      be: `-1`,
+    },
+    {
+      name: `Hiebwaffen`,
+      art: `NK`,
+      spalte: `D`,
+      be: `-4`,
+    },
+    {
+      name: `Infanteriewaffen`,
+      art: `NK`,
+      spalte: `D`,
+      be: `-3`,
+    },
+    {
+      name: `Kettenstäbe`,
+      art: `NK`,
+      spalte: `E`,
+      be: `-1`,
+    },
+    {
+      name: `Kettenwaffen`,
+      art: `NK`,
+      spalte: `D`,
+      be: `-3`,
+    },
+    {
+      name: `Lanzenreiten`,
+      art: `NK`,
+      spalte: `E`,
+      be: `-`,
+    },
+    {
+      name: `Peitsche`,
+      art: `NK`,
+      spalte: `E`,
+      be: `-1`,
+    },
+    {
+      name: `Raufen`,
+      art: `NK`,
+      spalte: `C`,
+      be: `0`,
+    },
+    {
+      name: `Ringen`,
+      art: `NK`,
+      spalte: `D`,
+      be: `0`,
+    },
+    {
+      name: `Säbel`,
+      art: `NK`,
+      spalte: `D`,
+      be: `-2`,
+    },
+    {
+      name: `Schwerter`,
+      art: `NK`,
+      spalte: `E`,
+      be: `-2`,
+    },
+    {
+      name: `Speere`,
+      art: `NK`,
+      spalte: `D`,
+      be: `-3`,
+    },
+    {
+      name: `Stäbe`,
+      art: `NK`,
+      spalte: `D`,
+      be: `-2`,
+    },
+    {
+      name: `Zweihandflegel`,
+      art: `NK`,
+      spalte: `D`,
+      be: `-3`,
+    },
+    {
+      name: `Zweihand-Hiebwaffen`,
+      art: `NK`,
+      spalte: `D`,
+      be: `-3`,
+    },
+    {
+      name: `Zweihandschwerter/-säbel`,
+      art: `NK`,
+      spalte: `E`,
+      be: `-2`,
+    },
+    {
+      name: `Armbrust`,
+      art: `FK`,
+      spalte: `C`,
+      be: `-5`,
+    },
+    {
+      name: `Belagerungswaffen`,
+      art: `FK`,
+      spalte: `D`,
+      be: `-`,
+    },
+    {
+      name: `Blasrohr`,
+      art: `FK`,
+      spalte: `D`,
+      be: `-5`,
+    },
+    {
+      name: `Bogen`,
+      art: `FK`,
+      spalte: `E`,
+      be: `-3`,
+    },
+    {
+      name: `Diskus`,
+      art: `FK`,
+      spalte: `D`,
+      be: `-2`,
+    },
+    {
+      name: `Schleuder`,
+      art: `FK`,
+      spalte: `E`,
+      be: `-2`,
+    },
+    {
+      name: `Wurfbeile`,
+      art: `FK`,
+      spalte: `D`,
+      be: `-2`,
+    },
+    {
+      name: `Wurfmesser`,
+      art: `FK`,
+      spalte: `C`,
+      be: `-3`,
+    },
+    {
+      name: `Wurfspeere`,
+      art: `FK`,
+      spalte: `C`,
+      be: `-2`,
+    },
+  ],
+  Ft = ZAUBER_DATEN,
+  It = LITURGIE_DATEN,
+  Lt = VORTEIL_DATEN,
+  Rt = SF_DATEN,
+  zt = RASSEN_DATEN,
+  Bt = KULTUR_DATEN,
+  Vt = PROFESSION_DATEN,
+  Ht = {
+    spalten: [`A*`, `A`, `B`, `C`, `D`, `E`, `F`, `G`, `H`],
+    aktivierung: [5, 5, 10, 15, 20, 25, 40, 50, 100],
+    stufen: [
+      [1, 1, 2, 2, 3, 4, 6, 8, 16],
+      [1, 2, 4, 6, 7, 9, 14, 18, 35],
+      [1, 3, 6, 9, 12, 15, 22, 30, 60],
+      [2, 4, 8, 13, 17, 21, 32, 42, 85],
+      [4, 6, 11, 17, 22, 28, 41, 55, 110],
+      [5, 7, 14, 21, 27, 34, 50, 70, 140],
+      [6, 8, 17, 25, 33, 41, 60, 85, 165],
+      [8, 10, 19, 29, 39, 48, 75, 95, 195],
+      [9, 11, 22, 34, 45, 55, 85, 110, 220],
+      [11, 13, 25, 38, 50, 65, 95, 125, 250],
+      [12, 14, 28, 43, 55, 70, 105, 140, 280],
+      [14, 16, 32, 47, 65, 80, 120, 160, 320],
+      [15, 17, 35, 51, 70, 85, 130, 175, 350],
+      [17, 19, 38, 55, 75, 95, 140, 190, 380],
+      [19, 21, 41, 60, 85, 105, 155, 210, 410],
+      [20, 22, 45, 65, 90, 110, 165, 220, 450],
+      [22, 24, 48, 70, 95, 120, 180, 240, 480],
+      [24, 26, 51, 75, 105, 130, 195, 260, 510],
+      [25, 27, 55, 80, 110, 135, 210, 270, 550],
+      [27, 29, 58, 85, 115, 145, 220, 290, 580],
+      [29, 31, 62, 95, 125, 155, 230, 310, 620],
+      [31, 33, 65, 100, 130, 165, 250, 330, 650],
+      [32, 34, 69, 105, 140, 170, 260, 340, 690],
+      [34, 36, 73, 110, 145, 180, 270, 360, 720],
+      [36, 38, 76, 115, 150, 190, 290, 380, 760],
+      [38, 40, 80, 120, 160, 200, 300, 400, 800],
+      [40, 42, 84, 125, 165, 210, 310, 420, 830],
+      [42, 44, 87, 130, 170, 220, 330, 440, 870],
+      [43, 45, 91, 135, 180, 230, 340, 460, 910],
+      [45, 47, 95, 140, 190, 240, 350, 480, 950],
+    ],
+    ab31: [48, 50, 100, 150, 200, 250, 375, 500, 1e3],
+  },
+  Ut = REGEL_DATEN,
+  Wt = GOETTER_DATEN,
+  Gt = {
+    "Ächtung (Exkommunikation)": `Exkommunikation`,
+    "Aufnahme (Initiation)": `Initiation`,
+    "Ausbrennen (Purgation)": `Purgation`,
+    "Bannfluch (Anathema)": `Anathema`,
+    "Berauschender Wein": `Rahjas geheiligter Wein`,
+    Delphinruf: `Ruf der Gefährten`,
+    Entzifferung: `Schrifttum ferner Lande`,
+    Erdbeben: `Eherne Kraft – lodernder Zorn`,
+    Feuerwall: `Waliburias Wehr`,
+    Frostschutz: `Geteiltes Leid`,
+    Fruchtbarkeit: `Tsas wundersame Fruchtbarkeit`,
+    "Gebieter der Flammen": `Herr über Feuer und Glut`,
+    Geisterblick: `Nemekaths Geisterblick`,
+    "Gesegneter Rausch": `Rahjas Rauschsegen`,
+    Giftbann: `Kleiner Giftbann`,
+    Greifenruf: `Garafans Gleißende Schwingen`,
+    "Heiliger Schwur": `Großer Eidsegen`,
+    "Herr der Flammen": `Vertrauter der Flamme`,
+    "Kleine Moralstärkung": `Bootssegen`,
+    "Läuterung des Erzes": `Geläutert sei Erz und Goldgestein`,
+    Lebensschutz: `Tsas Lebensschutz`,
+    "Mächtiger Angriff": `Neun Streiche in Einem`,
+    Magieanalyse: `Blick der Weberin`,
+    Magiebann: `Praios' Magiebann`,
+    Magieschutz: `Argelions Mantel`,
+    Magiesicht: `Sicht auf Madas Welt`,
+    Magiespiegel: `Argelions Spiegel`,
+    "Makelloser Leib": `Khablas makelloser Leib`,
+    Maske: `Schattenlarve`,
+    "Mit Dummheit schlagen": `Entzug von Nandus' Gaben`,
+    Nebelleib: `Phexens Nebelleib`,
+    Nebelschwaden: `Anrufung Nuiannas`,
+    Obsession: `Levthans Fesseln`,
+    Opfergang: `Thalionmels Schlachtgesang`,
+    Pflanzenwuchs: `Parinors Vermächtnis`,
+    "Priesterweihe (Ordination)": `Ordination`,
+    "Tempelweihe (Konsekration)": `Konsekration`,
+    "Tiere beruhigen": `Frieden der Melodie`,
+    Tiersprache: `Tierempathie`,
+    Traumbild: `Bishdariels Auge`,
+    "Tsas heiliges Lebensgeschenk": `Tsas Heiliges Lebensgeschenk`,
+    "Tsas segensreicher Neuanfang": `Tsas Segensreicher Neuanfang`,
+    Wahrheit: `Wille zur Wahrheit`,
+    Wasserlauf: `Begehen der Heiligen Wasser`,
+    Wegweiser: `Freundliche Aufnahme`,
+    "Weihe des Heims": `Große Weihe des Heimsteins`,
+    "Wundersame Verständigung": `Phexens wunderbare Verständigung`,
+    "Zähe Haut": `Das Schwarze Fell durch das Rote Blut`,
+    Zuflucht: `Zuflucht finden`,
+    "Ewige Jugend": `Tsas ewige Jugend`,
+    "Bild für die Ewigkeit": `Ein Bild für die Ewigkeit`,
+    "Fest der Freude": `Rahjas Fest der Freude`,
+    "Segnung des Heims": `Segnung des Heimes`,
+    "Speisung der hungernden Seelen": `Speisung der hungernden Seele`,
+    "Therbûns Erkenntnis": `Therbuns Erkenntnis`,
+  },
+  EIGENSCHAFTEN = [`MU`, `KL`, `IN`, `CH`, `FF`, `GE`, `KO`, `KK`],
+  EIG_NAMEN = {
+    MU: `Mut`,
+    KL: `Klugheit`,
+    IN: `Intuition`,
+    CH: `Charisma`,
+    FF: `Fingerfertigkeit`,
+    GE: `Gewandtheit`,
+    KO: `Konstitution`,
+    KK: `Körperkraft`,
+  },
+  TALENTE = Nt,
+  Yt = Pt,
+  Xt = Ft,
+  Zt = It,
+  Qt = Lt,
+  $t = Rt,
+  en = zt,
+  tn = Bt,
+  nn = Vt.filter((e) => !PROF_WEG.has(e.name)).map((e) => ((e = { ...e, name: PROF_FIX[e.name] ?? e.name }), (e.gruppe = PROF_GRUPPE[e.name] ?? e.name), e)).sort((e, t) => e.gruppe.localeCompare(t.gruppe, `de`) || (e.gruppe === e.name ? -1 : t.gruppe === t.name ? 1 : e.name.localeCompare(t.name, `de`))),
+  rn = Ht,
+  OPT_REGELN = Ut,
+  on = Wt,
+  sn = Gt,
+  cn = (e) => new Map(e.map((e) => [e.name, e])),
+  talentDaten = cn(TALENTE),
+  zauberDaten = cn(Xt),
+  liturgieDaten = cn(Zt),
+  vnDaten = cn(Qt),
+  sfDaten = cn($t),
+  rassenDaten = cn(en),
+  hn = cn(tn),
+  professionDaten = ((e) => { for (let [t, n] of Object.entries(PROF_FIX)) e.has(n) && !e.has(t) && e.set(t, e.get(n)); return e; })(cn(nn)),
+  _n = cn(Yt),
+  vn = cn(on),
+  ZONEN = [
+    `Kopf`,
+    `Brust`,
+    `Bauch`,
+    `Schwertarm`,
+    `Schildarm`,
+    `Linkes Bein`,
+    `Rechtes Bein`,
+    `Ohne Trefferzone`,
+  ],
+  ZONEN_INFO = [
+    `je Wunde: MU, KL, IN, INI-Basis −2; sofort INI −2W6 | 3.: +2W6 SP, bewusstlos`,
+    `je Wunde: AT, PA, KO, KK −1; +1W6 SP | 3.: bewusstlos, Blutverlust`,
+    `je Wunde: AT, PA, KO, KK, GS, INI-Basis −1; +1W6 SP | 3.: bewusstlos`,
+    `je Wunde: AT, PA, KK, FF −2 mit diesem Arm | 3.: Arm handlungsunfähig`,
+    `je Wunde: AT, PA, KK, FF −2 mit diesem Arm (Schild-PA) | 3.: Arm handlungsunfähig`,
+    `je Wunde: AT, PA, GE, INI-Basis −2; GS −1 | 3.: Sturz, kampfunfähig`,
+    `je Wunde: AT, PA, GE, INI-Basis −2; GS −1 | 3.: Sturz, kampfunfähig`,
+    `Wunden ohne bestimmte Körperzone – je Wunde: AT, PA, FK, INI-Basis −2; GE −2; GS −1`,
+  ];
+function xn(e) {
+  return e >= 19
+    ? 0
+    : e >= 15
+      ? 1
+      : e === 7 || e === 8
+        ? 2
+        : [10, 12, 14].includes(e)
+          ? 3
+          : [9, 11, 13].includes(e)
+            ? 4
+            : [1, 3, 5].includes(e)
+              ? 5
+              : 6;
+}
+var Sn = [
+    `normal`,
+    `improvisiert`,
+    `Zwerg: Menschenwaffe`,
+    `Zwerg: Menschenwaffe ab 130 cm`,
+    `Zweihandwaffe einhändig (ab KK 15)`,
+    `Speer einhändig`,
+    `Zweihandwaffe einhändig (gezwungen)`,
+  ],
+  Cn = [0, 0, -1, -3, 0, 0, -2],
+  wn = [0, 0, -1, -3, 0, -3, -3],
+  Tn = [0, 0, -1, -2, 0, -1, -3],
+  En = [0, 0, 0, 0, 1, 1, 0],
+  RUESTUNG_ZONEN = [
+    `Kopf`,
+    `Brust`,
+    `Rücken`,
+    `Bauch`,
+    `L-Arm`,
+    `R-Arm`,
+    `L-Bein`,
+    `R-Bein`,
+  ],
+  On = [2, 4, 4, 4, 1, 1, 2, 2],
+  kn = {
+    sicht: [
+      `klar`,
+      `Mondlicht`,
+      `Sternenlicht`,
+      `Dunkelheit`,
+      `Gegner unsichtbar`,
+    ],
+    wasser: [`trocken`, `knietief`, `hüfttief`, `schultertief`, `unter Wasser`],
+    enge: [
+      `frei`,
+      `beengt: lange Schwungwaffe`,
+      `beengt: kurze Schwungwaffe`,
+      `beengt: Stangenwaffe`,
+    ],
+    pos: [`stehend`, `kniend`, `liegend`],
+    gegner: [`stehend`, `kniend`, `liegend`, `fliegend`],
+    hand: [`Haupthand`, `falsche Hand`],
+    ueberr: [
+      `nein`,
+      `überrumpelt / von hinten`,
+      `schlafend, bewusstlos, gefesselt`,
+      `unbewegliches Ziel`,
+    ],
+    dk: [
+      `passend`,
+      `H (Handgemenge)`,
+      `N (Nahkampf)`,
+      `S (Stangenwaffe)`,
+      `P (Pike)`,
+    ],
+  },
+  An = {
+    sicht: `Sicht`,
+    wasser: `Wasser`,
+    enge: `Enge`,
+    pos: `eigene Position`,
+    gegner: `Gegner`,
+    hand: `Waffenhand`,
+    ueberr: `Gegner überrascht`,
+    dk: `Distanzklasse`,
+  },
+  jn = {
+    entf: [
+      `sehr nah (−2)`,
+      `nah (±0)`,
+      `mittel (+4)`,
+      `weit (+8)`,
+      `extrem weit (+12)`,
+    ],
+    gr: [
+      `winzig (+8)`,
+      `sehr klein (+6)`,
+      `klein (+4)`,
+      `mittel (+2)`,
+      `groß (±0)`,
+      `sehr groß (−2)`,
+    ],
+    deck: [`keine`, `halbe Deckung`, `Dreivierteldeckung`],
+    bew: [
+      `unbeweglich / fest montiert (−4)`,
+      `steht still, ahnungslos`,
+      `normal`,
+      `in Bewegung`,
+      `schnell / Zickzack`,
+    ],
+    getuemmel: [
+      `kein Getümmel`,
+      `Handgemenge (+2 je Kämpfer)`,
+      `Nahkampf/Stangen (+3 je Kämpfer)`,
+    ],
+    sicht: [
+      `klar`,
+      `Dunst (+2)`,
+      `Nebel (+4)`,
+      `Dämmerung (+2)`,
+      `Mondlicht (+4)`,
+      `Sternenlicht (+6)`,
+      `Finsternis (+8)`,
+      `Ziel unsichtbar (+8)`,
+    ],
+    wasser: [`an Land`, `unter Wasser (+3)`],
+    schuss: [
+      `normal (gezielt)`,
+      `Schnellschuss`,
+      `zweiter Schuss in der KR`,
+      `zweiter Wurf in der KR`,
+    ],
+  },
+  Mn = [
+    [`zu Fuß`, 0],
+    [`Reittier steht`, 2],
+    [`Schritt / Tölt`, 4],
+    [`Trab`, 99],
+    [`Galopp`, 8],
+  ],
+  Nn = {
+    entf: `Entfernung`,
+    gr: `Zielgröße`,
+    deck: `Deckung`,
+    bew: `Bewegung`,
+    getuemmel: `Kampfgetümmel (WdS S. 97)`,
+    sicht: `Sicht`,
+    wasser: `Wasser`,
+    schuss: `Schuss`,
+  };
+function Pn() {
+  return {
+    talente: Object.fromEntries(
+      Yt.filter((e) => e.name === `Raufen` || e.name === `Ringen`).map((e) => [
+        e.name,
+        {
+          taw: 0,
+          at: 0,
+        },
+      ]),
+    ),
+    nk: [],
+    fk: [],
+    ruestung: [],
+    waffe: ``,
+    neben: `keine`,
+    nebenWM: 0,
+    mod: 0,
+    ks: {
+      sicht: `klar`,
+      wasser: `trocken`,
+      enge: `frei`,
+      pos: `stehend`,
+      gegner: `stehend`,
+      hand: `Haupthand`,
+      ueberr: `nein`,
+      dk: `passend`,
+      ueberzahl: 0,
+    },
+    fkm: {
+      entf: `nah (±0)`,
+      gr: `mittel (+2)`,
+      deck: `keine`,
+      bew: `normal`,
+      sicht: `klar`,
+      schuss: `normal (gezielt)`,
+      zielen: 0,
+      sonst: 0,
+      pferd: `zu Fuß`,
+      getuemmel: `kein Getümmel`,
+      kaempfer: 1,
+      wasser: `an Land`,
+    },
+    kr: {
+      nr: 0,
+      akt: 0,
+      aup: 0,
+      ini: null,
+      ueberr: ``,
+      ueberrN: 0,
+      ueberrPA: 0,
+      abwarten: !1,
+      amBoden: 0,
+      taktik: !1,
+    },
+    mpBonus: 0,
+    reittier: {
+      name: ``,
+      ausb: `erprobt`,
+      sattel: !0,
+      gs: 15,
+      wunden: 0,
+      gelaende: 0,
+      gegner: 1,
+    },
+    wms: {
+      waffe: ``,
+      ini: 0,
+      at: 0,
+      pa: 0,
+      man: ``,
+      sonst: 0,
+    },
+    lepPerm: 0,
+    wundIgn: [0, 0, 0, 0, 0, 0, 0, 0],
+  };
+}
+var Fn = () => Math.random().toString(36).slice(2, 9);
+function ruestungWerte(e) {
+  let t = [0, 0, 0, 0, 0, 0, 0, 0],
+    n = 0,
+    r = 0;
+  for (let i of e.ruestung)
+    ((r += i.gewicht || 0),
+      i.an && (i.rs.forEach((e, n) => (t[n] += e || 0)), (n += i.be || 0)));
+  let i = t.reduce((e, t, n) => e + t * On[n], 0) / 20;
+  return {
+    rs: t,
+    grs: Math.round(i + 1e-9),
+    grsExakt: i,
+    be: Math.round(n + 1e-9),
+    gewicht: r,
+  };
+}
+function Ln(e, t) {
+  let n = ruestungWerte(e);
+  return [n.rs[0], n.rs[1], n.rs[3], n.rs[5], n.rs[4], n.rs[6], n.rs[7], n.grs][
+    t
+  ];
+}
+var Rn = () => Math.random().toString(36).slice(2, 9);
+function zn() {
+  return {
+    rk: [
+      {
+        id: `gilde`,
+        name: `Ritualkenntnis (Gildenmagie)`,
+        spalte: `E`,
+        rkw: null,
+      },
+    ],
+    rituale: [],
+    artefakte: [],
+    ort: {
+      typ: `normal`,
+      staerke: 0,
+    },
+    aspPerm: 0,
+    werkstatt: null,
+    reps: [],
+  };
+}
+var Bn = [`Krankheit`, `Gift`, `Trank / Elixier`, `Fluch`, `Sonstiges`],
+  Vn = [
+    `ausreichend`,
+    `etwas zu wenig`,
+    `weniger als die Hälfte`,
+    `kein Wasser`,
+  ],
+  Hn = [
+    `ausreichend`,
+    `etwas zu wenig`,
+    `halbe Ration oder weniger`,
+    `keine Nahrung`,
+  ],
+  Un = [`normal (1 je Stunde)`, `Eilmarsch (2 je Stunde)`],
+  Wn = [`kein Einfluss`, `widrig (+1 je Stunde)`, `sehr widrig (+2 je Stunde)`],
+  Gn = [
+    `Ebener Untergrund`,
+    `Trockener Untergrund`,
+    `Gewässer in der Nähe`,
+    `Wald oder Gehölz in der Nähe`,
+    `Windgeschützt`,
+    `Regengeschützt`,
+    `Keine Krabbeltiere`,
+    `Kein Jagdrevier`,
+    `Gute Nahrungsversorgung`,
+    `Gute Verteidigungsmöglichkeit`,
+  ],
+  Kn = () => Math.random().toString(36).slice(2, 9);
+function qn() {
+  return {
+    inventar: [],
+    geld: {
+      D: 0,
+      S: 0,
+      H: 0,
+      K: 0,
+    },
+    vers: {
+      wasser: `ausreichend`,
+      nahrung: `ausreichend`,
+      tageKnapp: 0,
+      tageHalb: 0,
+      tageOhne: 0,
+      tageWasser: 0,
+      verl: {},
+    },
+    reise: {
+      std: 8,
+      tempo: Un[0],
+      wetter: Wn[0],
+    },
+    strecke: {
+      basis: `Reisegruppe zu Fuß`,
+      gel: `Straße`,
+      wet: `kein Einfluss`,
+      bod: `normal`,
+    },
+    wetter: {
+      region: `Zentrales Mittelreich`,
+      zeit: `Sommer`,
+      wueste: !1,
+      windPlus: 0,
+      wolken: `–`,
+      wind: `–`,
+      temp: `–`,
+      nieder: `–`,
+    },
+    lager: {
+      aktiv: !1,
+      qual: 0,
+      vorteile: {},
+    },
+    zustaende: [],
+    alter: {
+      stufe: 0,
+      lep: 0,
+      aup: 0,
+      se: ``,
+    },
+    se: {
+      eig: {},
+    },
+  };
+}
+function Jn(e, t, n) {
+  return (
+    e.inventar.reduce(
+      (e, t) =>
+        /lager|pferd|haus/i.test(t.ort)
+          ? e
+          : e + (t.anzahl || 0) * (t.gewicht || 0),
+      0,
+    ) +
+    t +
+    n / 2
+  );
+}
+function Yn(e, t) {
+  return t <= 0 || e <= t ? 0 : Math.ceil((e - t) / (t / 2) - 1e-9);
+}
+var Xn = [`Talent`, `Sprache`, `Schrift`, `Kampftalent`, `Zauber`, `SF`],
+  Zn = [`Rasse`, `Kultur`, `Profession`, `sonstiges`],
+  Qn = (e = !1) => ({
+    fertig: e,
+    schritt: 1,
+    startGP: 110,
+    korrGP: 0,
+    soKauf: 0,
+    neuAkt: 0,
+    mutter: ``,
+    zweit: ``,
+    startGebucht: ``,
+    pakete: [],
+  }),
+  $n = () => ({
+    entrueckung: 0,
+    queste: 0,
+    permVerl: 0,
+    pkapSeit: 0,
+    questeJahr: 0,
+  }),
+  er = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+function tr(e = `Neuer Held`) {
+  let t = Object.fromEntries(
+      EIGENSCHAFTEN.map((e) => [
+        e,
+        {
+          start: 10,
+          gest: 0,
+          temp: 0,
+        },
+      ]),
+    ),
+    n = {};
+  for (let [e, t] of talentDaten)
+    t.basis &&
+      (n[e] = {
+        taw: 0,
+      });
+  return {
+    id: er(),
+    version: 1,
+    angelegt: Date.now(),
+    geaendert: Date.now(),
+    name: e,
+    spieler: ``,
+    geschlecht: ``,
+    alter: ``,
+    groesse: ``,
+    gewicht: ``,
+    haar: ``,
+    augen: ``,
+    stand: ``,
+    titel: ``,
+    so: ``,
+    rasse: ``,
+    kultur: ``,
+    profession: ``,
+    magiebegabt: !1,
+    geweiht: !1,
+    eig: t,
+    ap: {
+      gesamt: 0,
+      ausgegeben: 0,
+    },
+    zukauf: {
+      lep: 0,
+      aup: 0,
+      asp: 0,
+      kap: 0,
+      mr: 0,
+    },
+    mods: {
+      lep: 0,
+      aup: 0,
+      asp: 0,
+      kap: 0,
+      mr: 0,
+      ini: 0,
+      at: 0,
+      pa: 0,
+      fk: 0,
+      ws: 0,
+      gs: 0,
+    },
+    energie: {
+      lep: null,
+      aup: null,
+      asp: null,
+      kap: null,
+    },
+    wunden: [0, 0, 0, 0, 0, 0, 0, 0],
+    erschoepfung: 0,
+    aufrecht: 0,
+    be: 0,
+    talente: n,
+    zauber: {},
+    liturgien: {},
+    liturgiekenntnis: {
+      gottheit: ``,
+      taw: null,
+      probe: [`MU`, `IN`, `CH`],
+    },
+    karma: $n(),
+    kampf: Pn(),
+    magie: zn(),
+    verw: qn(),
+    ers: Qn(),
+    sf: {},
+    vn: {},
+    opt: Object.fromEntries(OPT_REGELN.map((e) => [e.key, e.an ?? !e.neu])),
+    notizen: ``,
+    protokoll: [],
+  };
+}
+var regelAn = (e, t) => e.opt[t] !== !1,
+  P = (e, t) => !!e.sf[t],
+  vnWirkungS = (e, t) => !!e.vn[t];
+function vnWirkung(e, t) {
+  let n = 0;
+  for (let [r, i] of Object.entries(e.vn)) {
+    let e = vnDaten.get(r);
+    e &&
+      e.typ !== `S` &&
+      e.wirkung === t &&
+      ((i.ausRKP && [`LeP`, `AuP`, `AsP`, `MR`].includes(t)) ||
+        (n += e.wertJeStufe * (e.stufig ? i.stufe || 0 : 1)));
+  }
+  return n;
+}
+var runden = (e) => Math.round(e + 1e-9 * Math.sign(e));
+// --- 1.34: Ausweichen-Boni (WdS S. 66, WdH) ---
+function awBoni(e) {
+  let n = [],
+    t = e.talente?.Akrobatik?.taw ?? null;
+  t !== null &&
+    t >= 12 &&
+    n.push([`Akrobatik TaW ${t} (ab 12: +1, je 3 weitere +1)`, 1 + Math.floor((t - 12) / 3)]);
+  e.vn?.Flink && n.push([`Vorteil Flink`, 1]);
+  e.vn?.[`Behäbig`] && n.push([`Nachteil Behäbig`, -1]);
+  return n;
+}
+// --- 1.16: Boni und Mali namentlich im Rechenweg ---
+function rrL(e, t) {
+  let n = [];
+  for (let [r, i] of Object.entries(e.vn)) {
+    let a = vnDaten.get(r);
+    if (!a || a.typ === `S` || a.wirkung !== t) continue;
+    if (i.ausRKP && [`LeP`, `AuP`, `AsP`, `MR`].includes(t)) continue;
+    let o = a.wertJeStufe * (a.stufig ? i.stufe || 0 : 1);
+    o &&
+      n.push([
+        (a.typ === `N` ? `Nachteil ` : `Vorteil `) +
+          r +
+          (a.stufig && i.stufe ? ` ${i.stufe}` : ``),
+        o,
+      ]);
+  }
+  return n;
+}
+var WZ = {
+  atpa: [
+    [1, 1],
+    [2, 1],
+    [5, 2],
+    [6, 2],
+    [7, 2],
+    [3, 2],
+  ],
+  schild: [
+    [1, 1],
+    [2, 1],
+    [5, 2],
+    [6, 2],
+    [7, 2],
+    [4, 2],
+  ],
+  // 1.81: Armwunden senken den FK und stehen jetzt auch im Rechenweg
+  fk: [
+    [3, 2],
+    [4, 2],
+    [7, 2],
+  ],
+  aw: [
+    [1, 1],
+    [2, 1],
+    [5, 2],
+    [6, 2],
+    [7, 2],
+  ],
+  ini: [
+    [0, 2],
+    [2, 1],
+    [5, 2],
+    [6, 2],
+    [7, 2],
+  ],
+  ge: [
+    [5, 2],
+    [6, 2],
+    [7, 2],
+  ],
+  geist: [[0, 2]],
+  kokk: [
+    [1, 1],
+    [2, 1],
+  ],
+};
+function wzAktiv(e) {
+  if (!regelAn(e, `Wunden`)) return [0, 0, 0, 0, 0, 0, 0, 0];
+  let t = regelAn(e, `Selbstbeh`) ? (e.kampf.wundIgn ?? []) : [];
+  return e.wunden.map((e, n) => Math.max(0, e - (t[n] ?? 0)));
+}
+function wzListe(e, t) {
+  let n = wzAktiv(e);
+  return WZ[t]
+    .filter(([e]) => n[e] > 0)
+    .map(([e, t]) => [`Wunde ${ZONEN[e]} ×${n[e]}`, -t * n[e]]);
+}
+function wzText(e, t) {
+  let n = wzListe(e, t);
+  return n.length
+    ? `Wunden: ` + n.map(([e, t]) => `${e} (${t})`).join(`, `)
+    : `Wunden`;
+}
+function eigModListe(e, t) {
+  let n = [];
+  [`MU`, `KL`, `IN`].includes(t) && n.push(...wzListe(e, `geist`));
+  t === `GE` && n.push(...wzListe(e, `ge`));
+  [`KO`, `KK`].includes(t) && n.push(...wzListe(e, `kokk`));
+  if (t === `KO` && regelAn(e, `Erschoepfung`)) {
+    let r = berechneWerte(e),
+      i = Math.max(0, e.erschoepfung - r.eig.KO);
+    i && n.push([`Überanstrengung`, -i]);
+  }
+  return n;
+}
+function berechneWerte(e) {
+  let t = rassenDaten.get(e.rasse),
+    n = hn.get(e.kultur),
+    r = professionDaten.get(e.profession),
+    i = {},
+    a = {},
+    o = {};
+  for (let r of EIGENSCHAFTEN)
+    ((i[r] = e.eig[r].start + (t?.eig[r] ?? 0) + (n?.eig[r] ?? 0)),
+      (a[r] = i[r] + e.eig[r].gest + e.eig[r].temp),
+      (o[r] = runden(i[r] * 1.5)));
+  let s = regelAn(e, `Selbstbeh`) ? (e.kampf.wundIgn ?? []) : [],
+    c = regelAn(e, `Wunden`)
+      ? e.wunden.map((e, t) => Math.max(0, e - (s[t] ?? 0)))
+      : [0, 0, 0, 0, 0, 0, 0, 0],
+    [l, u, d, f, p, m, h, g] = c,
+    _ = {
+      atpa: u + d + 2 * (m + h) + 2 * g + 2 * f,
+      schild: u + d + 2 * (m + h) + 2 * g + 2 * p,
+      fk: 2 * g + 2 * (f + p),
+      // 1.81: Ausweichen ist keine Armaktion – ohne Armwunden
+      aw: u + d + 2 * (m + h) + 2 * g,
+      ini: 2 * l + d + 2 * (m + h) + 2 * g,
+      ge: 2 * (m + h + g),
+      geist: 2 * l,
+      kokk: u + d,
+    },
+    v = regelAn(e, `Erschoepfung`) ? Math.max(0, e.erschoepfung - a.KO) : 0,
+    y = {
+      ...a,
+    };
+  ((y.MU -= _.geist),
+    (y.KL -= _.geist),
+    (y.IN -= _.geist),
+    (y.GE -= _.ge),
+    (y.KO -= _.kokk + v),
+    (y.KK -= _.kokk));
+  let b =
+      e.magiebegabt ||
+      r?.typ === `magie` ||
+      Object.keys(e.vn).some((e) => /zauberer/i.test(e)),
+    x = e.geweiht || r?.typ === `geweiht` || vnWirkungS(e, `Geweiht`),
+    S = (e) => (t?.[e] ?? 0) + (n?.[e] ?? 0) + (r?.[e] ?? 0),
+    C =
+      runden((a.KO * 2 + a.KK) / 2) +
+      S(`lep`) +
+      vnWirkung(e, `LeP`) +
+      e.zukauf.lep +
+      e.mods.lep -
+      (regelAn(e, `LePPerm`) ? e.kampf.lepPerm : 0) -
+      e.verw.alter.lep,
+    ee =
+      runden((a.MU + a.KO + a.GE) / 2) +
+      S(`aup`) +
+      vnWirkung(e, `AuP`) +
+      e.zukauf.aup +
+      e.mods.aup -
+      e.verw.alter.aup,
+    te = b
+      ? P(e, `Gefäß der Sterne`)
+        ? runden((a.MU + a.IN + a.CH + a.CH) / 2)
+        : runden((a.MU + a.IN + a.CH) / 2)
+      : 0,
+    w = b
+      ? te +
+        (t?.asp ?? 0) +
+        (r?.asp ?? 0) +
+        vnWirkung(e, `AsP`) +
+        e.zukauf.asp +
+        e.mods.asp -
+        e.magie.aspPerm
+      : 0,
+    T = x
+      ? (r?.kap ?? 0) +
+        e.zukauf.kap +
+        e.mods.kap +
+        (e.karma?.queste ?? 0) +
+        (e.karma?.spaet ?? 0) -
+        (e.karma?.permVerl ?? 0)
+      : 0,
+    ne =
+      runden((a.MU + a.KL + a.KO) / 5) +
+      S(`mr`) +
+      vnWirkung(e, `MR`) +
+      e.zukauf.mr +
+      e.mods.mr,
+    re =
+      runden((a.MU * 2 + a.IN + a.GE) / 5) +
+      (t?.ini ?? 0) +
+      vnWirkung(e, `INI`) +
+      e.mods.ini,
+    E = runden((a.MU + a.GE + a.KK) / 5) + e.mods.at,
+    D = runden((a.IN + a.GE + a.KK) / 5) + e.mods.pa,
+    ie = runden((a.IN + a.FF + a.KK) / 5) + e.mods.fk,
+    ae =
+      runden(a.KO / 2) +
+      vnWirkung(e, `EISERN`) +
+      vnWirkung(e, `GLAS`) +
+      e.mods.ws -
+      Math.floor(v / 2),
+    oe = (a.GE <= 10 ? 7 : a.GE <= 15 ? 8 : 9) + vnWirkung(e, `GS`) + e.mods.gs,
+    se = 0;
+  for (let t of Object.keys(e.sf)) {
+    let n = sfDaten.get(t);
+    // 1.82: Rüstungsgewöhnung I nur, wenn die dafür eingetragene Rüstung angelegt ist
+    if (t === `Rüstungsgewöhnung I` && !e.kampf.ruestung.some((r) => r.an && r.id === e.kampf.rg1Id)) continue;
+    n && n.typ === `BE (Wert)` && (se = Math.max(se, Number(n.wert) || 0));
+  }
+  let ce = ruestungWerte(e.kampf).be,
+    le = e.kampf,
+    ue =
+      le.nk.reduce((e, t) => e + (t.gewicht || 0), 0) +
+      le.fk.reduce((e, t) => e + (t.gewicht || 0), 0),
+    O =
+      Math.round(
+        (Jn(
+          e.verw,
+          ue,
+          le.ruestung
+            .filter((e) => e.an)
+            .reduce((e, t) => e + (t.gewicht || 0), 0),
+        ) /
+          40) *
+          10,
+      ) / 10,
+    de = a.KK,
+    fe = regelAn(e, `Last`) ? Yn(O, de) : 0,
+    pe = Math.max(0, ce - se) + e.be + fe + v,
+    me = 0;
+  for (let t of Object.keys(e.sf)) {
+    let e = sfDaten.get(t);
+    e &&
+      e.typ === `INI (Wert)` &&
+      (e.bed !== `BE4` || pe <= 4) &&
+      (me += Number(e.wert) || 0);
+  }
+  let he =
+      re +
+      me -
+      (P(e, `Rüstungsgewöhnung III`) ? Math.floor(pe / 2) : pe) -
+      _.ini,
+    ge = 0;
+  for (let t of Object.keys(e.sf)) {
+    let e = sfDaten.get(t);
+    e && e.typ === `Ausweichen (Wert)` && (ge += Number(e.wert) || 0);
+  }
+  let _e = D - pe - _.aw + ge + awBoni(e).reduce((s, x) => s + x[1], 0),
+    ve = e.energie.lep ?? C,
+    ye = e.energie.aup ?? ee,
+    be = e.energie.asp ?? w,
+    xe = e.energie.kap ?? T,
+    Se =
+      !regelAn(e, `NiedrigLE`) || C <= 0
+        ? 0
+        : ve < C / 4
+          ? 3
+          : ve < C / 3
+            ? 2
+            : +(ve < C / 2),
+    Ce =
+      !regelAn(e, `NiedrigAU`) || ee <= 0
+        ? 0
+        : ye < ee / 4
+          ? 2
+          : +(ye < ee / 3),
+    we = vnWirkungS(e, `Zäher Hund`),
+    k = we || vnWirkungS(e, `Eisern`),
+    A;
+  A =
+    ve < -a.KO * (we ? 1.5 : 1)
+      ? `tot (LeP unter −${we ? `1,5×` : ``}KO)`
+      : ve <= 0
+        ? `LeP ≤ 0: lebensbedrohlich, Tod in 1W6×${we ? `1,5×` : ``}KO KR ohne Hilfe`
+        : ve <= 5 && !k
+          ? `kampfunfähig (LeP ≤ 5)`
+          : regelAn(e, `NiedrigAU`) && ye <= 0
+            ? `kampfunfähig (AuP 0)`
+            : v >= a.KO && v > 0
+              ? `bricht vor Erschöpfung zusammen (Überanstrengung ≥ KO)`
+              : `in Ordnung`;
+  let Te = [];
+  (Se > 0 && Te.push(`LeP-Abzug: Eig./AT/PA +${Se}, Talente/Zauber +${3 * Se}`),
+    Ce > 0 &&
+      Te.push(`AuP-Abzug: Eig./AT/PA +${Ce}, Talente/Zauber +${3 * Ce}`),
+    Se > 0 && Te.push(`GS −${Se}`),
+    v > 0 && Te.push(`Überanstrengung ${v} (BE +, KO −)`),
+    e.aufrecht > 0 && Te.push(`${e.aufrecht} Zauber aufrechterhalten`));
+  let Ee = c.reduce((e, t) => e + t, 0);
+  return (
+    Ee > 0 && Te.push(`${Ee} Wunde(n)`),
+    e.ap.gesamt - e.ap.ausgegeben < 0 && Te.push(`AP-Konto negativ!`),
+    Te.length && (A += ` · ` + Te.join(` · `)),
+    {
+      eig: a,
+      probe: y,
+      startwert: i,
+      max: o,
+      lepMax: C,
+      aupMax: ee,
+      aspMax: w,
+      kapMax: T,
+      lep: ve,
+      aup: ye,
+      asp: be,
+      kap: xe,
+      mr: ne,
+      iniBasis: re,
+      iniEff: he,
+      ausweichen: _e,
+      atBasis: E,
+      paBasis: D,
+      fkBasis: ie,
+      ws: ae,
+      gs: Math.max(1, oe - (g + d + m + h) - Se),
+      gsGrund: oe,
+      wunden: c.reduce((e, t) => e + t, 0),
+      wundenAktiv: c,
+      wundMali: { ..._, gs: d + m + h + g },
+      wm: _,
+      beEff: pe,
+      beRuest: ce,
+      last: O,
+      tragkraft: de,
+      beLast: fe,
+      ueberanstrengung: v,
+      maliLeP: Se,
+      maliAuP: Ce,
+      zustand: A,
+      magiebegabt: b,
+      geweiht: x,
+      apFrei: e.ap.gesamt - e.ap.ausgegeben,
+    }
+  );
+}
+function effektiveBE(e, t) {
+  if (!e || e === `-`) return 0;
+  if (e === `x2`) return 2 * t;
+  let n = Number(e);
+  return Number.isFinite(n) ? Math.max(0, t + n) : 0;
+}
+function or(e) {
+  Array.isArray(e.notizbuch) || (e.notizbuch = []);
+  let t = Pn();
+  if (!e.kampf) e.kampf = t;
+  else {
+    for (let n of Object.keys(t)) e.kampf[n] === void 0 && (e.kampf[n] = t[n]);
+    for (let n of [`ks`, `fkm`, `kr`, `reittier`, `wms`])
+      e.kampf[n] = {
+        ...t[n],
+        ...e.kampf[n],
+      };
+  }
+  if (!e.ers) e.ers = Qn(!0);
+  else {
+    let t = Qn();
+    for (let n of Object.keys(t)) e.ers[n] === void 0 && (e.ers[n] = t[n]);
+  }
+  let n = qn();
+  if (!e.verw) e.verw = n;
+  else for (let t of Object.keys(n)) e.verw[t] === void 0 && (e.verw[t] = n[t]);
+  e.opt ||= {};
+  for (let t of OPT_REGELN)
+    t.neu && e.opt[t.key] === void 0 && (e.opt[t.key] = t.an ?? !1);
+  if (!e.karma) e.karma = $n();
+  else {
+    let t = $n();
+    for (let n of Object.keys(t)) e.karma[n] === void 0 && (e.karma[n] = t[n]);
+  }
+  for (let [t, n] of Object.entries(sn))
+    e.liturgien[t] && (delete e.liturgien[t], (e.liturgien[n] = !0));
+  (e.kampf.nk.forEach((e) => {
+    ((e.pers ||= {
+      at: !1,
+      pa: !1,
+      ini: !1,
+    }),
+      e.talent2 === void 0 && (e.talent2 = ``));
+  }),
+    (Array.isArray(e.kampf.wundIgn) && e.kampf.wundIgn.length === 8) ||
+      (e.kampf.wundIgn = [0, 0, 0, 0, 0, 0, 0, 0]));
+  let r = zn();
+  if (!e.magie) e.magie = r;
+  else
+    for (let t of Object.keys(r)) e.magie[t] === void 0 && (e.magie[t] = r[t]);
+  return e;
+}
+function Vs(e) {
+  let t = 0,
+    n = 0;
+  for (let [r, i] of Object.entries(e.sf)) {
+    let e = sfDaten.get(r)?.ap ?? 0;
+    i.bez === `GP` ? (t += Math.ceil(e / 50)) : i.bez === `AP` && (n += e);
+  }
+  return {
+    gp: t,
+    ap: n,
+  };
+}
+// 1.93: Zweite Profession (WdH S. 248 Breitgefächerte Bildung, S. 257 Veteran; „frei“ = Hausregel mit Werten von Hand)
+var PROF2_ARTEN = { breit: `Breitgefächerte Bildung`, veteran: `Veteran`, frei: `Frei (Hausregel)` };
+function prof2Werte(h) {
+  let p = h?.prof2;
+  if (!p?.art) return { gp: 0, ap: 0, akt: 5 };
+  if (p.art === `frei`) return { gp: Number(p.gp) || 0, ap: Number(p.ap) || 0, akt: 5 };
+  let basis = professionDaten.get(p.art === `veteran` ? p.name || h.profession : p.name)?.gp ?? 0,
+    plus = p.art === `breit` ? 7 : 3;
+  return { gp: basis + plus, ap: (basis + plus) * 50, akt: 8 };
+}
+var prof2Text = (h) => (h?.prof2?.art ? [h.prof2.art === `veteran` ? `Veteran` : h.prof2.name, h.prof2.art === `frei` ? `Hausregel` : PROF2_ARTEN[h.prof2.art]].filter(Boolean).join(` · `) : ``),
+  professionMitZweiter = (h) => (h?.prof2?.art ? `${h.profession}${h.prof2.art === `veteran` ? ` (Veteran)` : h.prof2.name ? ` / ${h.prof2.name}` : ``}` : h?.profession);
+var Ks = (e, h) => (e.startwert.KL + e.startwert.IN) * 20 + prof2Werte(h).ap,
+  qs = (e, t) => Ks(t, e) - e.ap.ausgegeben - Vs(e).ap,
+  Js = (e, t) => (e.ers.fertig ? t.apFrei : qs(e, t));
+
+export {
+  PROF_WEG,
+  Nt,
+  Pt,
+  Ft,
+  It,
+  Lt,
+  Rt,
+  zt,
+  Bt,
+  Vt,
+  Ht,
+  Ut,
+  Wt,
+  Gt,
+  EIGENSCHAFTEN,
+  EIG_NAMEN,
+  TALENTE,
+  Yt,
+  Xt,
+  Zt,
+  Qt,
+  $t,
+  en,
+  tn,
+  nn,
+  rn,
+  OPT_REGELN,
+  on,
+  sn,
+  cn,
+  talentDaten,
+  zauberDaten,
+  liturgieDaten,
+  vnDaten,
+  sfDaten,
+  rassenDaten,
+  hn,
+  professionDaten,
+  _n,
+  vn,
+  ZONEN,
+  ZONEN_INFO,
+  xn,
+  Sn,
+  Cn,
+  wn,
+  Tn,
+  En,
+  RUESTUNG_ZONEN,
+  On,
+  kn,
+  An,
+  jn,
+  Mn,
+  Nn,
+  Pn,
+  Fn,
+  ruestungWerte,
+  Ln,
+  Rn,
+  zn,
+  Bn,
+  Vn,
+  Hn,
+  Un,
+  Wn,
+  Gn,
+  Kn,
+  qn,
+  Jn,
+  Yn,
+  Xn,
+  Zn,
+  Qn,
+  $n,
+  er,
+  tr,
+  regelAn,
+  P,
+  vnWirkungS,
+  vnWirkung,
+  runden,
+  awBoni,
+  rrL,
+  WZ,
+  wzAktiv,
+  wzListe,
+  wzText,
+  eigModListe,
+  berechneWerte,
+  effektiveBE,
+  or,
+  Vs,
+  PROF2_ARTEN,
+  prof2Werte,
+  prof2Text,
+  professionMitZweiter,
+  Ks,
+  qs,
+  Js,
+};

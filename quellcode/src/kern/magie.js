@@ -1,0 +1,797 @@
+// Herdfeuer – Rechenkern: magie (seit 1.93.3 aus app.js ausgelagert)
+import { P, Xt, rn, zauberDaten } from './werte.js';
+import { RechenSchritte, Y, mitVorzeichen } from './proben.js';
+
+var wa = [
+    {
+      id: 1,
+      name: `Zauberdauer halbieren`,
+      erschw: 5,
+      zfp: 5,
+      akt: 0,
+    },
+    {
+      id: 2,
+      name: `Zauberdauer verdoppeln`,
+      erschw: -3,
+      zfp: 0,
+      akt: 0,
+      einmal: !0,
+    },
+    {
+      id: 3,
+      name: `Kosten −10 %`,
+      erschw: 3,
+      zfp: 3,
+      akt: 1,
+    },
+    {
+      id: 4,
+      name: `Reichweite +1 Stufe`,
+      erschw: 5,
+      zfp: 5,
+      akt: 1,
+    },
+    {
+      id: 5,
+      name: `Reichweite −1 Stufe`,
+      erschw: 3,
+      zfp: 3,
+      akt: 1,
+    },
+    {
+      id: 6,
+      name: `Wirkungsdauer verdoppeln`,
+      erschw: 7,
+      zfp: 7,
+      akt: 1,
+    },
+    {
+      id: 7,
+      name: `Wirkungsdauer halbieren`,
+      erschw: 3,
+      zfp: 3,
+      akt: 1,
+      hinweis: `Kosten auf ⅔`,
+    },
+    {
+      id: 8,
+      name: `(A) auf feste Dauer`,
+      erschw: 7,
+      zfp: 7,
+      akt: 1,
+    },
+    {
+      id: 9,
+      name: `Veränderte Technik (je Komponente)`,
+      erschw: 7,
+      zfp: 7,
+      akt: 3,
+    },
+    {
+      id: 10,
+      name: `Zentrale Komponente weglassen`,
+      erschw: 12,
+      zfp: 12,
+      akt: 3,
+    },
+    {
+      id: 12,
+      name: `Freiwilliges → unfreiwilliges Ziel`,
+      erschw: 5,
+      zfp: 5,
+      akt: 1,
+      hinweis: `Ziel hat volle MR`,
+    },
+    {
+      id: 13,
+      name: `Unfreiwilliges → freiwilliges Ziel`,
+      erschw: 2,
+      zfp: 2,
+      akt: 1,
+    },
+    {
+      id: 14,
+      name: `Mehrere freiwillige Ziele`,
+      erschw: 3,
+      zfp: 3,
+      akt: 1,
+      zahl: `Personen`,
+      hinweis: `+3, je Person +1`,
+    },
+    {
+      id: 15,
+      name: `Mehrere Gegner`,
+      erschw: 0,
+      zfp: 0,
+      akt: 0,
+      zahl: `Gegner`,
+      hinweis: `+ Anzahl; MR = höchste MR`,
+    },
+  ],
+  Ta = () => ({
+    anzahl: {},
+    zahl: {},
+    erzwingen: 0,
+  });
+function Ea(e, t, n) {
+  return (
+    t.eig[n] -
+    12 +
+    +!!P(e, `Matrixverständnis`) +
+    +!!Da(e, `Modifikationsfokus`)
+  );
+}
+function Da(e, t) {
+  return e.magie.rituale.some((e) =>
+    e.name.toLowerCase().includes(t.toLowerCase()),
+  );
+}
+function Oa(e, t, n, r, i) {
+  let a = {
+    erschw: 0,
+    kostenStufen: 0,
+    erzwAsP: 0,
+    akt: 0,
+    kostFaktor: 1,
+    anz: 0,
+    maxAnz: Ea(e, t, n),
+    zfp: 0,
+    text: ``,
+    fehler: ``,
+    schritte: [],
+  };
+  a.schritte.push([
+    `Spontane Modifikationen: höchstens ${a.maxAnz} (${n} ${t.eig[n]})`,
+    ``,
+  ]);
+  let o = 0,
+    s = !1,
+    c = 0;
+  for (let e of wa) {
+    let t = Math.max(0, i.anzahl[e.id] ?? 0);
+    if (!t) continue;
+    e.einmal &&
+      t > 1 &&
+      (a.fehler = `Die Zauberdauer kann nur einmal verdoppelt werden.`);
+    let n = e.einmal ? 1 : t;
+    for (let t = 0; t < n; t++) {
+      let t = e.erschw;
+      (e.id === 14 && (t = 3 + Math.max(2, i.zahl[14] ?? 2)),
+        e.id === 15 && (t = Math.max(2, i.zahl[15] ?? 2)),
+        (a.erschw += t),
+        (a.zfp += e.zfp),
+        (a.akt += e.akt),
+        a.anz++,
+        e.id === 1 && o++,
+        e.id === 2 && (s = !0),
+        e.id === 3 && a.kostenStufen++,
+        e.id === 7 && c++,
+        a.schritte.push([
+          e.id === 14
+            ? `Mehrere freiwillige Ziele (${i.zahl[14] ?? 2})`
+            : e.id === 15
+              ? `Mehrere Gegner (${i.zahl[15] ?? 2})`
+              : e.name,
+          mitVorzeichen(t),
+        ]));
+    }
+  }
+  if (i.erzwingen >= 1) {
+    let e = Math.round(i.erzwingen);
+    ((a.erschw -= e),
+      (a.erzwAsP = 2 ** (e - 1)),
+      (a.akt += e),
+      a.schritte.push([`Erzwingen (${a.erzwAsP} AsP)`, mitVorzeichen(-e)]));
+  }
+  (a.maxAnz < 1 && (a.anz > 0 || i.erzwingen > 0)
+    ? (a.fehler = `Für spontane Modifikationen ist ${n} 13 nötig (derzeit ${t.eig[n]}).`)
+    : a.anz > a.maxAnz
+      ? (a.fehler = `Mehr als ${a.maxAnz} Modifikationen sind mit ${n} ${t.eig[n]} nicht möglich.`)
+      : a.zfp > r &&
+        (a.fehler = `Für Modifikationen dürfen höchstens so viele ZfP eingesetzt werden, wie der ZfW beträgt (${r}).`),
+    s && a.erschw < -r && (a.erschw = -r));
+  for (let e = 0; e < c; e++) a.kostFaktor *= 2 / 3;
+  return (
+    (a.anz > 0 || a.erzwAsP > 0) &&
+      (a.text = ` – Spontane Modifikationen: ${a.anz}, Erschwernis ${mitVorzeichen(a.erschw)}${a.akt > 0 ? `, Zauberdauer +${a.akt} Aktionen` : ``}${o > 0 ? `, Zauberdauer ${o}× halbiert` : ``}${s ? `, Zauberdauer verdoppelt` : ``}`),
+    a
+  );
+}
+function ka(e, t, n) {
+  let r = /\d+/.exec(e),
+    i = r ? Number(r[0]) : 0;
+  return (
+    n &&
+      (n.kostenStufen > 0 &&
+        (i = Math.ceil(i * (1 - n.kostenStufen / 10) - 1e-9)),
+      n.kostFaktor > 0 &&
+        n.kostFaktor < 1 &&
+        (i = Math.ceil(i * n.kostFaktor - 1e-9)),
+      (i += n.erzwAsP)),
+    t ? i : Math.ceil(i / 2)
+  );
+}
+function Aa(e) {
+  let t = e.magie.ort;
+  return t.typ === `normal` ? 0 : Math.max(0, t.staerke);
+}
+function ja(e, t, n = Math.random) {
+  let r = Aa(e);
+  if (r <= 0 || t <= 0)
+    return {
+      kosten: t,
+      text: ``,
+    };
+  let i = 0,
+    a = ``;
+  P(e, `Kraftlinienmagie II`)
+    ? ((i = Math.floor(r / 2)), (a = ` – Kraftlinienmagie II: −${i} AsP`))
+    : P(e, `Kraftlinienmagie I`) &&
+      ((i = 1), (a = ` – Kraftlinienmagie I: −1 AsP`));
+  let o = t - i;
+  if (e.magie.ort.typ === `in einem Nodix` && r >= 4) {
+    let e = 0;
+    for (let t = 0; t < Math.floor(r / 4); t++) {
+      let t = Y(6, n);
+      e += t % 2 == 0 ? -t : t;
+    }
+    ((o += e),
+      (a += ` – Nodix: ${Math.floor(r / 4)}W6 auf die Kosten (${mitVorzeichen(e)})`));
+  }
+  return (
+    o < 1 && (o = 1),
+    {
+      kosten: o,
+      text: a,
+    }
+  );
+}
+var Ma = [
+  [25, `keine Nebenwirkungen`],
+  [
+    31,
+    `Kopfschmerzen 1W6 Std. (KL, IN je −1), Verlust von 2W6 AuP und 1W6 Erschöpfung`,
+  ],
+  [
+    35,
+    `Astralenergie lässt sich nicht halten: 1W6 SR lang je SR 1W6 AsP Verlust`,
+  ],
+  [40, `der Zauber gilt als gepatzt`],
+  [44, `der Zauber dreht seine Wirkung um (Reversalis)`],
+  [
+    50,
+    `Erscheinen von Mindergeistern, Geist, Elementar, Kobold/Feenwesen, Niederem oder Gehörntem Dämon (1W20)`,
+  ],
+  [51, `Schlafkrankheit (WdS S. 157)`],
+  [55, `astrales Trauma: 1W6 Monate magische Nachteile im Wert von 3W6 GP`],
+  [60, `Spontanteleportation 1W20 × 1W20 Schritt, 1W6 SP`],
+  [65, `der Schatten löst sich und wächst 1W20 Wochen nach`],
+  [70, `Weltentor tut sich auf, schleudert 1W6 Stunden in die Fernwelt`],
+  [75, `Sphärengefüge reißt: ein AUGE DES LIMBUS entsteht`],
+  [80, `der Zaubernde altert oder verjüngt sich um 1W20 Jahre`],
+  [
+    999,
+    `Überschreitung der Kritischen Essenz: Chaos, Kollaps des örtlichen Sphärengefüges`,
+  ],
+];
+function Na(e, t, n = Math.random) {
+  let r = Aa(e);
+  if (r <= 0) return null;
+  let i = P(e, `Kraftlinienmagie I`) || P(e, `Kraftlinienmagie II`),
+    a = Y(20, n);
+  if (a < (i ? 20 : 19)) return null;
+  let o = Y(20, n),
+    s = a + o + r + Math.floor(t / 10);
+  P(e, `Kraftlinienmagie II`)
+    ? (s -= 10)
+    : P(e, `Kraftlinienmagie I`) && (s -= 5);
+  let c = Ma.find(([e]) => s <= e)[1];
+  return `Kritische Essenz (WdZ S. 368)! ${a}+${o}+${r}+${Math.floor(t / 10)}${i ? ` (SF)` : ``} = ${s}: ${c}`;
+}
+function Pa(e, t) {
+  return e.magie.rk.find((e) => e.id === t.rk || e.name === t.rk);
+}
+function Ia(e) {
+  return Math.max(0, ...e.magie.rk.map((e) => e.rkw ?? 0));
+}
+function La(e, t, n) {
+  return Math.max(0, Math.min(t.aspMax - t.asp + +!n, t.lep - 1));
+}
+function za(e, t, n = Math.random) {
+  if (e <= 0 && t > 0) {
+    let e = Y(20, n);
+    return e === 20
+      ? {
+          ok: !1,
+          text: `Prüfwurf W20 = 20: Die Zaubermatrix ist beschädigt, das Artefakt ist irreparabel (WdA S. 86).`,
+        }
+      : {
+          ok: !0,
+          text: `Prüfwurf W20 = ${e}: Matrix unversehrt. Die Wirkenden Sprüche binnen eines Tages erneut einsprechen (für den Erschaffer je Probe +2; dreimal misslungen = Speicherplatz verloren).`,
+        };
+  }
+  return {
+    ok: !0,
+    text: ``,
+  };
+}
+var Ba = [
+    {
+      k: 1,
+      name: `Spruchspeicher, einmalig`,
+      m: 0,
+      teiler: 20,
+      info: `+0; pAsP 1/20`,
+    },
+    {
+      k: 2,
+      name: `Spruchspeicher, aufladbar`,
+      m: 5,
+      teiler: 15,
+      info: `+5; pAsP 1/15`,
+    },
+    {
+      k: 3,
+      name: `Spruchspeicher, semipermanent`,
+      m: 0,
+      teiler: 10,
+      info: `Intervall; pAsP 1/10`,
+    },
+    {
+      k: 4,
+      name: `Matrixgeber`,
+      m: 0,
+      teiler: 20,
+      info: `Stabilität; pAsP 1/20`,
+    },
+    {
+      k: 5,
+      name: `Zaubertalisman`,
+      m: 3,
+      teiler: 20,
+      info: `+3 und Stabilität; pAsP 1/20, Merkmal 1/15`,
+    },
+    {
+      k: 6,
+      name: `Kraftspeicher`,
+      m: 7,
+      teiler: 10,
+      info: `+7; pAsP 1/10 + 1W3`,
+    },
+  ],
+  Va = [
+    [0, `Berührung durch ein Lebewesen / Einnahme`],
+    [
+      1,
+      `nur intelligente Lebewesen, Gewalt gegen das Artefakt, Aura höchster Intensität`,
+    ],
+    [2, `sehr einfache, affine Geste`],
+    [3, `Schlüsselwort oder komplexere Geste`],
+    [4, `definierter Zeitpunkt, Träger wird Ziel eines bestimmten Zaubers`],
+    [5, `bestimmter Umwelteinfluss, Aura höherer Intensität`],
+    [7, `Aura niedriger Intensität, Emotion/Gedanke/Willensakt`],
+  ],
+  Ha = () => ({
+    kat: 1,
+    intervall: 3,
+    proIntervall: 1,
+    stabil: 1,
+    merkmal: !1,
+    n: 1,
+    b: 1,
+    de: 0,
+    f: 0,
+    ladungen: 1,
+    stapel: 0,
+    kraftZfP: 7,
+    ausl: 2,
+    variation: 0,
+    material: 0,
+  });
+function Ua(e) {
+  return Xt.find((e) => e.name.toLowerCase().startsWith(`arcanovi`));
+}
+function Wa(e, t, n) {
+  let r = Ba.find((e) => e.k === n.kat),
+    i = r.m,
+    a = r.teiler,
+    o = r.name,
+    s = 1,
+    c = 1,
+    l = ``;
+  if (n.kat === 3) {
+    let e = Math.min(4, Math.max(1, n.intervall));
+    ((i = [0, 3, 6, 9][e - 1]),
+      (s = [1, 2, 3, 5][e - 1]),
+      (o = `semipermanent (${[`Jahr`, `Monat`, `Woche`, `Tag`][e - 1]})`));
+    let t = Math.max(1, n.proIntervall);
+    ((i += t - 1), (s *= t));
+  } else
+    (n.kat === 4 || n.kat === 5) &&
+      ((s = Math.min(4, Math.max(1, n.stabil))),
+      n.kat === 4
+        ? ((o = `Matrixgeber`), (i = [0, 2, 4, 6][s - 1]))
+        : ((o = `Zaubertalisman`),
+          (i = 3 + [0, 3, 6, 9][s - 1]),
+          n.merkmal && ((i += 2), (a = 15), (o = `Merkmalstalisman`))));
+  let u;
+  if (n.kat !== 6) {
+    let r = Math.max(1, n.n);
+    (r > Math.floor(t / 2) &&
+      (l = `Höchstens halber ZfW ARCANOVI an Zaubern (${Math.floor(t / 2)}).`),
+      n.kat <= 2 && ((c = Math.max(1, n.ladungen)), (s = c)),
+      n.stapel > 0 &&
+        !P(e, `Stapeleffekt`) &&
+        (l = `Stapeleffekt ist nicht als Sonderfertigkeit vorhanden.`),
+      n.stapel > 3 &&
+        !P(e, `Hypervehemenz`) &&
+        (l = `Mehr als drei gestapelte Zauber nur mit SF Hypervehemenz.`),
+      (u =
+        (P(e, `Vielfache Ladung`) ? r - 1 : Math.floor(((r - 1) * r) / 2)) +
+        (n.b + 2 * n.de + 3 * n.f) * s +
+        (n.kat <= 2 ? (c - 1) * 3 : 0) +
+        (n.stapel >= 2 ? 2 * n.stapel : 0)));
+  } else u = n.kraftZfP;
+  return (
+    (i += n.ausl + n.variation + n.material),
+    {
+      m: i,
+      noetig: u,
+      teiler: a,
+      katTxt: o,
+      fehler: l,
+    }
+  );
+}
+function Ga(e, t, n, r = Math.random) {
+  let i = Math.floor(e === 1 ? n / t : n / t + 0.5),
+    a = 0;
+  return (
+    e === 6 && ((a = Math.floor((Y(6, r) + 1) / 2)), (i += a)),
+    {
+      pasp: Math.max(1, i),
+      zusatz: a,
+    }
+  );
+}
+var Ka = [
+    `Dämon`,
+    `Elementar`,
+    `Geist/Totengeist`,
+    `Kreatur (Chimäre, Golem, Untoter)`,
+  ],
+  qa = () => ({
+    typ: 2,
+    bs: 4,
+    wn: 0,
+    ausr: 0,
+    faeh: 0,
+    zeit: 0,
+    ort: 0,
+    gesch: 0,
+    mat: 0,
+    eig: 0,
+    sonst: 0,
+  });
+function Ya(e, t, n, r) {
+  let i = e.eig,
+    a;
+  return (
+    (a =
+      t === 1
+        ? (i.MU + i.MU + i.KL + i.CH + n) / 5
+        : t === 2 || t === 3
+          ? (i.MU + i.IN + i.CH + i.CH + n) / 5
+          : r.gefolgschaft
+            ? (i.MU + i.MU + i.KL + i.CH + n) / 5
+            : r.lo),
+    Math.floor(a + 0.5)
+  );
+}
+function Xa(e, t, n, r, i, a = Math.random) {
+  let o = e.zauber[n]?.zfw ?? 0,
+    s = new RechenSchritte(),
+    c = Ya(t, r.typ, o, i),
+    l = Math.min(7, Math.floor(i.zfpEinsatz / 3));
+  (s.z(`Kontrollwert`, c),
+    s.z(`Kontrollschwierigkeit`, mitVorzeichen(-i.schwierigkeit)));
+  let u = r.wn > 0 ? Math.floor(r.wn / 3) : 0;
+  (u && s.z(`Wahrer Name (⅓)`, mitVorzeichen(u)),
+    r.ausr + r.faeh &&
+      s.z(
+        `Ausrüstung und Fähigkeiten (wie bei der Anrufung)`,
+        mitVorzeichen(-(r.ausr + r.faeh)),
+      ));
+  let d = Math.trunc((r.zeit + r.ort) / 3);
+  d && s.z(`Zeit und Ort (ein Drittel)`, mitVorzeichen(-d));
+  let f = Math.max(-2, Math.min(0, i.gk));
+  (f && s.z(`Geschenke`, mitVorzeichen(-f)),
+    i.blut && s.z(`Blutmagie`, mitVorzeichen(-i.blut)),
+    i.gesin && s.z(`Gesinnung des Befehls`, mitVorzeichen(-i.gesin)),
+    i.dauer && s.z(`Dauer`, mitVorzeichen(-i.dauer)),
+    i.verst && s.z(`Verständnis`, mitVorzeichen(-i.verst)));
+  let p = Math.min(3, i.bez);
+  (p && s.z(`AsP-Bezahlung`, `+` + p),
+    l && s.z(`ZfP* aus der Anrufung`, `+` + l),
+    r.typ === 2 &&
+      P(e, `Elementarist`) &&
+      (s.z(`SF Elementarist: Kontrollprobe`, `+3`), (l += 3)));
+  let m =
+      c -
+      i.schwierigkeit +
+      u -
+      (r.ausr + r.faeh) -
+      d -
+      f -
+      i.blut -
+      i.gesin -
+      i.dauer -
+      i.verst +
+      p +
+      l,
+    h = Y(20, a);
+  (s.z(`= Zielwert`, m), s.z(`Wurf (W20)`, h));
+  let g = h !== 20 && h <= m,
+    _ =
+      `Kontrollprobe ${n}: ${g ? `GELUNGEN` : `MISSLUNGEN`} (Wurf ${h} gegen ${m})${h === 20 ? ` – 20: Patzer (Kontrollwurf wie bei einem Attackepatzer, WdZ S. 178)` : ``}` +
+      (g
+        ? ` – der Dienst wird ausgeführt; danach bezahlen (AsP)`
+        : ` – Dienst wird nicht ausgeführt; negative Folgen möglich (Angriff, Loyalität sinkt)`);
+  return {
+    titel: `Kontrollprobe: ${n}`,
+    ok: g,
+    text: _,
+    wuerfel: [
+      {
+        w: h,
+      },
+    ],
+    schritte: s.schritte,
+  };
+}
+var Za = [
+  {
+    id: 1,
+    name: `Veränderte Technik (je Komponente +4, Verzicht +8)`,
+    je: () => 4,
+    weg: !0,
+  },
+  {
+    id: 2,
+    name: `Verfeinerte Technik (je +8)`,
+    je: () => 8,
+  },
+  {
+    id: 3,
+    name: `Verlängerte Zauberdauer (je +AF)`,
+    je: (e) => e,
+  },
+  {
+    id: 4,
+    name: `Verkürzte Zauberdauer (je AF+4)`,
+    je: (e) => e + 4,
+  },
+  {
+    id: 5,
+    name: `Zauberwirkung erzwingen (je Bonuspunkt +6, +8 pauschal)`,
+    je: () => 6,
+  },
+  {
+    id: 6,
+    name: `Astralenergie einsparen (je 10 %: AF+6)`,
+    je: (e) => e + 6,
+  },
+  {
+    id: 7,
+    name: `Zauber in Selbstanwendung (+8)`,
+    fix: 8,
+    je: () => 0,
+  },
+  {
+    id: 8,
+    name: `Zauber auf freiwillige Einzelperson (+12)`,
+    fix: 12,
+    je: () => 0,
+  },
+  {
+    id: 9,
+    name: `Reichweite vergrößern (je +8)`,
+    je: () => 8,
+  },
+  {
+    id: 10,
+    name: `Reichweite verkleinern (je +4)`,
+    je: () => 4,
+  },
+  {
+    id: 11,
+    name: `Wirkungsdauer verdoppeln (je +10)`,
+    je: () => 10,
+  },
+  {
+    id: 12,
+    name: `Feste Wirkungsdauer (+14)`,
+    fix: 14,
+    je: () => 0,
+  },
+  {
+    id: 13,
+    name: `Wirkungsdauer verringern (je +6)`,
+    je: () => 6,
+  },
+];
+function Qa(e) {
+  let t = rn.spalten.indexOf(e.trim().toUpperCase()) + 1;
+  return t <= 1 ? 1 : ([1, 1, 2, 3, 4, 5, 8, 10, 20][t - 1] ?? 1);
+}
+var $a = (e = ``) => ({
+  zauber: e,
+  gross: !1,
+  grossZuschlag: 15,
+  klein: 1,
+  anzahl: 1,
+  weglassen: !1,
+  spontan: !0,
+  metamagie: !1,
+  spezZW: !1,
+  merkmale: 1,
+  hauszauber: !1,
+  begabung: !1,
+  bedingungen: 0,
+});
+function eo(e, t) {
+  let n = Qa(zauberDaten.get(t.zauber)?.spalte ?? ``),
+    r = [],
+    i = ``,
+    a,
+    o;
+  if (t.gross)
+    (P(e, `Matrixverständnis`) ||
+      (i = `Große Modifikationen erfordern die SF Matrixverständnis.`),
+      (a = t.grossZuschlag),
+      (o = `Große Modifikation`));
+  else {
+    let e = Za.find((e) => e.id === t.klein),
+      r = Math.max(1, t.anzahl);
+    ((a = e.fix
+      ? e.fix
+      : e.id === 1
+        ? 4 + (t.weglassen ? 8 : 4) * r
+        : e.id === 5
+          ? 8 + 6 * r
+          : 4 + e.je(n) * r),
+      t.spontan || (a += 8),
+      (o = `Kleine Modifikation: ${e.name.replace(/ \(.*\)$/, ``)}${t.spontan ? `` : ` (nicht spontan durchführbar +8)`}`));
+  }
+  (r.push([o, mitVorzeichen(a)]),
+    P(e, `Matrixverständnis`) &&
+      (r.push([`Matrixverständnis`, `−2`]), (a -= 2)),
+    t.metamagie && (r.push([`Merkmalskenntnis Metamagie`, `−1`]), --a),
+    t.spezZW && (r.push([`Spezialisierung Zauberwerkstatt`, `−2`]), (a -= 2)),
+    t.merkmale > 1 &&
+      (r.push([
+        `weitere Merkmalskenntnisse`,
+        mitVorzeichen(-2 * (t.merkmale - 1)),
+      ]),
+      (a -= 2 * (t.merkmale - 1))),
+    t.hauszauber && (r.push([`Hauszauber`, `−2`]), (a -= 2)),
+    t.begabung && (r.push([`Begabung`, `−2`]), (a -= 2)),
+    t.bedingungen &&
+      (r.push([`Bedingungen`, mitVorzeichen(t.bedingungen)]),
+      (a += t.bedingungen)),
+    P(e, `Matrixkontrolle`) &&
+      ((a = Math.floor(a / 2)),
+      r.push([`Matrixkontrolle: halbiert`, String(a)])),
+    a < 1 && (a = 1));
+  let s = t.gross
+      ? Math.max(2, Math.floor(a / 2))
+      : Math.max(1, Math.floor(a / 4)),
+    c = n * (t.gross ? 40 : 20);
+  return (
+    r.push(
+      [`= Gesamtzuschlag`, String(a)],
+      [`Schritte`, String(s)],
+      [
+        `Proben je Monat: je 2 auf Magiekunde und ${t.zauber}`,
+        `+` + Math.floor(a / 2),
+      ],
+      [`AP für den neuen Zauber`, String(c)],
+    ),
+    {
+      w: {
+        zauber: t.zauber,
+        art: t.gross ? `groß` : `klein`,
+        zuschlag: a,
+        schritte: s,
+        schritt: 0,
+        tap: 0,
+        zfp: 0,
+        monate: 0,
+        kosten: 0,
+        ap: c,
+      },
+      schritte: r,
+      fehler: i,
+    }
+  );
+}
+var no = (e) => e.replace(`Punkte übrig`, `TaP*`);
+function io(e, t) {
+  let n = [Math.max(0, e), ...t.map((e) => Math.max(0, Math.round(e)))].sort(
+      (e, t) => t - e,
+    ),
+    r = new RechenSchritte(),
+    i = 0;
+  return (
+    n.forEach((e, t) => {
+      if (e > 0) {
+        let n = Math.floor(e / (t + 1));
+        (r.z(t === 0 ? `Vorarbeiter` : `${t}. Mitarbeiter (1/${t + 1})`, n),
+          (i += n));
+      }
+    }),
+    r.z(`= TaP* gesamt`, i),
+    {
+      summe: i,
+      schritte: r.schritte,
+    }
+  );
+}
+function co(e, t) {
+  let n = e.talente[t]?.taw ?? 0;
+  if (n < 10)
+    throw Error(`Sich Zeit lassen ist erst ab TaW 10 möglich (WdS S. 16).`);
+  let r = Math.max(1, n - 10);
+  return {
+    titel: `${t} – Sich Zeit lassen`,
+    ok: !0,
+    punkte: r,
+    wuerfel: [],
+    schritte: [
+      {
+        text: `TaW`,
+        wert: String(n),
+      },
+      {
+        text: `= TaP* (TaW − 10, mindestens 1)`,
+        wert: String(r),
+      },
+    ],
+    text: `${t} – Sich Zeit lassen (doppelte Zeit): gelungen mit ${r} TaP*, ohne Wurf`,
+  };
+}
+
+export {
+  wa,
+  Ta,
+  Ea,
+  Da,
+  Oa,
+  ka,
+  Aa,
+  ja,
+  Ma,
+  Na,
+  Pa,
+  Ia,
+  La,
+  za,
+  Ba,
+  Va,
+  Ha,
+  Ua,
+  Wa,
+  Ga,
+  Ka,
+  qa,
+  Ya,
+  Xa,
+  Za,
+  Qa,
+  $a,
+  eo,
+  no,
+  io,
+  co,
+};

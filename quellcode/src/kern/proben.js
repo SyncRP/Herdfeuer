@@ -1,0 +1,237 @@
+// Herdfeuer – Rechenkern: proben (seit 1.93.3 aus app.js ausgelagert)
+import { EIGENSCHAFTEN, berechneWerte, eigModListe, sfDaten } from './werte.js';
+
+var la = (e) => EIGENSCHAFTEN.includes(e),
+  Y = (e, t = Math.random) => 1 + Math.floor(t() * e),
+  mitVorzeichen = (e) => (e > 0 ? `+${e}` : `${e}`),
+  RechenSchritte = class {
+    schritte = [];
+    z(e, t = ``, n) {
+      this.schritte.push({
+        text: e,
+        wert: String(t),
+        eig: n,
+      });
+    }
+  };
+function sfBoni(e, t, n, r) {
+  let i = 0,
+    a = Math.max(0, e.aufrecht),
+    o = a > 0 && !!e.sf.Simultanzaubern,
+    s = (e, t) => {
+      t && (r?.z(e, mitVorzeichen(t)), (i += t));
+    };
+  return (
+    n === `TAL` || n === `ZAU`
+      ? (s(`Niedrige LeP`, 3 * t.maliLeP),
+        s(`Niedrige AuP`, 3 * t.maliAuP),
+        n === `ZAU`
+          ? (t.wunden > 0 && s(`${t.wunden} Wunde(n) je +2`, 2 * t.wunden),
+            a > 0 &&
+              s(
+                `${a} aufrechterhaltene(r) Zauber${o ? ` (Simultanzaubern)` : ``}`,
+                (o ? 1 : 3) * a,
+              ))
+          : a > 0 && !o && s(`${a} aufrechterhaltene(r) Zauber`, 3 * a))
+      : (n === `EIG` || n === `FK` || n === `AT`) &&
+        (s(`Niedrige LeP`, t.maliLeP),
+        s(`Niedrige AuP`, t.maliAuP),
+        a > 0 && !o && s(`${a} aufrechterhaltene(r) Zauber`, a)),
+    i
+  );
+}
+function da(e, t, n = ``, r = ``) {
+  if (((e = (e || ``).trim()), !e || e === `*`)) return !0;
+  for (let i of e.split(`;`)) {
+    i = i.trim();
+    let e = i.toLowerCase();
+    if (e.startsWith(`gruppe:`)) {
+      if (n && i.slice(7).trim().toLowerCase() === n.trim().toLowerCase())
+        return !0;
+    } else if (e.startsWith(`merkmal:`)) {
+      let e = i.slice(8).trim();
+      if (e && r.toLowerCase().includes(e.toLowerCase())) return !0;
+    } else if (i && e === t.trim().toLowerCase()) return !0;
+  }
+  return !1;
+}
+function fa(e, t, n, r = ``, i = ``) {
+  let a = [];
+  for (let o of Object.keys(e.sf)) {
+    let e = sfDaten.get(o);
+    e &&
+      e.typ.toLowerCase() === t.toLowerCase() &&
+      da(String(e.ziel ?? ``), n, r, i) &&
+      a.push(e);
+  }
+  return a;
+}
+function pa(e, t, n) {
+  let r = 0;
+  for (let i of e) {
+    let e = t[i.name];
+    if (!(i.abfrage !== `fragen` || (e !== void 0 && e !== !1))) continue;
+    let a =
+      String(i.wert).trim() === `?` ? Number(e) || 0 : Number(i.wert) || 0;
+    a && ((r += a), n.z(`SF ` + i.name, mitVorzeichen(-a)));
+  }
+  return r;
+}
+function wuerfle3W20(e, t, n, r, i = ``) {
+  let a = Y(20, n);
+  if (
+    (t.z(`= Zielwert`, e), t.z(`Wurf (W20)`, a, i), !r && (a === 1 || a === 20))
+  )
+    return {
+      ok: a === 1,
+      wu: [a],
+      text:
+        a === 1
+          ? `GELUNGEN (eine 1 gelingt immer)`
+          : `MISSLUNGEN (eine 20 misslingt immer)`,
+      kritisch: !1,
+      patzer: !1,
+    };
+  if (a === 1) {
+    let r = Y(20, n);
+    return (
+      t.z(`Bestätigungswurf (W20)`, r),
+      {
+        ok: !0,
+        wu: [a, r],
+        text:
+          r <= e
+            ? `GLÜCKLICHER WURF (1, bestätigt mit ${r})`
+            : `GELUNGEN (1, nicht bestätigt: ${r})`,
+        kritisch: r <= e,
+        patzer: !1,
+      }
+    );
+  }
+  if (a === 20) {
+    let r = Y(20, n);
+    return (
+      t.z(`Bestätigungswurf (W20)`, r),
+      {
+        ok: !1,
+        wu: [a, r],
+        text:
+          r > e
+            ? `PATZER! (20, bestätigt mit ${r})`
+            : `MISSLUNGEN (20, kein Patzer: ${r})`,
+        kritisch: !1,
+        patzer: r > e,
+      }
+    );
+  }
+  t.z(`Rest (Zielwert − Wurf)`, e - a);
+  let o = a <= e;
+  return {
+    ok: o,
+    wu: [a],
+    text: `${o ? `GELUNGEN` : `MISSLUNGEN`} (Wurf ${a} gegen ${e}, Rest ${e - a})`,
+    kritisch: !1,
+    patzer: !1,
+  };
+}
+function eigenschaftsProbe(e, t, n, r, i = Math.random) {
+  let a = new RechenSchritte(),
+    o = t.probe[n] ?? t.eig[n],
+    _t = e.eig[n]?.temp ?? 0;
+  a.z(`Eigenschaftswert ${n}`, t.eig[n] - _t);
+  _t && a.z(`vorübergehende Änderung ${n}`, mitVorzeichen(_t));
+  for (let [t, r] of eigModListe(e, n)) a.z(t, mitVorzeichen(r));
+  o !== t.eig[n] && a.z(`= ${n} für die Probe`, o);
+  a.z(`Erschwernis (eingegeben)`, mitVorzeichen(r.mod));
+  let s = pa(fa(e, `Eigenschaftsprobe`, n), r.sf ?? {}, a),
+    c = sfBoni(e, t, `EIG`, a),
+    l = wuerfle3W20(o - r.mod + s - c, a, i, !1, n);
+  return {
+    titel: `Eigenschaftsprobe ${n}`,
+    ok: l.ok,
+    text: `${n}-Probe: ${l.text}`,
+    wuerfel: l.wu.map((e) => ({
+      w: e,
+      eig: n,
+    })),
+    schritte: a.schritte,
+  };
+}
+function ba(e, t, n = !1) {
+  let r = [],
+    i = !!e.vn[`Zäher Hund`] || !!e.vn.Eisern;
+  return (
+    t.lep <= 0
+      ? r.push(`LeP ${t.lep}, lebensbedrohlich`)
+      : t.lep <= 5 && !i && r.push(`LeP ${t.lep} (≤ 5)`),
+    t.aup <= 0 &&
+      t.aupMax > 0 &&
+      r.push(`AuP 0` + (n ? `: Zaubern unmöglich` : ``)),
+    r.join(`, `)
+  );
+}
+var xa = [`Mag`, `Elf`, `Hex`, `Dru`, `Geo`, `Sch`, `Srl`, `Ach`, `Bor`, `Kri`],
+  Sa = {
+    Mag: `Gildenmagier`,
+    Elf: `Elfen`,
+    Hex: `Hexen`,
+    Dru: `Druiden`,
+    Geo: `Geoden`,
+    Sch: `Schelme`,
+    Srl: `Scharlatane`,
+    Ach: `Achaz`,
+    Bor: `Borbaradianer`,
+    Kri: `Kristallomanten`,
+  };
+function Ca(e) {
+  let t = (e || ``).toLowerCase();
+  return /mag|dru|bor|srl|scharl|geo|alch/.test(t)
+    ? `KL`
+    : /elf|hex|sch|kri|ach|sum/.test(t)
+      ? `IN`
+      : null;
+}
+// --- 1.34: eigene Repräsentation (WdZ S. 18, 73) ---
+function eigeneReps(e) {
+  return Array.isArray(e.magie?.reps) ? e.magie.reps : [];
+}
+function leitEig(e) {
+  let r = eigeneReps(e).map(Ca).filter(Boolean)[0];
+  if (r) return r;
+  let t = berechneWerte(e).eig;
+  return (t.IN ?? 0) > (t.KL ?? 0) ? `IN` : `KL`;
+}
+function repAbstand(a, b) {
+  if (a === b) return 0;
+  let p = [a, b].sort().join(`-`);
+  if ([`Mag-Srl`, `Bor-Mag`].includes(p)) return 1;
+  if ((a === `Sch` || b === `Sch`) && p !== `Sch-Srl`) return 3;
+  return 2;
+}
+function fremdRep(e, z) {
+  let r = eigeneReps(e),
+    t = z?.rep;
+  if (!t || !r.length || r.includes(t)) return 0;
+  return Math.min(...r.map((e) => repAbstand(e, t)));
+}
+
+export {
+  la,
+  Y,
+  mitVorzeichen,
+  RechenSchritte,
+  sfBoni,
+  da,
+  fa,
+  pa,
+  wuerfle3W20,
+  eigenschaftsProbe,
+  ba,
+  xa,
+  Sa,
+  Ca,
+  eigeneReps,
+  leitEig,
+  repAbstand,
+  fremdRep,
+};

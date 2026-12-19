@@ -1,5 +1,12 @@
 [
   {
+    "v": "1.93.3",
+    "d": "2026-12-19",
+    "p": [
+      "Verbessert: Rechenkern (Werte, Proben, Kampf, Magie, Liturgien, Bestiarium) liegt jetzt in eigenen Programmteilen – Grundlage für weitere Verbesserungen, an der Bedienung ändert sich nichts."
+    ]
+  },
+  {
     "v": "1.93.2",
     "d": "2026-12-19",
     "p": [
