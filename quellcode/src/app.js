@@ -2062,9 +2062,9 @@ function eigModSchritte(e, t, n, r) {
 // 1.101: fertige Helden bekommen einmal die erweiterten Herkunfts-/Professionsvorgaben (Vor-/Nachteile, natürliche Waffen, RS)
 function rkpNachtragen(h) {
   try {
-    if (h?.ers?.fertig && (h.rasse || h.profession) && (h.ers.rkpV ?? 0) < 1102) {
+    if (h?.ers?.fertig && (h.rasse || h.profession) && (h.ers.rkpV ?? 0) < 1103) {
       rkpAnwenden(h);
-      h.ers.rkpV = 1102;
+      h.ers.rkpV = 1103;
     }
   } catch {}
   return h;

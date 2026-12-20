@@ -731,3 +731,14 @@ test('1.102: Liturgiekenntnis, Rituale, Hauszauber, Dschinngeboren', async () =>
   for (const n of ['Viertelzauberer', 'Wahrer Name']) assert.ok(r.dvn.includes(n), n);
   assert.equal(r.dbeg, 'Elementar (Feuer)');
 });
+
+test('1.103: Herkunft – Wahl Verpflichtungen/Schulden, Hauszauber Andergast, Rafim Bey mit Bannkreisen', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    const a = H.neuerHeld('M'); a.rasse = 'Mittelländer'; a.kultur = 'Mittelländische Städte'; a.profession = 'Kampfseminar Andergast'; H.rkpAnwenden(a);
+    const b = H.neuerHeld('M'); b.rasse = 'Mittelländer'; b.kultur = 'Mittelländische Städte'; b.profession = 'Schüler des Rafim Bey'; H.rkpAnwenden(b);
+    return { hz: a.magie.hauszauber, sf: Object.keys(b.sf) };
+  });
+  assert.equal(r.hz.length, 7);
+  assert.ok(r.sf.includes('Bann- und Schutzkreis gegen Niedere Dämonen') && r.sf.includes('Invocatio Integra'), r.sf.join());
+});

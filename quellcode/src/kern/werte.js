@@ -1251,7 +1251,8 @@ var RITUAL_NAMEN = [`Bindung des Stabes`, `Bindung der Kugel`, `Kugel des Hellse
 // 1.101: Herkunftstexte („Außerdem …“) echten Vor-/Nachteilen und Sonderfertigkeiten zuordnen
 function sonstZuordnen(t) {
   let s = String(t).replace(/^(dazu|zusätzlich)\s+/i, ``).replace(/Weltremd/g, `Weltfremd`).replace(/Morakodex/g, `Moralkodex`).trim(), m;
-  if (/^(dreimal|keine)\b|statt|oder Schulden/i.test(s)) return null;
+  if (/^keine\b|statt|oder Schulden/i.test(s)) return null;
+  if ((m = s.match(/^dreimal Weltfremd\s*(\d+)\s*\(Auswahl aus ([^)]+)\)/))) return { vn: [`Weltfremd`, +m[1], `drei aus: ${m[2]}`] };
   if ((m = s.match(/^Weltfremd\s*(?:\(([^)]*)\))?\s*(?:je\s*)?(\d+)\s*(?:\(([^)]*)\)|(\D.*))?$/)))
     return { vn: [`Weltfremd`, +m[2], (m[1] || m[3] || m[4] || ``).trim()] };
   if ((m = s.match(/^(Prinzipientreue|Moralkodex)\s*\(?\s*(\d+)\s*[;:)]?\s*([^)]*)\)?$/)))
@@ -1283,7 +1284,7 @@ function sonstZuordnen(t) {
   if ((m = s.match(/^Talentspezialisierung\s+([A-ZÄÖÜ][\wäöüß/-]*(?:\s[A-ZÄÖÜ][\wäöüß/-]*)?)\s*\(([^)]+)\)$/)) && !/\boder\b/.test(s)) return { spez: [m[1], m[2]] };
   let verb = /\(verbilligt\)$/.test(s), kern = s.replace(/\s*\(verbilligt\)$/, ``);
   if ((m = kern.match(/^(Verbotene Pforten|Invocatio Integra|Zauberzeichen|Matrixregeneration I|Form der Formlosigkeit)$/))) return verb ? { sfVerb: [m[1]] } : { sf: [m[1]] };
-  if ((m = kern.match(/^Bann- und Schutzkreis(?:e)?\s+(gegen .+)$/))) return verb ? { sfVerb: [`Bann- und Schutzkreis`, m[1]] } : { sf: [`Bann- und Schutzkreis`, m[1]] };
+  if ((m = kern.match(/^Bann- und Schutzkreis(?:e)?\s+(gegen (?:Geisterwesen|Niedere Dämonen|Elementare|Gehörnte Dämonen))$/))) return verb ? { sfVerb: [`Bann- und Schutzkreis ${m[1]}`] } : { sf: [`Bann- und Schutzkreis ${m[1]}`] };
   let rit = RITUAL_NAMEN.find((r) => kern === r || kern === `Objektritual ${r}`);
   if (rit) return verb ? { ritualVerb: rit } : { ritual: rit };
   if ((m = s.match(/^Waffenloser Kampfstil\s+(.+?)\s*\(verbilligt\)/))) return { sfVerb: [m[1] === `Unauer Schule` ? `Unauer Schule` : m[1]] };
