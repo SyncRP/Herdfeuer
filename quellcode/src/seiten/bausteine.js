@@ -3671,6 +3671,13 @@ function BeschwoerungWahl({ name, p }) {
   if (!bw) return null;
   let anlegen = (b) => {
     let notiz = `Beschworen mit ${name} (ZfP* ${p})` + (b.notiz ? ` · ${b.notiz}` : ``);
+    // 1.102: SF Elementarist – AE beschworener Elementare +5 (Geist) / +10 (Dschinn) / +20 (Meister), EG S. 142
+    let h0 = aktHeld.value;
+    if (h0?.sf?.Elementarist && b.art === `elementar`) {
+      let plus = /meister/i.test(b.wesen ?? b.name) ? 20 : /dschinn/i.test(b.wesen ?? b.name) ? 10 : 5;
+      b = { ...b, aspMax: (b.aspMax ?? 0) + plus, asp: (b.asp ?? 0) + plus };
+      notiz += ` · Elementarist: AE +${plus}`;
+    }
     heldAendern((h) => {
       h.begleiter = [...(h.begleiter ?? []), { ...b, notiz }];
     }, { art: `Begleiter`, text: `${b.name} beschworen (${name})` });

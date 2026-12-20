@@ -714,3 +714,20 @@ test('1.101: Professionen – Feuerelementarist erbt Konzil und Standardmagier, 
   for (const n of ['Geweiht', 'Moralkodex', 'Akademische Ausbildung (Krieger)']) assert.ok(r.gvn.includes(n), n);
   assert.ok(r.gsf.includes('Karmalqueste') && r.gsf.includes('Wuchtschlag'));
 });
+
+test('1.102: Liturgiekenntnis, Rituale, Hauszauber, Dschinngeboren', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    const g = H.neuerHeld('W'); g.rasse = 'Mittelländer'; g.kultur = 'Mittelländische Städte'; g.profession = 'Geweihte der Rondra'; H.rkpAnwenden(g);
+    const m = H.neuerHeld('M'); m.rasse = 'Mittelländer'; m.kultur = 'Mittelländische Städte'; m.profession = 'Halle der Metamorphosen zu Kuslik'; H.rkpAnwenden(m);
+    const s = H.neuerHeld('W'); s.rasse = 'Mittelländer'; s.kultur = 'Mittelländische Städte'; s.profession = 'Theaterzauberin'; H.rkpAnwenden(s);
+    const d = H.neuerHeld('M'); d.vn.Dschinngeboren = { stufe: 0, ziel: 'Feuer' }; H.dschinnAnwenden(d);
+    return { lk: g.liturgiekenntnis, rit: m.magie.rituale.map((x) => x.name), hz: m.magie.hauszauber, srk: s.magie.rk.map((x) => x.name + ':' + x.rkw), dvn: Object.keys(d.vn), dbeg: d.vn['Begabung für [Merkmal]']?.ziel };
+  });
+  assert.equal(r.lk.gottheit, 'Rondra'); assert.equal(r.lk.taw, 3);
+  assert.ok(r.rit.includes('Bindung des Stabes'));
+  assert.ok(r.hz.includes('Attributo') && r.hz.length === 7, r.hz.join());
+  assert.ok(r.srk.includes('Ritualkenntnis (Scharlatan):3'), r.srk.join());
+  for (const n of ['Viertelzauberer', 'Wahrer Name']) assert.ok(r.dvn.includes(n), n);
+  assert.equal(r.dbeg, 'Elementar (Feuer)');
+});

@@ -1245,6 +1245,9 @@ function or(e) {
   return e;
 }
 // 1.95: Vorgaben von Rasse und Kultur (WdH) – automatische Vor-/Nachteile, Wahlmöglichkeiten, verbilligte SF, Größe
+// 1.102: Rituale, die Professionen mitbringen (WdH/WdZ); Tradition = Ritualkenntnis, unter der sie stehen
+var RITUAL_NAMEN = [`Bindung des Stabes`, `Bindung der Kugel`, `Kugel des Hellsehers`, `Apport`, `Bannschwert`, `Tanz der Mada`, `Weihe der Schale`, `Weihe der Keule`, `Weihe des Dolches`, `Weihe der Schlange`, `Vertrautenbindung`, `Druidenrache`, `Kristallritual Kristallkraft bündeln`, `Zaubermelodie`, `Lied der Reinheit`],
+  RITUAL_TRADITION = { [`Bindung des Stabes`]: `Gildenmagie`, Apport: `Gildenmagie`, Bannschwert: `Gildenmagie`, [`Weihe der Schale`]: `Gildenmagie`, [`Tanz der Mada`]: `Gildenmagie`, [`Bindung der Kugel`]: `Scharlatan`, [`Kugel des Hellsehers`]: `Scharlatan`, [`Weihe der Keule`]: `Schamane`, [`Weihe des Dolches`]: `Druide`, Druidenrache: `Druide`, [`Weihe der Schlange`]: `Geode`, Vertrautenbindung: `Hexe` };
 // 1.101: Herkunftstexte („Außerdem …“) echten Vor-/Nachteilen und Sonderfertigkeiten zuordnen
 function sonstZuordnen(t) {
   let s = String(t).replace(/^(dazu|zusätzlich)\s+/i, ``).replace(/Weltremd/g, `Weltfremd`).replace(/Morakodex/g, `Moralkodex`).trim(), m;
@@ -1275,6 +1278,14 @@ function sonstZuordnen(t) {
   if ((m = s.match(/^(Elfische Weltsicht|Zweistimmiger Gesang|Kristallgebunden|Geräuschhexerei)$/))) return { vn: [m[1], 0] };
   if (/^(Gabe )?Prophezeien$/.test(s)) return { vn: [`Prophezeien`, 0] };
   if ((m = s.match(/^(?:Magisches )?Meisterhandwerk\s*\(([^)]+)\)/))) return { vn: [`Meisterhandwerk`, 0, m[1]] };
+  // 1.102: Liturgiekenntnis, Talentspezialisierung, Rituale, magische SF
+  if ((m = s.match(/^Liturgiekenntnis\s*\(([^)]+)\)\s*\+?\s*(\d+)/))) return { lkw: [m[1].trim(), +m[2]] };
+  if ((m = s.match(/^Talentspezialisierung\s+([A-ZÄÖÜ][\wäöüß/-]*(?:\s[A-ZÄÖÜ][\wäöüß/-]*)?)\s*\(([^)]+)\)$/)) && !/\boder\b/.test(s)) return { spez: [m[1], m[2]] };
+  let verb = /\(verbilligt\)$/.test(s), kern = s.replace(/\s*\(verbilligt\)$/, ``);
+  if ((m = kern.match(/^(Verbotene Pforten|Invocatio Integra|Zauberzeichen|Matrixregeneration I|Form der Formlosigkeit)$/))) return verb ? { sfVerb: [m[1]] } : { sf: [m[1]] };
+  if ((m = kern.match(/^Bann- und Schutzkreis(?:e)?\s+(gegen .+)$/))) return verb ? { sfVerb: [`Bann- und Schutzkreis`, m[1]] } : { sf: [`Bann- und Schutzkreis`, m[1]] };
+  let rit = RITUAL_NAMEN.find((r) => kern === r || kern === `Objektritual ${r}`);
+  if (rit) return verb ? { ritualVerb: rit } : { ritual: rit };
   if ((m = s.match(/^Waffenloser Kampfstil\s+(.+?)\s*\(verbilligt\)/))) return { sfVerb: [m[1] === `Unauer Schule` ? `Unauer Schule` : m[1]] };
   return null;
 }
@@ -1285,12 +1296,25 @@ function natuerlicheWaffen(ziel) {
   let tp = `${m[2] || 1}W6${m[3] ? m[3].replace(/\s/g, ``) : ``}`;
   return m[1].split(/\s+und\s+|,\s*/).map((n) => ({ name: n.trim(), tp, ausdauer: !!m[4] }));
 }
+// 1.102: Dschinngeboren (EG S. 146): Nachteil Wahrer Name, Begabung für das gewählte Element,
+// Viertelzauberer, falls der Held nicht schon Halb- oder Vollzauberer ist. Die mitgebrachten Einträge kosten keine GP.
+function dschinnAnwenden(h) {
+  if (!h?.vn) return;
+  for (let [n, x] of Object.entries(h.vn)) x?.ausDschinn && !h.vn.Dschinngeboren && delete h.vn[n];
+  let d = h.vn.Dschinngeboren;
+  if (!d) return;
+  let el = String(d.ziel ?? ``).trim();
+  vnDaten.has(`Wahrer Name`) && !h.vn[`Wahrer Name`] && (h.vn[`Wahrer Name`] = { stufe: 0, ausDschinn: !0 });
+  el && !h.vn[`Begabung für [Merkmal]`] && (h.vn[`Begabung für [Merkmal]`] = { stufe: 0, ziel: `Elementar (${el})`, ausDschinn: !0 });
+  !h.vn.Halbzauberer && !h.vn.Vollzauberer && !h.vn.Viertelzauberer && (h.vn.Viertelzauberer = { stufe: 0, ausDschinn: !0 });
+  (h.vn.Halbzauberer || h.vn.Vollzauberer) && h.vn.Viertelzauberer?.ausDschinn && delete h.vn.Viertelzauberer;
+}
 function natRSAusVN(h) {
   return Math.min(3, h?.vn?.[`Natürlicher Rüstungsschutz`]?.stufe ?? 0);
 }
 
 function herkunftVorgaben(h) {
-  let erg = { vn: [], wahl: [], sonst: [], sfVerb: [], sf: [], groesse: null, gewicht: null },
+  let erg = { vn: [], wahl: [], sonst: [], sfVerb: [], sf: [], lkw: null, spez: [], rituale: [], hz: [], groesse: null, gewicht: null },
     rein = (v, quelle) => {
       let [name, stufe = 0, ziel] = v,
         alt = erg.vn.find((x) => x.name === name);
@@ -1309,8 +1333,15 @@ function herkunftVorgaben(h) {
     });
     for (let [t] of d.sonst ?? []) {
       let z = sonstZuordnen(t);
-      z?.vn && vnDaten.has(z.vn[0]) ? rein(z.vn, quelle) : z?.sfVerb && sfDaten.has(z.sfVerb[0]) ? erg.sfVerb.some((x) => x.name === z.sfVerb[0]) || erg.sfVerb.push({ name: z.sfVerb[0], quelle }) : erg.sonst.push({ t, quelle });
+      z?.vn && vnDaten.has(z.vn[0]) ? rein(z.vn, quelle)
+        : z?.sfVerb && sfDaten.has(z.sfVerb[0]) ? erg.sfVerb.some((x) => x.name === z.sfVerb[0]) || erg.sfVerb.push({ name: z.sfVerb[0], ziel: z.sfVerb[1], quelle })
+        : z?.sf && sfDaten.has(z.sf[0]) ? erg.sf.some((x) => x.name === z.sf[0]) || erg.sf.push({ name: z.sf[0], ziel: z.sf[1], quelle })
+        : z?.lkw ? (erg.lkw = { gottheit: z.lkw[0], taw: z.lkw[1], quelle })
+        : z?.spez ? erg.spez.push({ talent: z.spez[0], n: z.spez[1], quelle })
+        : z?.ritual ? erg.rituale.some((x) => x.name === z.ritual) || erg.rituale.push({ name: z.ritual, quelle })
+        : erg.sonst.push({ t, quelle });
     }
+    for (let z of d.hz ?? []) erg.hz.includes(z) || erg.hz.push(z);
     for (let [name, ziel] of d.sfVerb ?? []) erg.sfVerb.some((x) => x.name === name) || erg.sfVerb.push({ name, ziel, quelle });
     for (let [name, ziel] of d.sf ?? []) erg.sf.some((x) => x.name === name && (!/^Merkmalskenntnis/.test(name) || x.ziel === ziel)) || erg.sf.push({ name, ziel, quelle });
     (d.sfWahl ?? []).forEach((opt, i) => {
@@ -1351,6 +1382,37 @@ function rkpAnwenden(h) {
     if (/^Merkmalskenntnis/.test(n) && h.sf[n]) n = [`Merkmalskenntnis`, `Merkmalskenntnis (2.)`, `Merkmalskenntnis (3.)`].find((k) => !h.sf[k]) ?? n;
     sfDaten.has(n) && !h.sf[n] && (h.sf[n] = { bez: `frei`, rkp: x.quelle, ...(x.ziel ? { ziel: x.ziel } : {}) });
   }
+  // 1.102: Liturgiekenntnis (Gottheit, Startwert), Talentspezialisierungen, Ritualkenntnisse und Rituale der Profession
+  if (v.lkw && h.liturgiekenntnis) {
+    let lk = h.liturgiekenntnis;
+    (!lk.gottheit || lk.rkp) && ((lk.gottheit = v.lkw.gottheit), (lk.rkp = v.lkw.quelle));
+    lk.gottheit === v.lkw.gottheit && (lk.taw = Math.max(lk.taw ?? 0, v.lkw.taw));
+  }
+  for (let x of v.spez) {
+    let t = h.talente?.[x.talent];
+    if (!t) continue;
+    let l = Array.isArray(t.spezL) ? t.spezL : t.spez ? String(t.spez).split(/,\s*/).filter(Boolean).map((n) => ({ n, ap: 0 })) : [];
+    l.some((e) => e.n.toLowerCase() === x.n.toLowerCase()) || ((t.spezL = [...l, { n: x.n, ap: 0, rkp: x.quelle }]), (t.spez = t.spezL.map((e) => e.n).join(`, `)));
+  }
+  if (h.magie) {
+    let rkId = (trad) => {
+      let id = `rkp-` + trad.toLowerCase().replace(/[^a-zäöü]+/g, `-`), name = `Ritualkenntnis (${trad})`;
+      if (trad === `Gildenmagie`) return h.magie.rk.find((r) => r.id === `gilde`)?.id ?? id;
+      h.magie.rk.some((r) => r.id === id || r.name === name) || h.magie.rk.push({ id, name, spalte: `E`, rkw: null, rkp: !0 });
+      return h.magie.rk.find((r) => r.id === id || r.name === name).id;
+    };
+    for (let x of v.sf.filter((x) => x.name === `Ritualkenntnis` && x.ziel)) {
+      let m = String(x.ziel).match(/^([^:+)]+?)\s*\)?\s*(?:\+\s*(\d+))?(?:[:)]|$)/), trad = (m?.[1] ?? x.ziel).replace(/[()]/g, ``).trim(), id = rkId(trad), r = h.magie.rk.find((r) => r.id === id);
+      m?.[2] && (r.rkw = Math.max(r.rkw ?? 0, +m[2]));
+    }
+    h.magie.hauszauber = [...v.hz];
+    h.magie.rituale = h.magie.rituale.filter((r) => !r.rkp);
+    for (let x of v.rituale) {
+      if (h.magie.rituale.some((r) => r.name === x.name)) continue;
+      let trad = RITUAL_TRADITION[x.name], rk = trad ? (h.magie.rk.find((r) => r.name.includes(trad))?.id ?? h.magie.rk[0]?.id) : h.magie.rk[0]?.id;
+      h.magie.rituale.push({ id: Rn(), name: x.name, rk: rk ?? ``, probe: [`KL`, `IN`, `CH`], kosten: ``, dauer: ``, rw: ``, wd: ``, notiz: `Aus der Profession (${x.quelle})`, rkp: !0 });
+    }
+  }
   // 1.101: Natürliche Waffen als Waffen auf der Seite „Kampf“; natürlicher RS
   if (h.kampf) {
     h.kampf.nk = (h.kampf.nk ?? []).filter((w) => !w.natuerlich);
@@ -1379,6 +1441,7 @@ function professionVorgaben(name, tiefe = 0) {
     sfWahl: [...(b.sfWahl ?? []), ...(d.sfWahl ?? [])],
     sfVerb: [...f(b.sfVerb), ...(d.sfVerb ?? [])],
     sonst: [...(b.sonst ?? []), ...(d.sonst ?? []).map((t) => [t])],
+    hz: [...(b.hz ?? []), ...(d.hz ?? [])],
     basis: d.basis,
   };
 }
@@ -1426,6 +1489,8 @@ var Ks = (e, h) => (e.startwert.KL + e.startwert.IN) * 20 + prof2Werte(h).ap,
   Js = (e, t) => (e.ers.fertig ? t.apFrei : qs(e, t));
 
 export {
+  dschinnAnwenden,
+  RITUAL_NAMEN,
   sonstZuordnen,
   natuerlicheWaffen,
   natRSAusVN,

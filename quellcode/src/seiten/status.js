@@ -3933,6 +3933,8 @@ function gl({ open: e, onClose: t }) {
                   o({
                     ...a,
                     zauber: e,
+                    // 1.102: Hauszauber des Helden vorbelegen
+                    hauszauber: !!(n.zauber[e]?.hauszauber || n.magie?.hauszauber?.includes(e)),
                   }),
                 leerText: `Zauber wählen …`,
               }),

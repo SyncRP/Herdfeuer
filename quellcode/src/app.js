@@ -93,6 +93,7 @@ import {
   professionGP,
   professionVorgaben,
   natRSAusVN,
+  dschinnAnwenden,
 } from './kern/werte.js';
 import {
   Ai,
@@ -2061,9 +2062,9 @@ function eigModSchritte(e, t, n, r) {
 // 1.101: fertige Helden bekommen einmal die erweiterten Herkunfts-/Professionsvorgaben (Vor-/Nachteile, natürliche Waffen, RS)
 function rkpNachtragen(h) {
   try {
-    if (h?.ers?.fertig && (h.rasse || h.profession) && (h.ers.rkpV ?? 0) < 1101) {
+    if (h?.ers?.fertig && (h.rasse || h.profession) && (h.ers.rkpV ?? 0) < 1102) {
       rkpAnwenden(h);
-      h.ers.rkpV = 1101;
+      h.ers.rkpV = 1102;
     }
   } catch {}
   return h;
@@ -2289,6 +2290,7 @@ function heldAendern(e, t) {
   let r = structuredClone(n);
   (e(r),
     r.kampf && (r.kampf.natRS = natRSAusVN(r)),
+    dschinnAnwenden(r),
     (r.geaendert = Math.max(Date.now(), n.geaendert + 1)),
     t &&
       (r.protokoll.unshift({
@@ -9985,6 +9987,7 @@ var Rm = document.getElementById(`app`);
     professionGP,
     professionVorgaben,
     rkpAnwenden,
+    dschinnAnwenden,
     ruestungWerte,
     probenMods: fa,
     herkunftVorgaben,

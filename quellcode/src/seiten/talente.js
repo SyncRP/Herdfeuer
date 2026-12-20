@@ -364,6 +364,25 @@ function xl({ art: e, name: t, onClose: n }) {
                     style: `margin-top:4px`,
                     children: [`Verbreitung: `, s.verbreitung || `–`],
                   }),
+                  // 1.102: Hauszauber eine Spalte billiger steigern, −2 auf Modifikationen in der Zauberwerkstatt
+                  jsx(`label`, {
+                    class: `row`,
+                    style: `margin-top:10px;gap:10px;align-items:center;cursor:pointer`,
+                    children: [
+                      jsx(`input`, {
+                        type: `checkbox`,
+                        checked: !!(a.hauszauber || r.magie?.hauszauber?.includes(t)),
+                        onChange: (ev) =>
+                          heldAendern((n) => {
+                            let on = ev.currentTarget.checked;
+                            n.zauber[t].hauszauber = on;
+                            on || (n.magie.hauszauber = (n.magie.hauszauber ?? []).filter((x) => x !== t));
+                          }),
+                      }),
+                      jsx(`span`, { class: `grow`, children: [`Hauszauber`, r.magie?.hauszauber?.includes(t) ? ` (aus der Profession)` : ``] }),
+                      jsx(InfoI, { text: `Hauszauber der Akademie oder Lehrmeisterin: eine Spalte billiger steigern; Modifikationen in der Zauberwerkstatt −2 (WdZ).` }),
+                    ],
+                  }),
                 ],
               }),
           ],

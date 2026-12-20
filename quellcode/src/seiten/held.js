@@ -306,18 +306,19 @@ function Po(e, t, n, r) {
         i.push(
           `Fremde Repräsentation (${e.zauber[r].rep}): +${_fr} Spalte${_fr > 1 ? `n` : ``}; Maximum = niedrigste Probe-Eigenschaft (WdZ S. 73).`,
         ));
+      // 1.102: Merkmal steht beim Helden in „Ziel“ der SF; Hauszauber der Akademie eine Spalte billiger (WdZ)
+      let hz = e.zauber[r]?.hauszauber || e.magie?.hauszauber?.includes(r);
       for (let n of Object.keys(e.sf)) {
-        let e = sfDaten.get(n);
-        if (
-          e?.typ === `Spalte -1` &&
-          da(String(e.ziel ?? ``), r, ``, t.merkmale) &&
-          String(e.ziel ?? ``).trim().length > 8
-        ) {
-          ((l = -1),
+        let d = sfDaten.get(n),
+          z = String(e.sf[n]?.ziel ?? ``).trim(),
+          zt = z ? `Merkmal:${z}` : String(d?.ziel ?? ``);
+        if (d?.typ === `Spalte -1` && zt.trim().length > 8 && da(zt, r, ``, t.merkmale)) {
+          ((l -= 1), (hz = !1),
             i.unshift(`Vorschlag −1 wegen SF „${n}“ (Merkmal passt).`));
           break;
         }
       }
+      hz && ((l -= 1), i.unshift(`Vorschlag −1: Hauszauber der Akademie.`));
     } else if (n === `kt`)
       ((a = _n.get(r).spalte),
         (o = e.kampf.talente[r]?.taw ?? null),
@@ -1866,8 +1867,10 @@ function zs(e, t) {
     ? 0
     : r.typ === `S`
       ? r.gp * Math.max(0, (n.stufe || 0) - (n.ausRKP ? (n.rkpStufe ?? r.wertJeStufe) : 0)) // 1.95: nur Punkte über der Vorgabe bringen GP
-      : n.ausRKP
+      : n.ausRKP || n.ausDschinn
         ? 0
+        : t === `Dschinngeboren` && (e.vn.Halbzauberer || e.vn.Vollzauberer)
+          ? r.gp - 2 // 1.102: Halb-/Vollzauberer zahlen 2 GP weniger (EG S. 146)
         : r.stufig
           ? r.gp * (n.stufe || 0)
           : r.gp;
