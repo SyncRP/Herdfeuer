@@ -55,4 +55,11 @@ export const EFFEKT_KATALOG = {
   'Vipernblick': { ziel: `selbst`, dauer: `20 KR`, mods: { talent: `-7` }, hinweis: `Solange der Blickkontakt hält; jede weitere Minute Selbstbeherrschungs-Probe.` },
   'Schelmenrausch': { ziel: `fremd`, dauer: `p*10 KR`, mods: { MU: `-2`, KL: `-2`, IN: `-2`, CH: `-2`, FF: `-2`, GE: `-2`, KO: `-2`, KK: `-2` }, flags: [`ohneBasis`], hinweis: `Schlechte Eigenschaften werden ignoriert.` },
   'Axxeleratus Blitzgeschwind (Reversalis)': { ziel: `beide`, dauer: `p*3 KR`, mods: { at: `-2`, pa: `-2`, aw: `-2`, tp: `-2` }, halb: [`gs`], hinweis: `Athletik für Sprints und Sprünge halbiert. Unfreiwilliges Ziel: Regeln dafür beachten.` },
+  // 1.106.1: Reversalis-Wirkungen auf Werte (LC)
+  'Attributo (Reversalis)': { dauer: `1 Stunden`, ziel: `fremd`, wahl: { art: `eig` }, mods: { '@eig': `-p/3` }, hinweis: `Die gewählte Eigenschaft sinkt um den Betrag, um den sie sonst steigen würde.` },
+  'Große Verwirrung (Reversalis)': { dauer: `p SR`, ziel: `beide`, mods: { KL: `p/2`, IN: `p/2` }, flags: [`ohneBasis`], hinweis: `Laut LC steigen KL und IN „je nach ZfP*“; angesetzt wie die Senkung der Grundwirkung (ZfP*/2) – Meister kann abweichen.` },
+  'Eigne Ängste quälen dich! (Reversalis)': { dauer: `p Stunden`, ziel: `selbst`, mods: { 't:Sinnenschärfe': `p` }, hinweis: `Alle Ängste (Angst, Phobie) sinken um ZfP*/2.` },
+  'Eiseskälte Kämpferherz (Reversalis)': { dauer: `w*2 KR`, ziel: `beide`, mods: { 't:Selbstbeherrschung': `-p` }, hinweis: `Wunden verursachen doppelte Abzüge; Selbstbeherrschung um ZfP* erschwert, wenn wegen LeP-Verlust gefordert.` },
+  'Lach dich gesund': { ziel: `beide`, heil: { fest: `p` }, hinweis: `Variante: baut statt LeP ZfP* Erschöpfung ab.` },
+  'Stillstand': { ziel: `fremd`, dauer: `x SR`, wahl: { art: `zahl`, label: `Wirkungsdauer in SR (nach AsP-Einsatz)`, max: `p` }, halb: [`gs`], hinweis: `In der Zone: nur halb so viele Aktionen je KR, AT-Werte halbiert, Treffer richten nur halbe TP an; keine Patzer. Der Zaubernde ist nicht betroffen.` },
 };
