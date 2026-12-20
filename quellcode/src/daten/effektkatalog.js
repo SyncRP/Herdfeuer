@@ -62,4 +62,9 @@ export const EFFEKT_KATALOG = {
   'Eiseskälte Kämpferherz (Reversalis)': { dauer: `w*2 KR`, ziel: `beide`, mods: { 't:Selbstbeherrschung': `-p` }, hinweis: `Wunden verursachen doppelte Abzüge; Selbstbeherrschung um ZfP* erschwert, wenn wegen LeP-Verlust gefordert.` },
   'Lach dich gesund': { ziel: `beide`, heil: { fest: `p` }, hinweis: `Variante: baut statt LeP ZfP* Erschöpfung ab.` },
   'Stillstand': { ziel: `fremd`, dauer: `x SR`, wahl: { art: `zahl`, label: `Wirkungsdauer in SR (nach AsP-Einsatz)`, max: `p` }, halb: [`gs`], hinweis: `In der Zone: nur halb so viele Aktionen je KR, AT-Werte halbiert, Treffer richten nur halbe TP an; keine Patzer. Der Zaubernde ist nicht betroffen.` },
+  // 1.106.2: Liturgien (WdG S. 251ff.)
+  'Heilungssegen': { ziel: `beide`, heil: { fest: `3+p/2` }, hinweis: `Schließt keine Wunden (dafür Wundsegen, WdG S. 278). Auch bei LeP 0 bis −KO möglich.` },
+  'Goldene Rüstung': { ziel: `selbst`, dauer: `p*10 KR`, hinweis: `Angreifer: MU-Probe +LkP*/2 nötig, AT gegen den Geweihten −LkP*/2, FK −LkP*; Zauber gegen ihn +LkP*/2 erschwert. Wirkt wie Sonnenlicht auf lichtscheue Wesen.` },
+  'Göttliches Zeichen': { ziel: `beide`, dauer: `p SR`, mods: { MU: `1` }, flags: [`ohneBasis`], hinweis: `Gilt für alle Gläubigen, die das Zeichen wahrnehmen.` },
+  'Mannschaftssegen': { ziel: `beide`, dauer: `p SR`, mods: { MU: `p/4` }, flags: [`ohneBasis`], hinweis: `MU der ganzen Mannschaft „etwa um LkP*/4“ erhöht; Dauer nach Meister.` },
 };

@@ -875,3 +875,11 @@ test('1.106: Wirkungen – Dunkelheit (AT/PA geteilt), Reversalis Axxeleratus (G
   assert.deepEqual(r.ll, [-5, -5, '5 SR']);
   assert.equal(r.heil.max, 'w*2');
 });
+
+test('1.106.2: Heilungssegen heilt 3 + LkP*/2, Göttliches Zeichen MU +1', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    return { h: H.katalogEffekt('Heilungssegen', { p: 7, w: 10 }).heil, g: H.katalogEffekt('Göttliches Zeichen', { p: 4, w: 10 }) };
+  });
+  assert.equal(r.h.fest, '3+p/2'); assert.equal(r.g.mods.MU, 1); assert.equal(r.g.dauer, '4 SR');
+});
