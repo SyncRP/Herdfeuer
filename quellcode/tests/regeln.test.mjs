@@ -766,7 +766,7 @@ test('1.105: Zauberwirkungen – Axxeleratus, Armatrutz, Karnifilo, Attributo (L
   assert.equal(r.nach.ausweichen, r.vor.ausweichen + 4);
   assert.equal(r.nach.gs, r.vor.gs * 2);
   assert.ok(r.nach.iniBasis >= r.vor.iniBasis * 2 - 1);
-  assert.ok(r.sf.includes('Schnellziehen') && r.sf.includes('Schnellladen'));
+  assert.ok(r.sf.includes('Schnellziehen') && r.sf.includes('Schnellladen (Bogen)') && r.sf.includes('Schnellladen (Armbrust)'));
   assert.equal(r.max, 5); assert.equal(r.ar.rs, 9 === 9 ? 9 : 0);
   assert.deepEqual(r.atBas, [r.atBas[0], r.atBas[0] + 5, r.atBas[2], r.atBas[2] - 5, r.atBas[4], r.atBas[4]]);
   assert.deepEqual(r.attr, { GE: 3 });
@@ -801,4 +801,36 @@ test('1.105.1: Rechenweg ohne „sonstige Anpassung“ (Axxeleratus INI ×2, Aus
   assert.deepEqual(r.rw1, r.rw0.map((x) => Math.round(x / 2)), 'Brandpfeil: Reichweite halbiert');
   assert.equal(r.brand, '-4', 'Brandpfeil: Probe +4'); assert.ok(r.tpA, 'Brandpfeil: TP(A)');
   assert.equal(r.sehne, 2, 'Sehnenschneider: +1W6 und RS-Hinweis');
+});
+
+test('1.105.2: Schnellladen (WdS S. 76) – Bogen −1 Aktion, Armbrust ¾, nur bis BE 4, auch über Axxeleratus', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    const h = H.neuerHeld('S'); for (const k of Object.keys(h.eig)) h.eig[k].start = 14;
+    const bogen = { id: 'b', name: 'Kurzbogen', talent: 'Bogen', ladezeit: '2' }, arm = { id: 'a', name: 'Leichte Armbrust', talent: 'Armbrust', ladezeit: '15' };
+    const ohne = [H.fkLadezeit(h, bogen).n, H.fkLadezeit(h, arm).n];
+    h.sf['Schnellladen (Bogen)'] = { bez: 'AP' };
+    const nurBogen = [H.fkLadezeit(h, bogen).n, H.fkLadezeit(h, arm).n];
+    delete h.sf['Schnellladen (Bogen)'];
+    const k = H.katalogEffekt('Axxeleratus Blitzgeschwind', { p: 4, w: 10 });
+    h.kampf.effekte = [{ ...k, id: 'x1', name: 'Axxeleratus Blitzgeschwind', rest: 12, einheit: 'KR' }];
+    H.effekteNachfuehren(h);
+    const axx = [H.fkLadezeit(h, bogen).n, H.fkLadezeit(h, arm).n, H.fkLadezeit(h, arm).posten.map((x) => x[0]).join()];
+    h.kampf.effekte = []; H.effekteNachfuehren(h);
+    h.sf['Schnellladen (Armbrust)'] = { bez: 'AP' }; h.sf.Waffenmeister = { bez: 'AP' };
+    h.kampf.wms = { waffe: 'Leichte Armbrust', ladezeit: true, man: '' };
+    const wm = H.fkLadezeit(h, arm).n;
+    h.kampf.effekte = [{ ...k, id: 'x2', name: 'Axxeleratus Blitzgeschwind', rest: 12, einheit: 'KR' }]; H.effekteNachfuehren(h);
+    const wmAxx = H.fkLadezeit(h, arm).n;
+    h.kampf.effekte = []; H.effekteNachfuehren(h);
+    h.kampf.effekte = [{ id: 'y', name: 'Last', mods: { be: 5 }, rest: 5, einheit: 'KR' }];
+    const schwer = H.fkLadezeit(h, arm);
+    return { ohne, nurBogen, axx, wm, wmAxx, schwer: [schwer.n, schwer.posten.at(-1)[0]] };
+  });
+  assert.deepEqual(r.ohne, [2, 15]);
+  assert.deepEqual(r.nurBogen, [1, 15]);
+  assert.deepEqual(r.axx.slice(0, 2), [1, 12]); assert.match(r.axx[2], /Axxeleratus/);
+  assert.equal(r.wm, 6, '15 → Waffenmeister 8 → ¾ = 6');
+  assert.equal(r.wmAxx, 5, 'Axxeleratus bei beherrschtem Schnellladen: −1');
+  assert.equal(r.schwer[0], 8); assert.match(r.schwer[1], /BE/);
 });

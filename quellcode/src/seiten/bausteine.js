@@ -1190,7 +1190,7 @@ function gi(e, t, n = Math.random) {
         (T = t.maxEntf
           ? Math.max(...[1, 2, 3, 4, 5].map((k) => ci(l.w.reichweiten, k)))
           : ci(l.w.reichweiten, fkEntfIndex(e) + 1)),
-        l && fkLadezeit(e, l.w).n && i.z(`Ladezeit ${l.w.name}`, `${fkLadezeit(e, l.w).n} Aktionen${fkLadezeit(e, l.w).halb ? ` (Waffenmeister: halbiert von ${fkLadezeit(e, l.w).roh})` : ``}`));
+        l && fkLadezeit(e, l.w).n && (i.z(`Ladezeit ${l.w.name} (Tabelle)`, `${fkLadezeit(e, l.w).roh} Aktionen`), fkLadezeit(e, l.w).posten.forEach(([t, v]) => i.z(t, `${v} Aktionen`))));
   }
   let ne = ``;
   if (u === `FK`) {

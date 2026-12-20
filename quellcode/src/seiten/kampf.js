@@ -2563,7 +2563,7 @@ function nu() {
                   class: `row`,
                   children: [
                     jsx(Xl, {
-                      l: fkLadezeit(aktHeld.value, l).halb ? `Ladezeit (mit Waffenmeister ${fkLadezeit(aktHeld.value, l).n})` : `Ladezeit`,
+                      l: fkLadezeit(aktHeld.value, l).posten.length ? `Ladezeit (wirksam ${fkLadezeit(aktHeld.value, l).n}: ${fkLadezeit(aktHeld.value, l).posten.map(([t]) => t.split(`:`)[0]).join(`, `)})` : `Ladezeit`,
                       v: l.ladezeit,
                       set: (e) =>
                         d((t) => {

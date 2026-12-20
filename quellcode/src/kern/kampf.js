@@ -1695,10 +1695,28 @@ function fkEntfIndex(h, notiz) {
   return i;
 }
 // Ladezeit in Aktionen; Waffenmeister bei Armbrüsten halbiert (WdS S. 190)
+// 1.105.2: Schnellladen (Bogen) −1 Aktion, mind. 1; Schnellladen (Armbrust) ¾ der Ladezeit; nur bis BE 4 (WdS S. 76)
 function fkLadezeit(h, w) {
   let n = parseInt(String(w?.ladezeit ?? ``)) || 0,
+    roh = n,
+    posten = [],
     halb = !!(n && w && Wr(h, w.name) && h.kampf.wms.ladezeit && /Armbrust/.test(w.talent ?? ``));
-  return { n: halb ? Math.ceil(n / 2) : n, roh: n, halb };
+  halb && ((n = Math.ceil(n / 2)), posten.push([`Waffenmeister: halbiert (WdS S. 190)`, n]));
+  let art = /Armbrust/.test(w?.talent ?? ``) ? `Armbrust` : /Bogen/.test(w?.talent ?? ``) ? `Bogen` : null,
+    sf = art && [`Schnellladen (${art})`, `Schnellladen`].find((k) => h.sf?.[k]);
+  if (n && sf) {
+    let be = berechneWerte(h).beEff,
+      quelle = h.sf[sf].ausEffekt ? ` aus ${h.kampf?.effekte?.find((x) => x.id === h.sf[sf].ausEffekt)?.name ?? `Effekt`}` : ``;
+    if (be > 4) posten.push([`SF ${sf}${quelle}: wirkt nicht (BE ${be} > 4)`, n]);
+    else
+      art === `Bogen`
+        ? ((n = Math.max(1, n - 1)), posten.push([`SF ${sf}${quelle}: −1 Aktion (mind. 1)`, n]))
+        : ((n = Math.ceil((n * 3) / 4)), posten.push([`SF ${sf}${quelle}: drei Viertel, aufgerundet`, n]));
+    // LC: Wer Schnellladen schon beherrscht, lädt unter einem Effekt, der es verleiht (Axxeleratus), eine weitere Aktion schneller
+    let zus = !h.sf[sf].ausEffekt && be <= 4 && (h.kampf?.effekte ?? []).find((x) => x.rest > 0 && x.sf?.some((k) => k.startsWith(`Schnellladen`)));
+    zus && ((n = Math.max(1, n - 1)), posten.push([`${zus.name}: SF schon beherrscht, −1 Aktion (mind. 1; FF-Probe)`, n]));
+  }
+  return { n, roh, halb, posten, text: [`${roh}`, ...posten.map(([t, v]) => `${t} → ${v}`)].join(`; `) };
 }
 
 export {
