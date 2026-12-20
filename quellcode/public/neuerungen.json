@@ -1,5 +1,15 @@
 [
   {
+    "v": "1.98.2",
+    "d": "2026-12-20",
+    "p": [
+      "Behoben: Schadenszauber, die nur auf Ignifaxius oder Ignisphaero verweisen (Frigo-, Archo-, Aqua-, Humo-, Orcano-Faxius und alle Sphaero-Kugeln), würfeln jetzt ihren Schaden aus",
+      "Neu: Kugelzauber zeigen den Schaden nach Abstand vom Zentrum und die elementare Nebenwirkung (LC S. 123f.)",
+      "Behoben: Kosten nach gelungenem Zauber stimmen auch bei Kosten wie „TP“, „SP“ oder „W20“ und werden als AsP-Vorschlag eingetragen",
+      "Neu: LeP- und Erschöpfungskosten (z. B. Ignisphaero: 21 AsP, 1W6 LeP, 1 Erschöpfung) werden beim Abziehen mit abgebucht"
+    ]
+  },
+  {
     "v": "1.98.1",
     "d": "2026-12-19",
     "p": [

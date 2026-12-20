@@ -647,3 +647,20 @@ test('1.98.1: Waffenmeister – Reichweite +10 %, Entfernung aus Schritt, Ladeze
   assert.deepEqual([r.lz.n, r.lz.roh, r.lz.halb], [8, 15, true]);
   assert.equal(r.pa, 2);
 });
+
+test('1.98.2: Schadenszauber – Frigosphaero wie Ignisphaero (LC S. 124), Kosten mit LeP und Erschöpfung; Fulminictus kostet 1 AsP je SP', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    const h = H.neuerHeld('M'); for (const k of Object.keys(h.eig)) h.eig[k].start = 14;
+    h.magiebegabt = true; h.zauber = { Frigosphaero: { zfw: 10 }, 'Fulminictus Donnerkeil': { zfw: 10 }, Frigifaxius: { zfw: 6 } };
+    const w = H.berechneWerte(h);
+    const f = H.zauberProbe(h, w, 'Frigosphaero', { mod: 0 }, () => 0.05);
+    const g = H.zauberProbe(h, w, 'Fulminictus Donnerkeil', { mod: 0 }, () => 0.05);
+    const x = H.zauberProbe(h, w, 'Frigifaxius', { mod: 0 }, () => 0.05);
+    return { f: { s: f.wirkung.schaden[0], k: f.wirkung.kosten, a: f.wirkung.abstand.length, n: !!f.wirkung.neben, zfp: f.punkte }, g: { s: g.wirkung.schaden[0].wert, asp: g.wirkung.kosten.asp }, x: { s: x.wirkung.schaden[0], asp: x.wirkung.kosten.asp } };
+  });
+  assert.equal(r.f.s.wert, 5 + Math.round(r.f.zfp / 2), '5W6 (je 1) + ZfP*/2');
+  assert.deepEqual([r.f.k.asp, r.f.k.lep, r.f.k.ersch, r.f.a, r.f.n], [21, 1, 1, 5, true]);
+  assert.equal(r.g.asp, r.g.s);
+  assert.equal(r.x.s.ausdruck, '6W6'); assert.equal(r.x.asp, r.x.s.wert);
+});

@@ -3783,7 +3783,8 @@ function Eo() {
                   v(i),
                   (letzterWurf.value = i),
                   S(!1),
-                  k === `zau` && b(ka(zauberDaten.get(A).kosten, i.ok, Ie)),
+                  k === `zau` && b(i.ok && i.wirkung?.kosten?.asp != null ? ka(String(i.wirkung.kosten.asp), !0, Ie) : ka(zauberDaten.get(A).kosten, i.ok, Ie)),
+                  (wirkungKostenNeu.value = null),
                   k === `lit` && b(A ? i.kap : 0),
                   ee((i.einsen ?? 0) === 3 && (k === `tal` || k === `zau`)),
                   heldAendern(() => {}, {
@@ -3878,8 +3879,8 @@ function Eo() {
                     style: `margin-top:8px`,
                     children: [
                       jsx(Zaehler, {
-                        value: y,
-                        onChange: b,
+                        value: k === `zau` && _?.ok && wirkungKostenNeu.value?.asp != null && !x ? wirkungKostenNeu.value.asp : y,
+                        onChange: (v) => ((wirkungKostenNeu.value = null), b(v)),
                         min: 0,
                       }),
                       jsx(`button`, {
@@ -3887,7 +3888,7 @@ function Eo() {
                         disabled: x || y <= 0,
                         onClick: () => {
                           let e = k === `zau` ? `asp` : `kap`,
-                            n = y,
+                            n = k === `zau` && _?.ok && wirkungKostenNeu.value?.asp != null ? wirkungKostenNeu.value.asp : y,
                             r = ``;
                           if (k === `zau` && y > 0) {
                             let e = ja(t, y);
@@ -3919,10 +3920,14 @@ function Eo() {
                             (heldAendern(
                               (t) => {
                                 J(t, e, -n, !0);
+                                // 1.97.1: LeP- und Erschöpfungskosten der Wirkung (z. B. Ignisphaero) mit abbuchen
+                                let wk = k === `zau` && _?.ok ? _.wirkung?.kosten : null;
+                                wk?.lep && J(t, `lep`, -wk.lep, !0);
+                                wk?.ersch && (t.erschoepfung = (t.erschoepfung ?? 0) + wk.ersch);
                               },
                               {
                                 art: e === `asp` ? `AsP` : `KaP`,
-                                text: `${Te}: −${n} ${e === `asp` ? `AsP` : `KaP`}${r ? ` · ` + r : ``}`,
+                                text: `${Te}: −${n} ${e === `asp` ? `AsP` : `KaP`}${k === `zau` && _?.ok && _.wirkung?.kosten?.lep ? `, −${_.wirkung.kosten.lep} LeP` : ``}${k === `zau` && _?.ok && _.wirkung?.kosten?.ersch ? `, +${_.wirkung.kosten.ersch} Erschöpfung` : ``}${r ? ` · ` + r : ``}`,
                               },
                             ),
                               ae(r),
@@ -7673,6 +7678,7 @@ function partyEigenenHeldSenden() {
       }));
 }
 // 1.94: Glücksstatistik – zählt jeden W20/W6 dieses Geräts (gesamt und je Kalendertag)
+var wirkungKostenNeu = signal(null);
 var WSTAT_KEY = `dsa41.wuerfelstat`,
   wuerfelStat = signal((() => { try { return JSON.parse(localStorage.getItem(WSTAT_KEY) || `null`) ?? { g: { w20: Array(20).fill(0), w6: Array(6).fill(0) }, tage: {} }; } catch { return { g: { w20: Array(20).fill(0), w6: Array(6).fill(0) }, tage: {} }; } })()),
   wstatTimer = null;
@@ -10061,6 +10067,7 @@ export { o as t };
 
 // Für die Seiten-Module (src/seiten/) freigegeben
 export {
+  wirkungKostenNeu,
   heuteText,
   wuerfelStat,
   wuerfelStatKurz,

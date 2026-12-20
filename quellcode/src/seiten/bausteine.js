@@ -35,6 +35,7 @@ import {
   wurfVibriert,
   zeigeMeldung,
   zr,
+  wirkungKostenNeu,
 } from '../app.js';
 import {
   PROF_GRUPPE,
@@ -95,6 +96,7 @@ import {
   io,
   no,
   wirkungAuswerten,
+  kostenAuswerten,
 } from '../kern/magie.js';
 import {
   RechenSchritte,
@@ -2228,7 +2230,7 @@ function va(e, t, n, r, i = Math.random) {
     p = `${n}: ${f.text.replace(`Punkte übrig`, `ZfP*`)}${r.spontan?.text ?? ``}`;
   // 1.97: Wirkung nach gelungener Probe (ZfP* einsetzen, Schaden/Heilung würfeln)
   let wk = f.ok && a.wirkung ? wirkungAuswerten(a.wirkung, { k: `ZfP*`, p: f.tap, w: c, name: n, anzahl: r.wuerfelAnzahl }, i) : null;
-  wk && (wk.name = n, wk.wd = a.wd, wirkungSchritte(wk, s), (p += wirkungKurz(wk)));
+  wk && ((wk.name = n), (wk.wd = a.wd), (wk.kosten = kostenAuswerten(a.kosten, wk, i)), wirkungSchritte(wk, s), (p += wirkungKurz(wk)));
   return (
     f.zwanziger >= 2 &&
       (p += ` – ZAUBERPATZER: Folgen nach Meisterentscheid (WdZ), Kosten wie bei Misslingen.`),
@@ -3620,10 +3622,11 @@ function effektKurz(x) {
 function wirkungSchritte(wk, rs) {
   rs.z(`— Wirkung (${wk.k} ${wk.p}) —`, ``);
   for (let [t, v] of wk.schritte) rs.z(t, v);
+  wk.kosten && rs.z(`Kosten`, wk.kosten.zeilen.join(`, `));
 }
 function wirkungKurz(wk) {
   let s = wk.schaden.map((x) => `${x.wert} ${x.art}`).join(`, `);
-  return s ? ` – Wirkung: ${s}` : ``;
+  return (s ? ` – Wirkung: ${s}` : ``) + (wk.kosten ? ` – Kosten: ${wk.kosten.zeilen.join(`, `)}` : ``);
 }
 // Dauer aus der Wirkungsdauer des Zaubers für „Als Effekt starten“ (ZfP*/LkP* eingesetzt)
 function wirkungDauer(wk) {
@@ -3644,10 +3647,13 @@ function WirkungBlock({ w }) {
     children: [
       jsx(`div`, { class: `wirkung-kopf`, children: [`Wirkung `, jsx(`span`, { class: `small muted`, children: [`(${wk.k} ${wk.p})`] })] }),
       jsx(`div`, { class: `wirkung-text`, children: wk.teile.map((x, i) => (x.t !== void 0 ? x.t : jsx(`b`, { class: `wirkung-wert` + (x.art ? ` art` : ``), title: `${x.expr}${x.wuerfel?.length ? ` – Würfel ${x.wuerfel.join(`, `)}` : ``}`, children: [x.wert, x.wuerfel?.length ? jsx(`small`, { children: [` (${x.expr}: ${x.wuerfel.join(`+`)})`] }) : null] }, i))) }),
+      wk.abstand && jsx(`div`, { class: `wirkung-abstand`, children: [jsx(`div`, { class: `small muted`, children: `Schaden nach Abstand vom Zentrum (LC S. 124):` }), jsx(`div`, { class: `row`, style: `gap:6px;flex-wrap:wrap`, children: wk.abstand.map((a) => jsx(`span`, { class: `chip`, children: [a.schritt === 1 ? `bis 1 Schritt` : `${a.schritt} Schritt`, `: `, jsx(`b`, { children: [a.tp, ` TP`] })] }, a.schritt)) })] }),
+      wk.neben && jsx(`div`, { class: `small`, style: `margin-top:6px`, children: [jsx(`b`, { children: `Elementare Nebenwirkung (LC S. 123): ` }), wk.neben] }),
+      wk.kosten && jsx(`div`, { class: `small`, style: `margin-top:6px`, children: [jsx(`b`, { children: `Kosten: ` }), wk.kosten.zeilen.join(`, `), w.name === `Fulminictus Donnerkeil` ? ` (höchstens so viele SP, wie AsP vorhanden sind)` : ``, wk.kosten.lep || wk.kosten.ersch ? ` – LeP und Erschöpfung werden mit dem AsP-Abzug unten abgebucht.` : ``] }),
       w.sonder?.anzahl && jsx(`div`, { class: `small`, style: `margin-top:8px`, children: `Eingesetzte Würfel (vor der Probe angesagt, höchstens ZfW ${zfw}):` }),
       w.sonder?.anzahl && jsx(`div`, { class: `row`, style: `gap:8px;align-items:center;margin-top:4px`, children: [
         jsx(Zaehler, { value: anzahl, min: 1, max: Math.max(1, zfw), onChange: setAnzahl }),
-        jsx(`button`, { class: `btn ton`, onClick: () => setWk({ ...wirkungAuswerten(``, { k: w.k, p: w.p, w: zfw, name: w.name, anzahl }), name: w.name, wd: w.wd }), children: `Schaden würfeln` }),
+        jsx(`button`, { class: `btn ton`, onClick: () => { let n = { ...wirkungAuswerten(``, { k: w.k, p: w.p, w: zfw, name: w.name, anzahl }), name: w.name, wd: w.wd }; n.kosten = kostenAuswerten(``, n); w.kosten = n.kosten; setWk(n); wirkungKostenNeu.value = n.kosten; }, children: `Schaden würfeln` }),
       ] }),
       mods && h && jsx(`button`, {
         class: `btn ton`,

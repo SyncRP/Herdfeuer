@@ -763,16 +763,55 @@ function co(e, t) {
 }
 
 // 1.97: Wirkung nach gelungener Probe – rechnet ZfP*/LkP*-Angaben aus und würfelt Schaden oder Heilung (LC, WdG)
-var WIRKUNG_SONDER = {
-  // LC S. 121: Würfelanzahl vor der Probe ansagen (höchstens ZfW), TP = Summe, Kosten = TP in AsP, je 10 TP −1 RS
-  'Ignifaxius Flammenstrahl': { anzahl: !0, text: (n) => `Schaden ${n}W6 TP (Rüstungsschutz zählt); je 10 TP sinkt der RS des Opfers um 1 (nicht natürlicher oder magischer RS). Kosten: so viele AsP wie TP.` },
+var ELEMENT_NEBEN = {
+  // LC S. 123: elementare Sekundärschäden je angerichteter TP
+  Feuer: (tp) => `Feuer: RS des Opfers sinkt um ${Math.floor(tp / 10)} (je 10 TP 1, BE bleibt); Brennbares kann entflammen.`,
+  Eis: (tp) => `Eis: ${Math.floor(tp / 10)} Punkt(e) Erschöpfung (je 10 TP 1); BF hölzerner Waffen/Schilde +10, metallener +2 für ${tp} KR.`,
+  Erz: (tp) => `Erz: Angriff zum Niederwerfen (KK-Probe +${Math.floor(tp / 5)}); mehr SP als KO/2−2 = 1 Wunde, mehr als KO−2 = 2 Wunden.`,
+  Luft: (tp) => `Luft: Niederwerfen (KK-Probe +${Math.floor(tp / 10)}; misslungen: ${Math.floor(tp / 10)} Schritt weggeschleudert); ${Math.floor(tp / 10)} Erschöpfung.`,
+  Wasser: (tp) => `Wasser: Niederwerfen (KK-Probe +${Math.floor(tp / 10)}) und KO-Probe +${Math.floor(tp / 10)}: misslungen ZfP* KR kampfunfähig, ebenso viele AuP wie LeP verloren.`,
+  Humus: (tp) => `Humus: je 10 TP 1 Eigenschaftspunkt (Meisterentscheid) für ZfP* SR – hier ${Math.floor(tp / 10)}.`,
 };
+var FAXIUS = { 'Ignifaxius Flammenstrahl': `Feuer`, Frigifaxius: `Eis`, Archofaxius: `Erz`, Orcanofaxius: `Luft`, Aquafaxius: `Wasser`, Humofaxius: `Humus` },
+  SPHAERO = { 'Ignisphaero Feuerball': `Feuer`, Frigosphaero: `Eis`, Archosphaero: `Erz`, Orkanosphaero: `Luft`, Aquasphaero: `Wasser`, Humosphaero: `Humus` };
+var WIRKUNG_SONDER = {
+  // LC S. 122: Würfelanzahl vor der Probe ansagen (höchstens ZfW), TP = Summe, Kosten = TP in AsP
+  ...Object.fromEntries(Object.entries(FAXIUS).map(([n, el]) => [n, { anzahl: !0, element: el, kosten: { asp: `TP` }, text: (k) => `Schaden ${k}W6 TP (Rüstungsschutz zählt).` }])),
+  // LC S. 124: 5W6+ZfP*/2 TP bis 1 Schritt vom Zentrum, je weiterem Schritt −1 und der niedrigste Würfel
+  ...Object.fromEntries(Object.entries(SPHAERO).map(([n, el]) => [n, { sphaero: !0, element: el, kosten: { asp: 21, lep: `1W6`, ersch: 1 }, text: () => `Schaden 5W6+ZfP*/2 TP für alle bis 1 Schritt vom Zentrum; RS wird abgezogen.` }])),
+  // LC S. 91: 1 AsP je SP
+  'Fulminictus Donnerkeil': { kosten: { asp: `SP` } },
+  // LC S. 149: 1W20+5 SP (+ RS metallischer Rüstungsteile), Kosten W20 AsP (eigener Wurf)
+  'Kulminatio Kugelblitz': { kosten: { asp: `1W20` }, text: () => `Holt der Kugelblitz das Opfer ein: Schaden 1W20+5 SP, dazu so viele SP wie der RS seiner Metallrüstung.` },
+  'Iribaars Hand': { kosten: { asp: `1W20` } },
+  'Igniplano Flächenbrand': { kosten: { asp: 25, lep: `1W6+2`, ersch: 2 } },
+};
+// Kosten nach gelungener Probe: AsP (Zahl, Würfel oder gleich dem Schaden), LeP, Erschöpfung
+function kostenAuswerten(text, wk, rnd = Math.random) {
+  let s = WIRKUNG_SONDER[wk.name]?.kosten, roh = String(text ?? ``), schaden = wk.schaden.reduce((a, x) => a + x.wert, 0),
+    wurf = (f) => { let r = wirkungAuswerten(f, {}, rnd).teile.find((x) => x.expr); return r ? { v: r.wert, w: r.wuerfel } : { v: Number(f) || 0, w: [] }; },
+    erg = { asp: null, lep: 0, ersch: 0, zeilen: [] };
+  if (!s) {
+    if (/^\s*(TP|SP)\b/.test(roh)) s = { asp: `TP` };
+    else {
+      let m = roh.match(/^\s*(\d*W\d+(?:\+\d+)?|\d+)/), lep = roh.match(/(\d*W\d+(?:\+\d+)?|\d+)\s*LeP/), er = roh.match(/(\d+)\s*Erschöpfung/);
+      m && (s = { asp: /W/.test(m[1]) ? m[1] : Number(m[1]), lep: lep?.[1], ersch: er ? Number(er[1]) : 0 });
+    }
+  }
+  if (!s) return null;
+  if (s.asp === `TP` || s.asp === `SP`) (erg.asp = schaden), erg.zeilen.push(`${schaden} AsP (1 AsP je ${s.asp})`);
+  else if (typeof s.asp === `string`) { let r = wurf(s.asp); (erg.asp = r.v), erg.zeilen.push(`${r.v} AsP (${s.asp}: ${r.w.join(`+`) || r.v})`); }
+  else (erg.asp = s.asp), erg.zeilen.push(`${s.asp} AsP`);
+  if (s.lep) { let r = typeof s.lep === `string` ? wurf(s.lep) : { v: Number(s.lep), w: [] }; (erg.lep = r.v), erg.zeilen.push(`${r.v} LeP (${s.lep}${r.w.length ? `: ${r.w.join(`+`)}` : ``})`); }
+  s.ersch && ((erg.ersch = s.ersch), erg.zeilen.push(`${s.ersch} Erschöpfung`));
+  return erg;
+}
 var W_ATOM = String.raw`(?:\d+\s?[×x]\s?)?(?:\d*W\d+|ZfP\*|LkP\*|ZfW|LkW)(?:\s?[×x]\s?\d+)?(?:\/\d+)?`,
   W_AUSDRUCK = new RegExp(`${W_ATOM}(?:\\s?[+−-]\\s?(?:${W_ATOM}|\\d+(?![\\d,.]|\\s?(?:Schritt|KR|SR|Stunde|Tag|Woche|Meile))))*`, `g`),
   W_ZIEL = { MU: `MU`, KL: `KL`, IN: `IN`, CH: `CH`, FF: `FF`, GE: `GE`, KO: `KO`, KK: `KK`, AT: `at`, PA: `pa`, FK: `fk`, INI: `ini`, MR: `mr`, GS: `gs` };
 function wirkungAuswerten(text, { k = `ZfP*`, p = 0, w = 0, anzahl = null, name = `` } = {}, rnd = Math.random) {
   let sonder = WIRKUNG_SONDER[name];
-  sonder?.anzahl && (text = sonder.text(Math.max(1, Math.min(w || 1, anzahl ?? w ?? 1))));
+  sonder?.anzahl ? (text = sonder.text(Math.max(1, Math.min(w || 1, anzahl ?? w ?? 1)))) : sonder?.text && (text = sonder.text());
   let teile = [],
     schaden = [],
     schritte = [],
@@ -815,10 +854,18 @@ function wirkungAuswerten(text, { k = `ZfP*`, p = 0, w = 0, anzahl = null, name 
     for (let [, ziel, vz, zahl] of roh.matchAll(/\b(MU|KL|IN|CH|FF|GE|KO|KK|AT|PA|FK|INI|MR|GS)(?:-Basis)?\s*([+−-])\s*(\d+)/g))
       W_ZIEL[ziel] && (mods[W_ZIEL[ziel]] = (vz === `+` ? 1 : -1) * Number(zahl));
   }
-  return { teile, schaden, schritte, mods, k, p, sonder: sonder ?? null };
+  let erg = { teile, schaden, schritte, mods, k, p, sonder: sonder ?? null, name };
+  // Kugeln: Schaden nach Abstand vom Zentrum (je Schritt über 1: −1 und der niedrigste Würfel)
+  if (sonder?.sphaero) {
+    let t = teile.find((x) => x.wuerfel?.length), wue = [...(t?.wuerfel ?? [])].sort((a, b) => a - b), rest = (t?.wert ?? 0) - wue.reduce((a, b) => a + b, 0);
+    erg.abstand = [0, 1, 2, 3, 4].map((k) => ({ schritt: k + 1, tp: Math.max(0, wue.slice(k).reduce((a, b) => a + b, 0) + rest - k) }));
+  }
+  sonder?.element && erg.schaden.length && (erg.neben = ELEMENT_NEBEN[sonder.element](erg.schaden[0].wert));
+  return erg;
 }
 
 export {
+  kostenAuswerten,
   WIRKUNG_SONDER,
   wirkungAuswerten,
   wa,
