@@ -250,6 +250,7 @@ import {
   ya,
   yi,
   yo,
+  InfoI,
 } from './seiten/bausteine.js';
 import {
   Do,
@@ -9593,17 +9594,19 @@ var Pm = signal(!1),
   neuerungenSeit = signal(null),
   NEU_GESEHEN = `dsa41.version.gesehen`,
   NEU_VORAB = `dsa41.version.vorab`,
+  // 1.99: nur wer die Liste im Hinweis wirklich vor sich hatte (Knopf gedrückt), bekommt nach dem Update kein zweites Fenster
+  NEU_GELESEN = `dsa41.version.vorabGelesen`,
   neuigkeitenOffen = signal(!1),
   swRegistrierung = null;
 function neuVorabMerken() {
   let l = neuerungenNeu.value;
   if (!l?.length) return;
   try {
-    localStorage.setItem(NEU_VORAB, l[0].v);
+    localStorage.setItem(NEU_VORAB, l[0].v), localStorage.setItem(NEU_GELESEN, l[0].v);
   } catch {}
 }
-function jetztAktualisieren() {
-  (neuVorabMerken(), (Pm.value = !1), (neuigkeitenOffen.value = !1), Fm ? Fm(!0) : location.reload());
+function jetztAktualisieren(gelesen = !0) {
+  (gelesen === !0 && neuVorabMerken(), (Pm.value = !1), (neuigkeitenOffen.value = !1), Fm ? Fm(!0) : location.reload());
 }
 function versionVergleich(a, b) {
   let x = String(a).split(`.`).map(Number),
@@ -9637,8 +9640,8 @@ function neuerungenNachUpdate() {
   // 1.62: Wer die Liste schon im Update-Hinweis gesehen hat, bekommt kein zweites Fenster
   let vorab = null;
   try {
-    vorab = localStorage.getItem(NEU_VORAB);
-    localStorage.removeItem(NEU_VORAB);
+    vorab = localStorage.getItem(NEU_GELESEN);
+    localStorage.removeItem(NEU_VORAB), localStorage.removeItem(NEU_GELESEN);
   } catch {}
   if (vorab && versionVergleich(vorab, __APP_VERSION__) >= 0) return;
   neuerungenLaden()
@@ -9725,7 +9728,7 @@ function NeuigkeitenSheet() {
             children: Pm.value
               ? [
                   jsx(`div`, { class: `grow`, children: [jsx(`b`, { children: neu ? `Version ${neu[0].v} ist bereit` : `Eine neue Version ist bereit` }), jsx(`div`, { class: `small muted`, children: [`Installiert: `, __APP_VERSION__] })] }),
-                  jsx(`button`, { class: `btn`, onClick: jetztAktualisieren, children: `Jetzt aktualisieren` }),
+                  jsx(`button`, { class: `btn`, onClick: () => jetztAktualisieren(), children: `Jetzt aktualisieren` }),
                 ]
               : [
                   jsx(`div`, {
@@ -9761,8 +9764,7 @@ function DarstellungKarte() {
   return jsx(`div`, {
     class: `card`,
     children: [
-      jsx(`b`, { children: `Farbschema` }),
-      jsx(`div`, { class: `small muted`, style: `margin:2px 0 10px`, children: `Dunkel schont die Augen am abendlichen Spieltisch. „System“ folgt der Einstellung des Geräts. Gilt für alle Helden auf diesem Gerät.` }),
+      jsx(`b`, { children: [`Farbschema`, jsx(InfoI, { text: `Dunkel schont die Augen am abendlichen Spieltisch. „System“ folgt der Einstellung des Geräts. Gilt für alle Helden auf diesem Gerät.` })] }),
       jsx(G, { value: farbModus.value, options: [[`hell`, `Hell`], [`dunkel`, `Dunkel`], [`system`, `System`]], onChange: (e) => farbschemaSetzen(e) }),
       jsx(Wl, { t: `Kamin im Hintergrund`, s: `Flackerndes Kaminfeuer hinter den Karten`, children: jsx(SchalterFeld, { checked: hintergrundAn.value, onChange: hintergrundSetzen, label: `Kamin im Hintergrund` }) }),
     ],
@@ -9885,7 +9887,8 @@ function Im() {
       Pm.value = !0;
       if (Date.now() - appStartZeit < UPDATE_STARTFENSTER && !partyDaten.value?.kampf?.aktiv) {
         updateLaeuft.value = !0;
-        setTimeout(jetztAktualisieren, 900);
+        // automatisches Update: die Liste war nur kurz zu sehen → nach dem Neustart zeigen
+        setTimeout(() => jetztAktualisieren(!1), 900);
       }
       neuerungenLaden()
         .then((l) => {
@@ -9921,7 +9924,7 @@ function Lm() {
             children: [
               jsx(`button`, {
                 class: `btn`,
-                onClick: jetztAktualisieren,
+                onClick: () => jetztAktualisieren(),
                 children: `Jetzt installieren`,
               }),
               jsx(`button`, {
@@ -9942,19 +9945,14 @@ var Rm = document.getElementById(`app`);
 ((Rm.textContent = ``),
   Ce(
     jsx(Fragment, {
-      children: [jsx(Wurzel, {}), jsx(Lm, {}), jsx(UpdateLaeuft, {}), jsx(NeuigkeitenSheet, {}), jsx(ImportNachfrage, {})],
+      children: [jsx(Wurzel, {}), jsx(Lm, {}), jsx(UpdateLaeuft, {}), jsx(NeuigkeitenSheet, {}), jsx(NeuerungenSheet, {}), jsx(ImportNachfrage, {})],
     }),
     Rm,
   ),
   Im(),
-  // 1.62.1: kein zweites Fenster nach dem Update – die Neuerungen stehen nur im Update-Hinweis
-  // (und jederzeit unter Menü → Neuigkeiten & Updates); nur die gesehene Version merken
-  (() => {
-    try {
-      localStorage.setItem(NEU_GESEHEN, __APP_VERSION__);
-      localStorage.removeItem(NEU_VORAB);
-    } catch {}
-  })(),
+  // 1.99: Nach einem Update ohne gelesene Liste (automatisches Update in den ersten 20 s) bleibt das
+  // Fenster „Neu in Herdfeuer“ offen, bis es mit „Los geht's“ geschlossen wird
+  neuerungenNachUpdate(),
   Fd(),
   Sf(),
   up());

@@ -31,6 +31,7 @@ import {
 import {
   G,
   Zaehler,
+  InfoI,
 } from './bausteine.js';
 import {
   portraitPfad,
@@ -417,11 +418,7 @@ function KarteNeu() {
   return jsx(`div`, {
     class: `card`,
     children: [
-      jsx(`b`, { children: `Hexkarte erstellen` }),
-      jsx(`div`, {
-        class: `small muted`,
-        children: `Ein Feld entspricht 1 Schritt. Zeichne die Karte selbst (Gelände je Feld und freihand) oder lade eine fertige Karte hoch – das Raster liegt darüber. Alle in der Party sehen die Karte und setzen ihre Marker selbst.`,
-      }),
+      jsx(`b`, { children: [`Hexkarte erstellen`, jsx(InfoI, { text: `Ein Feld entspricht 1 Schritt. Zeichne die Karte selbst (Gelände je Feld und freihand) oder lade eine fertige Karte hoch – das Raster liegt darüber. Alle in der Party sehen die Karte und setzen ihre Marker selbst.` })] }),
       jsx(`label`, { class: `fl`, children: `Name (optional)` }),
       jsx(`input`, { class: `f`, value: titel, placeholder: `z. B. Lichtung am Bach`, onInput: (e) => setTitel(e.target.value) }),
       jsx(`div`, {

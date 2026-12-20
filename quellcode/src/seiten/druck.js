@@ -38,6 +38,7 @@ import {
   fernkampfWerte,
   kampftalentWerte,
   nahkampfWerte,
+  InfoI,
 } from './bausteine.js';
 import {
   heldPortrait,
@@ -1542,12 +1543,7 @@ function DruckPdf() {
     class: `card`,
     children: [
       jsx(`b`, {
-        children: `Eigener offizieller Bogen`,
-      }),
-      jsx(`div`, {
-        class: `small muted`,
-        style: `margin:4px 0 10px`,
-        children: `Wähle einmal die ausfüllbare PDF des offiziellen DSA-4.1-Heldenbogens von deinem Handy. Sie wird nur auf diesem Gerät gespeichert – nie hochgeladen. Die App trägt die Werte deines Helden in die Formularfelder ein.`,
+        children: [`Eigener offizieller Bogen`, jsx(InfoI, { text: `Wähle einmal die ausfüllbare PDF des offiziellen DSA-4.1-Heldenbogens von deinem Handy. Sie wird nur auf diesem Gerät gespeichert – nie hochgeladen. Die App trägt die Werte deines Helden in die Formularfelder ein.` })],
       }),
       e === null &&
         jsx(`div`, {

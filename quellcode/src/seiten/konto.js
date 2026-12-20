@@ -65,6 +65,7 @@ import {
   sfPruefen,
   vnFarbe,
   WikiLink,
+  InfoI,
 } from './bausteine.js';
 import {
   Ls,
@@ -421,11 +422,7 @@ function bp() {
     class: `card`,
     children: [
       jsx(`h2`, {
-        children: `Anmelden`,
-      }),
-      jsx(`p`, {
-        class: `small muted`,
-        children: `Mit einem Konto werden deine Helden online gespeichert. Auf einem neuen Handy meldest du dich einfach an – die Helden sind wieder da.`,
+        children: [`Anmelden`, jsx(InfoI, { text: `Mit einem Konto werden deine Helden online gespeichert. Auf einem neuen Handy meldest du dich einfach an – die Helden sind wieder da.` })],
       }),
 
       jsx(G, {
@@ -586,11 +583,7 @@ function xp() {
                 class: `grow`,
                 children: [
                   jsx(`b`, {
-                    children: `Automatisch online speichern`,
-                  }),
-                  jsx(`div`, {
-                    class: `small muted`,
-                    children: `Jede Änderung geht in den Online-Speicher; andere angemeldete Geräte bekommen sie sofort. Bei gleichzeitigen Änderungen gewinnt die neuere.`,
+                    children: [`Automatisch online speichern`, jsx(InfoI, { text: `Jede Änderung geht in den Online-Speicher; andere angemeldete Geräte bekommen sie sofort. Bei gleichzeitigen Änderungen gewinnt die neuere.` })],
                   }),
                 ],
               }),
@@ -642,11 +635,7 @@ function xp() {
         class: `card`,
         children: [
           jsx(`h2`, {
-            children: `Sicherungspunkte`,
-          }),
-          jsx(`p`, {
-            class: `small muted`,
-            children: `Ein Sicherungspunkt hält den Stand aller Helden fest (die letzten 20 bleiben). Wiederherstellen ersetzt die Helden aus der Sicherung durch deren damaligen Stand; das wird danach auf alle Geräte übernommen.`,
+            children: [`Sicherungspunkte`, jsx(InfoI, { text: `Ein Sicherungspunkt hält den Stand aller Helden fest (die letzten 20 bleiben). Wiederherstellen ersetzt die Helden aus der Sicherung durch deren damaligen Stand; das wird danach auf alle Geräte übernommen.` })],
           }),
           jsx(`button`, {
             class: `btn block`,
@@ -758,11 +747,7 @@ function KontoSeite({ ohneServer = !1 } = {}) {
           class: `card`,
           children: [
             jsx(`b`, {
-              children: `Ohne Server`,
-            }),
-            jsx(`p`, {
-              class: `small muted`,
-              children: `Deine Helden sind nur in diesem Browser gespeichert. Für einen Handywechsel: Menü ☰ → Helden verwalten → Gesamtsicherung, Datei aufs neue Handy kopieren und dort einlesen.`,
+              children: [`Ohne Server`, jsx(InfoI, { text: `Deine Helden sind nur in diesem Browser gespeichert. Für einen Handywechsel: Menü ☰ → Helden verwalten → Gesamtsicherung, Datei aufs neue Handy kopieren und dort einlesen.` })],
             }),
           ],
         }),

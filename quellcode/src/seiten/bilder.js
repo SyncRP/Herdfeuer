@@ -17,6 +17,7 @@ import {
 } from '../app.js';
 import {
   Sheet,
+  InfoI,
 } from './bausteine.js';
 import {
   bildBeenden,
@@ -89,11 +90,7 @@ function BilderMeister({ ids, wahl, mitglieder, offen, setOffen, ohneKnopf = !1,
           offen &&
           jsx(Fragment, {
             children: [
-              jsx(`h3`, { children: `Bild teilen` }),
-              jsx(`div`, {
-                class: `small muted`,
-                children: `Das Bild erscheint bei den Spielern als Bubble und bleibt sichtbar, bis du das Teilen beendest. Empfänger: ${alle || !ids.length ? `alle Spieler (auch später beitretende)` : namen(wahl)} `,
-              }),
+              jsx(`h3`, { children: [`Bild teilen`, jsx(InfoI, { text: `Das Bild erscheint bei den Spielern als Bubble und bleibt sichtbar, bis du das Teilen beendest. Empfänger: ${alle || !ids.length ? `alle Spieler (auch später beitretende)` : namen(wahl)} ` })] }),
               _empf,
               jsx(`label`, {
                 class: `btn ton block`,
@@ -154,8 +151,7 @@ function BilderSpieltisch() {
   return jsx(`div`, {
     class: `card`,
     children: [
-      jsx(`b`, { children: `Bilder für die Spieler` }),
-      jsx(`div`, { class: `small muted`, children: `Teilt ein Bild mit allen. Nur ausgewählte Spieler: unter Party die Häkchen setzen und dort teilen.` }),
+      jsx(`b`, { children: [`Bilder für die Spieler`, jsx(InfoI, { text: `Teilt ein Bild mit allen. Nur ausgewählte Spieler: unter Party die Häkchen setzen und dort teilen.` })] }),
       jsx(BilderMeister, { ids, wahl: ids, mitglieder: m, offen: o, setOffen: setO }),
     ],
   });

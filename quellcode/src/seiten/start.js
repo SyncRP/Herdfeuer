@@ -45,6 +45,7 @@ import {
   SchalterFeld,
   Sheet,
   Zaehler,
+  InfoI,
 } from './bausteine.js';
 import {
   FotoSeite,
@@ -916,8 +917,7 @@ function EinrichtungsAssistent({ onFertig }) {
       jsx(`div`, { class: `card einricht-karte`, children: [...inhalt, jsx(`div`, { class: `row`, style: `gap:8px;margin-top:16px`, children: knoepfe })] });
   return jsx(Fragment, {
     children: [
-      jsx(`h2`, { style: `margin:4px 4px 4px;font-size:22px`, children: `Einrichtung für den Meister` }),
-      jsx(`div`, { class: `small muted`, style: `margin:0 4px 12px`, children: `In fünf Schritten zur eigenen Party. Überspringen ist jederzeit möglich – was noch fehlt, zeigt dir danach die Party-Seite.` }),
+      jsx(`h2`, { style: `margin:4px 4px 4px;font-size:22px`, children: [`Einrichtung für den Meister`, jsx(InfoI, { text: `In fünf Schritten zur eigenen Party. Überspringen ist jederzeit möglich – was noch fehlt, zeigt dir danach die Party-Seite.` })] }),
       jsx(`ol`, {
         class: `einricht-schritte`,
         children: EINRICHT_SCHRITTE.map((t, i) =>

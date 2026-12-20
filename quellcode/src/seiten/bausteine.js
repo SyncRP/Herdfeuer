@@ -30,6 +30,7 @@ import {
   sheetZurueck,
   useEffect,
   useState,
+  useRef,
   wdhFarben,
   wurfLabel,
   wurfVibriert,
@@ -144,6 +145,15 @@ import {
 import {
   nHelden,
 } from './karte.js';
+import {
+  BEGLEITER_ARTEN,
+  begleiterAusWesen,
+  begleiterLeer,
+  beschwoerungWesen,
+} from '../kern/wesen.js';
+import {
+  WesenWahl,
+} from './meister.js';
 
 async function Dr(e) {
   let t;
@@ -698,10 +708,40 @@ function SpaetSheet({ open: e, onClose: n }) {
   });
 }
 
+// 1.99: Infotext hinter einem kleinen „i“ – Antippen zeigt ihn als Pille
+function InfoI({ text, label = `Erklärung anzeigen` }) {
+  let [auf, setAuf] = useState(!1),
+    [dx, setDx] = useState(0),
+    ref = useRef(null),
+    pille = useRef(null);
+  useEffect(() => {
+    if (!auf) return;
+    let el = pille.current, w = ref.current;
+    if (el && w) {
+      let r = w.getBoundingClientRect(), b = el.offsetWidth, vw = document.documentElement.clientWidth,
+        links = Math.min(Math.max(8, r.left + r.width / 2 - b / 2), vw - 8 - b);
+      setDx(links - r.left);
+    }
+    let zu = (e) => ref.current && !ref.current.contains(e.target) && setAuf(!1),
+      esc = (e) => e.key === `Escape` && setAuf(!1);
+    return document.addEventListener(`pointerdown`, zu, !0), document.addEventListener(`keydown`, esc), () => (document.removeEventListener(`pointerdown`, zu, !0), document.removeEventListener(`keydown`, esc));
+  }, [auf]);
+  let umschalten = (e) => (e.stopPropagation(), e.preventDefault(), setAuf(!auf));
+  return jsx(`span`, {
+    class: `info-wrap`,
+    ref,
+    children: [
+      jsx(`span`, { class: `info-i` + (auf ? ` auf` : ``), role: `button`, tabIndex: 0, "aria-label": label, "aria-expanded": auf, onClick: umschalten, onKeyDown: (e) => (e.key === `Enter` || e.key === ` `) && umschalten(e), children: `i` }),
+      auf && jsx(`span`, { class: `info-pille`, role: `note`, ref: pille, style: `left:${dx}px`, onClick: (e) => e.stopPropagation(), children: text }),
+    ],
+  });
+}
+
 function Klappkarte({
   id: e,
   titel: t,
   info: n,
+  hilfe,
   start: r = !0,
   children: i,
   aktion: a,
@@ -726,7 +766,7 @@ function Klappkarte({
             "aria-expanded": s,
             children: [
               jsx(`h2`, {
-                children: t,
+                children: hilfe ? [t, jsx(InfoI, { text: hilfe })] : t,
               }),
               !s &&
                 n !== void 0 &&
@@ -3102,11 +3142,7 @@ function yo() {
         jsx(Fragment, {
           children: [
             jsx(`h3`, {
-              children: `Mirakel erbitten`,
-            }),
-            jsx(`div`, {
-              class: `small muted`,
-              children: `5 KaP; gelungen: Talent oder Gabe +LkP*/2+5, Eigenschaft +LkP*/2+2 für eine Handlung (WdG S. 241f.). Misslungen: 1 KaP.`,
+              children: [`Mirakel erbitten`, jsx(InfoI, { text: `5 KaP; gelungen: Talent oder Gabe +LkP*/2+5, Eigenschaft +LkP*/2+2 für eine Handlung (WdG S. 241f.). Misslungen: 1 KaP.` })],
             }),
             !r &&
               jsx(Fragment, {
@@ -3268,17 +3304,13 @@ function yo() {
         jsx(Fragment, {
           children: [
             jsx(`h3`, {
-              children: `Karmalqueste`,
-            }),
-            jsx(`div`, {
-              class: `small muted`,
-              children: [
+              children: [`Karmalqueste`, jsx(InfoI, { text: [
                 `Zwei Wochen Meditation, einmal im Jahr; `,
                 T?.alveranisch === !1 ? 250 : 300,
                 ` AP. Gelungen: IN/`,
                 T?.alveranisch === !1 ? 5 : 4,
                 ` + LkP*/10 KaP dauerhaft, Entrückung ×10. Jeder seit der letzten Queste permanent eingesetzte KaP erleichtert um 1 (WdG S. 240).`,
-              ],
+              ] })],
             }),
             jsx(`div`, {
               class: `small`,
@@ -3344,14 +3376,10 @@ function yo() {
         jsx(Fragment, {
           children: [
             jsx(`h3`, {
-              children: `Entrückung`,
-            }),
-            jsx(`div`, {
-              class: `small muted`,
-              children: [
+              children: [`Entrückung`, jsx(InfoI, { text: [
                 regelAn(t, `Entrueck`) ? `` : `Optionalregel ist aus. `,
                 `+1 je eingesetztem oder regeneriertem KaP. Abbau: 1 je Stunde weltlicher Tätigkeit, 1 je 2 Stunden Schlaf; Meditation und Gebet bauen nichts ab (WdG S. 243f.).`,
-              ],
+              ] })],
             }),
             jsx(`div`, {
               class: `row`,
@@ -3635,6 +3663,35 @@ function wirkungDauer(wk) {
     einheit = m ? ({ kr: `KR`, sr: `SR`, spielrunde: `SR`, stunde: `Stunden`, tag: `Tage`, woche: `Tage` })[m[2].toLowerCase()] : `SR`;
   return { rest: m ? Number(m[1]) * (/woche/i.test(m[2]) ? 7 : 1) : Math.max(1, wk.p), einheit };
 }
+// 1.99: Nach gelungener Beschwörung das Wesen wählen und als Begleiter anlegen
+function BeschwoerungWahl({ name, p }) {
+  let bw = beschwoerungWesen(name),
+    [auf, setAuf] = useState(!1),
+    [fertig, setFertig] = useState(null);
+  if (!bw) return null;
+  let anlegen = (b) => {
+    let notiz = `Beschworen mit ${name} (ZfP* ${p})` + (b.notiz ? ` · ${b.notiz}` : ``);
+    heldAendern((h) => {
+      h.begleiter = [...(h.begleiter ?? []), { ...b, notiz }];
+    }, { art: `Begleiter`, text: `${b.name} beschworen (${name})` });
+    setFertig(b.name), setAuf(!1);
+  };
+  return jsx(`div`, {
+    class: `beschwoerung`,
+    children: fertig
+      ? jsx(`div`, { class: `small`, children: [jsx(`b`, { children: fertig }), ` ist jetzt dein Begleiter – Werte und LeP unter Menü → Begleiter.`] })
+      : [
+          jsx(`div`, { class: `row`, style: `gap:8px;align-items:center;flex-wrap:wrap`, children: [
+            jsx(`span`, { class: `small grow`, children: [`Beschworen: `, jsx(`b`, { children: bw.text })] }),
+            bw.eigen
+              ? jsx(`button`, { class: `btn ton`, onClick: () => anlegen({ ...begleiterLeer(), name: bw.eigen, art: name === `Krähenruf` ? `tier` : `feenwesen` }), children: `Als Begleiter anlegen` })
+              : jsx(`button`, { class: `btn ton`, "aria-expanded": auf, onClick: () => setAuf(!auf), children: auf ? `Auswahl schließen` : `Wesen wählen` }),
+          ] }),
+          auf && jsx(`div`, { style: `margin-top:8px`, children: jsx(WesenWahl, { arten: BEGLEITER_ARTEN, nur: bw.nur, onWahl: (w) => anlegen(begleiterAusWesen(w)) }) }),
+        ],
+  });
+}
+
 function WirkungBlock({ w }) {
   let [anzahl, setAnzahl] = useState(w.sonder?.anzahl ? (w.anzahl ?? Math.max(1, w.teile.find((x) => x.wuerfel?.length)?.wuerfel.length ?? 1)) : null),
     [wk, setWk] = useState(w),
@@ -3647,6 +3704,7 @@ function WirkungBlock({ w }) {
     children: [
       jsx(`div`, { class: `wirkung-kopf`, children: [`Wirkung `, jsx(`span`, { class: `small muted`, children: [`(${wk.k} ${wk.p})`] })] }),
       jsx(`div`, { class: `wirkung-text`, children: wk.teile.map((x, i) => (x.t !== void 0 ? x.t : jsx(`b`, { class: `wirkung-wert` + (x.art ? ` art` : ``), title: `${x.expr}${x.wuerfel?.length ? ` – Würfel ${x.wuerfel.join(`, `)}` : ``}`, children: [x.wert, x.wuerfel?.length ? jsx(`small`, { children: [` (${x.expr}: ${x.wuerfel.join(`+`)})`] }) : null] }, i))) }),
+      jsx(BeschwoerungWahl, { name: w.name, p: wk.p }),
       wk.abstand && jsx(`div`, { class: `wirkung-abstand`, children: [jsx(`div`, { class: `small muted`, children: `Schaden nach Abstand vom Zentrum (LC S. 124):` }), jsx(`div`, { class: `row`, style: `gap:6px;flex-wrap:wrap`, children: wk.abstand.map((a) => jsx(`span`, { class: `chip`, children: [a.schritt === 1 ? `bis 1 Schritt` : `${a.schritt} Schritt`, `: `, jsx(`b`, { children: [a.tp, ` TP`] })] }, a.schritt)) })] }),
       wk.neben && jsx(`div`, { class: `small`, style: `margin-top:6px`, children: [jsx(`b`, { children: `Elementare Nebenwirkung (LC S. 123): ` }), wk.neben] }),
       wk.kosten && jsx(`div`, { class: `small`, style: `margin-top:6px`, children: [jsx(`b`, { children: `Kosten: ` }), wk.kosten.zeilen.join(`, `), w.name === `Fulminictus Donnerkeil` ? ` (höchstens so viele SP, wie AsP vorhanden sind)` : ``, wk.kosten.lep || wk.kosten.ersch ? ` – LeP und Erschöpfung werden mit dem AsP-Abzug unten abgebucht.` : ``] }),
@@ -3671,6 +3729,7 @@ function WirkungBlock({ w }) {
 }
 
 export {
+  InfoI,
   WirkungBlock,
   wirkungKurz,
   EffektWerte,

@@ -104,6 +104,7 @@ import {
   Zaehler,
   EffektWerte,
   effektKurz,
+  InfoI,
 } from './bausteine.js';
 import {
   BildBubble,
@@ -504,8 +505,7 @@ function NscKarte() {
   return jsx(`div`, {
     class: `card`,
     children: [
-      jsx(`b`, { children: `NSC erstellen` }),
-      jsx(`div`, { class: `small muted`, style: `margin:2px 0 8px`, children: `Würfelt Name, Alter, Aussehen, Beruf, Eigenart und Motiv – ohne Kampfwerte. Bleibt auf diesem Gerät gespeichert.` }),
+      jsx(`b`, { children: [`NSC erstellen`, jsx(InfoI, { text: `Würfelt Name, Alter, Aussehen, Beruf, Eigenart und Motiv – ohne Kampfwerte. Bleibt auf diesem Gerät gespeichert.` })] }),
       jsx(`div`, {
         class: `row`,
         style: `gap:8px`,
@@ -907,8 +907,7 @@ function LaufendeEffekte() {
   return jsx(`div`, {
     class: `card`,
     children: [
-      jsx(`b`, { children: `Laufende Effekte` }),
-      jsx(`div`, { class: `small muted`, style: `margin:2px 0 8px`, children: `Zauber, Tränke oder Zustände mit Dauer. Effekte in KR zählen bei „Nächste Kampfrunde“ automatisch herunter.` }),
+      jsx(`b`, { children: [`Laufende Effekte`, jsx(InfoI, { text: `Zauber, Tränke oder Zustände mit Dauer. Effekte in KR zählen bei „Nächste Kampfrunde“ automatisch herunter.` })] }),
       eff.length === 0 && jsx(`div`, { class: `small muted`, children: `Keine laufenden Effekte.` }),
       eff.map((x, i) =>
         jsx(`div`, {
@@ -1147,13 +1146,12 @@ function SitzungsProtokoll() {
     meisterNotizSetzen(html + (alt.notizenHtml || ``), `${kopf} – Sitzungs-Protokoll\n${zeilen.join(`\n`)}\n\n${alt.notizen || ``}`);
     zeigeMeldung(`Protokoll in deine Notizen übernommen`, !1);
   };
-  return jsx(Klappkarte, {
+  return jsx(Klappkarte, { hilfe: `Schreibt automatisch mit, was in der Runde passiert: Kämpfe, Treffer, Proben, Belohnungen, Bilder und neue Tage. Nur auf diesem Gerät gespeichert.`,
     id: `sitzung`,
     start: !1,
     titel: `Sitzungs-Protokoll`,
     info: `${sicht.length} Einträge`,
     children: [
-      jsx(`div`, { class: `small muted`, style: `margin-bottom:8px`, children: `Schreibt automatisch mit, was in der Runde passiert: Kämpfe, Treffer, Proben, Belohnungen, Bilder und neue Tage. Nur auf diesem Gerät gespeichert.` }),
       jsx(G, { value: alle ? `alle` : `heute`, options: [[`heute`, `Heute`], [`alle`, `Alle Sitzungen`]], onChange: (v) => setAlle(v === `alle`) }),
       sicht.length === 0
         ? jsx(`div`, { class: `small muted`, style: `margin-top:10px`, children: `Noch nichts passiert. Sobald die Runde spielt, erscheinen hier die Ereignisse.` })
@@ -1427,13 +1425,12 @@ function SzenenKlaenge() {
   useEffect(() => {
     klangDateienLaden();
   }, []);
-  return jsx(Klappkarte, {
+  return jsx(Klappkarte, { hilfe: `Atmosphäre für den Spieltisch – spielt über dieses Gerät. Mehrere Klänge lassen sich mischen; beim ersten Abspielen wird der Klang geladen.`,
     id: `klaenge`,
     start: !1,
     titel: `Klänge`,
     info: laeuft ? `${laeuft} läuft` : `aus`,
     children: [
-      jsx(`div`, { class: `small muted`, style: `margin-bottom:10px`, children: `Atmosphäre für den Spieltisch – spielt über dieses Gerät. Mehrere Klänge lassen sich mischen; beim ersten Abspielen wird der Klang geladen.` }),
       jsx(`div`, {
         class: `klang-transport`,
         children: [
@@ -1505,13 +1502,13 @@ function SzenenKlaenge() {
   });
 }
 
-function WesenWahl({ arten, onWahl }) {
-  let erlaubt = arten ?? Object.keys(WESEN_ART),
+function WesenWahl({ arten, onWahl, nur }) {
+  let erlaubt = (arten ?? Object.keys(WESEN_ART)).filter((k) => !nur || WESEN.some((w) => w.k === k && nur(w))),
     [art, setArt] = useState(``),
     [such, setSuch] = useState(``),
     [offen, setOffen] = useState(null),
     q = such.trim().toLowerCase(),
-    liste = WESEN.filter((w) => erlaubt.includes(w.k) && (!art || w.k === art) && (!q || w.n.toLowerCase().includes(q))),
+    liste = WESEN.filter((w) => erlaubt.includes(w.k) && (!nur || nur(w)) && (!art || w.k === art) && (!q || w.n.toLowerCase().includes(q))),
     gezeigt = liste.slice(0, 80);
   return jsx(`div`, {
     class: `wesen-wahl`,
@@ -1867,13 +1864,12 @@ function MeisterRechtKarte() {
 function MeisterSchluesselAnzeige() {
   let r = meisterRecht.value;
   if (!r?.ok || !r.schluessel) return null;
-  return jsx(Klappkarte, {
+  return jsx(Klappkarte, { hilfe: `Mit diesem Meister-Schlüssel leitest du die Runde auch von einem anderen Gerät oder Browser. Nicht an Spieler weitergeben.`,
     id: `party.schluessel`,
     titel: `Anderes Gerät als Meister`,
     info: `Meister-Schlüssel`,
     start: !1,
     children: [
-      jsx(`p`, { class: `small muted`, style: `margin-top:0`, children: `Mit diesem Meister-Schlüssel leitest du die Runde auch von einem anderen Gerät oder Browser. Nicht an Spieler weitergeben.` }),
       jsx(`div`, { class: `row`, style: `align-items:center;gap:8px`, children: [jsx(`code`, { class: `einricht-code schluessel-code grow`, children: r.schluessel }), jsx(`button`, { class: `btn ton`, onClick: () => navigator.clipboard?.writeText(r.schluessel).then(() => zeigeMeldung(`Schlüssel kopiert`, !1, `ok`)), children: `Kopieren` })] }),
     ],
   });

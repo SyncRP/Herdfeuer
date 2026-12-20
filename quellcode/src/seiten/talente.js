@@ -59,6 +59,7 @@ import {
   Suchfeld,
   Zaehler,
   WikiLink,
+  InfoI,
 } from './bausteine.js';
 import {
   BearbeitenKnopf,
@@ -1187,11 +1188,7 @@ function Tl({
     voll: !0,
     children: [
       jsx(`h3`, {
-        children: n,
-      }),
-      jsx(`div`, {
-        class: `small muted`,
-        children: `Werte aus dem Aventurischen Arsenal – nach dem Übernehmen kannst du alles anpassen.`,
+        children: [n, jsx(InfoI, { text: `Werte aus dem Aventurischen Arsenal – nach dem Übernehmen kannst du alles anpassen.` })],
       }),
       jsx(Suchfeld, {
         value: s,

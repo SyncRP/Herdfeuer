@@ -33,6 +33,7 @@ import {
 import {
   Sheet,
   WurfErgebnis,
+  InfoI,
 } from './bausteine.js';
 import {
   heldStarten,
@@ -467,15 +468,11 @@ function xm() {
         voll: !0,
         children: [
           jsx(`h3`, {
-            children: `Verlauf der Würfe`,
-          }),
-          jsx(`div`, {
-            class: `small muted`,
-            children: [
+            children: [`Verlauf der Würfe`, jsx(InfoI, { text: [
               `Die letzten `,
               fm,
               ` Würfe dieses Helden. Antippen zeigt die Berechnung.`,
-            ],
+            ] })],
           }),
           jsx(`div`, {
             class: `list sheet-liste`,
@@ -610,11 +607,7 @@ function Em() {
           style: `text-align:left`,
           children: [
             jsx(`h3`, {
-              children: `Konto`,
-            }),
-            jsx(`p`, {
-              class: `small muted`,
-              children: `Tipp: Den QR-Code des Meisters mit der Handykamera scannen – dann ist der Server eingetragen und du kannst dich hier anmelden.`,
+              children: [`Konto`, jsx(InfoI, { text: `Tipp: Den QR-Code des Meisters mit der Handykamera scannen – dann ist der Server eingetragen und du kannst dich hier anmelden.` })],
             }),
             jsx(KontoSeite, {}),
           ],

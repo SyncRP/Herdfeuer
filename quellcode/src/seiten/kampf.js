@@ -97,6 +97,7 @@ import {
   vi,
   yi,
   zi,
+  InfoI,
 } from './bausteine.js';
 import {
   Gs,
@@ -562,6 +563,8 @@ function KampfProbe({ anf: e, onClose: t }) {
     [T, ne] = useState(!1),
     [re, D] = useState(null),
     [ie, ae] = useState(``),
+    // 1.99: Reiter „Wurf“ / „Fernkampf-Mods“ bzw. „Nahkampf-Mods“
+    [reiter, setReiter] = useState(`wurf`),
     oe = () => {
       (i(0),
         o(0),
@@ -573,6 +576,7 @@ function KampfProbe({ anf: e, onClose: t }) {
         ae(``),
         w(!1),
         ne(!1),
+        setReiter(`wurf`),
         f(`1`));
     };
   if (!e) return null;
@@ -605,6 +609,10 @@ function KampfProbe({ anf: e, onClose: t }) {
       jsx(`h3`, {
         children: fe,
       }),
+      !y && jsx(`div`, { class: `seiten-reiter`, children: jsx(G, { value: reiter, options: [[`wurf`, `Wurf`], [`mods`, O === `FK` ? `Fernkampf-Mods` : `Nahkampf-Mods`]], onChange: setReiter }) }),
+      reiter === `mods` && !y
+        ? jsx(O === `FK` ? Yl : Jl, { blatt: !0 })
+        : jsx(Fragment, { children: [
       ge.at || ge.pa
         ? jsx(`div`, {
             class: `small muted`,
@@ -752,8 +760,9 @@ function KampfProbe({ anf: e, onClose: t }) {
                 class: `small muted`,
                 style: `margin-top:8px`,
                 children: [
-                  `Fernkampf-Modifikatoren unten auf der Seite: `,
+                  `Fernkampf-Mods eingerechnet: `,
                   mitVorzeichen(si(n)),
+                  ` – einstellen im Reiter „Fernkampf-Mods“`,
                 ],
               }),
             jsx(ModWahl, { value: r, onChange: i }),
@@ -917,7 +926,8 @@ function KampfProbe({ anf: e, onClose: t }) {
               ],
             }),
           ],
-        }),
+        })
+        ] }),
     ],
   });
 }
@@ -1219,11 +1229,7 @@ function Gl() {
         onClose: () => u(!1),
         children: [
           jsx(`h3`, {
-            children: `Aktion Taktik`,
-          }),
-          jsx(`div`, {
-            class: `small muted`,
-            children: `Einmal pro Kampf, Kriegskunst-Probe des Anführers (Spezialisierung Taktik zählt). WdS S. 80.`,
+            children: [`Aktion Taktik`, jsx(InfoI, { text: `Einmal pro Kampf, Kriegskunst-Probe des Anführers (Spezialisierung Taktik zählt). WdS S. 80.` })],
           }),
           jsx(Wl, {
             t: `Überzahl der Gegner aufheben`,
@@ -1458,8 +1464,10 @@ function Kl() {
   });
 }
 
-function ql({ titel: e, info: t, children: n, start: r = !1 }) {
+function ql({ titel: e, info: t, children: n, start: r = !1, blatt }) {
   let [i, a] = useState(r);
+  // 1.99: im Wurf-Menü ohne Karte und ohne Aufklappen
+  if (blatt) return jsx(`div`, { class: `mods-blatt`, children: [jsx(`div`, { class: `row`, style: `margin-bottom:10px`, children: [jsx(`b`, { class: `grow`, children: e }), jsx(`span`, { class: `small muted`, children: t })] }), n] });
   return jsx(`div`, {
     class: `card`,
     children: [
@@ -1491,12 +1499,13 @@ function ql({ titel: e, info: t, children: n, start: r = !1 }) {
   });
 }
 
-function Jl() {
+function Jl({ blatt } = {}) {
   let e = aktHeld.value,
     t = e.kampf.ks,
     n = ii(e),
     r = Object.keys(kn).filter((t) => t !== `dk` || regelAn(e, `DK`));
   return jsx(ql, {
+    blatt,
     titel: `Kampfsituation`,
     info:
       n.at || n.pa
@@ -1561,10 +1570,11 @@ function Jl() {
   });
 }
 
-function Yl() {
+function Yl({ blatt } = {}) {
   let e = aktHeld.value,
     t = e.kampf.fkm;
   return jsx(ql, {
+    blatt,
     titel: `Fernkampf-Modifikatoren`,
     info: `Summe ${mitVorzeichen(si(e))}`,
     children: [
@@ -1574,7 +1584,7 @@ function Yl() {
         style: `gap:10px;align-items:center;margin:4px 0 8px`,
         children: [
           jsx(`input`, { type: `checkbox`, checked: !!t.maxEntf, onChange: (x) => heldAendern((n) => { n.kampf.fkm.maxEntf = x.target.checked; }) }),
-          jsx(`span`, { class: `grow`, children: [jsx(`b`, { children: `Immer günstigste Entfernung` }), jsx(`span`, { class: `small muted`, style: `display:block`, children: `Erschwernis wie „sehr nah“ und der höchste TP-Bonus der Waffe – unabhängig von der gewählten Entfernung.` })] }),
+          jsx(`span`, { class: `grow`, children: [jsx(`b`, { children: [`Immer günstigste Entfernung`, jsx(InfoI, { text: `Erschwernis wie „sehr nah“ und der höchste TP-Bonus der Waffe – unabhängig von der gewählten Entfernung.` })] })] }),
         ],
       }),
       // 1.98.1: Entfernung in Schritt – die Stufe ergibt sich aus den Reichweiten der Waffe (mit Waffenmeister-Bonus)
@@ -3524,8 +3534,7 @@ function ou() {
       pk.info.fern && zeile(`Reichweite +10 %`, `je Stufe 1 · höchstens +20 %`, t.reich, (v) => n((w) => { w.reich = v; }), 2),
       pk.info.fern && jsx(`label`, { class: `row wm-zeile`, children: [jsx(`input`, { type: `checkbox`, checked: !!t.gezielt, onChange: (x) => n((w) => { w.gezielt = x.target.checked; }) }), jsx(`span`, { class: `grow`, children: `Zuschlag bei Gezielten Schüssen −1 (2 Punkte)` })] }),
       /Armbrust/.test(pk.info.talent) && jsx(`label`, { class: `row wm-zeile`, children: [jsx(`input`, { type: `checkbox`, checked: !!t.ladezeit, onChange: (x) => n((w) => { w.ladezeit = x.target.checked; }) }), jsx(`span`, { class: `grow`, children: `Ladezeit halbiert (5 Punkte)` })] }),
-      jsx(`h4`, { class: `wm-h`, children: `Manöver-Erleichterungen` }),
-      jsx(`div`, { class: `small muted`, children: `Je Punkt Erleichterung 1 Punkt; höchstens 2 je Manöver, ein einziges Manöver bis 4. Nur Manöver mit festem Zuschlag (z. B. kein Wuchtschlag).` }),
+      jsx(`h4`, { class: `wm-h`, children: [`Manöver-Erleichterungen`, jsx(InfoI, { text: `Je Punkt Erleichterung 1 Punkt; höchstens 2 je Manöver, ein einziges Manöver bis 4. Nur Manöver mit festem Zuschlag (z. B. kein Wuchtschlag).` })] }),
       Object.entries(manL).map(([m, v]) => jsx(`div`, { class: `row wm-zeile`, children: [jsx(`span`, { class: `grow`, children: m }), jsx(Zaehler, { value: v, min: 0, max: 4, onChange: (x) => n((w) => { w.manL = { ...manL, [m]: x }; x || delete w.manL[m]; }) })] }, m)),
       jsx(`select`, { class: `f`, value: ``, "aria-label": `Manöver hinzufügen`, onChange: (x) => x.target.value && n((w) => { w.manL = { ...manL, [x.target.value]: 1 }; }), children: [jsx(`option`, { value: ``, children: `Manöver hinzufügen …` }), ...manAlle.filter((m) => !(m in manL)).map((m) => jsx(`option`, { value: m, children: m }, m))] }),
       jsx(Xl, { l: `Zusätzlich erlaubtes Manöver (5 Punkte, nur eines)`, v: t.zusatz ?? ``, set: (v) => n((w) => { w.zusatz = v; }), breit: !0 }),
@@ -3643,10 +3652,7 @@ function KampfSeite() {
       jsx(Kl, {}),
       jsx(LaufendeEffekte, {}),
       jsx(Gl, {}),
-      jsx(Jl, {}),
-      (e.kampf.fk.length > 0 ||
-        Object.keys(e.kampf.talente).some((e) => _n.get(e)?.art === `FK`)) &&
-        jsx(Yl, {}),
+
       jsx(au, {}),
       jsx(iu, {}),
       jsx(`button`, {

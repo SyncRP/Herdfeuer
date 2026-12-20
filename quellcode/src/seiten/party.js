@@ -130,6 +130,7 @@ import {
   va,
   wurfArt,
   yi,
+  InfoI,
 } from './bausteine.js';
 import {
   BilderMeister,
@@ -2636,7 +2637,7 @@ function VersionsHinweis({ d }) {
         class: `hinweis versions-hinweis`,
         children: [
           jsx(`span`, { children: `Deine App (${__APP_VERSION__}) ist älter als die der Runde (${neueste}).` }),
-          jsx(`button`, { class: `btn klein`, onClick: () => ((updateLaeuft.value = !0), swRegistrierung?.update().finally(() => setTimeout(jetztAktualisieren, 1500))), children: `Jetzt aktualisieren` }),
+          jsx(`button`, { class: `btn klein`, onClick: () => ((updateLaeuft.value = !0), swRegistrierung?.update().finally(() => setTimeout(() => jetztAktualisieren(!1), 1500))), children: `Jetzt aktualisieren` }),
         ],
       })
     : null;
@@ -2696,8 +2697,7 @@ function MeisterKarte({ mitglieder: mit }) {
           voll &&
           jsx(Fragment, {
             children: [
-              jsx(`h3`, { children: `Alles auffüllen` }),
-              jsx(`div`, { class: `small muted`, children: `Setzt LeP, AuP, AsP und KaP der gewählten Helden auf das Maximum – z. B. nach einer langen Pause zwischen Abenteuern. Der Spieler bestätigt es auf seinem Gerät.` }),
+              jsx(`h3`, { children: [`Alles auffüllen`, jsx(InfoI, { text: `Setzt LeP, AuP, AsP und KaP der gewählten Helden auf das Maximum – z. B. nach einer langen Pause zwischen Abenteuern. Der Spieler bestätigt es auf seinem Gerät.` })] }),
               empf(`Für wen`),
               jsx(Wl, { t: `Wunden heilen`, s: `alle Wundenzähler auf 0`, children: jsx(SchalterFeld, { checked: vollWunden, onChange: setVollWunden, label: `Wunden heilen` }) }),
               jsx(`button`, {
@@ -2725,8 +2725,7 @@ function MeisterKarte({ mitglieder: mit }) {
           nacht &&
           jsx(Fragment, {
             children: [
-              jsx(`h3`, { children: `🌙 Nachtruhe ansetzen` }),
-              jsx(`div`, { class: `small muted`, children: `Jeder gewählte Held würfelt auf seinem Gerät nach WdS: LeP 1W6 (+1 bei KO-Probe), Zauberer AsP 1W6 (+1 bei IN-Probe), Geweihte KaP nur mit Expertenregel. Schlafplatz, Wetter und Wache legst du hier fest.` }),
+              jsx(`h3`, { children: [`🌙 Nachtruhe ansetzen`, jsx(InfoI, { text: `Jeder gewählte Held würfelt auf seinem Gerät nach WdS: LeP 1W6 (+1 bei KO-Probe), Zauberer AsP 1W6 (+1 bei IN-Probe), Geweihte KaP nur mit Expertenregel. Schlafplatz, Wetter und Wache legst du hier fest.` })] }),
               empf(`Wer schläft`),
               jsx(Q, { l: `Schlafplatz, Wetter, Wache (−8 bis +2)`, v: nUmst, set: setNUmst, min: -8, max: 2 }),
               jsx(Q, { l: `Stunden Schlaf`, v: nStd, set: setNStd, min: 0, max: 24 }),
@@ -3238,13 +3237,12 @@ function ReiterReihenfolge() {
         j = i + d;
       j < 0 || j >= n.length || (([n[i], n[j]] = [n[j], n[i]]), speichern(n));
     };
-  return jsx(Klappkarte, {
+  return jsx(Klappkarte, { hilfe: `Gilt für dich und alle Spieler der Party. Reiter, die Spieler nicht sehen (Meister, Chronik, Schirm), überspringen sie einfach.`,
     id: `tisch.reiterfolge`,
     titel: `Reihenfolge der Reiter`,
     start: !1,
     info: `gilt für alle`,
     children: [
-      jsx(`div`, { class: `small muted`, style: `margin:-4px 0 8px`, children: `Gilt für dich und alle Spieler der Party. Reiter, die Spieler nicht sehen (Meister, Chronik, Schirm), überspringen sie einfach.` }),
       jsx(`div`, {
         class: `list reiter-folge`,
         children: folge.map((k, i) =>
@@ -3636,12 +3634,7 @@ function PartyVerbunden() {
         onClose: () => d(!1),
         children: [
           jsx(`h3`, {
-            children: `Einladung zur Party`,
-          }),
-          jsx(`p`, {
-            class: `small muted`,
-            style: `text-align:center`,
-            children: `Spieler scannen in der App im Menü ☰ → Party → „QR scannen“ – oder mit der normalen Handykamera. Server und Code werden automatisch übernommen.`,
+            children: [`Einladung zur Party`, jsx(InfoI, { text: `Spieler scannen in der App im Menü ☰ → Party → „QR scannen“ – oder mit der normalen Handykamera. Server und Code werden automatisch übernommen.` })],
           }),
           !firebaseKonfig.value &&
             jsx(`div`, {
@@ -3930,11 +3923,7 @@ function PartyRegeln() {
           jsx(Fragment, {
             children: [
               jsx(`h3`, {
-                children: `Regeln der Party festlegen`,
-              }),
-              jsx(`div`, {
-                class: `small muted`,
-                children: `Die Spieler sehen die Änderungen und müssen sie für ihren Helden bestätigen.`,
+                children: [`Regeln der Party festlegen`, jsx(InfoI, { text: `Die Spieler sehen die Änderungen und müssen sie für ihren Helden bestätigen.` })],
               }),
               REGEL_GRUPPEN.map(([e, t]) =>
                 jsx(
@@ -4095,8 +4084,7 @@ function MeinePartys() {
   return jsx(`div`, {
     class: `card`,
     children: [
-      jsx(`b`, { children: `Meine Partys (${l.length})` }),
-      jsx(`div`, { class: `small muted`, style: `margin:2px 0 8px`, children: `Aktiv ist die Party des gerade gewählten Helden. Wechselst du den Helden, wechselt die Party mit.` }),
+      jsx(`b`, { children: [`Meine Partys (${l.length})`, jsx(InfoI, { text: `Aktiv ist die Party des gerade gewählten Helden. Wechselst du den Helden, wechselt die Party mit.` })] }),
       jsx(`div`, {
         class: `list`,
         children: l.map((e) => {
@@ -4249,7 +4237,7 @@ function GlueckStatistik() {
       N === 0
         ? jsx(`div`, { class: `small muted`, style: `margin:10px 0`, children: zeit === `h` ? `Heute wurde noch kein ${wuerfel === 20 ? `W20` : `W6`} gezählt.` : `Noch keine Würfe gezählt.` })
         : jsx(Fragment, { children: [
-          jsx(`div`, { class: `glueck-titel`, children: `Wie oft kam welche Zahl?` }),
+          jsx(`div`, { class: `glueck-titel`, children: [`Wie oft kam welche Zahl?`, jsx(InfoI, { text: [`Jeder Balken zeigt, wie oft diese Zahl gefallen ist. Bei fairen Würfeln kommt jede Zahl etwa gleich oft – hier rund ${zahl1(E)}-mal (gestrichelte Linie). Balken im hellen Band sind normaler Zufall. `, jsx(`span`, { class: `glueck-mark viel`, children: `Grün` }), ` heißt deutlich öfter, `, jsx(`span`, { class: `glueck-mark wenig`, children: `rot` }), ` deutlich seltener als erwartet.`] })] }),
           jsx(`svg`, {
             class: `glueck-diagramm`,
             viewBox: `0 0 ${L + Bw + 8} ${T + Hh + 40}`,
@@ -4273,8 +4261,8 @@ function GlueckStatistik() {
               jsx(`text`, { class: `glueck-achsentitel`, x: 10, y: T + Hh / 2, "text-anchor": `middle`, transform: `rotate(-90 10 ${T + Hh / 2})`, children: `Anzahl` }),
             ],
           }),
-          jsx(`div`, { class: `small muted glueck-legende`, children: [`${N} Würfe. Gestrichelt: erwartete Anzahl je Zahl (${zahl1(E)}); helles Band: normale Zufallsschwankung (±1σ). `, jsx(`span`, { class: `glueck-mark viel`, children: `grün` }), ` = auffällig oft, `, jsx(`span`, { class: `glueck-mark wenig`, children: `rot` }), ` = auffällig selten.`] }),
-          jsx(`div`, { class: `glueck-titel`, style: `margin-top:14px`, children: `Glück oder Pech? (Gauß-Kurve)` }),
+          jsx(`div`, { class: `small muted glueck-legende`, children: `${N} Würfe gezählt.` }),
+          jsx(`div`, { class: `glueck-titel`, style: `margin-top:14px`, children: [`Glück oder Pech? (Gauß-Kurve)`, jsx(InfoI, { text: `Mit fairen Würfeln liegt der Durchschnitt nach ${N} Würfen meist nah bei ${zahl1(mu)} – dort ist der Berg am höchsten. Der Strich zeigt euren Durchschnitt. Je weiter er vom Gipfel weg am Rand liegt, desto ungewöhnlicher ist euer Würfelglück.` })] }),
           jsx(`svg`, {
             class: `glueck-diagramm`,
             viewBox: `0 0 ${GL + GW + 16} ${T + GH + 40}`,
@@ -4295,15 +4283,17 @@ function GlueckStatistik() {
               jsx(`text`, { class: `glueck-achsentitel`, x: 8, y: T + GH / 2, "text-anchor": `middle`, transform: `rotate(-90 8 ${T + GH / 2})`, children: `Wahrscheinlichkeit` }),
             ],
           }),
-          jsx(`div`, { class: `small glueck-legende`, children: wuerfel === 20
-            ? `Erwartet ist ein Ø von ${zahl1(mu)}. Nur ${Math.min(anteilTiefer, 100 - anteilTiefer)} % aller zufälligen Serien mit ${N} Würfen liegen so weit ${schnitt <= mu ? `darunter` : `darüber`} oder weiter – ${Math.abs(z) < 1 ? `ganz normales Würfelglück.` : schnitt < mu ? `bei W20 ist niedrig gut: Glück!` : `bei W20 ist hoch schlecht: Pech.`}`
-            : `Erwartet ist ein Ø von ${zahl1(mu)}. ${Math.min(anteilTiefer, 100 - anteilTiefer)} % aller zufälligen Serien mit ${N} Würfen liegen so weit ${schnitt <= mu ? `darunter` : `darüber`} oder weiter – ${Math.abs(z) < 1 ? `ganz normal.` : schnitt > mu ? `auffällig hohe Würfe.` : `auffällig niedrige Würfe.`}` }),
+          jsx(`div`, { class: `small glueck-legende`, children: (() => {
+            let seltener = Math.min(anteilTiefer, 100 - anteilTiefer), hoch = schnitt > mu;
+            let urteil = Math.abs(z) < 1 ? `Das ist ganz normales Würfelglück.` : wuerfel === 20 ? (hoch ? `Bei W20 ist hoch schlecht – also eher Pech.` : `Bei W20 ist niedrig gut – also eher Glück!`) : hoch ? `Ihr würfelt auffällig hoch.` : `Ihr würfelt auffällig niedrig.`;
+            return `Euer Durchschnitt: ${zahl1(schnitt)} (fair wären ${zahl1(mu)}). Nur ${seltener} von 100 Runden mit fairen Würfeln liegen so weit oder noch weiter ${hoch ? `darüber` : `darunter`}. ${urteil}`;
+          })() }),
         ] }),
       jsx(`div`, { class: `lage-scroll`, style: `margin-top:8px`, children: jsx(`table`, { class: `lage-tab`, children: [
         jsx(`thead`, { children: jsx(`tr`, { children: [jsx(`th`, {}), jsx(`th`, { children: `Würfe` }), jsx(`th`, { children: `Ø (erw. ${wuerfel === 20 ? `10,5` : `3,5`})` }), jsx(`th`, { children: wuerfel === 20 ? `Einsen` : `Einsen` }), jsx(`th`, { children: wuerfel === 20 ? `Zwanziger` : `Sechsen` })] }) }),
         jsx(`tbody`, { children: [...zeilen, ...(zeilen.length > 1 ? [[`Party`, party]] : [])].map(([n, z]) => { let k = kenn(z); return jsx(`tr`, { children: [jsx(`th`, { children: n }), jsx(`td`, { children: k.n }), jsx(`td`, { children: zahl(k.schnitt) }), jsx(`td`, { children: k.tief }), jsx(`td`, { children: k.hoch })] }, n); }) }),
       ] }) }),
-      jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: wuerfel === 20 ? `Bei W20 ist meist niedrig gut: Einsen = Glück, Zwanziger = Pech. Gezählt wird jeder W20 und W6 auf den Geräten der Runde.` : `Gezählt wird jeder W20 und W6 auf den Geräten der Runde (z. B. Schaden, Regeneration).` }),
+      jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: wuerfel === 20 ? `Bei W20 ist niedrig meist gut: Eine 1 ist Glück, eine 20 Pech. Gezählt wird jeder Wurf auf den Geräten der Runde.` : `Gezählt wird jeder W6 auf den Geräten der Runde, z. B. Schaden und Regeneration.` }),
     ],
   });
 }

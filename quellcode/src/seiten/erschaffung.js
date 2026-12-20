@@ -75,6 +75,7 @@ import {
   Zaehler,
   kulturFarbe,
   profFarbe,
+  InfoI,
 } from './bausteine.js';
 import {
   RegelAuswahl,
@@ -1197,8 +1198,7 @@ function StartWaffen({ text: e }) {
     class: `card`,
     style: `background:var(--surface2);box-shadow:none;margin-top:10px`,
     children: [
-      jsx(`b`, { children: `Waffen und Rüstung aus der Startausrüstung` }),
-      jsx(`div`, { class: `small muted`, style: `margin:2px 0 8px`, children: `Im Text erkannt – antippen trägt sie mit den Arsenal-Werten auf der Seite „Kampf“ ein.` }),
+      jsx(`b`, { children: [`Waffen und Rüstung aus der Startausrüstung`, jsx(InfoI, { text: `Im Text erkannt – antippen trägt sie mit den Arsenal-Werten auf der Seite „Kampf“ ein.` })] }),
       jsx(`div`, {
         class: `chips`,
         children: n.map((e) =>

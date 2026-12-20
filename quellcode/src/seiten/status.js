@@ -104,6 +104,7 @@ import {
   to,
   va,
   effektKurz,
+  InfoI,
 } from './bausteine.js';
 import {
   ImportOffenKarte,
@@ -533,16 +534,11 @@ function ProbenListe() {
     l = Object.keys(e.liturgien)
       .filter((e) => !a || e.toLowerCase().includes(a))
       .sort((e, t) => e.localeCompare(t, `de`));
-  return jsx(Klappkarte, {
+  return jsx(Klappkarte, { hilfe: `Antippen zum Würfeln. Ohne Suche stehen deine besten Talente oben.`,
     id: `tisch.proben`,
     titel: `Proben`,
     info: `${o.length} Talente${c.length ? ` · ${c.length} Zauber` : ``}${l.length ? ` · ${l.length} Liturgien` : ``}`,
     children: [
-      jsx(`div`, {
-        class: `small muted`,
-        style: `margin:-4px 0 4px`,
-        children: `Antippen zum Würfeln. Ohne Suche stehen deine besten Talente oben.`,
-      }),
       jsx(Suchfeld, {
         value: t,
         onInput: n,
@@ -1828,16 +1824,11 @@ function $c() {
   let e = aktHeld.value,
     t = heldWerte.value,
     [n, r] = useState(null);
-  return jsx(Klappkarte, {
+  return jsx(Klappkarte, { hilfe: `Eigenschaft antippen, um Startwert, Steigerung oder Modifikator zu ändern.`,
     id: `held.eig`,
     titel: `Eigenschaften`,
     info: EIGENSCHAFTEN.map((e) => `${e} ${t.eig[e]}`).join(` · `),
     children: [
-      jsx(`div`, {
-        class: `small muted`,
-        style: `margin:-4px 0 6px`,
-        children: `Eigenschaft antippen, um Startwert, Steigerung oder Modifikator zu ändern.`,
-      }),
       jsx(`div`, {
         class: `list`,
         style: `box-shadow:none`,
@@ -2041,11 +2032,7 @@ function el() {
         onClose: () => r(!1),
         children: [
           jsx(`h3`, {
-            children: `Basiswerte anpassen`,
-          }),
-          jsx(`div`, {
-            class: `small muted`,
-            children: `Zugekaufte Punkte und sonstige Modifikatoren`,
+            children: [`Basiswerte anpassen`, jsx(InfoI, { text: `Zugekaufte Punkte und sonstige Modifikatoren` })],
           }),
           jsx(`h2`, {
             class: `sec`,
@@ -3371,11 +3358,7 @@ function ml({ open: e, onClose: t }) {
     },
     children: [
       jsx(`h3`, {
-        children: `Astrale Meditation`,
-      }),
-      jsx(`div`, {
-        class: `small muted`,
-        children: `Probe IN/CH/KO; danach je Spielrunde 1 LeP → 1 AsP (WdZ S. 10)`,
+        children: [`Astrale Meditation`, jsx(InfoI, { text: `Probe IN/CH/KO; danach je Spielrunde 1 LeP → 1 AsP (WdZ S. 10)` })],
       }),
       u
         ? jsx(Fragment, {
@@ -3490,11 +3473,7 @@ function hl({ open: e, onClose: t }) {
     },
     children: [
       jsx(`h3`, {
-        children: `Beschwörung`,
-      }),
-      jsx(`div`, {
-        class: `small muted`,
-        children: `Anrufung und Kontrollprobe (WdZ S. 176ff.)`,
+        children: [`Beschwörung`, jsx(InfoI, { text: `Anrufung und Kontrollprobe (WdZ S. 176ff.)` })],
       }),
       !l &&
         jsx(Fragment, {

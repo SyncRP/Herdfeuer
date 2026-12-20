@@ -2508,3 +2508,15 @@ html.scroll-gesperrt { overflow: hidden; }
 .wm-summe.voll { background: color-mix(in srgb, var(--ok) 16%, var(--surface)); }
 .wm-summe.zuviel { background: color-mix(in srgb, var(--bad) 16%, var(--surface)); }
 .wm-vs { font-size: 13px; line-height: 1.6; margin-top: 6px; }
+
+/* 1.99: Infotexte hinter „i“ */
+.info-wrap { position: relative; display: inline-block; vertical-align: middle; margin-left: 6px; line-height: 1; }
+.info-i { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--muted); color: var(--muted); font: italic 600 11px/1 Georgia, "Times New Roman", serif; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+.info-i:hover, .info-i.auf { border-color: var(--accent); color: var(--accent); }
+.info-i:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.info-i::before { content: ""; position: absolute; inset: -12px; }
+.info-pille { position: absolute; top: calc(100% + 8px); z-index: 60; width: max-content; max-width: min(300px, calc(100vw - 16px)); padding: 9px 14px; border-radius: 16px; background: var(--text); color: var(--bg); font-family: inherit; font-size: 13px; font-weight: 400; font-style: normal; line-height: 1.45; letter-spacing: normal; text-transform: none; text-align: left; white-space: normal; box-shadow: 0 6px 20px #0004; cursor: default; }
+@media (prefers-reduced-motion: no-preference) { .info-pille { animation: info-auf .14s ease-out; } }
+@keyframes info-auf { from { opacity: 0; transform: translateY(-3px); } }
+
+.beschwoerung { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }

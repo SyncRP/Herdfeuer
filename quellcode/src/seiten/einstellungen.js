@@ -63,6 +63,7 @@ import {
   ScrollSperre,
   Sheet,
   kr,
+  InfoI,
 } from './bausteine.js';
 import {
   DruckSeite,
@@ -139,13 +140,9 @@ function RegelAuswahl() {
                 class: `grow`,
                 children: [
                   jsx(`b`, {
-                    children: r
+                    children: [r
                       ? `${r} Regel${r === 1 ? `` : `n`} weicht vom Standard ab`
-                      : `Standard-Einstellung`,
-                  }),
-                  jsx(`div`, {
-                    class: `small muted`,
-                    children: `Meist legt der Meister fest, welche Regeln eure Runde nutzt. Im Zweifel den Standard lassen. Eingeschaltete Regeln rechnet die App bei Proben automatisch ein.`,
+                      : `Standard-Einstellung`, jsx(InfoI, { text: `Meist legt der Meister fest, welche Regeln eure Runde nutzt. Im Zweifel den Standard lassen. Eingeschaltete Regeln rechnet die App bei Proben automatisch ein.` })],
                   }),
                 ],
               }),
@@ -1103,12 +1100,7 @@ function LeisteEinstellen() {
     class: `card`,
     children: [
       jsx(`b`, {
-        children: `Reiter in der unteren Leiste`,
-      }),
-      jsx(`div`, {
-        class: `small muted`,
-        style: `margin:2px 0 10px`,
-        children: `Schalter: Reiter ein- oder ausblenden. Pfeile: Reihenfolge ändern. Ausgeblendete Reiter erreichst du weiter über das Menü ☰. Passen nicht alle aufs Handy, lässt sich die Leiste seitlich wischen.`,
+        children: [`Reiter in der unteren Leiste`, jsx(InfoI, { text: `Schalter: Reiter ein- oder ausblenden. Pfeile: Reihenfolge ändern. Ausgeblendete Reiter erreichst du weiter über das Menü ☰. Passen nicht alle aufs Handy, lässt sich die Leiste seitlich wischen.` })],
       }),
       jsx(`div`, {
         class: `list leiste-liste`,
@@ -1182,11 +1174,7 @@ function AnsichtSeite() {
               class: `grow`,
               children: [
                 jsx(`b`, {
-                  children: `Vereinfachte Ansicht`,
-                }),
-                jsx(`div`, {
-                  class: `small muted`,
-                  children: `Nach abgeschlossener Erschaffung werden selten gebrauchte Bereiche ausgeblendet: Erschaffung, Protokoll; Zauber nur ohne AsP, Liturgien nur ohne KaP.`,
+                  children: [`Vereinfachte Ansicht`, jsx(InfoI, { text: `Nach abgeschlossener Erschaffung werden selten gebrauchte Bereiche ausgeblendet: Erschaffung, Protokoll; Zauber nur ohne AsP, Liturgien nur ohne KaP.` })],
                 }),
               ],
             }),

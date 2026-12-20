@@ -129,11 +129,30 @@ function begleiterAusWesen(w) {
     q: w.q || ``,
   };
 }
+// 1.99: Beschwörungszauber → passende Wesen aus dem Bestiarium (oder ein selbst angelegtes Wesen)
+var BESCHWOERUNG = {
+  'Elementarer Diener': { text: `Elementargeist`, nur: (w) => w.k === `elementar` && /^Geist de/.test(w.n) },
+  Dschinnenruf: { text: `Dschinn`, nur: (w) => /^Dschinn/.test(w.n) },
+  'Meister der Elemente': { text: `Elementarer Meister`, nur: (w) => /^Elementarer Meister/.test(w.n) },
+  'Invocatio minor': { text: `niederer Dämon`, nur: (w) => w.k === `daemon` },
+  'Invocatio maior': { text: `gehörnter Dämon`, nur: (w) => w.k === `daemon` },
+  'Skelettarius Totenherr': { text: `Untoter`, nur: (w) => w.k === `untot` },
+  'Totes handle!': { text: `Untoter`, nur: (w) => w.k === `untot` },
+  "Weiße Mähn' und gold'ner Huf": { text: `magisches Pferd`, nur: (w) => /^Pferd/.test(w.n) },
+  'Meister minderer Geister': { text: `Mindergeist`, eigen: `Mindergeist` },
+  'Komm Kobold Komm': { text: `Kobold`, eigen: `Kobold` },
+  Krähenruf: { text: `Krähenschwarm`, eigen: `Krähenschwarm` },
+};
+function beschwoerungWesen(zauber) {
+  return BESCHWOERUNG[zauber] ?? null;
+}
 function begleiterLeer() {
   return { id: Kn(), name: `Neuer Begleiter`, wesen: ``, art: `tier`, lepMax: 20, lep: 20, aspMax: 0, asp: 0, ini: `10+1W6`, pa: 5, rs: 1, mr: ``, gs: ``, at: [{ n: `Biss`, dk: `H`, at: 10, tp: `1W6+2` }], notiz: ``, q: `` };
 }
 
 export {
+  BESCHWOERUNG,
+  beschwoerungWesen,
   WUNDREGELN,
   wesenWundregel,
   wundregelText,
