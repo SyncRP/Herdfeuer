@@ -1,5 +1,6 @@
 import { KULTUR_VORGABEN, RASSE_VORGABEN } from '../daten/vorgaben.js';
 import { PROFESSION_VORGABEN } from '../daten/professionsvorgaben.js';
+import { PROF_TAL, PROF_TAL_BASIS } from '../daten/professionstalente.js';
 // Herdfeuer – Rechenkern: werte (seit 1.93.3 aus app.js ausgelagert)
 import { TALENT_DATEN } from '../daten/talente.js';
 import { ZAUBER_DATEN } from '../daten/zauber.js';
@@ -1310,6 +1311,48 @@ function dschinnAnwenden(h) {
   !h.vn.Halbzauberer && !h.vn.Vollzauberer && !h.vn.Viertelzauberer && (h.vn.Viertelzauberer = { stufe: 0, ausDschinn: !0 });
   (h.vn.Halbzauberer || h.vn.Vollzauberer) && h.vn.Viertelzauberer?.ausDschinn && delete h.vn.Viertelzauberer;
 }
+// 1.104: Talentboni der Profession (WdH) – Variante = Grundprofession + eigene Boni
+function professionTalente(name, tiefe = 0) {
+  let eig = PROF_TAL[name] ?? PROF_TAL[PROF_FIX[name]] ?? null,
+    b = PROF_TAL_BASIS[name] ?? PROFESSION_VORGABEN[name]?.basis,
+    basis = b && b !== name && tiefe < 4 ? professionTalente(b, tiefe + 1) : { t: {}, w: [] },
+    t = { ...basis.t };
+  for (let [n, v] of Object.entries(eig?.t ?? {})) t[n] = (t[n] ?? 0) + v;
+  return { t, w: [...basis.w, ...(eig?.w ?? [])] };
+}
+// setzt die Boni als Startwerte während der Erschaffung; alte Boni werden vorher abgezogen
+function professionTalenteAnwenden(h) {
+  if (!h || h.ers?.fertig) return;
+  let alt = h.ers.profTal ?? {},
+    neu = h.profession ? professionTalente(h.profession).t : {},
+    kampfNamen = new Set(Yt.map((x) => x.name));
+  for (let [n, v] of Object.entries(alt)) {
+    let k = kampfNamen.has(n), z = k ? h.kampf?.talente?.[n] : h.talente?.[n];
+    if (!z) continue;
+    z.taw = (z.taw ?? 0) - v;
+    k && _n.get(n)?.art === `NK` && (z.at = Math.max(0, (z.at ?? 0) - Math.ceil(v / 2)));
+    !k && !talentDaten.get(n)?.basis && z.taw <= 0 && !z.spezL && delete h.talente[n];
+    k && z.taw <= 0 && n !== `Raufen` && n !== `Ringen` && delete h.kampf.talente[n];
+  }
+  let gesetzt = {};
+  for (let [n, v] of Object.entries(neu)) {
+    let k = kampfNamen.has(n);
+    if (k) {
+      h.kampf.talente ??= {};
+      let z = (h.kampf.talente[n] ??= { taw: 0, at: 0 });
+      z.taw = (z.taw ?? 0) + v;
+      _n.get(n)?.art === `NK` && (z.at = (z.at ?? 0) + Math.ceil(v / 2));
+    } else {
+      if (!talentDaten.has(n)) continue;
+      if (v < 0 && !h.talente[n] && !talentDaten.get(n)?.basis) continue;
+      let z = (h.talente[n] ??= { taw: 0 });
+      z.taw = (z.taw ?? 0) + v;
+    }
+    gesetzt[n] = v;
+  }
+  h.ers.profTal = gesetzt;
+  h.ers.profTalWahl = professionTalente(h.profession ?? ``).w;
+}
 function natRSAusVN(h) {
   return Math.min(3, h?.vn?.[`Natürlicher Rüstungsschutz`]?.stufe ?? 0);
 }
@@ -1490,6 +1533,8 @@ var Ks = (e, h) => (e.startwert.KL + e.startwert.IN) * 20 + prof2Werte(h).ap,
   Js = (e, t) => (e.ers.fertig ? t.apFrei : qs(e, t));
 
 export {
+  professionTalente,
+  professionTalenteAnwenden,
   dschinnAnwenden,
   RITUAL_NAMEN,
   sonstZuordnen,
