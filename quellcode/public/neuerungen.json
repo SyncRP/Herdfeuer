@@ -1,5 +1,15 @@
 [
   {
+    "v": "1.98.3",
+    "d": "2026-12-20",
+    "p": [
+      "Neu: Hexengalle – eingesetzte AsP wählen (höchstens ZfW), je AsP 1 SP, KO-Probe gegen Übelkeit (LC S. 113)",
+      "Neu: Schwarz und Rot – Wirkungsdauer in Stunden wählen, kostet 3 AsP je Stunde (LC S. 232)",
+      "Behoben: Iribaars Hand kostet 13 AsP statt W20 (W20 gilt nur borbaradianisch); Wirkung je Berührung (LC S. 134)",
+      "Behoben: Tlalucs Odem kostet 11 AsP, Reichweite 7 Schritt (Kegel), Wirkung höchstens ZfP* SR (LC S. 258)"
+    ]
+  },
+  {
     "v": "1.98.2",
     "d": "2026-12-20",
     "p": [

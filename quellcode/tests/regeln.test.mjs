@@ -664,3 +664,18 @@ test('1.98.2: Schadenszauber – Frigosphaero wie Ignisphaero (LC S. 124), Koste
   assert.equal(r.g.asp, r.g.s);
   assert.equal(r.x.s.ausdruck, '6W6'); assert.equal(r.x.asp, r.x.s.wert);
 });
+
+test('1.98.3: Hexengalle (AsP = SP), Schwarz und Rot (3 AsP je Stunde), Iribaars Hand und Tlalucs Odem nach LC', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    const h = H.neuerHeld('M'); for (const k of Object.keys(h.eig)) h.eig[k].start = 14;
+    h.magiebegabt = true; h.zauber = { Hexengalle: { zfw: 9 }, 'Schwarz und Rot': { zfw: 10 }, 'Iribaars Hand': { zfw: 8 }, 'Tlalucs Odem Pestgestank': { zfw: 8 } };
+    const w = H.berechneWerte(h), p = (n) => H.zauberProbe(h, w, n, { mod: 0 }, () => 0.05).wirkung;
+    const hg = p('Hexengalle'), sr = p('Schwarz und Rot'), ih = p('Iribaars Hand'), tl = p('Tlalucs Odem Pestgestank');
+    return { hg: [hg.anzahl, hg.schaden[0].wert, hg.kosten.asp], sr: [sr.anzahl, sr.kosten.asp], ih: [ih.kosten.asp, ih.kosten.lep], tl: tl.kosten.asp };
+  });
+  assert.deepEqual(r.hg, [9, 9, 9], 'Vorgabe: ZfW AsP eingesetzt = SP = Kosten');
+  assert.deepEqual(r.sr, [1, 3]);
+  assert.deepEqual(r.ih, [13, 0], 'Bor-Kosten in Klammern zählen nicht');
+  assert.equal(r.tl, 11);
+});

@@ -783,8 +783,17 @@ var WIRKUNG_SONDER = {
   'Fulminictus Donnerkeil': { kosten: { asp: `SP` } },
   // LC S. 149: 1W20+5 SP (+ RS metallischer Rüstungsteile), Kosten W20 AsP (eigener Wurf)
   'Kulminatio Kugelblitz': { kosten: { asp: `1W20` }, text: () => `Holt der Kugelblitz das Opfer ein: Schaden 1W20+5 SP, dazu so viele SP wie der RS seiner Metallrüstung.` },
-  'Iribaars Hand': { kosten: { asp: `1W20` } },
-  'Igniplano Flächenbrand': { kosten: { asp: 25, lep: `1W6+2`, ersch: 2 } },
+  // LC S. 113: je eingesetztem AsP 1 SP, höchstens ZfW AsP; Treffer per Fernkampfangriff (W20 auf FK-Basis +10, erschwert um RS)
+  Hexengalle: { anzahl: !0, einsatz: (zfw) => `Eingesetzte AsP (höchstens ZfW ${zfw}):`, knopf: `Übernehmen`, kosten: { asp: `SP` },
+    schadenFix: (k) => ({ wert: k, art: `SP`, ausdruck: `${k} AsP` }),
+    text: (k) => `Trifft die Spucke (Fernkampfangriff auf FK-Basis +10, um RS erschwert; Ausweichen um ZfP* erschwert): Schaden ${k} SP. Das Opfer legt eine KO-Probe +${k} ab, misslungen: 5 KR Würgen und Erbrechen.` },
+  // LC S. 134: 13 AsP (Bor: 1W20 AsP bzw. 1W20/2 LeP); Schadenswürfel bei jeder Berührung neu
+  'Iribaars Hand': { text: () => `Je Berührung (waffenlose AT, ZfP* KR lang): Opfer verliert 1W20 AP (bei 20 sinkt ein zufälliger TaW um 1). Gelingt ihm eine Selbstbeherrschungs-Probe +ZfP*, verliert es stattdessen ebenso viele AuP – mehr als KO AuP = 1 Wunde. Bei jeder Berührung neu würfeln.` },
+  // LC S. 232: 3 AsP je Stunde (vorher festlegen), je Stunde ZfP*/2 LeP
+  'Schwarz und Rot': { anzahl: !0, start: 1, max: () => 99, einsatz: () => `Wirkungsdauer in Stunden (vorher festgelegt, 3 AsP je Stunde):`, knopf: `Übernehmen`, kosten: { asp: (wk) => 3 * wk.anzahl },
+    text: (k) => `Das Opfer verliert ${k} Stunde(n) lang je Stunde ZfP*/2 LeP und insgesamt ZfP*/2 Punkte auf KO, KK, GE, FF (stündlich in dieser Reihenfolge verteilt); danach 1 SR bewusstlos. Fällt eine Eigenschaft auf 0, sinkt sie dauerhaft um 1.` },
+  // LC S. 258: 11 AsP (Bor: 1W20 AsP bzw. 1W20/2 LeP)
+  'Tlalucs Odem Pestgestank': { text: () => `Alle in der Wolke (Kegel bis 7 Schritt): ZfP* SP(A), misslungene KO-Probe: 1W6 SR bewusstlos. Der Beschwörer selbst: 1W6 SP(A) und CH −2 für eine Stunde.` },
 };
 // Kosten nach gelungener Probe: AsP (Zahl, Würfel oder gleich dem Schaden), LeP, Erschöpfung
 function kostenAuswerten(text, wk, rnd = Math.random) {
@@ -794,12 +803,14 @@ function kostenAuswerten(text, wk, rnd = Math.random) {
   if (!s) {
     if (/^\s*(TP|SP)\b/.test(roh)) s = { asp: `TP` };
     else {
+      roh = roh.replace(/\([^)]*\)/g, ``);
       let m = roh.match(/^\s*(\d*W\d+(?:\+\d+)?|\d+)/), lep = roh.match(/(\d*W\d+(?:\+\d+)?|\d+)\s*LeP/), er = roh.match(/(\d+)\s*Erschöpfung/);
       m && (s = { asp: /W/.test(m[1]) ? m[1] : Number(m[1]), lep: lep?.[1], ersch: er ? Number(er[1]) : 0 });
     }
   }
   if (!s) return null;
-  if (s.asp === `TP` || s.asp === `SP`) (erg.asp = schaden), erg.zeilen.push(`${schaden} AsP (1 AsP je ${s.asp})`);
+  if (typeof s.asp === `function`) (erg.asp = s.asp(wk)), erg.zeilen.push(`${erg.asp} AsP`);
+  else if (s.asp === `TP` || s.asp === `SP`) (erg.asp = schaden), erg.zeilen.push(`${schaden} AsP (1 AsP je ${s.asp})`);
   else if (typeof s.asp === `string`) { let r = wurf(s.asp); (erg.asp = r.v), erg.zeilen.push(`${r.v} AsP (${s.asp}: ${r.w.join(`+`) || r.v})`); }
   else (erg.asp = s.asp), erg.zeilen.push(`${s.asp} AsP`);
   if (s.lep) { let r = typeof s.lep === `string` ? wurf(s.lep) : { v: Number(s.lep), w: [] }; (erg.lep = r.v), erg.zeilen.push(`${r.v} LeP (${s.lep}${r.w.length ? `: ${r.w.join(`+`)}` : ``})`); }
@@ -811,7 +822,8 @@ var W_ATOM = String.raw`(?:\d+\s?[×x]\s?)?(?:\d*W\d+|ZfP\*|LkP\*|ZfW|LkW)(?:\s?
   W_ZIEL = { MU: `MU`, KL: `KL`, IN: `IN`, CH: `CH`, FF: `FF`, GE: `GE`, KO: `KO`, KK: `KK`, AT: `at`, PA: `pa`, FK: `fk`, INI: `ini`, MR: `mr`, GS: `gs` };
 function wirkungAuswerten(text, { k = `ZfP*`, p = 0, w = 0, anzahl = null, name = `` } = {}, rnd = Math.random) {
   let sonder = WIRKUNG_SONDER[name];
-  sonder?.anzahl ? (text = sonder.text(Math.max(1, Math.min(w || 1, anzahl ?? w ?? 1)))) : sonder?.text && (text = sonder.text());
+  let anz = sonder?.anzahl ? Math.max(1, Math.min(sonder.max ? sonder.max(w) : w || 1, anzahl ?? sonder.start ?? w ?? 1)) : null;
+  sonder?.anzahl ? (text = sonder.text(anz)) : sonder?.text && (text = sonder.text());
   let teile = [],
     schaden = [],
     schritte = [],
@@ -854,7 +866,8 @@ function wirkungAuswerten(text, { k = `ZfP*`, p = 0, w = 0, anzahl = null, name 
     for (let [, ziel, vz, zahl] of roh.matchAll(/\b(MU|KL|IN|CH|FF|GE|KO|KK|AT|PA|FK|INI|MR|GS)(?:-Basis)?\s*([+−-])\s*(\d+)/g))
       W_ZIEL[ziel] && (mods[W_ZIEL[ziel]] = (vz === `+` ? 1 : -1) * Number(zahl));
   }
-  let erg = { teile, schaden, schritte, mods, k, p, sonder: sonder ?? null, name };
+  sonder?.schadenFix && (schaden = [sonder.schadenFix(anz)]);
+  let erg = { teile, schaden, schritte, mods, k, p, sonder: sonder ?? null, name, anzahl: anz };
   // Kugeln: Schaden nach Abstand vom Zentrum (je Schritt über 1: −1 und der niedrigste Würfel)
   if (sonder?.sphaero) {
     let t = teile.find((x) => x.wuerfel?.length), wue = [...(t?.wuerfel ?? [])].sort((a, b) => a - b), rest = (t?.wert ?? 0) - wue.reduce((a, b) => a + b, 0);

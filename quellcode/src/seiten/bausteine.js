@@ -3636,7 +3636,7 @@ function wirkungDauer(wk) {
   return { rest: m ? Number(m[1]) * (/woche/i.test(m[2]) ? 7 : 1) : Math.max(1, wk.p), einheit };
 }
 function WirkungBlock({ w }) {
-  let [anzahl, setAnzahl] = useState(w.sonder?.anzahl ? Math.max(1, Math.min(w.p ? 99 : 1, w.teile.find((x) => x.wuerfel?.length)?.wuerfel.length ?? 1)) : null),
+  let [anzahl, setAnzahl] = useState(w.sonder?.anzahl ? (w.anzahl ?? Math.max(1, w.teile.find((x) => x.wuerfel?.length)?.wuerfel.length ?? 1)) : null),
     [wk, setWk] = useState(w),
     [gestartet, setGestartet] = useState(!1),
     h = aktHeld.value,
@@ -3650,10 +3650,10 @@ function WirkungBlock({ w }) {
       wk.abstand && jsx(`div`, { class: `wirkung-abstand`, children: [jsx(`div`, { class: `small muted`, children: `Schaden nach Abstand vom Zentrum (LC S. 124):` }), jsx(`div`, { class: `row`, style: `gap:6px;flex-wrap:wrap`, children: wk.abstand.map((a) => jsx(`span`, { class: `chip`, children: [a.schritt === 1 ? `bis 1 Schritt` : `${a.schritt} Schritt`, `: `, jsx(`b`, { children: [a.tp, ` TP`] })] }, a.schritt)) })] }),
       wk.neben && jsx(`div`, { class: `small`, style: `margin-top:6px`, children: [jsx(`b`, { children: `Elementare Nebenwirkung (LC S. 123): ` }), wk.neben] }),
       wk.kosten && jsx(`div`, { class: `small`, style: `margin-top:6px`, children: [jsx(`b`, { children: `Kosten: ` }), wk.kosten.zeilen.join(`, `), w.name === `Fulminictus Donnerkeil` ? ` (höchstens so viele SP, wie AsP vorhanden sind)` : ``, wk.kosten.lep || wk.kosten.ersch ? ` – LeP und Erschöpfung werden mit dem AsP-Abzug unten abgebucht.` : ``] }),
-      w.sonder?.anzahl && jsx(`div`, { class: `small`, style: `margin-top:8px`, children: `Eingesetzte Würfel (vor der Probe angesagt, höchstens ZfW ${zfw}):` }),
+      w.sonder?.anzahl && jsx(`div`, { class: `small`, style: `margin-top:8px`, children: w.sonder.einsatz ? w.sonder.einsatz(zfw) : `Eingesetzte Würfel (vor der Probe angesagt, höchstens ZfW ${zfw}):` }),
       w.sonder?.anzahl && jsx(`div`, { class: `row`, style: `gap:8px;align-items:center;margin-top:4px`, children: [
-        jsx(Zaehler, { value: anzahl, min: 1, max: Math.max(1, zfw), onChange: setAnzahl }),
-        jsx(`button`, { class: `btn ton`, onClick: () => { let n = { ...wirkungAuswerten(``, { k: w.k, p: w.p, w: zfw, name: w.name, anzahl }), name: w.name, wd: w.wd }; n.kosten = kostenAuswerten(``, n); w.kosten = n.kosten; setWk(n); wirkungKostenNeu.value = n.kosten; }, children: `Schaden würfeln` }),
+        jsx(Zaehler, { value: anzahl, min: 1, max: w.sonder.max ? w.sonder.max(zfw) : Math.max(1, zfw), onChange: setAnzahl }),
+        jsx(`button`, { class: `btn ton`, onClick: () => { let n = { ...wirkungAuswerten(``, { k: w.k, p: w.p, w: zfw, name: w.name, anzahl }), name: w.name, wd: w.wd }; n.kosten = kostenAuswerten(``, n); w.kosten = n.kosten; setWk(n); wirkungKostenNeu.value = n.kosten; }, children: w.sonder.knopf ?? `Schaden würfeln` }),
       ] }),
       mods && h && jsx(`button`, {
         class: `btn ton`,
