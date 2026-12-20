@@ -9210,7 +9210,7 @@ function HauptApp() {
                   ` `,
                   jsx(`span`, {
                     class: `muted`,
-                    style: `font-size:14px`,
+                    style: `font-size:var(--fs-text)`,
                     children: `▾`,
                   }),
                 ],
@@ -10065,6 +10065,7 @@ export { o as t };
 
 // Für die Seiten-Module (src/seiten/) freigegeben
 export {
+  aktiverReiter,
   wirkungKostenNeu,
   heuteText,
   wuerfelStat,

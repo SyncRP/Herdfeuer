@@ -704,7 +704,7 @@ function ZusatzSicht() {
             }),
           e !== `ers` &&
             jsx(`h2`, {
-              style: `margin:4px 4px 12px;font-size:22px`,
+              style: `margin:4px 4px 12px;font-size:var(--fs-seite)`,
               children: SICHT_NAMEN[e],
             }),
           // 1.88: zusammengelegte Seiten mit Reitern
@@ -1007,7 +1007,7 @@ function Einstellungen() {
   return jsx(Fragment, {
     children: [
       jsx(`h2`, {
-        style: `margin:4px 0 8px;font-size:22px`,
+        style: `margin:4px 0 8px;font-size:var(--fs-seite)`,
         children: `Einstellungen`,
       }),
       e.map(([e, r]) =>

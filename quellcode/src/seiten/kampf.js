@@ -105,6 +105,7 @@ import {
 } from './held.js';
 import {
   LaufendeEffekte,
+  BegleiterSeite,
 } from './meister.js';
 import {
   Fl,
@@ -1076,7 +1077,7 @@ function Gl() {
                 }),
                 jsx(`div`, {
                   class: `wert`,
-                  style: `text-align:center;font-size:20px`,
+                  style: `text-align:center;font-size:var(--fs-titel)`,
                   children: t,
                 }),
               ],
@@ -2718,7 +2719,7 @@ function ru() {
                     }),
                     jsx(`div`, {
                       class: `wert`,
-                      style: `text-align:center;font-size:18px`,
+                      style: `text-align:center;font-size:var(--fs-titel)`,
                       children: t,
                     }),
                   ],
@@ -3642,9 +3643,19 @@ function KampfLeiste() {
 
 function KampfSeite() {
   let e = aktHeld.value,
-    [t, n] = useState(null);
+    [t, n] = useState(null),
+    // 1.100: Reiter Held / Begleiter
+    [kreiter, setKreiter] = useState(() => { try { return sessionStorage.getItem(`dsa41.kampfReiter`) || `held`; } catch { return `held`; } }),
+    anzB = (e.begleiter ?? []).length,
+    reiterWahl = (v) => { setKreiter(v); try { sessionStorage.setItem(`dsa41.kampfReiter`, v); } catch {} };
+  if (kreiter === `begl`)
+    return jsx(Fragment, { children: [
+      jsx(`div`, { class: `seiten-reiter`, children: jsx(G, { value: `begl`, options: [[`held`, `Held`], [`begl`, anzB ? `Begleiter (${anzB})` : `Begleiter`]], onChange: reiterWahl }) }),
+      jsx(BegleiterSeite, {}),
+    ] });
   return jsx(Fragment, {
     children: [
+      jsx(`div`, { class: `seiten-reiter`, children: jsx(G, { value: `held`, options: [[`held`, `Held`], [`begl`, anzB ? `Begleiter (${anzB})` : `Begleiter`]], onChange: reiterWahl }) }),
       jsx(KampfLeiste, {}),
       jsx(KampfAktion, {
         onAktion: n,

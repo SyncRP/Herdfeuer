@@ -1,5 +1,14 @@
 [
   {
+    "v": "1.100.0",
+    "d": "2026-12-20",
+    "p": [
+      "Neu: Kampf-Seite mit Reiter „Begleiter“ – Werte, Angriff, Parade, INI und LeP deiner Begleiter",
+      "Neu: Begleiter kompakt auf der Statusseite: LeP und AsP mit schnellem −/+",
+      "Verbessert: Einheitliche Schriftgrößen – die App nutzt nur noch wenige feste Stufen"
+    ]
+  },
+  {
     "v": "1.99.0",
     "d": "2026-12-20",
     "p": [

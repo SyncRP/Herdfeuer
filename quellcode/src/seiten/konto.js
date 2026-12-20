@@ -318,7 +318,7 @@ function yp({ eingebettet = !1 } = {}) {
                   class: `f`,
                   readOnly: !0,
                   rows: 7,
-                  style: `font-family:monospace;font-size:11px`,
+                  style: `font-family:monospace;font-size:var(--fs-mini)`,
                   value: FIREBASE_REGELN,
                   onFocus: (e) => e.target.select(),
                 }),
@@ -347,7 +347,7 @@ function yp({ eingebettet = !1 } = {}) {
 };`,
               value: e,
               onInput: (e) => t(e.target.value),
-              style: `font-family:monospace;font-size:12px`,
+              style: `font-family:monospace;font-size:var(--fs-hinweis)`,
             }),
             e &&
               !s &&

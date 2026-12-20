@@ -746,7 +746,7 @@ function StartAnmeldung({ kompakt = !1 } = {}) {
               !kompakt && jsx(`div`, { class: `start-trenner`, children: jsx(`span`, { children: `Anmelden (freiwillig)` }) }),
               !kompakt && jsx(`div`, { class: `small muted`, style: `margin:-2px 0 4px`, children: `Eine Anmeldung ist nicht nötig – alles wird auf diesem Gerät gespeichert. Mit Konto werden deine Helden zusätzlich online gesichert und lassen sich auf ein anderes Gerät übertragen.` }),
 
-              jsx(`button`, { class: `btn ton block start-login`, onClick: () => setKonto(!0), children: [jsx(`span`, { "aria-hidden": `true`, style: `font-size:18px`, children: `✉` }), `Mit E-Mail anmelden`] }),
+              jsx(`button`, { class: `btn ton block start-login`, onClick: () => setKonto(!0), children: [jsx(`span`, { "aria-hidden": `true`, style: `font-size:var(--fs-titel)`, children: `✉` }), `Mit E-Mail anmelden`] }),
               !firebaseKonfig.value &&
                 jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `Für die Anmeldung braucht die App einen Online-Speicher (Firebase). Den richtet einmal jemand aus der Runde ein – am einfachsten den QR-Code des Meisters scannen.` }),
             ],
@@ -838,7 +838,7 @@ function MeisterHelden() {
         class: `row`,
         style: `margin:4px 0 8px`,
         children: [
-          jsx(`h2`, { class: `grow`, style: `margin:0;font-size:22px`, children: `Helden der Party` }),
+          jsx(`h2`, { class: `grow`, style: `margin:0;font-size:var(--fs-seite)`, children: `Helden der Party` }),
           jsx(`span`, { class: `small muted`, children: [ids.length, ` `, ids.length === 1 ? `Held` : `Helden`] }),
         ],
       }),
@@ -860,7 +860,7 @@ function MeisterOhneParty() {
     class: `card leer`,
     style: `padding:28px 16px`,
     children: [
-      jsx(`div`, { style: `font-size:16px;color:var(--text);margin-bottom:6px;font-weight:700`, children: `Noch keine Party` }),
+      jsx(`div`, { style: `font-size:var(--fs-text);color:var(--text);margin-bottom:6px;font-weight:700`, children: `Noch keine Party` }),
       `Gründe eine Party für deine Runde. Die Spieler treten mit Code oder QR-Code bei – dann siehst du hier ihre Helden.`,
       jsx(`div`, { children: jsx(`button`, { class: `btn`, style: `margin-top:14px`, onClick: () => (meisterSicht.value = `setup`), children: `Einrichtung starten` }) }),
       jsx(`div`, { children: jsx(`button`, { class: `btn txt`, style: `margin-top:4px`, onClick: () => (meisterSicht.value = `party`), children: `Ich habe schon eine Party (Code eingeben)` }) }),
@@ -917,7 +917,7 @@ function EinrichtungsAssistent({ onFertig }) {
       jsx(`div`, { class: `card einricht-karte`, children: [...inhalt, jsx(`div`, { class: `row`, style: `gap:8px;margin-top:16px`, children: knoepfe })] });
   return jsx(Fragment, {
     children: [
-      jsx(`h2`, { style: `margin:4px 4px 4px;font-size:22px`, children: [`Einrichtung für den Meister`, jsx(InfoI, { text: `In fünf Schritten zur eigenen Party. Überspringen ist jederzeit möglich – was noch fehlt, zeigt dir danach die Party-Seite.` })] }),
+      jsx(`h2`, { style: `margin:4px 4px 4px;font-size:var(--fs-seite)`, children: [`Einrichtung für den Meister`, jsx(InfoI, { text: `In fünf Schritten zur eigenen Party. Überspringen ist jederzeit möglich – was noch fehlt, zeigt dir danach die Party-Seite.` })] }),
       jsx(`ol`, {
         class: `einricht-schritte`,
         children: EINRICHT_SCHRITTE.map((t, i) =>

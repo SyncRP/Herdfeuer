@@ -672,7 +672,7 @@ function MeisterApp() {
             onClick: () => (meisterProfilOffen.value = !0),
             "aria-label": `Profilmenü`,
             children: [
-              jsx(`h1`, { children: [`Meister `, jsx(`span`, { class: `muted`, style: `font-size:14px`, children: `▾` })] }),
+              jsx(`h1`, { children: [`Meister `, jsx(`span`, { class: `muted`, style: `font-size:var(--fs-text)`, children: `▾` })] }),
               jsx(`span`, { class: `sub`, children: s ? d?.info?.name || `Party ${s.code}` : `keine Party geöffnet` }),
             ],
           }),
@@ -708,7 +708,7 @@ function MeisterApp() {
             jsx(Fragment, {
               children: [
                 jsx(`button`, { class: `btn txt`, style: `padding-left:0`, onClick: () => setze([`konto`, `hilfe`, `fehler`].includes(sicht) ? `einst` : `tisch`), children: `‹ Zurück` }),
-                sicht !== `setup` && jsx(`h2`, { style: `margin:4px 4px 12px;font-size:22px`, children: neben[sicht] }),
+                sicht !== `setup` && jsx(`h2`, { style: `margin:4px 4px 12px;font-size:var(--fs-seite)`, children: neben[sicht] }),
               ],
             }),
           sicht === `tisch` && (s ? jsx(Spieltisch, {}) : jsx(MeisterOhneParty, {})),
@@ -1025,7 +1025,7 @@ function HeldUebergabe() {
       online &&
         jsx(Fragment, {
           children: [
-            jsx(`h3`, { style: `margin:16px 0 6px;font-size:15px`, children: `Held empfangen` }),
+            jsx(`h3`, { style: `margin:16px 0 6px;font-size:var(--fs-text)`, children: `Held empfangen` }),
             jsx(`div`, {
               class: `row`,
               style: `gap:6px`,

@@ -3058,7 +3058,7 @@ function _c() {
                     }),
                     jsx(`div`, {
                       class: `wert`,
-                      style: `text-align:center;font-size:20px`,
+                      style: `text-align:center;font-size:var(--fs-titel)`,
                       children: n.geld[e],
                     }),
                   ],

@@ -973,7 +973,7 @@ function $d({ open: e, onClose: t, onFertig: n }) {
               class: `f`,
               readOnly: !0,
               rows: 7,
-              style: `font-family:monospace;font-size:11px`,
+              style: `font-family:monospace;font-size:var(--fs-mini)`,
               value: FIREBASE_REGELN,
             }),
             jsx(`div`, {
@@ -1127,7 +1127,7 @@ function $d({ open: e, onClose: t, onFertig: n }) {
 };`,
               value: a,
               onInput: (e) => o(e.target.value),
-              style: `font-family:monospace;font-size:12px`,
+              style: `font-family:monospace;font-size:var(--fs-hinweis)`,
             }),
             a &&
               !d &&
@@ -3270,7 +3270,7 @@ function Spieltisch() {
     return jsx(Fragment, {
       children: [
         jsx(`h2`, {
-          style: `margin:4px 0 8px;font-size:22px`,
+          style: `margin:4px 0 8px;font-size:var(--fs-seite)`,
           children: `Spieltisch`,
         }),
         jsx(`div`, {
@@ -3278,7 +3278,7 @@ function Spieltisch() {
           style: `padding:28px 16px`,
           children: [
             jsx(`div`, {
-              style: `font-size:15px;color:var(--text);margin-bottom:6px`,
+              style: `font-size:var(--fs-text);color:var(--text);margin-bottom:6px`,
               children: `Noch in keiner Party`,
             }),
             `Hier siehst du deine Mitspieler: Bild, Name, Herkunft, Energie, Zustand, Wunden und im Kampf die Zugreihenfolge nach Initiative. Sonderfertigkeiten, Inventar und Talente bleiben privat.`,
@@ -3323,7 +3323,7 @@ function Spieltisch() {
         children: [
           jsx(`h2`, {
             class: `grow`,
-            style: `margin:0;font-size:22px`,
+            style: `margin:0;font-size:var(--fs-seite)`,
             children: `Spieltisch`,
           }),
           jsx(`span`, {
@@ -3500,7 +3500,7 @@ function PartyVerbunden() {
                       ],
                     })
                   : jsx(`b`, {
-                      style: `font-size:18px`,
+                      style: `font-size:var(--fs-titel)`,
                       children: t?.info?.name ?? `Party`,
                     }),
                 jsx(`div`, {
@@ -3645,7 +3645,7 @@ function PartyVerbunden() {
             text: p,
           }),
           jsx(`div`, {
-            style: `text-align:center;margin:12px 0 4px;font-size:26px;font-weight:700;letter-spacing:.2em`,
+            style: `text-align:center;margin:12px 0 4px;font-size:var(--fs-gross);font-weight:700;letter-spacing:.2em`,
             children: e.code,
           }),
           jsx(`p`, {

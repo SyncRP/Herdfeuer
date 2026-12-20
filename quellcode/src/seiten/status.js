@@ -31,6 +31,8 @@ import {
   useState,
   zc,
   zonenPunkt,
+  offeneSicht,
+  aktiverReiter,
 } from '../app.js';
 import {
   J,
@@ -1334,6 +1336,40 @@ function HudProben() {
   });
 }
 
+// 1.100: Begleiter kompakt auf der Statusseite (LeP/AsP mit schnellem −/+)
+function BegleiterKompakt() {
+  let h = aktHeld.value,
+    liste = h?.begleiter ?? [];
+  if (!liste.length) return null;
+  let aendern = (i, k, d) =>
+      heldAendern((x) => {
+        let b = x.begleiter?.[i];
+        b && (b[k] = Math.max(0, Math.min(b[k + `Max`] ?? 999, (b[k] ?? 0) + d)));
+      }, { art: `Begleiter`, text: `${liste[i].name}: ${d > 0 ? `+` : ``}${d} ${k === `lep` ? `LeP` : `AsP`}` }),
+    oeffnen = () => {
+      try { sessionStorage.setItem(`dsa41.kampfReiter`, `begl`); } catch {}
+      (offeneSicht.value = null), (aktiverReiter.value = `kampf`), window.scrollTo(0, 0);
+    },
+    zeile = (b, i, k, max) => {
+      let w = b[k] ?? 0, pz = Math.max(0, Math.min(100, (w / Math.max(1, max)) * 100));
+      return jsx(`div`, { class: `begl-kmp-wert`, children: [
+        jsx(`span`, { class: `begl-kmp-k`, children: k === `lep` ? `LeP` : `AsP` }),
+        jsx(`button`, { class: `begl-kmp-pm`, "aria-label": `${b.name}: 1 ${k === `lep` ? `LeP` : `AsP`} weniger`, onClick: () => aendern(i, k, -1), children: `−` }),
+        jsx(`div`, { class: `begl-bar` + (k === `asp` ? ` asp` : ``), children: jsx(`i`, { class: k === `lep` && w <= max / 4 ? `kritisch` : ``, style: { width: `${pz}%` } }) }),
+        jsx(`button`, { class: `begl-kmp-pm`, "aria-label": `${b.name}: 1 ${k === `lep` ? `LeP` : `AsP`} mehr`, onClick: () => aendern(i, k, 1), children: `+` }),
+        jsx(`b`, { class: `begl-kmp-zahl`, children: [w, jsx(`small`, { children: ` / ${max}` })] }),
+      ] });
+    };
+  return jsx(`section`, { class: `card begl-kompakt`, children: [
+    jsx(`div`, { class: `row`, style: `align-items:center`, children: [jsx(`h2`, { class: `grow`, style: `margin:0`, children: `Begleiter` }), jsx(`button`, { class: `btn txt`, onClick: oeffnen, children: `Alle Werte` })] }),
+    liste.map((b, i) => jsx(`div`, { class: `begl-kmp`, children: [
+      jsx(`button`, { class: `begl-kmp-name`, onClick: oeffnen, children: [jsx(`b`, { children: b.name }), b.lep <= 5 && b.lepMax > 5 ? jsx(`span`, { class: `begl-kmp-warn`, children: ` kampfunfähig` }) : null] }),
+      zeile(b, i, `lep`, b.lepMax ?? 0),
+      b.aspMax > 0 && zeile(b, i, `asp`, b.aspMax),
+    ] }, b.id ?? i)),
+  ] });
+}
+
 function StatusSeite() {
   let [e, t] = useState(!1),
     n = aktHeld.value,
@@ -1343,6 +1379,7 @@ function StatusSeite() {
     children: [
       jsx(ImportOffenKarte, {}),
       jsx(HudZustand, { onErholung: (k) => t(k || `nacht`) }),
+      jsx(BegleiterKompakt, {}),
       jsx(HudWerte, {}),
       jsx(HudProben, {}),
       jsx(ErholungSheet, {
@@ -1409,7 +1446,7 @@ function KampfwerteKarte() {
                 }),
                 jsx(`div`, {
                   class: `wert`,
-                  style: `text-align:center;font-size:18px`,
+                  style: `text-align:center;font-size:var(--fs-titel)`,
                   children: t,
                 }),
               ],
@@ -1436,7 +1473,7 @@ function KampfwerteKarte() {
                 children: `Initiative im Kampf`,
               }),
               jsx(`div`, {
-                style: `font-size:20px;font-weight:700`,
+                style: `font-size:var(--fs-titel);font-weight:700`,
                 children:
                   _kr.ini !== null && _kr.ini !== void 0 ? _kr.ini : `–`,
               }),
@@ -1873,7 +1910,7 @@ function $c() {
                 }),
                 jsx(`span`, {
                   class: `wert`,
-                  style: `font-size:18px`,
+                  style: `font-size:var(--fs-titel)`,
                   children: t.eig[n],
                 }),
               ],
@@ -2142,7 +2179,7 @@ function tl() {
         class: `grow`,
         children: [
           jsx(`div`, {
-            style: `font-size:18px;font-weight:600`,
+            style: `font-size:var(--fs-titel);font-weight:600`,
             children: e.name || `Unbenannt`,
           }),
           jsx(`div`, {
@@ -4422,12 +4459,12 @@ function vl({ af: e, onClose: t }) {
         : jsx(Fragment, {
             children: [
               jsx(`div`, {
-                style: `font-size:28px;font-weight:600;margin:10px 0`,
+                style: `font-size:var(--fs-gross);font-weight:600;margin:10px 0`,
                 children: [
                   e.akt,
                   jsx(`span`, {
                     class: `muted`,
-                    style: `font-size:16px;font-weight:400`,
+                    style: `font-size:var(--fs-text);font-weight:400`,
                     children: [e.max > 0 ? ` / ${e.max}` : ``, ` Ladung(en)`],
                   }),
                 ],
