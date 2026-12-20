@@ -756,7 +756,7 @@ function menueGruppen() {
           `${e.kampf.nk.length + e.kampf.fk.length} Waffen · ${e.kampf.ruestung.length} Rüstungsteile · ${e.verw.inventar.length} Gegenstände · ${t.D} D`,
         ],
         [`vn`, `Vor- und Nachteile & SF`, `${Object.keys(e.vn).length} Vor-/Nachteile · ${Object.keys(e.sf).length} SF`],
-        [`begl`, `Begleiter`, (e.begleiter ?? []).length ? (e.begleiter ?? []).map((b) => b.name).join(`, `) : `Tier, Dämon, Elementar …`],
+        // 1.104.2: Begleiter stehen auf der Kampf-Seite (Reiter „Begleiter“) und kompakt auf Status
         [
           `zus`,
           `Zustände & Reise`,

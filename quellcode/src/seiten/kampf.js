@@ -230,9 +230,15 @@ function KampfAktion({ onAktion: e }) {
                       e.w.id,
                     ),
                   ),
+                  jsx(iu, {
+                    alsChip: !0,
+                    an: o?.id === `kt:Raufen` || o?.id === `kt:Ringen`,
+                    onWahl: () => o?.id === `kt:Raufen` || o?.id === `kt:Ringen` || s(t.kampf.talente.Raufen ? `kt:Raufen` : `kt:Ringen`),
+                  }),
                   c
                     .filter(
                       (e) =>
+                        e.name !== `Raufen` && e.name !== `Ringen` &&
                         !t.kampf.nk.some((t) => t.talent === e.name) &&
                         !t.kampf.fk.some((t) => t.talent === e.name),
                     )
@@ -3006,7 +3012,7 @@ function ru() {
   });
 }
 
-function iu() {
+function iu({ alsChip, an, onWahl } = {}) {
   let e = aktHeld.value,
     [t, n] = useState(!1),
     [r, i] = useState(`Raufen`),
@@ -3023,13 +3029,14 @@ function iu() {
     S = Ai.find((e) => e.name === s && e.tal === r && e.art === a);
   return jsx(Fragment, {
     children: [
+      // 1.104.2: als Chip unter „Aktion“ (ersetzt Raufen/Ringen dort)
       jsx(`button`, {
-        class: `btn block ton`,
-        style: `margin:12px 0 0`,
+        class: alsChip ? `chip` + (an ? ` on` : ``) : `btn block ton`,
+        style: alsChip ? `` : `margin:12px 0 0`,
         onClick: () => {
-          (g(null), v(null), n(!0));
+          (onWahl?.(), g(null), v(null), n(!0));
         },
-        children: `Waffenloser Kampf …`,
+        children: alsChip ? `Waffenloser Kampf` : `Waffenloser Kampf …`,
       }),
       jsx(Sheet, {
         open: t,
@@ -3665,7 +3672,6 @@ function KampfSeite() {
       jsx(Gl, {}),
 
       jsx(au, {}),
-      jsx(iu, {}),
       jsx(`button`, {
         class: `btn ton block`,
         style: `margin:4px 0 12px`,
