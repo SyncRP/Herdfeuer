@@ -1,6 +1,7 @@
 // Herdfeuer – Rechenkern: kampf (seit 1.93.3 aus app.js ausgelagert)
 import { Mn, P, _n, berechneWerte, jn, kn, regelAn, sfDaten, vnWirkungS } from './werte.js';
 import { RechenSchritte, Y, mitVorzeichen } from './proben.js';
+import { ARSENAL_DATEN } from '../daten/arsenal.js';
 
 var Wr = (e, t) =>
     P(e, `Waffenmeister`) &&
@@ -1663,10 +1664,24 @@ function wmManText(w) {
 function fkAktuelleWaffe(h) {
   return h.kampf.fk.find((x) => x.id === h.kampf.waffe) ?? h.kampf.fk[0] ?? null;
 }
+// 1.105.1: Regeln der Pfeil- und Bolzentypen (Arsenal S. 46–48), soweit sie sich rechnen lassen
+const GESCHOSS_WERTE = {
+  'Gehärteter Kriegspfeil / -bolzen': { rs: `RS des Ziels halbiert` },
+  'Kettenbrecher': { rs: `RS aus Kette/Stoff 0, aus Misch-/Lederrüstung halbiert` },
+  'Stumpfer Pfeil / Bolzen': { reichHalb: true, tpA: true },
+  'Sehnen- / Seilschneider': { reichHalb: true, tpW: `1W6`, rs: `RS des Ziels verdoppelt` },
+  'Brandpfeil / Brandbolzen': { reichHalb: true, probe: 4, tpA: true },
+};
+function geschossRegel(w) {
+  if (!w?.geschoss || ![`Bogen`, `Armbrust`].includes(w.talent)) return null;
+  let m = ARSENAL_DATEN.munition.find((x) => x.name === w.geschoss);
+  return m ? { name: m.name, seite: m.seite, text: m.regel, ...(GESCHOSS_WERTE[m.name] ?? {}) } : null;
+}
 function fkReichweiten(h, w = fkAktuelleWaffe(h)) {
   let z = String(w?.reichweiten ?? ``).split(`(`)[0].match(/\d+/g)?.map(Number) ?? [];
   if (z.length < 5) return null;
   let f = w && Wr(h, w.name) && h.kampf.wms.reich ? 1 + 0.1 * Math.min(2, h.kampf.wms.reich) : 1;
+  geschossRegel(w)?.reichHalb && (f /= 2);
   return z.slice(0, 5).map((x) => Math.round(x * f));
 }
 function fkEntfIndex(h, notiz) {
@@ -1687,6 +1702,8 @@ function fkLadezeit(h, w) {
 }
 
 export {
+  geschossRegel,
+  GESCHOSS_WERTE,
   fkAktuelleWaffe,
   fkEntfIndex,
   fkLadezeit,

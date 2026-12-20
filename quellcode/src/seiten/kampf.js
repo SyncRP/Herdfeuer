@@ -48,6 +48,7 @@ import {
   wmPunkte,
   wmVoraussetzungen,
   fkReichweiten,
+  geschossRegel,
   fkEntfIndex,
   fkAktuelleWaffe,
   fkLadezeit,
@@ -1594,6 +1595,18 @@ function Yl({ blatt } = {}) {
           jsx(`span`, { class: `grow`, children: [jsx(`b`, { children: [`Immer günstigste Entfernung`, jsx(InfoI, { text: `Erschwernis wie „sehr nah“ und der höchste TP-Bonus der Waffe – unabhängig von der gewählten Entfernung.` })] })] }),
         ],
       }),
+      // 1.105.1: Pfeil- bzw. Bolzentyp beim Schuss wählen (Arsenal S. 46–48)
+      (() => {
+        let w = fkAktuelleWaffe(e);
+        if (!w || ![`Bogen`, `Armbrust`].includes(w.talent)) return null;
+        let g = geschossRegel(w);
+        return jsx(`div`, { style: `margin:0 0 8px`, children: [
+          jsx(`label`, { class: `fl`, children: [w.talent === `Armbrust` ? `Bolzen` : `Pfeil`, ` für ${w.name}`, jsx(InfoI, { text: `Typ des Geschosses (Arsenal S. 46–48). Reichweite, Erschwernis und Schaden werden angepasst; Regeln, die den Gegner betreffen, stehen im Schadenswurf.` })] }),
+          jsx(`select`, { class: `f`, value: w.geschoss && !/^Jagd/.test(w.geschoss) ? w.geschoss : ``, onChange: (x) => heldAendern((n) => { let v = n.kampf.fk.find((y) => y.id === w.id); v && (v.geschoss = x.target.value || void 0); }),
+            children: [jsx(`option`, { value: ``, children: `Jagdpfeil / -bolzen (Standard)` }), El.munition.filter((m) => !/^Jagd/.test(m.name)).map((m) => jsx(`option`, { value: m.name, children: m.name }, m.name))] }),
+          g && jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: g.text }),
+        ] });
+      })(),
       // 1.98.1: Entfernung in Schritt – die Stufe ergibt sich aus den Reichweiten der Waffe (mit Waffenmeister-Bonus)
       !t.maxEntf && jsx(`div`, { class: `row`, style: `gap:8px;align-items:center;margin:0 0 6px`, children: [
         jsx(`span`, { class: `grow`, children: [jsx(`b`, { children: `Entfernung in Schritt` }), jsx(`span`, { class: `small muted`, style: `display:block`, children: fkReichweiten(e) ? `${fkAktuelleWaffe(e)?.name}: ${fkReichweiten(e).join(` / `)} Schritt${Number(t.schritt) > 0 ? ` → ${jn.entf[fkEntfIndex(e)]}` : ` · 0 = Stufe von Hand wählen`}` : `Für die gewählte Fernwaffe sind keine Reichweiten eingetragen.` })] }),

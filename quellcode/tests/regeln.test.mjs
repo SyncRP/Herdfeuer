@@ -771,3 +771,34 @@ test('1.105: Zauberwirkungen – Axxeleratus, Armatrutz, Karnifilo, Attributo (L
   assert.deepEqual(r.atBas, [r.atBas[0], r.atBas[0] + 5, r.atBas[2], r.atBas[2] - 5, r.atBas[4], r.atBas[4]]);
   assert.deepEqual(r.attr, { GE: 3 });
 });
+
+test('1.105.1: Rechenweg ohne „sonstige Anpassung“ (Axxeleratus INI ×2, Ausweichen) und Pfeiltypen (Arsenal S. 46–48)', async () => {
+  const r = await page.evaluate(() => { try {
+    const H = globalThis.__herdfeuer;
+    const h = H.neuerHeld('S'); for (const k of Object.keys(h.eig)) h.eig[k].start = 14;
+    h.kampf.talente.Bogen = { taw: 10, at: 10 };
+    h.kampf.fk = [{ id: 'b', name: 'Kurzbogen', talent: 'Bogen', tp: '1W6+4', reichweiten: '5/15/25/40/60 (+1/+1/0/0/-1)', ladezeit: '2', munition: null }];
+    h.kampf.waffe = 'b';
+    const k = H.katalogEffekt('Axxeleratus Blitzgeschwind', { p: 6, w: 10 });
+    h.kampf.effekte = [{ ...k, name: 'Axxeleratus Blitzgeschwind', rest: 18, einheit: 'KR' }];
+    const w = H.berechneWerte(h);
+    const ini = H.initiativeWurf(h, {}, () => 0);
+    const opt = { mod: 0, man: 0, p: [], sf: {}, aw: { art: 0, fk: 0, nah: false } };
+    const aw = H.kampfProbe(h, { ...opt, art: 'AW' }, () => 0.5);
+    const z = (s) => s.schritte.filter(({ text: t }) => /sonstige|nicht zugeordnet/.test(t)).length;
+    const rw0 = H.fkReichweiten(h);
+    h.kampf.fk[0].geschoss = 'Brandpfeil / Brandbolzen';
+    const rw1 = H.fkReichweiten(h);
+    const fk = H.kampfProbe(h, { ...opt, art: 'AT', waffeId: 'b', talent: 'Bogen' }, () => 0.05);
+    h.kampf.fk[0].geschoss = 'Sehnen- / Seilschneider';
+    const sch = H.schadenWurf(h, { waffeId: 'b', talent: 'Bogen', entfTP: 0, fkTP: 0 }, { ausdruck: '1W6+4' }, () => 0.5);
+    return { ini: z(ini), iniX2: ini.schritte.some(({ text: t }) => /INI-Basis ×2/.test(t)), aw: z(aw), awEff: aw.schritte.some(({ text: t }) => /Effekt Axxeleratus/.test(t)),
+      rw0, rw1, brand: fk.schritte.filter(({ text: t }) => /Brand/.test(t)).map((x) => x.wert).join(), tpA: !!fk.schaden?.tpA,
+      sehne: sch.schritte.filter(({ text: t }) => /Sehnen/.test(t)).length };
+  } catch (e) { return { err: e.stack }; } });
+  if (r.err) throw new Error(r.err);
+  assert.equal(r.ini, 0); assert.ok(r.iniX2); assert.equal(r.aw, 0); assert.ok(r.awEff);
+  assert.deepEqual(r.rw1, r.rw0.map((x) => Math.round(x / 2)), 'Brandpfeil: Reichweite halbiert');
+  assert.equal(r.brand, '-4', 'Brandpfeil: Probe +4'); assert.ok(r.tpA, 'Brandpfeil: TP(A)');
+  assert.equal(r.sehne, 2, 'Sehnenschneider: +1W6 und RS-Hinweis');
+});

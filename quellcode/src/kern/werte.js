@@ -1168,6 +1168,7 @@ function berechneWerte(e) {
     Te.length && (A += ` · ` + Te.join(` · `)),
     {
       eig: a,
+      eigBasis: aB,
       probe: y,
       startwert: i,
       max: o,

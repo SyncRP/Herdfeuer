@@ -69,6 +69,7 @@ import {
   fkEntfIndex,
   fkLadezeit,
   fkReichweiten,
+  geschossRegel,
 } from '../kern/kampf.js';
 import {
   $i,
@@ -1003,7 +1004,12 @@ function gi(e, t, n = Math.random) {
       } else
         (l && l.w.spez && (i.z(`Waffenspezialisierung (FK)`, `+2`), (a += 2)),
           l && Wr(e, l.w.name) && e.kampf.wms.at && (i.z(`Waffenmeister (WdS S. 190)`, mitVorzeichen(e.kampf.wms.at)), (a += e.kampf.wms.at)));
-      (n - a && i.z(`Kampfstil / sonstige SF`, mitVorzeichen(n - a)),
+      if (f && n - a)
+        for (let k of Object.keys(e.sf)) {
+          let d = sfDaten.get(k);
+          d && d.typ === `AT/PA (Wert)` && String(d.ziel) === f.name && Number(d.wert) && n - a && (i.z(`SF ${k}`, mitVorzeichen(Number(d.wert))), (a += Number(d.wert)));
+        }
+      (n - a && i.z(`nicht zugeordnet (bitte melden)`, mitVorzeichen(n - a)),
         i.z(`= ${t}-Wert`, n));
     };
   if (u === `AW`) {
@@ -1021,8 +1027,9 @@ function gi(e, t, n = Math.random) {
       }
     }
     for (let [t, n] of awBoni(e)) (i.z(t, mitVorzeichen(n)), (_aw += n));
+    for (let [t, n] of effektZeilen(e, `aw`)) (i.z(`Effekt ${t}`, mitVorzeichen(n)), (_aw += n));
     let _rest = h - r.paBasis + r.beEff + r.wm.aw - _aw;
-    (_rest && i.z(`sonstige Anpassung`, mitVorzeichen(_rest)),
+    (_rest && i.z(`nicht zugeordnet (bitte melden)`, mitVorzeichen(_rest)),
       i.z(`= Ausweichen`, h));
   } else if (u === `PA` && p === `Schild`)
     ((h = ei(e, r)),
@@ -1174,6 +1181,7 @@ function gi(e, t, n = Math.random) {
       mitVorzeichen(-w),
     ),
       _fn.forEach((e) => i.z(e, `eingerechnet`)),
+      geschossRegel(l?.w)?.probe && (i.z(`Geschoss ${l.w.geschoss} (Arsenal S. ${geschossRegel(l.w).seite})`, mitVorzeichen(-geschossRegel(l.w).probe)), (w += geschossRegel(l.w).probe)),
       vnWirkungS(e, `Einäugig`) &&
         (Yr.includes(d) || fkEntfIndex(e) === 0) &&
         (i.z(`Nachteil Einäugig (Wurfwaffe bzw. unter 10 Schritt)`, `−4`), (w += 4)),
@@ -1332,7 +1340,7 @@ function gi(e, t, n = Math.random) {
         kritisch: ae,
         wuchtTP: y.wuchtTP,
         tpFaktor: y.tpFaktor,
-        tpA: y.tpA || [`raufen`, `ringen`].includes(d.toLowerCase()),
+        tpA: y.tpA || [`raufen`, `ringen`].includes(d.toLowerCase()) || !!geschossRegel(l?.w)?.tpA,
         fkTP: y.fkTP,
         entfTP: T,
       }),
@@ -1386,6 +1394,14 @@ function vi(e, t, n, r = Math.random) {
       n.abfrage !== `fragen` &&
       ((p += e), a.z(`SF ` + n.name, mitVorzeichen(e)));
   }
+  let gr = s ? geschossRegel(s) : null;
+  if (gr?.tpW) {
+    let g = _i(gr.tpW, r);
+    a.z(`Geschoss ${gr.name}: +${gr.tpW} (Würfel: ${g.txt})`, mitVorzeichen(g.summe));
+    p += g.summe;
+  }
+  gr?.tpA && a.z(`Geschoss ${gr.name}: Schaden als TP(A)`, `TP(A)`);
+  gr?.rs && a.z(`Geschoss ${gr.name}: ${gr.rs}`, `beim Ziel`);
   let m = Math.max(0, u + f + d + t.fkTP + p);
   return (
     n.unterWasserHalb &&
@@ -1585,13 +1601,17 @@ function initiativeWurf(e, t, n = Math.random) {
     o = a ? a.ini : r.iniEff,
     s = P(e, `Rüstungsgewöhnung III`) ? Math.floor(r.beEff / 2) : r.beEff;
   {
-    let t = r.eig,
+    let t = r.eigBasis ?? r.eig,
       n = runden((t.MU * 2 + t.IN + t.GE) / 5),
       c = rassenDaten.get(e.rasse)?.ini ?? 0,
       l = n;
-    i.z(`INI-Grundwert (2×MU ${t.MU} + IN ${t.IN} + GE ${t.GE}) / 5`, n);
+    i.z(`INI-Grundwert (2×MU ${t.MU} + IN ${t.IN} + GE ${t.GE}) / 5${t !== r.eig && [`MU`, `IN`, `GE`].some((k) => t[k] !== r.eig[k]) ? ` – ohne Eigenschaftsboni, die keine Basiswerte ändern` : ``}`, n);
     c && (i.z(`Rasse ${e.rasse}`, mitVorzeichen(c)), (l += c));
     for (let [t, n] of rrL(e, `INI`)) (i.z(t, mitVorzeichen(n)), (l += n));
+    {
+      let x2 = (e.kampf?.effekte ?? []).filter((x) => x.rest > 0 && x.x2?.includes(`ini`));
+      x2.length && (i.z(`Effekt ${x2.map((x) => x.name).join(`, `)}: INI-Basis ×2`, mitVorzeichen(l)), (l += l));
+    }
     e.mods.ini &&
       (i.z(`eigene Anpassung (Charakter)`, mitVorzeichen(e.mods.ini)),
       (l += e.mods.ini));
@@ -1605,7 +1625,7 @@ function initiativeWurf(e, t, n = Math.random) {
         (i.z(`SF ${t}`, mitVorzeichen(Number(n.wert))), (l += Number(n.wert)));
     }
     let u = r.iniEff + s + r.wm.ini - l;
-    u && i.z(`sonstige Anpassung`, mitVorzeichen(u));
+    u && i.z(`nicht zugeordnet (bitte melden)`, mitVorzeichen(u));
   }
   (i.z(
     `BE-Abzug (eBE ${r.beEff}${s !== r.beEff ? `, halbiert durch SF Rüstungsgewöhnung III` : ``})`,
