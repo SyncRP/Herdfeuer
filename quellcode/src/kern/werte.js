@@ -949,6 +949,10 @@ function effektFlag(e, f) {
 function effektX2(e, k) {
   return (e.kampf?.effekte ?? []).some((x) => x.rest > 0 && x.x2?.includes(k));
 }
+// 1.106: Effekte, die einen Wert halbieren (z. B. GS beim Reversalis des Axxeleratus)
+function effektHalb(e, k) {
+  return (e.kampf?.effekte ?? []).some((x) => x.rest > 0 && x.halb?.includes(k));
+}
 function effektSummeOhneBasis(e, k) {
   return (e.kampf?.effekte ?? []).reduce((s, x) => s + (x.rest > 0 && x.flags?.includes(`ohneBasis`) ? Number(x.mods?.[k]) || 0 : 0), 0);
 }
@@ -1188,7 +1192,7 @@ function berechneWerte(e) {
       paBasis: D,
       fkBasis: ie,
       ws: ae,
-      gs: Math.max(1, oe - (g + d + m + h) - Se) * (effektX2(e, `gs`) ? 2 : 1),
+      gs: Math.max(1, Math.floor((Math.max(1, oe - (g + d + m + h) - Se) * (effektX2(e, `gs`) ? 2 : 1)) / (effektHalb(e, `gs`) ? 2 : 1))),
       gsGrund: oe,
       wunden: c.reduce((e, t) => e + t, 0),
       wundenAktiv: c,
@@ -1562,6 +1566,7 @@ var Ks = (e, h) => (e.startwert.KL + e.startwert.IN) * 20 + prof2Werte(h).ap,
 export {
   effektFlag,
   effektX2,
+  effektHalb,
   effekteNachfuehren,
   professionTalente,
   professionTalenteAnwenden,

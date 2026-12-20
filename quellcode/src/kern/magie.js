@@ -827,8 +827,10 @@ var W_ATOM = String.raw`(?:\d+\s?[×x]\s?)?(?:\d*W\d+|ZfP\*|LkP\*|ZfW|LkW)(?:\s?
 // 1.105: Wirkung eines Zaubers/einer Liturgie auf Werte aus dem Katalog berechnen
 function effektFormel(f, { p = 0, w = 0, x = 0 } = {}) {
   let t = String(f).replace(/\bp\b/g, `(${p})`).replace(/\bw\b/g, `(${w})`).replace(/\bx\b/g, `(${x})`);
-  if (!/^[\d\s()+\-*/.]+$/.test(t)) return 0;
-  let v = Function(`return (${t})`)();
+  // 1.106: ab(…) = abrunden, auf(…) = aufrunden
+  let roh = t.replace(/\bab\(/g, `(`).replace(/\bauf\(/g, `(`);
+  if (!/^[\d\s()+\-*/.]+$/.test(roh)) return 0;
+  let v = Function(`return (${t.replace(/\bab\(/g, `Math.floor(`).replace(/\bauf\(/g, `Math.ceil(`)})`)();
   return Math.round(v + 1e-9 * Math.sign(v));
 }
 function katalogEffekt(name, { p = 0, w = 0, x = 0, eig = `` } = {}) {
@@ -845,6 +847,8 @@ function katalogEffekt(name, { p = 0, w = 0, x = 0, eig = `` } = {}) {
     name: name + (k.nameZusatz ?? ``),
     mods,
     x2: k.x2 ?? [],
+    halb: k.halb ?? [],
+    heil: k.heil ?? null,
     sf: k.sf ?? [],
     flags: k.flags ?? [],
     rsSetzen: k.rsSetzen ?? 0,
@@ -860,6 +864,7 @@ function effektText(x) {
   let t = [], namen = { at: `AT`, pa: `PA`, fk: `FK`, ini: `INI`, mr: `MR`, gs: `GS`, aw: `Ausweichen`, tp: `Nahkampf-TP`, rs: `RS`, be: `BE`, probe: `alle Proben`, talent: `Talentproben`, zauber: `Zauberproben` };
   for (let [k, v] of Object.entries(x.mods ?? {})) t.push(`${k.startsWith(`t:`) ? k.slice(2) : (namen[k] ?? k)} ${v > 0 ? `+` : `−`}${Math.abs(v)}`);
   x.x2?.includes(`gs`) && t.push(`GS ×2`);
+  x.halb?.includes(`gs`) && t.push(`GS halbiert`);
   x.x2?.includes(`ini`) && t.push(`INI-Basis ×2`);
   x.rsSetzen && t.push(`RS ${x.rsSetzen}, BE 0`);
   x.sf?.length && t.push(`SF ${x.sf.join(`, `)}`);

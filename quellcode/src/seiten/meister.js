@@ -1629,7 +1629,7 @@ function begleiterMitEffekten(b) {
     ...b,
     pa: zahl(b.pa, pa),
     rs: zahl(b.rs, rs),
-    gs: x2(`gs`) && Number.isFinite(Number(g)) && g !== `` ? Number(g) * 2 : g,
+    gs: Number.isFinite(Number(g)) && g !== `` ? Math.max(1, Math.floor((Number(g) * (x2(`gs`) ? 2 : 1)) / ((b.effekte ?? []).some((x) => x.rest > 0 && x.halb?.includes(`gs`)) ? 2 : 1))) : g,
     ini: x2(`ini`) ? String(b.ini ?? ``).replace(/^(\d+)/, (z) => String(Number(z) * 2)) : b.ini,
     mr: zahl(b.mr, mr),
     at: (b.at ?? []).map((a) => ({ ...a, at: (Number(a.at) || 0) + at, tp: tpPlus(a.tp, tp) })),

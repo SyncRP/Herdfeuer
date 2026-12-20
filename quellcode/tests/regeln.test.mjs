@@ -834,3 +834,44 @@ test('1.105.2: Schnellladen (WdS S. 76) – Bogen −1 Aktion, Armbrust ¾, nur 
   assert.equal(r.wmAxx, 5, 'Axxeleratus bei beherrschtem Schnellladen: −1');
   assert.equal(r.schwer[0], 8); assert.match(r.schwer[1], /BE/);
 });
+
+test('1.106: Zaubervarianten (LC) – Zuschlag, Mindest-ZfW, Reversalis', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    const h = H.neuerHeld('V'); for (const k of Object.keys(h.eig)) h.eig[k].start = 14;
+    h.zauber['Axxeleratus Blitzgeschwind'] = { zfw: 9, rep: 'Mag' };
+    const opt = { mod: 0, sf: {} };
+    const grund = H.zauberProbe(h, H.berechneWerte(h), 'Axxeleratus Blitzgeschwind', opt, () => 0.05);
+    const kobold = H.zauberProbe(h, H.berechneWerte(h), 'Axxeleratus Blitzgeschwind', { ...opt, variante: '1' }, () => 0.05);
+    let fehler = ''; try { H.zauberProbe(h, H.berechneWerte(h), 'Axxeleratus Blitzgeschwind', { ...opt, variante: '0' }, () => 0.05); } catch (e) { fehler = e.message; }
+    h.zauber['Axxeleratus Blitzgeschwind'].zfw = 12;
+    const blitz = H.zauberProbe(h, H.berechneWerte(h), 'Axxeleratus Blitzgeschwind', { ...opt, variante: '0' }, () => 0.05);
+    const rev = H.zauberProbe(h, H.berechneWerte(h), 'Axxeleratus Blitzgeschwind', { ...opt, variante: 'rev' }, () => 0.05);
+    const z = (x) => x.schritte.map((s) => `${s.text}=${s.wert}`).filter((s) => /Variante|Reversalis/.test(s));
+    return { grund: z(grund), kobold: z(kobold), fehler, blitz: z(blitz), rev: z(rev), revText: rev.text };
+  });
+  assert.deepEqual(r.grund, []);
+  assert.match(r.kobold[0], /Variante Koboldisch.*±0/);
+  assert.match(r.fehler, /ZfW 11/);
+  assert.match(r.blitz[0], /Variante Blitzgeschwind.*\+7/);
+  assert.match(r.rev[0], /Reversalis/); assert.match(r.revText, /Reversalis/);
+});
+
+test('1.106: Wirkungen – Dunkelheit (AT/PA geteilt), Reversalis Axxeleratus (GS halb), Langer Lulatsch, Balsam als Heilung', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    const d = H.katalogEffekt('Dunkelheit', { p: 5, w: 10, x: 3 });
+    const rev = H.katalogEffekt('Axxeleratus Blitzgeschwind (Reversalis)', { p: 4, w: 10 });
+    const h = H.neuerHeld('D'); for (const k of Object.keys(h.eig)) h.eig[k].start = 14;
+    const gs0 = H.berechneWerte(h).gs;
+    h.kampf.effekte = [{ ...rev, id: 'r', rest: 12, einheit: 'KR' }];
+    const w = H.berechneWerte(h);
+    const ll = H.katalogEffekt('Langer Lulatsch', { p: 4, w: 10, x: 5 });
+    const b = H.katalogEffekt('Balsam Salabunde', { p: 4, w: 9 });
+    return { d: [d.mods.at, d.mods.pa, d.mods.fk, d.dauer], gs: [gs0, w.gs], ll: [ll.mods.GE, ll.mods.at, ll.dauer], heil: b.heil };
+  });
+  assert.deepEqual(r.d, [-4, -5, -10, '3 SR']);
+  assert.equal(r.gs[1], Math.floor(r.gs[0] / 2));
+  assert.deepEqual(r.ll, [-5, -5, '5 SR']);
+  assert.equal(r.heil.max, 'w*2');
+});

@@ -1,5 +1,7 @@
 const __APP_VERSION__ = `1.15.1`;
 // Spieldaten (seit 1.94 in src/daten/)
+import { ZAUBER_VARIANTEN } from './daten/zaubervarianten.js';
+import { EFFEKT_KATALOG } from './daten/effektkatalog.js';
 import { PROF_FIX, PROF_GRUPPE, PROFESSION_DATEN } from './daten/professionen.js';
 import { TALENT_DATEN, SPEZ_WDS } from './daten/talente.js';
 import { ZAUBER_DATEN } from './daten/zauber.js';
@@ -257,6 +259,7 @@ import {
   yi,
   yo,
   InfoI,
+  zauberVariante,
 } from './seiten/bausteine.js';
 import {
   Do,
@@ -2993,6 +2996,8 @@ var Icon = {
 
 
 var attrEigWahl = `KK`;
+// 1.106: gewählte Variante je Zauber (Index, `rev` oder leer)
+var zauberVarWahl = {};
 
 
 
@@ -3758,6 +3763,29 @@ function Eo() {
                   }),
                 ],
               }),
+            k === `zau` &&
+              A &&
+              ZAUBER_VARIANTEN[A] &&
+              (() => {
+                let d = ZAUBER_VARIANTEN[A], zfw = t.zauber?.[A]?.zfw ?? 0, wert = zauberVarWahl[A] ?? ``, gw = zauberVariante(A, wert);
+                return jsx(`div`, {
+                  style: `margin-top:10px`,
+                  children: [
+                    jsx(`label`, { class: `fl`, children: [`Variante`, jsx(InfoI, { text: `Varianten aus dem Liber Cantiones (${zauberDaten.get(A)?.quelle ?? `LC`}): Zuschlag auf die Probe und Mindest-ZfW. Was die Variante bewirkt, steht im Buch. Der Reversalis kehrt den Zauber um; er muss vorher in der Zauberwerkstatt erlernt werden (WdZ S. 43).` })] }),
+                    jsx(`select`, {
+                      class: `f`,
+                      value: wert,
+                      onChange: (e) => { zauberVarWahl = { ...zauberVarWahl, [A]: e.target.value }; },
+                      children: [
+                        jsx(`option`, { value: ``, children: `Grundform` }),
+                        ...(d.v ?? []).map((v, i) => jsx(`option`, { value: String(i), disabled: !!v[2] && zfw < v[2], children: `${v[0]}${v[1] ? ` (${v[1] > 0 ? `+` : ``}${v[1]})` : ``}${v[2] ? ` – ab ZfW ${v[2]}` : ``}` }, i)),
+                        d.rev && jsx(`option`, { value: `rev`, children: `Reversalis (umgekehrte Wirkung)` }),
+                      ],
+                    }),
+                    gw?.rev && jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: EFFEKT_KATALOG[`${A} (Reversalis)`] ? `Die umgekehrte Wirkung wird nach gelungener Probe angeboten.` : `Die umgekehrte Wirkung steht im Buch und wird nicht auf Werte angewendet.` }),
+                  ],
+                });
+              })(),
             jsx(VerdecktSchalter, {}),
             jsx(`button`, {
               class: `btn block`,
@@ -3774,6 +3802,7 @@ function Eo() {
                     folgeversuche: h && A ? (Co[A] ?? 0) : 0,
                     spontan: Ie,
                     attrEig: attrEigWahl,
+                    variante: k === `zau` && A ? (zauberVarWahl[A] ?? ``) : ``,
                   },
                   i;
                 if (k === `eig`) i = eigenschaftsProbe(t, n, A, e);

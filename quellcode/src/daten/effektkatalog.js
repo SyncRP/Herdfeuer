@@ -47,4 +47,12 @@ export const EFFEKT_KATALOG = {
   "Entzug von Nandus' Gaben": { dauer: `p Stunden`, ziel: `fremd`, mods: { KL: `-7`, IN: `-3`, 't:Sinnenschärfe': `-7` } },
   Reisesegen: { dauer: `p Tage`, ziel: `beide`, hinweis: `LkP*/2+5 Bonuspunkte auf Reisetalente verteilen (Orientierung, Wildnisleben, Menschenkenntnis, Überreden, Lederarbeiten, Schneidern).` },
   'Großer Reisesegen': { dauer: `p Tage`, ziel: `beide`, hinweis: `Wie Reisesegen, zusätzlich Vom Schicksal begünstigt.` },
+  // 1.106: weitere Wirkungen nach LC (Werte am Buchtext geprüft)
+  'Balsam Salabunde': { ziel: `beide`, heil: { proAsp: 1, max: `w*2` }, hinweis: `Selbstheilung möglich (übliche Zuschläge für Wunden und niedrige LE). Krankheiten und Gifte wirken weiter.` },
+  'Hexenspeichel': { ziel: `fremd`, heil: { arten: [[`Wunden`, 0.5], [`Krankheit`, 1], [`Vergiftung`, 2]] }, hinweis: `Sich selbst heilen nur mit Spontaner Modifikation. Gift und Krankheit wirken weiter.` },
+  'Langer Lulatsch': { ziel: `fremd`, dauer: `x SR`, wahl: { art: `zahl`, label: `Wirkungsdauer in SR (nach AsP-Einsatz)`, max: `60` }, mods: { GE: `-5`, FF: `-5`, at: `-5`, pa: `-5` }, flags: [`ohneBasis`] },
+  'Dunkelheit': { ziel: `beide`, dauer: `x SR`, wahl: { art: `zahl`, label: `Wirkungsdauer in SR (nach AsP-Einsatz)`, max: `60` }, mods: { at: `-ab((p/2+7)/2)`, pa: `-auf((p/2+7)/2)`, fk: `-(p/2+7)` }, hinweis: `Gilt für alle in der Zone, zusätzlich zu natürlicher Dunkelheit.` },
+  'Vipernblick': { ziel: `selbst`, dauer: `20 KR`, mods: { talent: `-7` }, hinweis: `Solange der Blickkontakt hält; jede weitere Minute Selbstbeherrschungs-Probe.` },
+  'Schelmenrausch': { ziel: `fremd`, dauer: `p*10 KR`, mods: { MU: `-2`, KL: `-2`, IN: `-2`, CH: `-2`, FF: `-2`, GE: `-2`, KO: `-2`, KK: `-2` }, flags: [`ohneBasis`], hinweis: `Schlechte Eigenschaften werden ignoriert.` },
+  'Axxeleratus Blitzgeschwind (Reversalis)': { ziel: `beide`, dauer: `p*3 KR`, mods: { at: `-2`, pa: `-2`, aw: `-2`, tp: `-2` }, halb: [`gs`], hinweis: `Athletik für Sprints und Sprünge halbiert. Unfreiwilliges Ziel: Regeln dafür beachten.` },
 };
