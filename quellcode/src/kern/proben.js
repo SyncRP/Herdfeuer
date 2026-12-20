@@ -66,6 +66,9 @@ function fa(e, t, n, r = ``, i = ``) {
   // 1.94: laufende Effekte mit Wert „alle Proben“ (positiv = erleichtert)
   if (/^(eigenschafts|talent|zauber|liturgie)probe$/i.test(t))
     for (let [name, w] of effektZeilen(e, `probe`)) a.push({ name, wert: w, abfrage: ``, label: `Effekt ${name}` });
+  // 1.105: Effekte auf alle Talent- bzw. Zauberproben und auf einzelne Talente
+  /^talentprobe$/i.test(t) && [...effektZeilen(e, `talent`), ...effektZeilen(e, `t:${n}`)].forEach(([name, w]) => a.push({ name, wert: w, abfrage: ``, label: `Effekt ${name}` }));
+  /^zauberprobe$/i.test(t) && effektZeilen(e, `zauber`).forEach(([name, w]) => a.push({ name, wert: w, abfrage: ``, label: `Effekt ${name}` }));
   // 1.101: Vor- und Nachteile, die in passenden Proben abgefragt werden (WdH)
   for (let [vn, x] of Object.entries(e.vn ?? {})) {
     let w = x?.stufe ?? 0, z = x?.ziel ? ` (${x.ziel})` : ``, tal = /^talentprobe$/i.test(t), zau = /^zauberprobe$/i.test(t);

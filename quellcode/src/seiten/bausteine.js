@@ -98,6 +98,8 @@ import {
   no,
   wirkungAuswerten,
   kostenAuswerten,
+  katalogEffekt,
+  effektText,
 } from '../kern/magie.js';
 import {
   RechenSchritte,
@@ -1374,6 +1376,9 @@ function vi(e, t, n, r = Math.random) {
       (f += o.tpMod))),
     d && a.z(`Wuchtschlag`, mitVorzeichen(d)),
     t.fkTP && a.z(`Angesagter Schuss`, mitVorzeichen(t.fkTP)));
+  // 1.105: Nahkampf-TP aus laufenden Effekten (z. B. Axxeleratus +2)
+  (o || _n.get(t.talent)?.art === `NK`) && !t.fkTP && _n.get(o?.w?.talent ?? t.talent)?.art !== `FK` &&
+    effektZeilen(e, `tp`).forEach(([n, w]) => (a.z(`Effekt ${n}`, mitVorzeichen(w)), (f += w)));
   let p = 0;
   for (let n of fa(e, `TP`, t.talent)) {
     let e = Number(n.wert) || 0;
@@ -3642,8 +3647,8 @@ function EffektWerte({ mods: m = {}, onChange: set }) {
 }
 
 function effektKurz(x) {
-  let w = EFFEKT_WERTE.filter(([k]) => Number(x.mods?.[k])).map(([k, l]) => `${l} ${mitVorzeichen(Number(x.mods[k]))}`);
-  return w.join(`, `);
+  // 1.105: auch Verdoppeln, Sonderfertigkeiten, einzelne Talente und Flags
+  return effektText(x);
 }
 
 // 1.97: Wirkung im Rechenweg und als Kurztext
@@ -3663,6 +3668,43 @@ function wirkungDauer(wk) {
     einheit = m ? ({ kr: `KR`, sr: `SR`, spielrunde: `SR`, stunde: `Stunden`, tag: `Tage`, woche: `Tage` })[m[2].toLowerCase()] : `SR`;
   return { rest: m ? Number(m[1]) * (/woche/i.test(m[2]) ? 7 : 1) : Math.max(1, wk.p), einheit };
 }
+// 1.105: Wirkung auf Werte aus dem Katalog – auf den Helden oder einen Begleiter anwenden
+function KatalogWirkung({ wk, zfw }) {
+  let h = aktHeld.value,
+    [eig, setEig] = useState(`KK`),
+    [x, setX] = useState(1),
+    [fertig, setFertig] = useState([]),
+    k0 = katalogEffekt(wk.name, { p: wk.p, w: zfw, x, eig }),
+    maxX = Math.max(1, k0?.maxWahl ?? 1),
+    k = k0?.wahl?.art === `zahl` && x > maxX ? katalogEffekt(wk.name, { p: wk.p, w: zfw, x: maxX, eig }) : k0;
+  if (!k) return null;
+  let d = wirkungDauer(k.dauer ? { wd: k.dauer, k: wk.k, p: wk.p } : wk),
+    eintrag = () => ({ id: Kn(), name: k.name, rest: d.rest, einheit: d.einheit, mods: k.mods, x2: k.x2, sf: k.sf, flags: k.flags, rsSetzen: k.rsSetzen, hinweis: k.hinweis }),
+    text = effektText(k),
+    begl = h.begleiter ?? [],
+    knopf = (id, label, fn) =>
+      jsx(`button`, { class: `btn ton`, style: `margin:6px 6px 0 0`, disabled: fertig.includes(id), onClick: () => (fn(), setFertig([...fertig, id])), children: fertig.includes(id) ? `${label} ✓` : label }, id);
+  return jsx(`div`, {
+    class: `katalog-wirkung`,
+    children: [
+      jsx(`div`, { class: `small`, style: `margin-top:8px`, children: [jsx(`b`, { children: `Auf Werte: ` }), text || `keine festen Werte`, ` · ${d.rest} ${d.einheit}`] }),
+      k.hinweis && jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: k.hinweis }),
+      k.wahl?.art === `eig` && jsx(`label`, { class: `row`, style: `gap:8px;align-items:center;margin-top:6px`, children: [
+        jsx(`span`, { class: `small`, children: `Eigenschaft:` }),
+        jsx(`select`, { class: `f`, style: `width:auto`, value: eig, onChange: (e) => setEig(e.target.value), children: EIGENSCHAFTEN.map((n) => jsx(`option`, { value: n, children: n }, n)) }),
+      ] }),
+      k.wahl?.art === `zahl` && jsx(`div`, { class: `row`, style: `gap:8px;align-items:center;margin-top:6px`, children: [
+        jsx(`span`, { class: `small grow`, children: `${k.wahl.label} (höchstens ${maxX})${k.kostenText ? ` · Kosten: ${k.kostenText}` : ``}` }),
+        jsx(Zaehler, { value: Math.min(x, maxX), min: 1, max: maxX, onChange: setX }),
+      ] }),
+      jsx(`div`, { children: [
+        k.ziel !== `fremd` && knopf(`ich`, `Auf ${h.name || `mich`} anwenden`, () => heldAendern((t) => { t.kampf.effekte = [...(t.kampf.effekte ?? []), eintrag()]; }, { art: `Effekt`, text: `${k.name}: ${text} (${d.rest} ${d.einheit})` })),
+        k.ziel !== `selbst` && begl.map((b) => knopf(b.id, `Auf ${b.name} anwenden`, () => heldAendern((t) => { let z = (t.begleiter ?? []).find((y) => y.id === b.id); z && (z.effekte = [...(z.effekte ?? []), eintrag()]); }, { art: `Effekt`, text: `${k.name} auf ${b.name}: ${text}` }))),
+      ] }),
+    ],
+  });
+}
+
 // 1.99: Nach gelungener Beschwörung das Wesen wählen und als Begleiter anlegen
 function BeschwoerungWahl({ name, p }) {
   let bw = beschwoerungWesen(name),
@@ -3720,7 +3762,8 @@ function WirkungBlock({ w }) {
         jsx(Zaehler, { value: anzahl, min: 1, max: w.sonder.max ? w.sonder.max(zfw) : Math.max(1, zfw), onChange: setAnzahl }),
         jsx(`button`, { class: `btn ton`, onClick: () => { let n = { ...wirkungAuswerten(``, { k: w.k, p: w.p, w: zfw, name: w.name, anzahl }), name: w.name, wd: w.wd }; n.kosten = kostenAuswerten(``, n); w.kosten = n.kosten; setWk(n); wirkungKostenNeu.value = n.kosten; }, children: w.sonder.knopf ?? `Schaden würfeln` }),
       ] }),
-      mods && h && jsx(`button`, {
+      wk.katalog && h && jsx(KatalogWirkung, { wk, zfw: wk.wert || zfw }),
+      !wk.katalog && mods && h && jsx(`button`, {
         class: `btn ton`,
         style: `margin-top:8px`,
         disabled: gestartet,

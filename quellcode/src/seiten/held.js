@@ -3624,6 +3624,12 @@ function trankTrinken(e, t, n = Math.random) {
     }
   }
   o.hinweis && i.z(o.hinweis, ``);
+  // 1.105: Nebenwirkungen als laufender Effekt (Werte wirken sofort)
+  if (o.eff) {
+    let dauer = /W/.test(o.eff.dauer) ? wuerfeln(o.eff.dauer, `Dauer`, n, i).summe : Number(o.eff.dauer);
+    r.kampf.effekte = [...(r.kampf.effekte ?? []), { id: Kn(), name: `${a?.n ?? `Trank`} (${t.qual})`, rest: dauer, einheit: o.eff.einheit, mods: o.eff.mods }];
+    i.z(`Nebenwirkung als laufender Effekt: ${dauer} ${o.eff.einheit}`, ``);
+  }
   if (t.invId) {
     let e = r.verw.inventar.find((e) => e.id === t.invId);
     e && e.anzahl > 0 && (e.anzahl--, (p += ` · noch ${e.anzahl}× im Inventar`));

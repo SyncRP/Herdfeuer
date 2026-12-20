@@ -569,6 +569,9 @@ function ruestungWerte(e) {
       i.an && (i.rs.forEach((e, n) => (t[n] += e || 0)), (n += i.be || 0)));
   // 1.101: Natürlicher Rüstungsschutz (WdH S. 255) auf allen Zonen
   e.natRS && (t = t.map((x) => x + e.natRS));
+  // 1.105: RS aus laufenden Effekten (Armatrutz, Eidechsenhaut …); „RS setzen“ ersetzt die Rüstung (Rondras wundersame Rüstung)
+  e.effRSSetzen && ((t = t.map(() => e.effRSSetzen)), (n = 0));
+  e.effRS && (t = t.map((x) => x + e.effRS));
   let i = t.reduce((e, t, n) => e + t * On[n], 0) / 20;
   return {
     rs: t,
@@ -932,12 +935,22 @@ function wzText(e, t) {
     : `Wunden`;
 }
 // 1.94: Werte aus laufenden Effekten (Spieltisch) und aktiven Zuständen (Status)
-var EFFEKT_WERTE = [[`MU`, `MU`], [`KL`, `KL`], [`IN`, `IN`], [`CH`, `CH`], [`FF`, `FF`], [`GE`, `GE`], [`KO`, `KO`], [`KK`, `KK`], [`at`, `AT`], [`pa`, `PA`], [`fk`, `FK`], [`ini`, `INI`], [`mr`, `MR`], [`gs`, `GS`], [`probe`, `alle Proben`]];
+var EFFEKT_WERTE = [[`MU`, `MU`], [`KL`, `KL`], [`IN`, `IN`], [`CH`, `CH`], [`FF`, `FF`], [`GE`, `GE`], [`KO`, `KO`], [`KK`, `KK`], [`at`, `AT`], [`pa`, `PA`], [`fk`, `FK`], [`ini`, `INI`], [`aw`, `Ausweichen`], [`tp`, `Nahkampf-TP`], [`rs`, `RS`], [`be`, `BE`], [`mr`, `MR`], [`gs`, `GS`], [`probe`, `alle Proben`], [`talent`, `Talentproben`], [`zauber`, `Zauberproben`]];
 function effektListe(e) {
   let l = [];
   for (let x of e.kampf?.effekte ?? []) x.rest > 0 && l.push({ name: x.name, mods: x.mods ?? {}, rest: x.rest, einheit: x.einheit, quelle: `Effekt` });
   for (let x of e.verw?.zustaende ?? []) x.aktiv && l.push({ name: x.name || x.art, mods: x.mods ?? {}, rest: x.rest, einheit: `Tage`, quelle: x.art });
   return l;
+}
+// 1.105: Effekt-Eigenschaften über reine Zuschläge hinaus (Verdoppeln, Flags, RS setzen, SF)
+function effektFlag(e, f) {
+  return (e.kampf?.effekte ?? []).some((x) => x.rest > 0 && x.flags?.includes(f));
+}
+function effektX2(e, k) {
+  return (e.kampf?.effekte ?? []).some((x) => x.rest > 0 && x.x2?.includes(k));
+}
+function effektSummeOhneBasis(e, k) {
+  return (e.kampf?.effekte ?? []).reduce((s, x) => s + (x.rest > 0 && x.flags?.includes(`ohneBasis`) ? Number(x.mods?.[k]) || 0 : 0), 0);
 }
 function effektSumme(e, k) {
   return effektListe(e).reduce((s, x) => s + (Number(x.mods[k]) || 0), 0);
@@ -969,9 +982,13 @@ function berechneWerte(e) {
       (a[r] = i[r] + e.eig[r].gest + e.eig[r].temp + effektSumme(e, r)),
       (o[r] = runden(i[r] * 1.5)));
   let s = regelAn(e, `Selbstbeh`) ? (e.kampf.wundIgn ?? []) : [],
-    c = regelAn(e, `Wunden`)
+    c = regelAn(e, `Wunden`) && !effektFlag(e, `keineWundMali`)
       ? e.wunden.map((e, t) => Math.max(0, e - (s[t] ?? 0)))
       : [0, 0, 0, 0, 0, 0, 0, 0],
+    // 1.105: Basiswerte ohne Effekte, deren Eigenschaftsänderung nicht durchgerechnet wird (z. B. Karnifilo);
+    // LE/AU/AE nie aus Effekten neu berechnen (LC S. 30)
+    aB = Object.fromEntries(EIGENSCHAFTEN.map((k) => [k, a[k] - effektSummeOhneBasis(e, k)])),
+    aE = Object.fromEntries(EIGENSCHAFTEN.map((k) => [k, a[k] - effektSumme(e, k)])),
     [l, u, d, f, p, m, h, g] = c,
     _ = {
       atpa: u + d + 2 * (m + h) + 2 * g + 2 * f,
@@ -1001,7 +1018,7 @@ function berechneWerte(e) {
     x = e.geweiht || r?.typ === `geweiht` || vnWirkungS(e, `Geweiht`),
     S = (e) => (t?.[e] ?? 0) + (n?.[e] ?? 0) + (r?.[e] ?? 0),
     C =
-      runden((a.KO * 2 + a.KK) / 2) +
+      runden((aE.KO * 2 + aE.KK) / 2) +
       S(`lep`) +
       vnWirkung(e, `LeP`) +
       e.zukauf.lep +
@@ -1009,7 +1026,7 @@ function berechneWerte(e) {
       (regelAn(e, `LePPerm`) ? e.kampf.lepPerm : 0) -
       e.verw.alter.lep,
     ee =
-      runden((a.MU + a.KO + a.GE) / 2) +
+      runden((aE.MU + aE.KO + aE.GE) / 2) +
       S(`aup`) +
       vnWirkung(e, `AuP`) +
       e.zukauf.aup +
@@ -1017,8 +1034,8 @@ function berechneWerte(e) {
       e.verw.alter.aup,
     te = b
       ? P(e, `Gefäß der Sterne`)
-        ? runden((a.MU + a.IN + a.CH + a.CH) / 2)
-        : runden((a.MU + a.IN + a.CH) / 2)
+        ? runden((aE.MU + aE.IN + aE.CH + aE.CH) / 2)
+        : runden((aE.MU + aE.IN + aE.CH) / 2)
       : 0,
     w = b
       ? te +
@@ -1038,21 +1055,19 @@ function berechneWerte(e) {
         (e.karma?.permVerl ?? 0)
       : 0,
     ne =
-      runden((a.MU + a.KL + a.KO) / 5) +
+      runden((aB.MU + aB.KL + aB.KO) / 5) +
       S(`mr`) +
       vnWirkung(e, `MR`) +
       e.zukauf.mr +
       e.mods.mr +
       effektSumme(e, `mr`),
     re =
-      runden((a.MU * 2 + a.IN + a.GE) / 5) +
-      (t?.ini ?? 0) +
-      vnWirkung(e, `INI`) +
+      (runden((aB.MU * 2 + aB.IN + aB.GE) / 5) + (t?.ini ?? 0) + vnWirkung(e, `INI`)) * (effektX2(e, `ini`) ? 2 : 1) +
       e.mods.ini +
       effektSumme(e, `ini`),
-    E = runden((a.MU + a.GE + a.KK) / 5) + e.mods.at + effektSumme(e, `at`),
-    D = runden((a.IN + a.GE + a.KK) / 5) + e.mods.pa + effektSumme(e, `pa`),
-    ie = runden((a.IN + a.FF + a.KK) / 5) + e.mods.fk + effektSumme(e, `fk`),
+    E = runden((aB.MU + aB.GE + aB.KK) / 5) + e.mods.at + effektSumme(e, `at`),
+    D = runden((aB.IN + aB.GE + aB.KK) / 5) + e.mods.pa + effektSumme(e, `pa`),
+    ie = runden((aB.IN + aB.FF + aB.KK) / 5) + e.mods.fk + effektSumme(e, `fk`),
     ae =
       runden(a.KO / 2) +
       vnWirkung(e, `EISERN`) +
@@ -1086,7 +1101,7 @@ function berechneWerte(e) {
       ) / 10,
     de = a.KK,
     fe = regelAn(e, `Last`) ? Yn(O, de) : 0,
-    pe = Math.max(0, ce - se) + e.be + fe + v,
+    pe = Math.max(0, ce - se) + e.be + fe + v + effektSumme(e, `be`),
     me = 0;
   for (let t of Object.keys(e.sf)) {
     let e = sfDaten.get(t);
@@ -1105,13 +1120,13 @@ function berechneWerte(e) {
     let e = sfDaten.get(t);
     e && e.typ === `Ausweichen (Wert)` && (ge += Number(e.wert) || 0);
   }
-  let _e = D - pe - _.aw + ge + awBoni(e).reduce((s, x) => s + x[1], 0),
+  let _e = D - pe - _.aw + ge + awBoni(e).reduce((s, x) => s + x[1], 0) + effektSumme(e, `aw`),
     ve = e.energie.lep ?? C,
     ye = e.energie.aup ?? ee,
     be = e.energie.asp ?? w,
     xe = e.energie.kap ?? T,
     Se =
-      !regelAn(e, `NiedrigLE`) || C <= 0
+      !regelAn(e, `NiedrigLE`) || C <= 0 || effektFlag(e, `keineLePMali`)
         ? 0
         : ve < C / 4
           ? 3
@@ -1172,7 +1187,7 @@ function berechneWerte(e) {
       paBasis: D,
       fkBasis: ie,
       ws: ae,
-      gs: Math.max(1, oe - (g + d + m + h) - Se),
+      gs: Math.max(1, oe - (g + d + m + h) - Se) * (effektX2(e, `gs`) ? 2 : 1),
       gsGrund: oe,
       wunden: c.reduce((e, t) => e + t, 0),
       wundenAktiv: c,
@@ -1352,6 +1367,17 @@ function professionTalenteAnwenden(h) {
   }
   h.ers.profTal = gesetzt;
   h.ers.profTalWahl = professionTalente(h.profession ?? ``).w;
+}
+// 1.105: Effekte mit RS und Sonderfertigkeiten in den Heldendaten nachführen (bei jeder Änderung)
+function effekteNachfuehren(h) {
+  if (!h?.kampf) return;
+  let eff = (h.kampf.effekte ?? []).filter((x) => x.rest > 0);
+  h.kampf.effRS = eff.reduce((s, x) => s + (Number(x.mods?.rs) || 0), 0);
+  h.kampf.effRSSetzen = eff.reduce((m, x) => Math.max(m, x.rsSetzen ?? 0), 0);
+  let soll = new Map();
+  for (let x of eff) for (let n of x.sf ?? []) sfDaten.has(n) && soll.set(n, x.id);
+  for (let [n, d] of Object.entries(h.sf ?? {})) d?.ausEffekt && !soll.has(n) && delete h.sf[n];
+  for (let [n, id] of soll) h.sf[n] ? h.sf[n].ausEffekt && (h.sf[n].ausEffekt = id) : (h.sf[n] = { bez: `frei`, ausEffekt: id });
 }
 function natRSAusVN(h) {
   return Math.min(3, h?.vn?.[`Natürlicher Rüstungsschutz`]?.stufe ?? 0);
@@ -1533,6 +1559,9 @@ var Ks = (e, h) => (e.startwert.KL + e.startwert.IN) * 20 + prof2Werte(h).ap,
   Js = (e, t) => (e.ers.fertig ? t.apFrei : qs(e, t));
 
 export {
+  effektFlag,
+  effektX2,
+  effekteNachfuehren,
   professionTalente,
   professionTalenteAnwenden,
   dschinnAnwenden,

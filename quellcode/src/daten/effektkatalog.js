@@ -1,0 +1,50 @@
+// Herdfeuer – Spieldaten (nur Werte, kein Buchtext): Wirkungen von Zaubern und Liturgien auf Werte (seit 1.105)
+// Formeln: p = ZfP*/LkP*, w = ZfW/LkW, x = gewählte Zahl (wahl.art `zahl`). Ergebnisse werden kaufmännisch gerundet.
+// mods-Schlüssel: MU…KK, at, pa, fk, ini, mr, gs, aw (Ausweichen), tp (Nahkampf-TP), rs (alle Zonen), be,
+//   probe (alle Proben), talent (alle Talentproben), zauber (alle Zauberproben), `t:Talent` (ein Talent).
+// x2: Werte, die verdoppelt werden (gs, ini = INI-Basiswert). sf: Sonderfertigkeiten für die Dauer.
+// flags: ohneBasis (Eigenschaftsänderung ändert AT/PA/INI/MR-Basis nicht), keineLePMali, keineWundMali.
+// ziel: selbst | fremd | beide. dauer: ersetzt die Wirkungsdauer des Spruchs (z. B. bei „augenblicklich“).
+export const EFFEKT_KATALOG = {
+  // --- Zauber (Liber Cantiones) ---
+  'Adlerauge Luchsenohr': { dauer: `1 SR`, ziel: `beide`, mods: { 't:Sinnenschärfe': `p` }, hinweis: `Plötzlicher Lärm, grelles Licht oder Gestank: Selbstbeherrschung, sonst W20 Sekunden desorientiert.` },
+  Armatrutz: { dauer: `1 SR`, ziel: `selbst`, wahl: { art: `zahl`, label: `Zusätzlicher RS`, max: `w/2` }, mods: { rs: `x` }, kostenText: `x·x − ZfP*/2 AsP, mindestens 4`, hinweis: `Keine Behinderung; wirkt nur gegen materielle Angriffe, nicht gegen Zauber wie den Fulminictus.` },
+  Attributo: { dauer: `1 Stunden`, ziel: `beide`, wahl: { art: `eig` }, mods: { '@eig': `p/3` }, hinweis: `LE, AU und AE werden nicht neu berechnet.` },
+  'Axxeleratus Blitzgeschwind': { dauer: `p*3 KR`, ziel: `beide`, mods: { pa: `2`, aw: `2`, tp: `2` }, x2: [`gs`, `ini`], sf: [`Schnellziehen`, `Schnellladen`], hinweis: `Abwehr gegen seine Nahkampfangriffe +2 erschwert. Athletik-TaW für Sprints und Sprünge verdoppelt. Beherrscht er Schnellziehen/Schnellladen schon: eine Aktion weniger (mind. 1, FF-Probe). Nur körperliche Aktionen.` },
+  'Eins mit der Natur': { dauer: `12 Stunden`, ziel: `selbst`, mods: { 't:Fährtensuchen': `p`, 't:Orientierung': `p`, 't:Wettervorhersage': `p`, 't:Wildnisleben': `p` }, hinweis: `Gefahreninstinkt in Höhe ZfP* für natürliche Gefahren; nur halber Schaden durch Klima und Landschaft.` },
+  'Eiseskälte Kämpferherz': { dauer: `w*2 KR`, ziel: `beide`, mods: { rs: `p/5`, 't:Selbstbeherrschung': `p` }, flags: [`keineLePMali`], hinweis: `Selbstbeherrschung +ZfP* nur gegen LeP-Verlust. ZfP*/2 Wunden werden ignoriert. Danach 1W6 Erschöpfung.` },
+  'Falkenauge Meisterschuss': { dauer: `w KR`, ziel: `selbst`, mods: { fk: `p` }, hinweis: `Gilt nur für den nächsten Schuss/Wurf auf das anvisierte Ziel.` },
+  Hexenkrallen: { dauer: `p/2 SR`, ziel: `selbst`, mods: { 't:Klettern': `p/2` }, hinweis: `Krallen: 1W6+1 TP im Nahkampf.` },
+  'Karnifilo Raserei': { dauer: `p*5 KR`, ziel: `beide`, mods: { at: `5`, pa: `-5`, MU: `5`, KK: `5`, KL: `-5`, CH: `-5` }, flags: [`ohneBasis`, `keineLePMali`, `keineWundMali`], hinweis: `Nur Ausweichen, Befreiungsschlag, Hammerschlag, Niederwerfen, Schildparade, Sturmangriff, Wuchtschlag. Danach AU 0 und ZfP*/2 Erschöpfung.` },
+  Psychostabilis: { ziel: `beide`, mods: { mr: `p` }, nameZusatz: ` (MR nur gg. Einfluss/Hellsicht/Herrschaft/Verständigung)` },
+  'Satuarias Herrlichkeit': { dauer: `p Stunden`, ziel: `selbst`, mods: { 't:Betören': `p` } },
+  'Standfest Katzengleich': { dauer: `p*3 KR`, ziel: `selbst`, hinweis: `Keine Patzer im Nahkampf; Zuschläge auf AT/PA durch Manöver um 4 gemindert; Entwaffnen +8 erschwert.` },
+  'Sensattacco Meisterstreich': { dauer: `p*5 KR`, ziel: `selbst`, hinweis: `Glückliche Attacke schon bei höheren Würfen (siehe LC).` },
+  Katzenaugen: { ziel: `selbst`, hinweis: `Dunkelheitsstufe −1 je 2 ZfP*.` },
+  'Chamaelioni Mimikry': { ziel: `selbst`, hinweis: `Sinnenschärfe gegen den Verzauberten um ZfP*/2+7 erschwert, solange er ruhig bleibt.` },
+  'Duplicatus Doppelbild': { dauer: `p*2 KR`, ziel: `selbst`, hinweis: `Angriffe gegen den Zaubernden treffen oft nur ein Abbild.` },
+  // Wirkungen auf Gegner (werden angezeigt; auf Begleiter anwendbar)
+  'Corpofrigo Kälteschock': { ziel: `fremd`, dauer: `p KR`, mods: { at: `-4`, pa: `-4`, ini: `-4`, GE: `-4`, FF: `-4`, KK: `-4` }, flags: [`ohneBasis`] },
+  'Große Verwirrung': { dauer: `p SR`, ziel: `fremd`, mods: { KL: `-p/2`, IN: `-p/2`, mr: `-p/4`, fk: `-p/4`, ini: `-p/4`, pa: `-p/4` }, flags: [`ohneBasis`] },
+  'Plumbumbarum schwerer Arm': { dauer: `5 KR`, ziel: `fremd`, mods: { at: `-p`, ini: `-p` } },
+  Fesselranken: { dauer: `p KR`, ziel: `fremd`, mods: { gs: `-p/2`, GE: `-p/2`, KK: `-p/2`, ini: `-p/2`, at: `-p/2`, pa: `-p/2`, fk: `-p/2` }, flags: [`ohneBasis`], hinweis: `Befreiung mit KK-Probe.` },
+  'Corpofesso Gliederschmerz': { dauer: `p*10 KR`, ziel: `fremd`, mods: { KK: `-w/2`, GE: `-w/4` }, hinweis: `Zusätzlich ZfW/2 Erschöpfung; keine Kraftanstrengung möglich.` },
+  'Erinnerung verlasse dich!': { dauer: `p/2 SR`, ziel: `fremd`, mods: { KL: `-p`, IN: `-p` } },
+  'Blitz dich find': { dauer: `w/4 KR`, ziel: `fremd`, mods: { talent: `-p`, zauber: `-p`, fk: `-p` }, hinweis: `Geblendet: Abzüge im Nahkampf nach Meister.` },
+  'Aerogelo Atemqual': { dauer: `p SR`, ziel: `fremd`, mods: { at: `-6`, pa: `-6` }, hinweis: `GE-Proben −6, Atemnot (KO-Proben gegen Erschöpfung).` },
+  Schelmenkleister: { dauer: `p*5 KR`, ziel: `fremd`, mods: { gs: `-p/2` }, hinweis: `Bei GS 0 bleibt man kleben.` },
+  // --- Liturgien (Wege der Götter) ---
+  Eidechsenhaut: { dauer: `p Stunden`, ziel: `beide`, mods: { rs: `p/2` } },
+  'Rondras wundersame Rüstung': { dauer: `p Stunden`, ziel: `selbst`, rsSetzen: 12, flags: [`keineWundMali`], hinweis: `RS 12, BE 0 statt der Rüstung. Nach dem Ablegen brechen alle Verletzungen auf.` },
+  Weisheitssegen: { dauer: `p Stunden`, ziel: `beide`, mods: { mr: `p/4` }, hinweis: `Zusätzlich LkP*/2 Punkte auf KL und IN verteilen (unter „Laufende Effekte“ nachtragen).` },
+  'Märtyrersegen': { dauer: `p SR`, ziel: `beide`, mods: { 't:Selbstbeherrschung': `p/2` }, flags: [`keineLePMali`, `keineWundMali`] },
+  'Innere Ruhe': { dauer: `p SR`, ziel: `beide`, mods: { 't:Selbstbeherrschung': `p/2` } },
+  Mondsilberzunge: { dauer: `p SR`, ziel: `selbst`, mods: { 't:Überreden': `p+5` } },
+  'Sulvas Gnade': { dauer: `p Stunden`, ziel: `beide`, mods: { 't:Reiten': `p/2+5` } },
+  'Thalionmels Schlachtgesang': { dauer: `p SR`, ziel: `beide`, mods: { at: `p/2` }, flags: [`keineLePMali`, `keineWundMali`], hinweis: `Patzer werden ignoriert; kämpft auch bei 0 LeP weiter.` },
+  'Speisung der Bedürftigen': { ziel: `beide`, dauer: `p Stunden`, mods: { MU: `1`, GE: `-1` }, hinweis: `AU +1 (nach Meister).` },
+  'Blendstrahl aus Alveran': { ziel: `fremd`, dauer: `p KR`, mods: { talent: `-p/2`, zauber: `-p/2`, fk: `-p/2`, ini: `-p/2` }, hinweis: `AT und PA zusammen −LkP*/2 (aufteilen).` },
+  "Entzug von Nandus' Gaben": { dauer: `p Stunden`, ziel: `fremd`, mods: { KL: `-7`, IN: `-3`, 't:Sinnenschärfe': `-7` } },
+  Reisesegen: { dauer: `p Tage`, ziel: `beide`, hinweis: `LkP*/2+5 Bonuspunkte auf Reisetalente verteilen (Orientierung, Wildnisleben, Menschenkenntnis, Überreden, Lederarbeiten, Schneidern).` },
+  'Großer Reisesegen': { dauer: `p Tage`, ziel: `beide`, hinweis: `Wie Reisesegen, zusätzlich Vom Schicksal begünstigt.` },
+};

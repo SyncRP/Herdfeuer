@@ -94,6 +94,7 @@ import {
   professionVorgaben,
   natRSAusVN,
   dschinnAnwenden,
+  effekteNachfuehren,
 } from './kern/werte.js';
 import {
   Ai,
@@ -209,6 +210,7 @@ import {
   qa,
   wa,
   za,
+  katalogEffekt,
 } from './kern/magie.js';
 import {
   BEGLEITER_ARTEN,
@@ -2291,6 +2293,7 @@ function heldAendern(e, t) {
   (e(r),
     r.kampf && (r.kampf.natRS = natRSAusVN(r)),
     dschinnAnwenden(r),
+    effekteNachfuehren(r),
     (r.geaendert = Math.max(Date.now(), n.geaendert + 1)),
     t &&
       (r.protokoll.unshift({
@@ -5233,7 +5236,7 @@ var TRAENKE = [
     id: `heil`, n: `Heiltrank`, ziel: `lep`, quelle: `WdA S. 56`,
     q: {
       M: { schaden: `2W6`, hinweis: `Gebräu erzeugt 2W6 SP bei heftigem Erbrechen.` },
-      A: { f: `1W6`, hinweis: `Leichte Sinnestrübung: KL und GE −1 für 1 Stunde.` },
+      A: { f: `1W6`, hinweis: `Leichte Sinnestrübung: KL und GE −1 für 1 Stunde.`, eff: { mods: { KL: -1, GE: -1 }, dauer: `1`, einheit: `Stunden` } },
       B: { f: `1W6+2` },
       C: { f: `2W6+4` },
       D: { f: `3W6+6` },
@@ -5244,8 +5247,8 @@ var TRAENKE = [
   {
     id: `zauber`, n: `Zaubertrank`, ziel: `asp`, quelle: `WdA S. 74`,
     q: {
-      M: { verlust: `1W6`, hinweis: `2W6 Stunden starke Kopfschmerzen: KL, IN, GE, FF je −2.` },
-      A: { f: `1W6`, hinweis: `Leichte Geistesverwirrung: KL −2 für 1 Stunde.` },
+      M: { verlust: `1W6`, hinweis: `2W6 Stunden starke Kopfschmerzen: KL, IN, GE, FF je −2.`, eff: { mods: { KL: -2, IN: -2, GE: -2, FF: -2 }, dauer: `2W6`, einheit: `Stunden` } },
+      A: { f: `1W6`, hinweis: `Leichte Geistesverwirrung: KL −2 für 1 Stunde.`, eff: { mods: { KL: -2 }, dauer: `1`, einheit: `Stunden` } },
       B: { f: `2W6`, hinweis: `Binnen einer Stunde verbrauchen, sonst schwerer Kopfschmerz (KL, IN, GE, FF je −4 für 7 Stunden).` },
       C: { f: `3W6` },
       D: { f: `3W6+6`, ueber: !0, lepAbzug: !0 },
@@ -9988,6 +9991,9 @@ var Rm = document.getElementById(`app`);
     professionVorgaben,
     rkpAnwenden,
     dschinnAnwenden,
+    probeOeffnen,
+    effekteNachfuehren,
+    katalogEffekt,
     ruestungWerte,
     probenMods: fa,
     herkunftVorgaben,

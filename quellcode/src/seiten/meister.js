@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: meister (seit 1.93.4 aus app.js ausgelagert)
+import { effektText } from '../kern/magie.js';
 import {
   AV_MONATE,
   AV_WOCHE,
@@ -913,7 +914,7 @@ function LaufendeEffekte() {
         jsx(`div`, {
           class: `eff-zeile` + (x.rest <= 1 ? ` endet` : ``),
           children: [
-            jsx(`span`, { class: `grow`, children: [jsx(`b`, { children: x.name }), jsx(`span`, { class: `small muted`, style: `display:block`, children: [`noch ${x.rest} ${x.einheit}`, effektKurz(x) ? ` · ${effektKurz(x)}` : ``] })] }),
+            jsx(`span`, { class: `grow`, children: [jsx(`b`, { children: x.name }), jsx(`span`, { class: `small muted`, style: `display:block`, children: [`noch ${x.rest} ${x.einheit}`, effektKurz(x) ? ` · ${effektKurz(x)}` : ``] }), x.hinweis && jsx(`span`, { class: `small muted`, style: `display:block`, children: x.hinweis })] }),
             jsx(`button`, { class: `btn ton`, onClick: () => setEff((l) => ((l[i] = { ...l[i], rest: l[i].rest - 1 }), l), { art: `Effekt`, text: `${x.name}: noch ${x.rest - 1} ${x.einheit}` }), children: `−1` }),
             jsx(`button`, { class: `btn txt`, "aria-label": `${x.name} beenden`, onClick: () => setEff((l) => (l.splice(i, 1), l), { art: `Effekt`, text: `${x.name} beendet` }), children: `✕` }),
           ],
@@ -1609,6 +1610,31 @@ function begleiterBestaetigt(w, wert) {
   return { w2, gluck: w === 1 && gelingt, patzer: w === 20 && !gelingt };
 }
 
+// 1.105: laufende Effekte (Zauber/Liturgien) auf Begleitern
+function begleiterEff(b, k) {
+  return (b.effekte ?? []).filter((x) => x.rest > 0).reduce((s, x) => s + (Number(x.mods?.[k]) || 0), 0);
+}
+function begleiterMitEffekten(b) {
+  if (!(b.effekte ?? []).some((x) => x.rest > 0)) return b;
+  let at = begleiterEff(b, `at`), pa = begleiterEff(b, `pa`), rs = begleiterEff(b, `rs`), tp = begleiterEff(b, `tp`), gs = begleiterEff(b, `gs`), mr = begleiterEff(b, `mr`),
+    x2 = (k) => (b.effekte ?? []).some((x) => x.rest > 0 && x.x2?.includes(k)),
+    zahl = (v, d) => (d && v !== `` && v != null && Number.isFinite(Number(v)) ? Number(v) + d : v),
+    tpPlus = (t, d) => {
+      if (!d) return t;
+      let m = String(t).match(/^(.*?)([+-]\d+)$/), n = (m ? Number(m[2]) : 0) + d, kern = m ? m[1] : t;
+      return n ? `${kern}${n > 0 ? `+` : ``}${n}` : kern;
+    },
+    g = zahl(b.gs, gs);
+  return {
+    ...b,
+    pa: zahl(b.pa, pa),
+    rs: zahl(b.rs, rs),
+    gs: x2(`gs`) && Number.isFinite(Number(g)) && g !== `` ? Number(g) * 2 : g,
+    ini: x2(`ini`) ? String(b.ini ?? ``).replace(/^(\d+)/, (z) => String(Number(z) * 2)) : b.ini,
+    mr: zahl(b.mr, mr),
+    at: (b.at ?? []).map((a) => ({ ...a, at: (Number(a.at) || 0) + at, tp: tpPlus(a.tp, tp) })),
+  };
+}
 function begleiterAngriff(b, a) {
   let w = Y(20),
     bs = begleiterBestaetigt(w, a.at),
@@ -1632,17 +1658,20 @@ function begleiterIni(b) {
   let r = _i(String(b.ini || `0`).replace(/^(\d+)\s*\+\s*/, ``)),
     basis = wesenZahl(b.ini),
     hatW = /W/i.test(b.ini || ``),
-    sum = hatW ? basis + r.summe : basis;
-  begleiterWurf(b, `Initiative`, `INI ${sum}`, [], [[`INI ${b.ini}`, hatW ? `${basis} + ${r.txt} = ${sum}` : String(sum)]]);
+    eff = begleiterEff(b, `ini`),
+    sum = (hatW ? basis + r.summe : basis) + eff;
+  begleiterWurf(b, `Initiative`, `INI ${sum}`, [], [[`INI ${b.ini}`, hatW ? `${basis} + ${r.txt}${eff ? ` ${eff > 0 ? `+` : `−`} ${Math.abs(eff)} (Effekte)` : ``} = ${sum}` : String(sum)]]);
 }
 
-function BegleiterKarte({ b, i, setze, loesche }) {
-  let [bearb, setBearb] = useState(!1),
+function BegleiterKarte({ b: b0, i, setze, loesche }) {
+  let b = begleiterMitEffekten(b0),
+    effL = (b0.effekte ?? []).filter((x) => x.rest > 0),
+    [bearb, setBearb] = useState(!1),
     s = (f) => setze((x) => ({ ...x, ...f(x) })),
     feld = (k, l, typ = `text`) =>
       jsx(`label`, {
         class: `begl-feld`,
-        children: [jsx(`span`, { class: `small muted`, children: l }), jsx(`input`, { class: `f`, type: typ, value: b[k] ?? ``, onInput: (e) => s(() => ({ [k]: typ === `number` ? +e.target.value || 0 : e.target.value })) })],
+        children: [jsx(`span`, { class: `small muted`, children: l }), jsx(`input`, { class: `f`, type: typ, value: b0[k] ?? ``, onInput: (e) => s(() => ({ [k]: typ === `number` ? +e.target.value || 0 : e.target.value })) })],
       });
   return jsx(`div`, {
     class: `card begl-karte`,
@@ -1662,6 +1691,11 @@ function BegleiterKarte({ b, i, setze, loesche }) {
           b.aspMax > 0 && jsx(`div`, { class: `begl-balken`, children: [jsx(`span`, { children: `AsP` }), jsx(`div`, { class: `begl-bar asp`, children: jsx(`i`, { style: { width: `${Math.max(0, Math.min(100, (b.asp / b.aspMax) * 100))}%` } }) }), jsx(Zaehler, { value: b.asp, min: 0, max: b.aspMax * 2, onChange: (v) => s(() => ({ asp: v })) }), jsx(`span`, { class: `small muted`, children: `/ ${b.aspMax}` })] }),
         ],
       }),
+      effL.length > 0 && jsx(`div`, { class: `begl-effekte small`, children: effL.map((x) => jsx(`div`, { class: `row`, style: `gap:6px;align-items:center`, children: [
+        jsx(`span`, { class: `grow`, children: [jsx(`b`, { children: x.name }), ` · noch ${x.rest} ${x.einheit}`, effektText(x) ? ` · ${effektText(x)}` : ``] }),
+        jsx(`button`, { class: `btn txt`, "aria-label": `${x.name}: eine Einheit weniger`, onClick: () => s((y) => ({ effekte: (y.effekte ?? []).map((z) => (z.id === x.id ? { ...z, rest: z.rest - 1 } : z)).filter((z) => z.rest > 0) })), children: `−1` }),
+        jsx(`button`, { class: `btn txt`, "aria-label": `${x.name} beenden`, onClick: () => s((y) => ({ effekte: (y.effekte ?? []).filter((z) => z.id !== x.id) })), children: `✕` }),
+      ] }, x.id)) }),
       jsx(`div`, { class: `wesen-werte`, children: [[`INI`, b.ini], [`PA`, b.pa], [`RS`, b.rs], [`MR`, b.mr], [`GS`, b.gs]].filter(([, v]) => v !== `` && v != null).map(([k, v]) => jsx(`span`, { children: [jsx(`small`, { children: k }), jsx(`b`, { children: String(v) })] }, k)) }),
       jsx(`div`, {
         class: `begl-aktionen`,
@@ -1678,7 +1712,7 @@ function BegleiterKarte({ b, i, setze, loesche }) {
           children: [
             jsx(`div`, { class: `begl-raster`, children: [feld(`name`, `Name`), feld(`ini`, `INI`), feld(`lepMax`, `LeP max.`, `number`), feld(`aspMax`, `AsP max.`, `number`), feld(`pa`, `PA`, `number`), feld(`rs`, `RS`, `number`), feld(`mr`, `MR`), feld(`gs`, `GS`)] }),
             jsx(`h4`, { style: `margin:12px 0 4px`, children: `Angriffe` }),
-            (b.at ?? []).map((a, j) =>
+            (b0.at ?? []).map((a, j) =>
               jsx(`div`, {
                 class: `begl-at-zeile`,
                 children: [

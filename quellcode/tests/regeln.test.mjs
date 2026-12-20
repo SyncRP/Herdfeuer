@@ -742,3 +742,32 @@ test('1.103: Herkunft – Wahl Verpflichtungen/Schulden, Hauszauber Andergast, R
   assert.equal(r.hz.length, 7);
   assert.ok(r.sf.includes('Bann- und Schutzkreis gegen Niedere Dämonen') && r.sf.includes('Invocatio Integra'), r.sf.join());
 });
+
+test('1.105: Zauberwirkungen – Axxeleratus, Armatrutz, Karnifilo, Attributo (LC)', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    const h = H.neuerHeld('M');
+    for (const k of ['MU', 'KL', 'IN', 'CH', 'FF', 'GE', 'KO', 'KK']) h.eig[k].start = 12;
+    const vor = H.berechneWerte(h);
+    const ax = H.katalogEffekt('Axxeleratus Blitzgeschwind', { p: 6, w: 10 });
+    h.kampf.effekte = [{ id: 'a', name: ax.name, rest: 18, einheit: 'KR', mods: ax.mods, x2: ax.x2, sf: ax.sf, flags: ax.flags }];
+    H.effekteNachfuehren(h);
+    const nach = H.berechneWerte(h);
+    const ar = H.katalogEffekt('Armatrutz', { p: 4, w: 9, x: 9 });
+    const ka = H.katalogEffekt('Karnifilo Raserei', { p: 5, w: 8 });
+    const h2 = H.neuerHeld('M'); for (const k of ['MU', 'KL', 'IN', 'CH', 'FF', 'GE', 'KO', 'KK']) h2.eig[k].start = 12;
+    const v2 = H.berechneWerte(h2);
+    h2.kampf.effekte = [{ id: 'k', name: ka.name, rest: 25, einheit: 'KR', mods: ka.mods, flags: ka.flags }];
+    const n2 = H.berechneWerte(h2);
+    const at = H.katalogEffekt('Attributo', { p: 9, w: 10, eig: 'GE' });
+    return { vor, nach, sf: Object.keys(h.sf), ar: ar.mods, max: ar.maxWahl, atBas: [v2.atBasis, n2.atBasis, v2.paBasis, n2.paBasis, v2.lepMax, n2.lepMax], attr: at.mods };
+  });
+  assert.equal(r.nach.paBasis, r.vor.paBasis + 2);
+  assert.equal(r.nach.ausweichen, r.vor.ausweichen + 4);
+  assert.equal(r.nach.gs, r.vor.gs * 2);
+  assert.ok(r.nach.iniBasis >= r.vor.iniBasis * 2 - 1);
+  assert.ok(r.sf.includes('Schnellziehen') && r.sf.includes('Schnellladen'));
+  assert.equal(r.max, 5); assert.equal(r.ar.rs, 9 === 9 ? 9 : 0);
+  assert.deepEqual(r.atBas, [r.atBas[0], r.atBas[0] + 5, r.atBas[2], r.atBas[2] - 5, r.atBas[4], r.atBas[4]]);
+  assert.deepEqual(r.attr, { GE: 3 });
+});

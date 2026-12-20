@@ -1,4 +1,5 @@
 // Herdfeuer – Rechenkern: magie (seit 1.93.3 aus app.js ausgelagert)
+import { EFFEKT_KATALOG } from '../daten/effektkatalog.js';
 import { P, Xt, rn, runden, zauberDaten } from './werte.js';
 import { RechenSchritte, Y, mitVorzeichen } from './proben.js';
 
@@ -823,6 +824,49 @@ function kostenAuswerten(text, wk, rnd = Math.random) {
 var W_ATOM = String.raw`(?:\d+\s?[×x]\s?)?(?:\d*W\d+|ZfP\*|LkP\*|ZfW|LkW)(?:\s?[×x]\s?\d+)?(?:\/\d+)?`,
   W_AUSDRUCK = new RegExp(`${W_ATOM}(?:\\s?[+−-]\\s?(?:${W_ATOM}|\\d+(?![\\d,.]|\\s?(?:Schritt|KR|SR|Stunde|Tag|Woche|Meile))))*`, `g`),
   W_ZIEL = { MU: `MU`, KL: `KL`, IN: `IN`, CH: `CH`, FF: `FF`, GE: `GE`, KO: `KO`, KK: `KK`, AT: `at`, PA: `pa`, FK: `fk`, INI: `ini`, MR: `mr`, GS: `gs` };
+// 1.105: Wirkung eines Zaubers/einer Liturgie auf Werte aus dem Katalog berechnen
+function effektFormel(f, { p = 0, w = 0, x = 0 } = {}) {
+  let t = String(f).replace(/\bp\b/g, `(${p})`).replace(/\bw\b/g, `(${w})`).replace(/\bx\b/g, `(${x})`);
+  if (!/^[\d\s()+\-*/.]+$/.test(t)) return 0;
+  let v = Function(`return (${t})`)();
+  return Math.round(v + 1e-9 * Math.sign(v));
+}
+function katalogEffekt(name, { p = 0, w = 0, x = 0, eig = `` } = {}) {
+  let k = EFFEKT_KATALOG[name];
+  if (!k) return null;
+  let mods = {};
+  for (let [key, f] of Object.entries(k.mods ?? {})) {
+    let kk = key === `@eig` ? eig : key;
+    if (!kk) continue;
+    let v = effektFormel(f, { p, w, x });
+    v && (mods[kk] = (mods[kk] ?? 0) + v);
+  }
+  return {
+    name: name + (k.nameZusatz ?? ``),
+    mods,
+    x2: k.x2 ?? [],
+    sf: k.sf ?? [],
+    flags: k.flags ?? [],
+    rsSetzen: k.rsSetzen ?? 0,
+    hinweis: k.hinweis ?? ``,
+    ziel: k.ziel ?? `selbst`,
+    dauer: k.dauer ? Math.max(1, effektFormel(k.dauer.split(` `)[0], { p, w, x })) + ` ` + k.dauer.split(` `).slice(1).join(` `) : null,
+    wahl: k.wahl ?? null,
+    maxWahl: k.wahl?.max ? Math.max(0, Math.floor(effektFormel(k.wahl.max.replace(`/`, `/`), { p, w, x: 0 }) + 0)) : null,
+    kostenText: k.kostenText ?? ``,
+  };
+}
+function effektText(x) {
+  let t = [], namen = { at: `AT`, pa: `PA`, fk: `FK`, ini: `INI`, mr: `MR`, gs: `GS`, aw: `Ausweichen`, tp: `Nahkampf-TP`, rs: `RS`, be: `BE`, probe: `alle Proben`, talent: `Talentproben`, zauber: `Zauberproben` };
+  for (let [k, v] of Object.entries(x.mods ?? {})) t.push(`${k.startsWith(`t:`) ? k.slice(2) : (namen[k] ?? k)} ${v > 0 ? `+` : `−`}${Math.abs(v)}`);
+  x.x2?.includes(`gs`) && t.push(`GS ×2`);
+  x.x2?.includes(`ini`) && t.push(`INI-Basis ×2`);
+  x.rsSetzen && t.push(`RS ${x.rsSetzen}, BE 0`);
+  x.sf?.length && t.push(`SF ${x.sf.join(`, `)}`);
+  x.flags?.includes(`keineLePMali`) && t.push(`keine Abzüge durch niedrige LeP`);
+  x.flags?.includes(`keineWundMali`) && t.push(`keine Wundabzüge`);
+  return t.join(`, `);
+}
 function wirkungAuswerten(text, { k = `ZfP*`, p = 0, w = 0, anzahl = null, name = `` } = {}, rnd = Math.random) {
   let sonder = WIRKUNG_SONDER[name];
   let anz = sonder?.anzahl ? Math.max(1, Math.min(sonder.max ? sonder.max(w) : w || 1, anzahl ?? sonder.start ?? w ?? 1)) : null;
@@ -870,7 +914,9 @@ function wirkungAuswerten(text, { k = `ZfP*`, p = 0, w = 0, anzahl = null, name 
       W_ZIEL[ziel] && (mods[W_ZIEL[ziel]] = (vz === `+` ? 1 : -1) * Number(zahl));
   }
   sonder?.schadenFix && (schaden = [sonder.schadenFix(anz)]);
-  let erg = { teile, schaden, schritte, mods, k, p, sonder: sonder ?? null, name, anzahl: anz };
+  // 1.105: Katalog-Wirkung ersetzt die aus dem Text gelesenen Boni
+  EFFEKT_KATALOG[name] && (mods = katalogEffekt(name, { p, w }).mods);
+  let erg = { teile, schaden, schritte, mods, k, p, wert: w, sonder: sonder ?? null, name, anzahl: anz, katalog: !!EFFEKT_KATALOG[name] };
   // Kugeln: Schaden nach Abstand vom Zentrum (je Schritt über 1: −1 und der niedrigste Würfel)
   if (sonder?.sphaero) {
     let t = teile.find((x) => x.wuerfel?.length), wue = [...(t?.wuerfel ?? [])].sort((a, b) => a - b), rest = (t?.wert ?? 0) - wue.reduce((a, b) => a + b, 0);
@@ -881,6 +927,9 @@ function wirkungAuswerten(text, { k = `ZfP*`, p = 0, w = 0, anzahl = null, name 
 }
 
 export {
+  katalogEffekt,
+  effektText,
+  effektFormel,
   kostenAuswerten,
   WIRKUNG_SONDER,
   wirkungAuswerten,
