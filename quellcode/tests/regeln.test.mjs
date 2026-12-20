@@ -679,3 +679,38 @@ test('1.98.3: Hexengalle (AsP = SP), Schwarz und Rot (3 AsP je Stunde), Iribaars
   assert.deepEqual(r.ih, [13, 0], 'Bor-Kosten in Klammern zählen nicht');
   assert.equal(r.tl, 11);
 });
+
+test('1.101: Herkunft – Natürliche Waffen und RS (Orks), Weltfremd in Proben, Prinzipientreue als Nachteil (WdH)', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    const h = H.neuerHeld('M'); h.rasse = 'Orks'; h.kultur = 'Auelfische Sippe';
+    H.rkpAnwenden(h);
+    const w = H.berechneWerte(h);
+    const biss = h.kampf.nk.find((x) => x.natuerlich);
+    const rs = H.ruestungWerte({ ...h.kampf, natRS: h.kampf.natRS });
+    const mods = H.probenMods(h, 'Talentprobe', 'Etikette').map((x) => [x.label, x.wert]);
+    return { vn: Object.keys(h.vn), biss: biss && [biss.name, biss.tp], natRS: h.kampf.natRS, grs: rs.grs, mods, weltfremd: h.vn.Weltfremd };
+  });
+  assert.deepEqual(r.biss, ['Biss (natürlich)', '1W6+1']);
+  assert.equal(r.natRS, 1); assert.equal(r.grs, 1);
+  assert.ok(r.vn.includes('Weltfremd') && r.weltfremd.stufe === 6);
+  assert.ok(r.mods.some(([l, w]) => /^Weltfremd/.test(l) && w === -6));
+});
+
+test('1.101: Professionen – Feuerelementarist erbt Konzil und Standardmagier, Rondra-Geweihte (WdH)', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    const h = H.neuerHeld('M'); h.rasse = 'Mittelländer'; h.kultur = 'Mittelländische Städte'; h.profession = 'Feuerelementarist';
+    H.rkpAnwenden(h);
+    const g = H.neuerHeld('W'); g.rasse = 'Mittelländer'; g.kultur = 'Mittelländische Städte'; g.profession = 'Geweihte der Rondra';
+    H.rkpAnwenden(g);
+    const k = H.neuerHeld('M'); k.rasse = 'Mittelländer'; k.kultur = 'Mittelländische Städte'; k.profession = 'Halle der Metamorphosen zu Kuslik'; H.rkpAnwenden(k);
+    return { k: Object.entries(k.sf).map(([n, x]) => n + (x.ziel ? ':' + x.ziel : '')), vn: Object.keys(h.vn), sf: Object.entries(h.sf).map(([k, x]) => k + (x.ziel ? ':' + x.ziel : '')), gvn: Object.keys(g.vn), gsf: Object.keys(g.sf) };
+  });
+  for (const n of ['Vollzauberer', 'Akademische Ausbildung (Magier)', 'Affinität zu Elementaren', 'Hitzeresistenz', 'Weltfremd']) assert.ok(r.vn.includes(n), n);
+  assert.ok(r.sf.some((x) => x.startsWith('Repräsentation:Gildenmagie')));
+  assert.ok(r.sf.includes('Merkmalskenntnis:Elementar (Feuer)'), r.sf.join());
+  assert.ok(r.k.includes('Merkmalskenntnis:Eigenschaften') && r.k.includes('Merkmalskenntnis (2.):Form'), r.k.join());
+  for (const n of ['Geweiht', 'Moralkodex', 'Akademische Ausbildung (Krieger)']) assert.ok(r.gvn.includes(n), n);
+  assert.ok(r.gsf.includes('Karmalqueste') && r.gsf.includes('Wuchtschlag'));
+});

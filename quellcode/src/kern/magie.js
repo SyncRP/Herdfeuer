@@ -517,6 +517,9 @@ function Xa(e, t, n, r, i, a = Math.random) {
     r.typ === 2 &&
       P(e, `Elementarist`) &&
       (s.z(`SF Elementarist: Kontrollprobe`, `+3`), (l += 3)));
+  // 1.101: Affinität erleichtert die Probe, das Wesen zum Dienst zu bewegen, um 3 (WdH S. 246)
+  let aff = { 1: `Affinität zu Dämonen`, 2: `Affinität zu Elementaren`, 3: `Affinität zu Geistern` }[r.typ];
+  aff && e.vn?.[aff] && (s.z(`VN ${aff} (WdH S. 246)`, `+3`), (l += 3));
   let m =
       c -
       i.schwierigkeit +

@@ -566,6 +566,8 @@ function ruestungWerte(e) {
   for (let i of e.ruestung)
     ((r += i.gewicht || 0),
       i.an && (i.rs.forEach((e, n) => (t[n] += e || 0)), (n += i.be || 0)));
+  // 1.101: Natürlicher Rüstungsschutz (WdH S. 255) auf allen Zonen
+  e.natRS && (t = t.map((x) => x + e.natRS));
   let i = t.reduce((e, t, n) => e + t * On[n], 0) / 20;
   return {
     rs: t,
@@ -1243,6 +1245,50 @@ function or(e) {
   return e;
 }
 // 1.95: Vorgaben von Rasse und Kultur (WdH) – automatische Vor-/Nachteile, Wahlmöglichkeiten, verbilligte SF, Größe
+// 1.101: Herkunftstexte („Außerdem …“) echten Vor-/Nachteilen und Sonderfertigkeiten zuordnen
+function sonstZuordnen(t) {
+  let s = String(t).replace(/^(dazu|zusätzlich)\s+/i, ``).replace(/Weltremd/g, `Weltfremd`).replace(/Morakodex/g, `Moralkodex`).trim(), m;
+  if (/^(dreimal|keine)\b|statt|oder Schulden/i.test(s)) return null;
+  if ((m = s.match(/^Weltfremd\s*(?:\(([^)]*)\))?\s*(?:je\s*)?(\d+)\s*(?:\(([^)]*)\)|(\D.*))?$/)))
+    return { vn: [`Weltfremd`, +m[2], (m[1] || m[3] || m[4] || ``).trim()] };
+  if ((m = s.match(/^(Prinzipientreue|Moralkodex)\s*\(?\s*(\d+)\s*[;:)]?\s*([^)]*)\)?$/)))
+    return { vn: [m[1], +m[2], m[3].replace(/[)…]+$/, ``).trim()] };
+  if ((m = s.match(/^Prinzipientreue\s+(\D.+)$/))) return { vn: [`Prinzipientreue`, 6, m[1]] };
+  if ((m = s.match(/^Natürlicher Rüstungsschutz\s*(\d)/))) return { vn: [`Natürlicher Rüstungsschutz`, +m[1]] };
+  if ((m = s.match(/^Natürliche Waffen?:\s*(.+)$/))) return { vn: [`Natürliche Waffen`, 0, m[1].trim()] };
+  if ((m = s.match(/^Zusätzliche Gliedmaßen?\s*\(([^)]+)\)/))) return { vn: [`Zusätzliche Gliedmaßen`, 0, m[1]] };
+  if ((m = s.match(/^Tierempathie\s*\(([^)]+)\)/))) return { vn: [`Tierempathie`, 0, m[1]] };
+  if ((m = s.match(/^Sensibler Geruchssinn\s*(\d+)/))) return { vn: [`Sensibler Geruchssinn`, +m[1]] };
+  if ((m = s.match(/^Krankhafte Reinlichkeit\s*(\d+)/))) return { vn: [`Krankhafte Reinlichkeit`, +m[1]] };
+  if ((m = s.match(/^Arroganz\s*(\d+)/))) return { vn: [`Arroganz`, +m[1]] };
+  if ((m = s.match(/^Gebildet\s*(\d+)/))) return { vn: [`Gebildet`, +m[1]] };
+  if ((m = s.match(/^Schulden\s*\(?\s*([\d.]+)\s*(D|Dukaten)?/))) return { vn: [`Schulden`, Math.max(5, Math.min(20, Math.round(+m[1].replace(/\./g, ``) / 100)))] };
+  if ((m = s.match(/^Verbindungen im Wert von SO\s*(\d+)/))) return { vn: [`Verbindungen`, +m[1]] };
+  if ((m = s.match(/^Eingeschränkte Elementarnähe\s*\(([^)]+)\)/))) return { vn: [`Eingeschränkte Elementarnähe`, 0, m[1]] };
+  if ((m = s.match(/^Eingeschränkte(?:r|s)?\s+(Tastsinn|Gehör|Geruchssinn|Sicht)/))) return { vn: [`Eingeschränkter Sinn`, 0, m[1]] };
+  if ((m = s.match(/^Herausragender\s+(Geruchssinn|Gesichtssinn|Gehör|Tastsinn)/))) return { vn: [`Herausragender Sinn`, 1, m[1] === `Gesichtssinn` ? `Sicht` : m[1] === `Geruchssinn` ? `Geruch` : m[1]] };
+  if ((m = s.match(/^Fluch der Finsternis\s*(I{1,3})\b/))) return { vn: [`Fluch der Finsternis`, m[1].length] };
+  if ((m = s.match(/^Schnel[lT]e Heilung\s*(I{1,3})\b/))) return { vn: [`Schnelle Heilung`, m[1].length] };
+  if (/^Resistenz(?: gegen tierische Gifte|\s*\(Tiergifte\))/.test(s)) return { vn: [`Resistenz gegen Gift (eine Giftart)`, 0, `Tiergifte`] };
+  if ((m = s.match(/^Akademische Ausbildung \((Gelehrter|Magier|Krieger)\)/))) return { vn: [`Akademische Ausbildung (${m[1]})`, 0] };
+  if ((m = s.match(/^Affinität zu (Elementaren|Dämonen|Geistern)/))) return { vn: [`Affinität zu ${m[1]}`, 0] };
+  if ((m = s.match(/^(Elfische Weltsicht|Zweistimmiger Gesang|Kristallgebunden|Geräuschhexerei)$/))) return { vn: [m[1], 0] };
+  if (/^(Gabe )?Prophezeien$/.test(s)) return { vn: [`Prophezeien`, 0] };
+  if ((m = s.match(/^(?:Magisches )?Meisterhandwerk\s*\(([^)]+)\)/))) return { vn: [`Meisterhandwerk`, 0, m[1]] };
+  if ((m = s.match(/^Waffenloser Kampfstil\s+(.+?)\s*\(verbilligt\)/))) return { sfVerb: [m[1] === `Unauer Schule` ? `Unauer Schule` : m[1]] };
+  return null;
+}
+// 1.101: Natürliche Waffen aus dem Ziel lesen, z. B. „Biss (1W+1 TP)“ oder „Biss und Schwanz (je 1W6 TP(A))“
+function natuerlicheWaffen(ziel) {
+  let m = String(ziel ?? ``).match(/^(.+?)\s*\((?:je\s*)?(\d*)W6?\s*([+-]\s*\d+)?\s*TP(\(A\))?\)/);
+  if (!m) return [];
+  let tp = `${m[2] || 1}W6${m[3] ? m[3].replace(/\s/g, ``) : ``}`;
+  return m[1].split(/\s+und\s+|,\s*/).map((n) => ({ name: n.trim(), tp, ausdauer: !!m[4] }));
+}
+function natRSAusVN(h) {
+  return Math.min(3, h?.vn?.[`Natürlicher Rüstungsschutz`]?.stufe ?? 0);
+}
+
 function herkunftVorgaben(h) {
   let erg = { vn: [], wahl: [], sonst: [], sfVerb: [], sf: [], groesse: null, gewicht: null },
     rein = (v, quelle) => {
@@ -1261,9 +1307,12 @@ function herkunftVorgaben(h) {
       erg.wahl.push({ key, quelle, optionen: opt, gewaehlt: g });
       rein(opt[g], quelle);
     });
-    for (let [t] of d.sonst ?? []) erg.sonst.push({ t, quelle });
+    for (let [t] of d.sonst ?? []) {
+      let z = sonstZuordnen(t);
+      z?.vn && vnDaten.has(z.vn[0]) ? rein(z.vn, quelle) : z?.sfVerb && sfDaten.has(z.sfVerb[0]) ? erg.sfVerb.some((x) => x.name === z.sfVerb[0]) || erg.sfVerb.push({ name: z.sfVerb[0], quelle }) : erg.sonst.push({ t, quelle });
+    }
     for (let [name, ziel] of d.sfVerb ?? []) erg.sfVerb.some((x) => x.name === name) || erg.sfVerb.push({ name, ziel, quelle });
-    for (let [name, ziel] of d.sf ?? []) erg.sf.some((x) => x.name === name) || erg.sf.push({ name, ziel, quelle });
+    for (let [name, ziel] of d.sf ?? []) erg.sf.some((x) => x.name === name && (!/^Merkmalskenntnis/.test(name) || x.ziel === ziel)) || erg.sf.push({ name, ziel, quelle });
     (d.sfWahl ?? []).forEach((opt, i) => {
       let key = `${quelle}:sf${i}`,
         g = Math.min(opt.length - 1, Math.max(0, h.ers?.rkpWahl?.[key] ?? 0));
@@ -1296,17 +1345,30 @@ function rkpAnwenden(h) {
   for (let [n, x] of Object.entries(h.sf)) x?.rkp && delete h.sf[n];
   h.kultur && sfDaten.has(`Kulturkunde`) && !h.sf.Kulturkunde && (h.sf.Kulturkunde = { bez: `frei`, rkp: `Kultur`, ziel: h.kultur });
   // 1.96: Sonderfertigkeiten der Profession fest und ohne Kosten
-  for (let x of v.sf) sfDaten.has(x.name) && !h.sf[x.name] && (h.sf[x.name] = { bez: `frei`, rkp: x.quelle, ...(x.ziel ? { ziel: x.ziel } : {}) });
+  for (let x of v.sf) {
+    // 1.101: mehrere Merkmalskenntnisse belegen die Plätze (2.) und (3.)
+    let n = x.name;
+    if (/^Merkmalskenntnis/.test(n) && h.sf[n]) n = [`Merkmalskenntnis`, `Merkmalskenntnis (2.)`, `Merkmalskenntnis (3.)`].find((k) => !h.sf[k]) ?? n;
+    sfDaten.has(n) && !h.sf[n] && (h.sf[n] = { bez: `frei`, rkp: x.quelle, ...(x.ziel ? { ziel: x.ziel } : {}) });
+  }
+  // 1.101: Natürliche Waffen als Waffen auf der Seite „Kampf“; natürlicher RS
+  if (h.kampf) {
+    h.kampf.nk = (h.kampf.nk ?? []).filter((w) => !w.natuerlich);
+    for (let w of natuerlicheWaffen(h.vn[`Natürliche Waffen`]?.ziel))
+      h.kampf.nk.push({ id: Fn(), name: `${w.name} (natürlich)`, talent: `Raufen`, tp: w.tp, tpkk: ``, ini: 0, wmAt: 0, wmPa: 0, bf: null, dk: `H`, gewicht: 0, notiz: w.ausdauer ? `Richtet TP(A) an (WdH S. 255)` : `Natürliche Waffe (WdH S. 255)`, spez: !1, fuehrung: `normal`, pers: { at: !1, pa: !1, ini: !1 }, talent2: ``, natuerlich: !0 });
+    h.kampf.natRS = natRSAusVN(h);
+  }
   h.ers.rkpFuer = rkpSchluessel(h);
 }
 function rkpSchluessel(h) {
   return `${h.rasse}|${h.kultur}|${h.profession}|${JSON.stringify(h.ers?.rkpWahl ?? {})}`;
 }
 // 1.96: Vorgaben einer Profession; bei Varianten zusammen mit der Grundprofession (ohne, was die Variante ersetzt)
-function professionVorgaben(name) {
+function professionVorgaben(name, tiefe = 0) {
   let d = PROFESSION_VORGABEN[name];
   if (!d) return null;
-  let b = d.basis ? PROFESSION_VORGABEN[d.basis] : null;
+  // 1.101: Grundprofession rekursiv (z. B. Feuerelementarist → Konzil der Elemente → Magier)
+  let b = d.basis && d.basis !== name && tiefe < 4 ? professionVorgaben(d.basis, tiefe + 1) : null;
   if (!b) return { ...d, sonst: (d.sonst ?? []).map((t) => [t]) };
   let ohne = new Set(d.ohne ?? []),
     f = (l) => (l ?? []).filter((x) => !ohne.has(x[0]));
@@ -1316,7 +1378,7 @@ function professionVorgaben(name) {
     sf: [...f(b.sf), ...(d.sf ?? [])],
     sfWahl: [...(b.sfWahl ?? []), ...(d.sfWahl ?? [])],
     sfVerb: [...f(b.sfVerb), ...(d.sfVerb ?? [])],
-    sonst: [...(b.sonst ?? []).map((t) => [t]), ...(d.sonst ?? []).map((t) => [t])],
+    sonst: [...(b.sonst ?? []), ...(d.sonst ?? []).map((t) => [t])],
     basis: d.basis,
   };
 }
@@ -1327,7 +1389,8 @@ function professionGP(name) {
   return (p?.gp ?? 0) + (b ? (professionDaten.get(b)?.gp ?? 0) : 0);
 }
 function sfVerbilligt(h, name) {
-  return herkunftVorgaben(h).sfVerb.find((x) => x.name === name) ?? null;
+  let n = String(name).replace(/ \((2|3)\.\)$/, ``);
+  return herkunftVorgaben(h).sfVerb.find((x) => x.name === name || x.name === n) ?? null;
 }
 // AP-Kosten einer SF für diesen Helden (verbilligt = halbe Kosten)
 function sfAP(h, name) {
@@ -1363,6 +1426,9 @@ var Ks = (e, h) => (e.startwert.KL + e.startwert.IN) * 20 + prof2Werte(h).ap,
   Js = (e, t) => (e.ers.fertig ? t.apFrei : qs(e, t));
 
 export {
+  sonstZuordnen,
+  natuerlicheWaffen,
+  natRSAusVN,
   PROFESSION_VORGABEN,
   professionGP,
   professionVorgaben,

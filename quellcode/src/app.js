@@ -92,6 +92,7 @@ import {
   effektListe,
   professionGP,
   professionVorgaben,
+  natRSAusVN,
 } from './kern/werte.js';
 import {
   Ai,
@@ -2057,12 +2058,22 @@ function eigModSchritte(e, t, n, r) {
 
 
 
+// 1.101: fertige Helden bekommen einmal die erweiterten Herkunfts-/Professionsvorgaben (Vor-/Nachteile, natürliche Waffen, RS)
+function rkpNachtragen(h) {
+  try {
+    if (h?.ers?.fertig && (h.rasse || h.profession) && (h.ers.rkpV ?? 0) < 1101) {
+      rkpAnwenden(h);
+      h.ers.rkpV = 1101;
+    }
+  } catch {}
+  return h;
+}
 var HELDEN_KEY = `dsa41.helden.v1`,
   cr = `dsa41.aktiv`;
 function lr() {
   try {
     let e = localStorage.getItem(HELDEN_KEY);
-    return e ? JSON.parse(e).map(or) : [];
+    return e ? JSON.parse(e).map(or).map(rkpNachtragen) : [];
   } catch {
     return [];
   }
@@ -2277,6 +2288,7 @@ function heldAendern(e, t) {
   if (!n) return;
   let r = structuredClone(n);
   (e(r),
+    r.kampf && (r.kampf.natRS = natRSAusVN(r)),
     (r.geaendert = Math.max(Date.now(), n.geaendert + 1)),
     t &&
       (r.protokoll.unshift({
@@ -3329,7 +3341,7 @@ function Eo() {
               jsx(
                 Do,
                 {
-                  t: `SF ${e.name}`,
+                  t: e.label ?? `SF ${e.name}`,
                   s: e.text,
                   children:
                     String(e.wert).trim() === `?`
@@ -9973,6 +9985,8 @@ var Rm = document.getElementById(`app`);
     professionGP,
     professionVorgaben,
     rkpAnwenden,
+    ruestungWerte,
+    probenMods: fa,
     herkunftVorgaben,
     sfAP,
     mindestwerteSetzen,

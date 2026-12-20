@@ -66,6 +66,16 @@ function fa(e, t, n, r = ``, i = ``) {
   // 1.94: laufende Effekte mit Wert „alle Proben“ (positiv = erleichtert)
   if (/^(eigenschafts|talent|zauber|liturgie)probe$/i.test(t))
     for (let [name, w] of effektZeilen(e, `probe`)) a.push({ name, wert: w, abfrage: ``, label: `Effekt ${name}` });
+  // 1.101: Vor- und Nachteile, die in passenden Proben abgefragt werden (WdH)
+  for (let [vn, x] of Object.entries(e.vn ?? {})) {
+    let w = x?.stufe ?? 0, z = x?.ziel ? ` (${x.ziel})` : ``, tal = /^talentprobe$/i.test(t), zau = /^zauberprobe$/i.test(t);
+    vn === `Weltfremd` && w && /^(eigenschafts|talent)probe$/i.test(t) && a.push({ name: `VN Weltfremd`, wert: -w, abfrage: `fragen`, label: `Weltfremd${z}`, text: `Die Probe berührt diesen Bereich: erschwert um ${w} (WdH S. 273).` });
+    vn === `Sensibler Geruchssinn` && w && tal && n === `Selbstbeherrschung` && a.push({ name: `VN Geruchssinn`, wert: -w, abfrage: `fragen`, label: `Sensibler Geruchssinn`, text: `Gegen Gestank: erschwert um ${w} (WdH S. 270).` });
+    vn === `Herausragender Sinn` && tal && n === `Sinnenschärfe` && a.push({ name: `VN Sinn`, wert: 5 * Math.max(1, w), abfrage: `fragen`, label: `Herausragender Sinn${z}`, text: `Probe mit diesem Sinn: erleichtert um ${5 * Math.max(1, w)} (WdH S. 253).` });
+    vn === `Eingeschränkter Sinn` && tal && n === `Sinnenschärfe` && a.push({ name: `VN Sinn eingeschränkt`, wert: -5, abfrage: `fragen`, label: `Eingeschränkter Sinn${z}`, text: `Probe mit diesem Sinn: erschwert um 5 (WdH S. 262).` });
+    vn === `Fluch der Finsternis` && w && zau && a.push({ name: `VN Fluch der Finsternis`, wert: -w, abfrage: `fragen`, label: `Bei Tag (Fluch der Finsternis)`, text: `Zauber bei Tag: erschwert um ${w} (WdH S. 263).` });
+    vn === `Wesen der Nacht` && w && zau && a.push({ name: `VN Wesen der Nacht`, wert: w, abfrage: `fragen`, label: `Bei Nacht (Wesen der Nacht)`, text: `Zauber bei Nacht: erleichtert um ${w} (WdH S. 258).` });
+  }
   for (let o of Object.keys(e.sf)) {
     let e = sfDaten.get(o);
     e &&
