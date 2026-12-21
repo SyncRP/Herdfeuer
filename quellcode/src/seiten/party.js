@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: party (seit 1.93.4 aus app.js ausgelagert)
+import { WuerfelTeller } from './wuerfel3d.js';
 import {
   AV_FEIERTAGE,
   AV_MONATE,
@@ -32,6 +33,8 @@ import {
   __APP_VERSION__,
   aktHeld,
   alleHelden,
+  wuerfel3dAn,
+  signal,
   anmeldung,
   appModus,
   br,
@@ -2101,6 +2104,8 @@ function wurfEintrag(e, t) {
       art: wurfArt(e),
       w20: istW20Wurf(e),
       wuerfel: (e.wuerfel || []).map((e) => e?.w ?? e).filter((e) => typeof e == `number`).slice(0, 12),
+      // 1.111: einzelne W20/W6 für den Würfelteller der Zuschauer
+      w3d: (e.w3d || []).filter((x) => x && (x.s === 20 || x.s === 6)).slice(0, 8).map((x) => ({ s: x.s, w: x.w })),
       schritte: (e.schritte || []).slice(0, 18).map((e) => [String(e?.text ?? e?.[0] ?? ``), String(e?.wert ?? e?.[1] ?? ``)]),
     }),
   );
@@ -2163,11 +2168,14 @@ function VerdecktSchalter() {
       });
 }
 
+// 1.111: Zusehen – neue Würfe der anderen fallen auf den Würfelteller (Einstellung je Gerät)
+var zusehenAn = signal((() => { try { return localStorage.getItem(`dsa41.zusehen`) === `an`; } catch { return !1; } })());
 function WuerfeKarte() {
   let e = partySitzung.value,
     t = partyDaten.value,
     [n, r] = useState(null),
-    [wer, setWer] = useState(``);
+    [wer, setWer] = useState(``),
+    [seit] = useState(() => Date.now());
   if (!e) return null;
   let i = Object.entries({
     ...(t?.wuerfe ?? {}),
@@ -2198,6 +2206,15 @@ function WuerfeKarte() {
       e.rolle === `meister` &&
         verdecktStatus.value.s === `fehler` &&
         jsx(`div`, { class: `hinweis`, style: `margin-bottom:8px`, children: [jsx(`b`, { children: `Verdeckte Würfe kommen nicht an: ` }), verdecktStatus.value.text || `keine Verbindung`, `. Meist ist dieses Konto nicht als Meister der Party eingetragen (Meister-Schlüssel) oder die Server-Regeln sind veraltet (Konto → Server (Firebase) → „Server-Regeln kopieren“).`] }),
+      jsx(`div`, { class: `row`, style: `align-items:center;margin-bottom:8px`, children: [
+        jsx(`span`, { class: `grow small`, children: [`Würfen zusehen`, jsx(InfoI, { text: `Neue Würfe der anderen fallen als 3D-Würfel auf den Würfelteller. Gilt nur auf diesem Gerät.` })] }),
+        jsx(SchalterFeld, { checked: zusehenAn.value, label: `Würfen zusehen`, onChange: (v) => { zusehenAn.value = v; try { localStorage.setItem(`dsa41.zusehen`, v ? `an` : `aus`); } catch {} } }),
+      ] }),
+      (() => {
+        if (!zusehenAn.value || !wuerfel3dAn.value) return null;
+        let neu = i.find(([, x]) => x.t > seit && x.w3d?.length && x.von !== (e.rolle === `meister` ? `Meister` : aktHeld.value?.name));
+        return neu && jsx(`div`, { children: [jsx(`div`, { class: `small`, style: `text-align:center`, children: [jsx(`b`, { children: neu[1].von }), ` – `, neu[1].titel || neu[1].text] }), jsx(WuerfelTeller, { w: neu[1].w3d, schluessel: neu[0] }, neu[0])] });
+      })(),
       i.length === 0 && jsx(`div`, { class: `small muted`, children: `Noch keine Würfe – sobald jemand würfelt, steht es hier.` }),
       personen.length > 1 &&
         jsx(`div`, {

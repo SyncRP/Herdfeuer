@@ -1,6 +1,7 @@
 // Herdfeuer – Oberfläche: bausteine (seit 1.93.4 aus app.js ausgelagert)
 import { EFFEKT_KATALOG } from '../daten/effektkatalog.js';
 import { ZAUBER_VARIANTEN } from '../daten/zaubervarianten.js';
+import { WuerfelTeller } from './wuerfel3d.js';
 import {
   EIG_FARBEN,
   Fragment,
@@ -24,6 +25,7 @@ import {
   heldenSpeichern,
   jsx,
   letzterWurf,
+  wuerfel3dAn,
   lo,
   mo,
   pr,
@@ -3594,6 +3596,8 @@ function WurfErgebnis({ e, kompakt: t = !1 }) {
           class: `wurf-art`,
           children: wurfLabel[_a],
         }),
+      // 1.111: 3D-Würfel auf dem Würfelteller (nur beim frischen Wurf, nicht im Verlauf)
+      !t && wuerfel3dAn.value && e.w3d?.length > 0 && jsx(WuerfelTeller, { w: e.w3d, schluessel: String(e.t ?? e.text) }),
       jsx(`div`, {
         class: `wuerfel`,
         children: e.wuerfel.map((e, t) =>

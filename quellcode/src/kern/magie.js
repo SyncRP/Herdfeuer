@@ -146,6 +146,11 @@ function Oa(e, t, n, r, i) {
     `Spontane Modifikationen: höchstens ${a.maxAnz} (${n} ${t.eig[n]})`,
     ``,
   ]);
+  // 1.111: Stabzauber Modifikationsfokus – je Fokus eine zusätzliche Spontane Modifikation (WdZ S. 110)
+  {
+    let mf = (e.magie?.rituale ?? []).filter((x) => /^Modifikationsfokus/i.test(x.name ?? ``)).length;
+    mf && ((a.maxAnz += mf), a.schritte.push([`Stabzauber Modifikationsfokus (WdZ S. 110)`, `+${mf} Modifikation${mf > 1 ? `en` : ``}`]));
+  }
   let o = 0,
     s = !1,
     c = 0;

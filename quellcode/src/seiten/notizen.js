@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: notizen (seit 1.93.4 aus app.js ausgelagert)
+import { WuerfelTeller } from './wuerfel3d.js';
 import {
   Df,
   Fragment,
@@ -26,6 +27,8 @@ import {
   om,
   um,
   useEffect,
+  letzterWurf,
+  wuerfel3dAn,
   useRef,
   useState,
   vm,
@@ -373,12 +376,22 @@ function pm() {
 function xm() {
   let [e, t] = useState(!1),
     [n, r] = useState(null),
-    i = vm.value;
+    [einbl, setEinbl] = useState(null),
+    i = vm.value,
+    a0 = i[0]?.e;
+  // 1.111: Würfe ohne Ergebnisfenster (z. B. Initiative) – Würfelteller kurz über der Leiste einblenden
+  useEffect(() => {
+    if (!a0?.w3d?.length || !wuerfel3dAn.value || a0 !== letzterWurf.peek() || document.querySelector(`.sheet`)) return;
+    setEinbl(a0);
+    let z = setTimeout(() => setEinbl(null), 2600);
+    return () => clearTimeout(z);
+  }, [a0]);
   if (!i.length) return null;
   let a = i[0].e,
     o = hm.value;
   return jsx(Fragment, {
     children: [
+      einbl && jsx(`div`, { class: `w3d-einblendung`, onClick: () => setEinbl(null), children: jsx(WuerfelTeller, { w: einbl.w3d, schluessel: `e` + i[0].t }) }),
       o === `zu`
         ? jsx(`button`, {
             class: `wurf-pille`,

@@ -5,10 +5,12 @@ var la = (e) => EIGENSCHAFTEN.includes(e),
   // 1.94: jeder W20/W6 geht an die Glücksstatistik (wuerfelHorcher)
   Y = (e, t = Math.random) => {
     let w = 1 + Math.floor(t() * e);
-    (e === 20 || e === 6) && wuerfelHorcher.f?.(e, w);
+    (e === 20 || e === 6) && (wuerfelHorcher.f?.(e, w), wuerfelPuffer.push({ s: e, w, t: Date.now() }), wuerfelPuffer.length > 40 && wuerfelPuffer.shift());
     return w;
   },
   wuerfelHorcher = { f: null },
+  // 1.111: zuletzt geworfene W20/W6 für den animierten Würfelteller
+  wuerfelPuffer = [],
   mitVorzeichen = (e) => (e > 0 ? `+${e}` : `${e}`),
   RechenSchritte = class {
     schritte = [];
@@ -239,6 +241,7 @@ function fremdRep(e, z) {
   return Math.min(...r.map((e) => repAbstand(e, t)));
 }
 
+export { wuerfelPuffer };
 export {
   wuerfelHorcher,
   la,
