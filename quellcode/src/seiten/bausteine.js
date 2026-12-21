@@ -3882,6 +3882,7 @@ function WirkungBlock({ w }) {
 }
 
 export {
+  KatalogWirkung,
   zauberVariante,
   InfoI,
   WirkungBlock,

@@ -1,4 +1,6 @@
 // Herdfeuer – Oberfläche: status (seit 1.93.4 aus app.js ausgelagert)
+import { EFFEKT_KATALOG } from '../daten/effektkatalog.js';
+import { ZAUBER_DATEN } from '../daten/zauber.js';
 import {
   Dd,
   EIG_FARBEN,
@@ -107,6 +109,7 @@ import {
   va,
   effektKurz,
   InfoI,
+  KatalogWirkung,
 } from './bausteine.js';
 import {
   ImportOffenKarte,
@@ -4343,7 +4346,8 @@ function vl({ af: e, onClose: t }) {
     [r, i] = useState(1),
     [a, o] = useState(null),
     [s, c] = useState(``),
-    [l, u] = useState(!1);
+    [l, u] = useState(!1),
+    [ausgeloest, setAusgeloest] = useState(!1);
   if (!e) return null;
   let d = (t) =>
       heldAendern((n) => t(n.magie.artefakte.find((t) => t.id === e.id))),
@@ -4382,6 +4386,13 @@ function vl({ af: e, onClose: t }) {
                     t.art = e;
                   }),
               }),
+              // 1.109: wirkender Spruch und seine ZfP* – beim Auslösen wird die Wirkung wie nach einer gelungenen Probe angeboten
+              jsx(`div`, { style: `margin-top:10px`, children: [
+                jsx(`label`, { class: `fl`, children: [`Wirkender Spruch`, jsx(InfoI, { text: `Zauber, der beim Auslösen wirkt. Hat er eine Wirkung auf Werte, bietet die App sie nach dem Auslösen an – mit den beim Erschaffen erzielten ZfP*.` })] }),
+                jsx(`input`, { class: `f`, list: `artefakt-sprueche`, value: e.spruch ?? ``, onInput: (x) => d((t) => { t.spruch = x.target.value; }) }),
+                jsx(`datalist`, { id: `artefakt-sprueche`, children: ZAUBER_DATEN.map((z) => jsx(`option`, { value: z.name }, z.name)) }),
+              ] }),
+              e.spruch && jsx($, { l: `ZfP* des wirkenden Spruchs`, v: e.zfp ?? 0, set: (v) => d((t) => { t.zfp = v; }), min: 0 }),
               jsx($, {
                 l: `Ladungen max. (0 = keine Ladungen)`,
                 v: e.max,
@@ -4481,8 +4492,8 @@ function vl({ af: e, onClose: t }) {
                   d((e) => {
                     e.akt--;
                   });
-                  let t = `${e.name} ausgelöst${e.ausl ? ` (${e.ausl})` : ``} – noch ${e.akt - 1} Ladung(en)`;
-                  (c(t),
+                  let t = `${e.name} ausgelöst${e.ausl ? ` (${e.ausl})` : ``}${e.spruch ? `: ${e.spruch}` : ``} – noch ${e.akt - 1} Ladung(en)`;
+                  (setAusgeloest(!0), c(t),
                     heldAendern(() => {}, {
                       art: `Artefakt`,
                       text: t,
@@ -4490,6 +4501,8 @@ function vl({ af: e, onClose: t }) {
                 },
                 children: `Ladung auslösen`,
               }),
+              ausgeloest && e.spruch && EFFEKT_KATALOG[e.spruch] && jsx(`div`, { class: `wirkung-block`, style: `margin-top:10px`, children: jsx(KatalogWirkung, { wk: { name: e.spruch, p: e.zfp ?? 0, k: `ZfP*` }, zfw: e.zfp ?? 0 }) }),
+              ausgeloest && e.spruch && !EFFEKT_KATALOG[e.spruch] && jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `${e.spruch}: ${zauberDaten.get(e.spruch)?.wirkung ?? `Wirkung laut Buch`} (ZfP* ${e.zfp ?? 0})` }),
               jsx(`div`, {
                 class: `card`,
                 style: `background:var(--surface2);box-shadow:none`,

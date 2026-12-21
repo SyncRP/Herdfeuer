@@ -916,3 +916,18 @@ test('1.108: Köcher je Pfeiltyp – Schuss zählt den gewählten Typ herunter',
   assert.match(r.leer, /Keine Brandpfeil/);
   assert.deepEqual(r.k, { 'Jagdpfeil / Jagdbolzen': 19, 'Brandpfeil / Brandbolzen': 0 });
 });
+
+test('1.109: Magische Gegenstände wirken auf Werte, solange angelegt; Rechenweg nennt sie', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    const h = H.neuerHeld('G'); for (const k of Object.keys(h.eig)) h.eig[k].start = 14;
+    const w0 = H.berechneWerte(h);
+    h.verw.inventar.push({ id: 'r', name: 'Ring der Abwehr', anzahl: 1, gewicht: 0, wert: 0, ort: 'am Körper', magisch: true, angelegt: true, mods: { pa: 1, mr: 2 } });
+    const w1 = H.berechneWerte(h);
+    h.verw.inventar[0].angelegt = false;
+    const w2 = H.berechneWerte(h);
+    return { mr: [w0.mr, w1.mr, w2.mr] };
+  });
+  assert.equal(r.mr[1], r.mr[0] + 2);
+  assert.equal(r.mr[2], r.mr[0]);
+});

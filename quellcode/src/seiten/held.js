@@ -124,6 +124,7 @@ import {
   probe3W20,
   talentProbe,
   EffektWerte,
+  InfoI,
 } from './bausteine.js';
 import {
   Wl,
@@ -3379,6 +3380,20 @@ function _c() {
                     t.notiz = e;
                   }),
               }),
+              // 1.109: magischer Gegenstand mit Wirkung auf Werte (z. B. Ring der Stärke KK +1)
+              jsx(`div`, { style: `margin-top:12px`, children: [
+                jsx(`div`, { class: `row`, style: `align-items:center`, children: [
+                  jsx(`span`, { class: `grow`, children: [`Magischer Gegenstand`, jsx(InfoI, { text: `Wirkt auf Werte, Proben und Rechenwege, solange „angelegt“ an ist. Im Rechenweg steht der Gegenstand mit Namen.` })] }),
+                  jsx(SchalterFeld, { checked: !!h.magisch, label: `Magischer Gegenstand`, onChange: (v) => g((t) => { t.magisch = v; v && t.angelegt == null && (t.angelegt = !0); }) }),
+                ] }),
+                h.magisch && jsx(Fragment, { children: [
+                  jsx(`div`, { class: `row`, style: `align-items:center;margin-top:6px`, children: [
+                    jsx(`span`, { class: `grow small`, children: `Angelegt bzw. getragen (wirkt)` }),
+                    jsx(SchalterFeld, { checked: h.angelegt !== !1, label: `Angelegt`, onChange: (v) => g((t) => { t.angelegt = v; }) }),
+                  ] }),
+                  jsx(EffektWerte, { mods: h.mods ?? {}, onChange: (m) => g((t) => { t.mods = m; }) }),
+                ] }),
+              ] }),
               jsx(`div`, {
                 class: `row`,
                 style: `margin-top:16px`,

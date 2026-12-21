@@ -940,7 +940,12 @@ function effektListe(e) {
   let l = [];
   for (let x of e.kampf?.effekte ?? []) x.rest > 0 && l.push({ name: x.name, mods: x.mods ?? {}, rest: x.rest, einheit: x.einheit, quelle: `Effekt` });
   for (let x of e.verw?.zustaende ?? []) x.aktiv && l.push({ name: x.name || x.art, mods: x.mods ?? {}, rest: x.rest, einheit: `Tage`, quelle: x.art });
+  // 1.109: magische Gegenstände im Inventar wirken, solange sie angelegt sind
+  for (let x of gegenstandWirkungen(e)) l.push(x);
   return l;
+}
+function gegenstandWirkungen(e) {
+  return (e.verw?.inventar ?? []).filter((x) => x.magisch && x.angelegt !== false && x.mods && Object.values(x.mods).some((v) => Number(v))).map((x) => ({ name: x.name, mods: x.mods, quelle: `Gegenstand` }));
 }
 // 1.105: Effekt-Eigenschaften über reine Zuschläge hinaus (Verdoppeln, Flags, RS setzen, SF)
 function effektFlag(e, f) {
@@ -1377,7 +1382,7 @@ function professionTalenteAnwenden(h) {
 function effekteNachfuehren(h) {
   if (!h?.kampf) return;
   let eff = (h.kampf.effekte ?? []).filter((x) => x.rest > 0);
-  h.kampf.effRS = eff.reduce((s, x) => s + (Number(x.mods?.rs) || 0), 0);
+  h.kampf.effRS = [...eff, ...gegenstandWirkungen(h)].reduce((s, x) => s + (Number(x.mods?.rs) || 0), 0);
   h.kampf.effRSSetzen = eff.reduce((m, x) => Math.max(m, x.rsSetzen ?? 0), 0);
   let soll = new Map();
   for (let x of eff) for (let n of x.sf ?? []) sfDaten.has(n) && soll.set(n, x.id);
@@ -1566,6 +1571,7 @@ var Ks = (e, h) => (e.startwert.KL + e.startwert.IN) * 20 + prof2Werte(h).ap,
 export {
   effektFlag,
   effektX2,
+  gegenstandWirkungen,
   effektHalb,
   effekteNachfuehren,
   professionTalente,
