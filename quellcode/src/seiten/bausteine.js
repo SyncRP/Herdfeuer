@@ -3718,6 +3718,7 @@ function KatalogWirkung({ wk, zfw }) {
     k = k0?.wahl?.art === `zahl` && x > maxX ? katalogEffekt(wk.name, { p: wk.p, w: zfw, x: maxX, eig }) : k0;
   if (!k) return null;
   if (k.heil) return jsx(HeilWirkung, { k, zfw, h, p: wk.p });
+  if (k.begleiter) return jsx(BegleiterWirkung, { k, h, p: wk.p, name: wk.name });
   let d = wirkungDauer(k.dauer ? { wd: k.dauer, k: wk.k, p: wk.p } : wk),
     eintrag = () => ({ id: Kn(), name: k.name, rest: d.rest, einheit: d.einheit, mods: k.mods, x2: k.x2, halb: k.halb, sf: k.sf, flags: k.flags, rsSetzen: k.rsSetzen, hinweis: k.hinweis }),
     text = effektText(k),
@@ -3745,6 +3746,34 @@ function KatalogWirkung({ wk, zfw }) {
   });
 }
 
+// 1.107: Zauber und Liturgien, die Wesen erschaffen (Serpentialis, Schlangenstab) – als Begleiter anlegen
+function BegleiterWirkung({ k, h, p = 0, name }) {
+  let [fertig, setFertig] = useState(false),
+    b = k.begleiter,
+    n = Math.max(b.min ?? 1, b.anzahl ? effektFormel(b.anzahl, { p }) : 1),
+    wert = (v) => (typeof v === `string` && /[pw]/.test(v) ? effektFormel(v, { p }) : v),
+    dauer = k.dauer ? effektFormel(k.dauer.split(` `)[0], { p }) + ` ` + k.dauer.split(` `).slice(1).join(` `) : ``;
+  let anlegen = () => {
+    heldAendern((t) => {
+      let neu = Array.from({ length: n }, (_, i) => ({
+        ...begleiterLeer(),
+        name: n > 1 ? `${b.name} ${i + 1}` : b.name,
+        art: b.art ?? `tier`,
+        lepMax: b.lep, lep: b.lep, ini: String(wert(b.ini)), pa: wert(b.pa ?? 0), rs: b.rs ?? 0, mr: String(b.mr ?? ``), gs: String(b.gs ?? ``),
+        at: (b.at ?? []).map((a) => ({ n: a.n, dk: a.dk ?? ``, at: wert(a.at), tp: a.tp })),
+        notiz: `${name}${dauer ? `, wirkt ${dauer}` : ``}. ${b.notiz ?? ``}`.trim(),
+      }));
+      t.begleiter = [...(t.begleiter ?? []), ...neu];
+    }, { art: `Begleiter`, text: `${name}: ${n} × ${b.name} angelegt` });
+    setFertig(true);
+  };
+  return jsx(`div`, { class: `katalog-wirkung`, children: [
+    jsx(`div`, { class: `small`, style: `margin-top:8px`, children: [jsx(`b`, { children: `Erschafft: ` }), `${n} × ${b.name}${dauer ? ` für ${dauer}` : ``}`] }),
+    k.hinweis && jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: k.hinweis }),
+    jsx(`button`, { class: `btn ton`, style: `margin-top:6px`, disabled: fertig, onClick: anlegen, children: fertig ? `Als Begleiter angelegt ✓` : n > 1 ? `${n} Begleiter anlegen` : `Als Begleiter anlegen` }),
+  ] });
+}
+
 // 1.106: Heilzauber – eingesetzte AsP in LeP umrechnen und auf Held oder Begleiter anwenden
 function HeilWirkung({ k, zfw, h, p = 0 }) {
   let arten = k.heil.arten ?? [[`Wunden`, k.heil.proAsp ?? 1]],
@@ -3753,7 +3782,7 @@ function HeilWirkung({ k, zfw, h, p = 0 }) {
     [fertig, setFertig] = useState([]),
     faktor = arten[art][1],
     maxLep = k.heil.max ? effektFormel(k.heil.max, { w: zfw }) : 999,
-    fest = k.heil.fest ? effektFormel(k.heil.fest, { p, w: zfw }) : null,
+    fest = k.heil.fest ? effektFormel(k.heil.fest, { p, w: zfw }) : k.heil.wunde ? 0 : null,
     lep = fest ?? Math.min(maxLep, Math.floor(asp * faktor)),
     aspKosten = fest == null ? asp : 0,
     begl = h.begleiter ?? [],
@@ -3764,7 +3793,11 @@ function HeilWirkung({ k, zfw, h, p = 0 }) {
     fest == null && arten.length > 1 && jsx(`select`, { class: `f`, style: `margin-top:6px`, value: art, onChange: (e) => setArt(Number(e.target.value)), children: arten.map((a, i) => jsx(`option`, { value: i, children: a[0] }, i)) }),
     fest == null && jsx(`div`, { class: `row`, style: `gap:8px;align-items:center;margin-top:6px`, children: [jsx(`span`, { class: `small grow`, children: `Eingesetzte AsP → ${lep} LeP` }), jsx(Zaehler, { value: asp, min: 1, max: 99, onChange: setAsp })] }),
     k.hinweis && jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: k.hinweis }),
-    jsx(`div`, { children: [
+    // 1.107: Wunden schließen (Wundsegen)
+    k.heil.wunde && jsx(`div`, { children: (h.wunden ?? []).some((x) => x > 0)
+      ? (h.wunden ?? []).map((x, i) => x > 0 && knopf(`w${i}`, `Wunde ${ZONEN[i]} schließen (${x})`, () => heldAendern((t) => { t.wunden[i] = Math.max(0, t.wunden[i] - 1); }, { art: `Heilung`, text: `${k.name}: eine Wunde (${ZONEN[i]}) geschlossen` })))
+      : jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: `${h.name || `Der Held`} hat keine Wunden. Bei anderen die Wunde dort austragen.` }) }),
+    !k.heil.wunde && jsx(`div`, { children: [
       k.ziel !== `fremd` && knopf(`ich`, `${h.name || `Mich`} heilen (+${lep} LeP${aspKosten ? `, −${aspKosten} AsP` : ``})`, () => heldAendern((t) => { J(t, `lep`, Math.min(lep, Math.max(0, werte.lepMax - werte.lep))); aspKosten && J(t, `asp`, -aspKosten); }, { art: `Heilung`, text: `${k.name}: +${lep} LeP${aspKosten ? `, −${aspKosten} AsP` : ``}` })),
       k.ziel !== `selbst` && begl.map((b) => knopf(b.id, `${b.name} heilen (+${lep} LeP)`, () => heldAendern((t) => { let z = (t.begleiter ?? []).find((y) => y.id === b.id); z && (z.lep = Math.min(z.lepMax ?? 999, (z.lep ?? z.lepMax ?? 0) + lep)); aspKosten && J(t, `asp`, -aspKosten); }, { art: `Heilung`, text: `${k.name} auf ${b.name}: +${lep} LeP${aspKosten ? `, −${aspKosten} AsP` : ``}` }))),
       k.ziel === `fremd` && !begl.length && jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: `Heilt andere: LeP beim Ziel eintragen, die AsP zieht der Kostenknopf ab.` }),

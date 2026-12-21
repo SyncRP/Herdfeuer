@@ -849,6 +849,7 @@ function katalogEffekt(name, { p = 0, w = 0, x = 0, eig = `` } = {}) {
     x2: k.x2 ?? [],
     halb: k.halb ?? [],
     heil: k.heil ?? null,
+    begleiter: k.begleiter ?? null,
     sf: k.sf ?? [],
     flags: k.flags ?? [],
     rsSetzen: k.rsSetzen ?? 0,

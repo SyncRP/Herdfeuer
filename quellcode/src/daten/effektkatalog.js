@@ -66,5 +66,13 @@ export const EFFEKT_KATALOG = {
   'Heilungssegen': { ziel: `beide`, heil: { fest: `3+p/2` }, hinweis: `Schließt keine Wunden (dafür Wundsegen, WdG S. 278). Auch bei LeP 0 bis −KO möglich.` },
   'Goldene Rüstung': { ziel: `selbst`, dauer: `p*10 KR`, hinweis: `Angreifer: MU-Probe +LkP*/2 nötig, AT gegen den Geweihten −LkP*/2, FK −LkP*; Zauber gegen ihn +LkP*/2 erschwert. Wirkt wie Sonnenlicht auf lichtscheue Wesen.` },
   'Göttliches Zeichen': { ziel: `beide`, dauer: `p SR`, mods: { MU: `1` }, flags: [`ohneBasis`], hinweis: `Gilt für alle Gläubigen, die das Zeichen wahrnehmen.` },
-  'Mannschaftssegen': { ziel: `beide`, dauer: `p SR`, mods: { MU: `p/4` }, flags: [`ohneBasis`], hinweis: `MU der ganzen Mannschaft „etwa um LkP*/4“ erhöht; Dauer nach Meister.` },
+  'Mannschaftssegen': { ziel: `beide`, dauer: `p SR`, mods: { MU: `p/4` }, flags: [`ohneBasis`], hinweis: `MU der ganzen Mannschaft „etwa um LkP*/4“ erhöht (Meisterentscheid); Talentproben für die Seefahrt um LkP*/2 erleichtert; Dauer nach Meister.` },
+  'Wundsegen': { ziel: `beide`, heil: { wunde: 1 }, hinweis: `Schließt eine Wunde und verhindert Wundbrand. Grad III: alle Wunden und zusätzlich LkP*+5 LeP; Grad IV: abgetrennte Gliedmaßen anfügen (WdG S. 278).` },
+  'Sternenstaub': { ziel: `selbst`, dauer: `p*10 KR`, hinweis: `Angreifer: AT gegen den Geweihten um LkP*/2+5 erschwert, FK um LkP*+5.` },
+  'Serpentialis Schlangenleib': { ziel: `selbst`, begleiter: { name: `Schlangenarm`, anzahl: `p/2`, min: 2, ini: `p`, pa: 0, rs: 3, lep: 10, at: [{ n: `Vipernzähne`, dk: `HNS`, at: `p`, tp: `1W6+3` }], notiz: `INI-Basis ZfP*, keine PA. Gift Stufe 7 bei Schaden durch die Rüstung (1 SP(A)/KR für ZfP* KR; GE, KO, KK, PA je −2 für einen Tag). Die Hälfte des Schadens an den Schlangen verliert der Zaubernde nach Ablauf an LeP.` }, hinweis: `Die Schlangen sind mit den Schultern verbunden und greifen in H, N und S an. Wirkungsdauer nach AsP-Aufwand (LC S. 240).` },
+  'Schlangenstab': { ziel: `selbst`, dauer: `p SR`, begleiter: { name: `Smaragdnatter`, art: `tier`, ini: `7+1W6`, pa: 4, rs: 1, lep: 10, gs: 5, mr: 12, at: [{ n: `Biss`, at: 12, tp: `3 SP` }], notiz: `AuP 15, KO 7; gilt als einfach geweiht, Immunität gegen profane Angriffe; befolgt außer der Verteidigung keine Befehle (WdG S. 270).` } },
 };
+
+// 1.107: Gnadenformen anderer Kirchen (Feld „alias“ der Liturgie) wirken wie die Liturgie, auf die sie verweisen
+import { LITURGIE_DATEN } from './liturgien.js';
+for (let l of LITURGIE_DATEN) l.alias && !EFFEKT_KATALOG[l.name] && EFFEKT_KATALOG[l.alias] && (EFFEKT_KATALOG[l.name] = EFFEKT_KATALOG[l.alias]);

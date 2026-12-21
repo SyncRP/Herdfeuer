@@ -883,3 +883,16 @@ test('1.106.2: Heilungssegen heilt 3 + LkP*/2, Göttliches Zeichen MU +1', async
   });
   assert.equal(r.h.fest, '3+p/2'); assert.equal(r.g.mods.MU, 1); assert.equal(r.g.dauer, '4 SR');
 });
+
+test('1.107: Serpentialis und Schlangenstab als Begleiter, Wundsegen, Gnadenformen', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    const s = H.katalogEffekt('Serpentialis Schlangenleib', { p: 7, w: 10 });
+    const st = H.katalogEffekt('Schlangenstab', { p: 5, w: 10 });
+    const w = H.katalogEffekt('Wundsegen', { p: 5, w: 10 });
+    return { s: s.begleiter, st: st.begleiter, w: w.heil };
+  });
+  assert.equal(r.s.min, 2); assert.equal(r.s.rs, 3); assert.equal(r.s.at[0].tp, '1W6+3');
+  assert.equal(r.st.at[0].at, 12); assert.equal(r.st.pa, 4);
+  assert.equal(r.w.wunde, 1);
+});
