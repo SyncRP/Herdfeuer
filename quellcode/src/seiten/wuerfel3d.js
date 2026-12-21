@@ -53,7 +53,7 @@ function zufallsDrehung(r) {
   return `rotateX(${a}deg) rotateY(${b}deg) rotateZ(${c}deg)`;
 }
 
-function Wuerfel({ art, wert, satz, kante, x, verzoegerung, aus }) {
+function Wuerfel({ art, wert, satz, kante, x, y = 0, verzoegerung, aus }) {
   let ref = useRef(null),
     fl = art === `w20` ? w20Flaechen(kante) : w6Flaechen(kante),
     ziel = fl[Math.max(0, Math.min(fl.length - 1, wert - 1))];
@@ -63,23 +63,23 @@ function Wuerfel({ art, wert, satz, kante, x, verzoegerung, aus }) {
     let r = Math.random, end = zielDrehung(ziel), dauer = 950 + r() * 200;
     let a = el.animate(
       [
-        { transform: `translate3d(${x}px,-240px,120px) ${zufallsDrehung(r)}`, opacity: 0, offset: 0 },
-        { transform: `translate3d(${x}px,-150px,90px) ${zufallsDrehung(r)}`, opacity: 1, offset: 0.15 },
-        { transform: `translate3d(${x}px,0px,0px) ${zufallsDrehung(r)}`, offset: 0.55, easing: `ease-out` },
-        { transform: `translate3d(${x}px,-26px,0px) ${zufallsDrehung(r)}`, offset: 0.72, easing: `ease-in` },
-        { transform: `translate3d(${x}px,0px,0px) ${end}`, opacity: 1, offset: 1 },
+        { transform: `translate3d(${x}px,${y - 240}px,120px) ${zufallsDrehung(r)}`, opacity: 0, offset: 0 },
+        { transform: `translate3d(${x}px,${y - 150}px,90px) ${zufallsDrehung(r)}`, opacity: 1, offset: 0.15 },
+        { transform: `translate3d(${x}px,${y}px,0px) ${zufallsDrehung(r)}`, offset: 0.55, easing: `ease-out` },
+        { transform: `translate3d(${x}px,${y - 26}px,0px) ${zufallsDrehung(r)}`, offset: 0.72, easing: `ease-in` },
+        { transform: `translate3d(${x}px,${y}px,0px) ${end}`, opacity: 1, offset: 1 },
       ],
       { duration: dauer, delay: verzoegerung, easing: `cubic-bezier(.35,.0,.25,1)`, fill: `backwards` },
     );
     // am Ende die exakte Ruhelage setzen (die Matrix-Interpolation kann sonst leicht verzerren)
-    el.style.transform = `translate3d(${x}px,0px,0px) ${end}`;
+    el.style.transform = `translate3d(${x}px,${y}px,0px) ${end}`;
     return () => a.cancel();
   }, []);
   let bild = `./wuerfel/${satz}_${art}.webp`;
   return jsx(`div`, {
     ref,
     class: `w3d-koerper`,
-    style: aus ? { transform: `translate3d(${x}px,0,0) ${zielDrehung(ziel)}` } : undefined,
+    style: aus ? { transform: `translate3d(${x}px,${y}px,0) ${zielDrehung(ziel)}` } : undefined,
     children: fl.map((f, i) =>
       jsx(
         `div`,
@@ -102,19 +102,33 @@ function Wuerfel({ art, wert, satz, kante, x, verzoegerung, aus }) {
 
 // Würfelteller mit den Würfeln eines Wurfs: w = [{ s: 20|6, w: Wert }]
 export function WuerfelTeller({ w, schluessel }) {
-  let liste = (w ?? []).filter((x) => x.s === 20 || x.s === 6).slice(0, 8),
+  let liste = (w ?? []).filter((x) => x.s === 20 || x.s === 6).slice(0, 12),
     satz = useRef(SAETZE[Math.floor(Math.random() * SAETZE.length)]).current,
     aus = typeof matchMedia === `function` && matchMedia(`(prefers-reduced-motion: reduce)`).matches;
   if (!liste.length) return null;
-  let n = liste.length, abstand = Math.min(78, 230 / Math.max(1, n - 1));
+  // Reihen: erst die W20, dann die W6, je Reihe höchstens 5 Würfel
+  let reihen = [];
+  for (let art of [20, 6]) {
+    let l = liste.filter((x) => x.s === art);
+    for (let i = 0; i < l.length; i += 5) reihen.push(l.slice(i, i + 5));
+  }
+  let viele = liste.length > 4 || reihen.length > 1,
+    k20 = viele ? 34 : 44,
+    k6 = viele ? 36 : 50,
+    rh = viele ? 62 : 0,
+    pos = [];
+  reihen.forEach((r, ri) => {
+    let k = r[0].s === 20 ? k20 : k6, ab = k * 1.75, y = (ri - (reihen.length - 1) / 2) * rh;
+    r.forEach((x, i) => pos.push({ x: (i - (r.length - 1) / 2) * ab, y, k, d: x }));
+  });
   return jsx(`div`, {
-    class: `w3d-teller`,
+    class: `w3d-teller` + (reihen.length > 2 ? ` hoch` : ``),
     role: `img`,
     "aria-label": `Gewürfelt: ${liste.map((x) => `W${x.s} ${x.w}`).join(`, `)}`,
     children: jsx(`div`, {
       class: `w3d-buehne`,
-      children: liste.map((x, i) =>
-        jsx(Wuerfel, { art: x.s === 20 ? `w20` : `w6`, wert: x.w, satz, kante: x.s === 20 ? 44 : 50, x: (i - (n - 1) / 2) * abstand, verzoegerung: i * 70, aus }, `${schluessel}-${i}`),
+      children: pos.map((p, i) =>
+        jsx(Wuerfel, { art: p.d.s === 20 ? `w20` : `w6`, wert: p.d.w, satz, kante: p.k, x: p.x, y: p.y, verzoegerung: i * 60, aus }, `${schluessel}-${i}`),
       ),
     }),
   });

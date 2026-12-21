@@ -2561,10 +2561,13 @@ html.scroll-gesperrt { overflow: hidden; }
   perspective: 700px;
   perspective-origin: 50% 35%;
 }
+.w3d-teller.hoch {
+  aspect-ratio: 1 / 0.85;
+}
 .w3d-buehne {
   position: absolute;
   left: 50%;
-  top: 56%;
+  top: 52%;
   width: 0;
   height: 0;
   transform-style: preserve-3d;
