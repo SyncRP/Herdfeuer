@@ -2251,6 +2251,12 @@ function talentProbe(e, t, n, r, i = Math.random) {
   };
 }
 
+// 1.110: Stabzauber Kraftfokus – jeder Zauber kostet 1 AsP weniger, mindestens 1 (WdZ S. 110)
+function kraftfokus(h, k) {
+  if (!k || typeof k.asp !== `number` || !(h.magie?.rituale ?? []).some((r) => /^Kraftfokus/i.test(r.name ?? ``))) return k;
+  let neu = Math.max(1, k.asp - 1);
+  return neu === k.asp ? k : { ...k, asp: neu, zeilen: [...k.zeilen, `Kraftfokus −1 AsP → ${neu} AsP (WdZ S. 110)`] };
+}
 // 1.106: Variante bzw. Reversalis eines Zaubers (LC); Reversalis muss in der Zauberwerkstatt erlernt sein (WdZ S. 43)
 function zauberVariante(n, wahl) {
   let d = ZAUBER_VARIANTEN[n];
@@ -2302,6 +2308,11 @@ function va(e, t, n, r, i = Math.random) {
     l += vari.zuschlag;
   }
   vari?.rev && s.z(`Reversalis (erlernte Umkehrung, WdZ S. 43)`, `±0`);
+  // 1.110: Stabzauber Merkmalsfokus – Zauberprobe um 1 erleichtert, wenn der Zauber das gewählte Merkmal hat (WdZ S. 110)
+  for (let rt of e.magie?.rituale ?? []) {
+    let m = /^Merkmalsfokus\s*\(([^)]+)\)/i.exec(rt.name ?? ``)?.[1]?.trim();
+    m && [].concat(a.merkmale ?? []).join(` `).toLowerCase().includes(m.toLowerCase()) && (s.z(`Stabzauber Merkmalsfokus (${m}), WdZ S. 110`, `−1`), (l -= 1));
+  }
   let u = pa(fa(e, `Zauberprobe`, n, ``, a.merkmale), r.sf ?? {}, s),
     d = a.probe.map((e) => (e === `*` ? r.attrEig || `KK` : e)),
     f = probe3W20(
@@ -2317,7 +2328,7 @@ function va(e, t, n, r, i = Math.random) {
   let wName = vari?.rev ? `${n} (Reversalis)` : vari && EFFEKT_KATALOG[`${n} | ${vari.name}`] ? `${n} | ${vari.name}` : n,
     wText = wName === n ? a.wirkung : EFFEKT_KATALOG[wName] ? `` : null;
   let wk = f.ok && (wText || EFFEKT_KATALOG[wName]) ? wirkungAuswerten(wText ?? ``, { k: `ZfP*`, p: f.tap, w: c, name: wName, anzahl: r.wuerfelAnzahl }, i) : null;
-  wk && ((wk.name = wName), (wk.wd = a.wd), (wk.kosten = EFFEKT_KATALOG[wName]?.heil ? null : kostenAuswerten(a.kosten, wk, i)), wirkungSchritte(wk, s), (p += wirkungKurz(wk)));
+  wk && ((wk.name = wName), (wk.wd = a.wd), (wk.kosten = EFFEKT_KATALOG[wName]?.heil ? null : kraftfokus(e, kostenAuswerten(a.kosten, wk, i))), wirkungSchritte(wk, s), (p += wirkungKurz(wk)));
   return (
     f.zwanziger >= 2 &&
       (p += ` – ZAUBERPATZER: Folgen nach Meisterentscheid (WdZ), Kosten wie bei Misslingen.`),

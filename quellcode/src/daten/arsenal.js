@@ -4,6 +4,26 @@
 export const ARSENAL_DATEN = {
     quelle: `Aventurisches Arsenal (4. Auflage 2007); Parierwaffen-Tabelle aus Wege des Schwerts`,
     nk: [
+      // 1.110: Stabzauber Flammenschwert (WdZ S. 109) – Grundwerte; RkP* der Aktivierung: je 2 → TP +1, je 2 → PA des Gegners −1 (max. 5)
+      {
+        name: `Flammenschwert (Stabzauber)`,
+        talente: [`Schwerter`],
+        tp: `1W6+4`,
+        tpkk: `–`,
+        tpkkW: null,
+        gewicht: 0,
+        laenge: 95,
+        bf: 0,
+        ini: 0,
+        wmAt: 0,
+        wmPa: 0,
+        wm: `0/0`,
+        dk: `N`,
+        bem: `elementarer Feuerschaden; RkP*: je 2 → TP +1, je 2 → PA des Gegners −1 (max. 5); ferngelenkt AT 12, GS 3, DK HN`,
+        preis: `–`,
+        seite: 109,
+        quelleText: `WdZ S. 109`,
+      },
       {
         name: `(Lang-)Schwert`,
         talente: [`Schwerter`],

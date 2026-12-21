@@ -931,3 +931,16 @@ test('1.109: Magische Gegenstände wirken auf Werte, solange angelegt; Rechenweg
   assert.equal(r.mr[1], r.mr[0] + 2);
   assert.equal(r.mr[2], r.mr[0]);
 });
+
+test('1.110: Stabzauber – Kraftfokus −1 AsP (mind. 1), Merkmalsfokus Probe −1', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    const h = H.neuerHeld('S'); for (const k of Object.keys(h.eig)) h.eig[k].start = 14;
+    h.zauber['Ignifaxius Flammenstrahl'] = { zfw: 10, rep: 'Mag' };
+    h.magie.rituale = [{ id: 'a', name: 'Kraftfokus' }, { id: 'b', name: 'Merkmalsfokus (Elementar)' }];
+    const p = H.zauberProbe(h, H.berechneWerte(h), 'Ignifaxius Flammenstrahl', { mod: 0, sf: {} }, () => 0.05);
+    return { schritte: p.schritte.map((x) => x.text + '=' + x.wert).filter((x) => /fokus/i.test(x)), kosten: p.wirkung?.kosten?.zeilen ?? p.wk?.kosten?.zeilen ?? null, keys: Object.keys(p) };
+  });
+  assert.ok(r.schritte.some((x) => /Merkmalsfokus/.test(x)), JSON.stringify(r));
+  assert.ok((r.kosten ?? []).some((x) => /Kraftfokus/.test(x)), JSON.stringify(r.kosten));
+});

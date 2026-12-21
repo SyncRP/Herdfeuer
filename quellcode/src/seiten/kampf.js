@@ -2012,13 +2012,13 @@ function nu() {
       name: e.name,
       info: jl(e),
       gruppen: e.talente,
-      quelle: `Arsenal S. ${e.seite}`,
+      quelle: e.quelleText ?? `Arsenal S. ${e.seite}`,
     })),
     y = El.fk.map((e) => ({
       name: e.name,
       info: Ml(e),
       gruppen: e.talente,
-      quelle: `Arsenal S. ${e.seite}`,
+      quelle: e.quelleText ?? `Arsenal S. ${e.seite}`,
     }));
   return jsx(Fragment, {
     children: [
@@ -2658,7 +2658,7 @@ function nu() {
                               ` `,
                               jsx(`span`, {
                                 class: `muted`,
-                                children: [`(Arsenal S. `, e.seite, `)`],
+                                children: [`(`, e.quelleText ?? `Arsenal S. ${e.seite}`, `)`],
                               }),
                             ],
                           }),
@@ -2727,7 +2727,7 @@ function ru() {
             ? `Rüstungsteile`
             : `Rüstungen`,
       ],
-      quelle: `Arsenal S. ${e.seite}`,
+      quelle: e.quelleText ?? `Arsenal S. ${e.seite}`,
     }));
   return jsx(Fragment, {
     children: [
