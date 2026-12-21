@@ -72,6 +72,9 @@ import {
   fkLadezeit,
   fkReichweiten,
   geschossRegel,
+  munitionVorrat,
+  munitionAbziehen,
+  geschossName,
 } from '../kern/kampf.js';
 import {
   $i,
@@ -944,8 +947,8 @@ function gi(e, t, n = Math.random) {
     u === `PA` && (l || f?.art === `FK`) && t.neben !== `Schild`)
   )
     throw new q(`Mit einer Fernkampfwaffe kann man nicht parieren.`);
-  if (u === `FK` && l && l.w.munition !== null && l.w.munition <= 0)
-    throw new q(`Keine Munition mehr!`);
+  if (u === `FK` && l && munitionVorrat(l.w) !== null && munitionVorrat(l.w) <= 0)
+    throw new q(l.w.koecher ? `Keine ${geschossName(l.w)} mehr im Köcher!` : `Keine Munition mehr!`);
   if (regelAn(e, `Schmerz`) && e.kampf.kr.amBoden > 0)
     throw new q(
       `Wunden und Schmerzen: noch ${e.kampf.kr.amBoden} KR am Boden – keine Aktion möglich (WdS S. 82).`,
@@ -1305,8 +1308,8 @@ function gi(e, t, n = Math.random) {
     b && (le = `Gezieltes ` + le + ` – Abwehraktion verbraucht`),
     u === `FK` &&
       l &&
-      l.w.munition !== null &&
-      (le += ` – Munition: noch ${l.w.munition - 1}`),
+      munitionVorrat(l.w) !== null &&
+      (le += ` – ${l.w.koecher ? `${geschossName(l.w).split(` /`)[0]}` : `Munition`}: noch ${munitionVorrat(l.w) - 1}`),
     v.push((e) => {
       if (
         (ue && (e.kampf.kr.abwarten = !1),
@@ -1314,10 +1317,10 @@ function gi(e, t, n = Math.random) {
         ce && (J(e, `aup`, -ce), (e.kampf.kr.aup += ce)),
         u === `AT` && (e.kampf.mpBonus = 0),
         u === `PA` && (e.kampf.mpBonus = D.ok ? y.mp : 0),
-        u === `FK` && l && l.w.munition !== null)
+        u === `FK` && l && munitionVorrat(l.w) !== null)
       ) {
         let t = e.kampf.fk.find((e) => e.id === l.w.id);
-        t && t.munition !== null && t.munition--;
+        t && munitionAbziehen(t);
       }
     }));
   let O = {

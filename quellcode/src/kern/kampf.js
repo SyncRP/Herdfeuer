@@ -1672,6 +1672,30 @@ const GESCHOSS_WERTE = {
   'Sehnen- / Seilschneider': { reichHalb: true, tpW: `1W6`, rs: `RS des Ziels verdoppelt` },
   'Brandpfeil / Brandbolzen': { reichHalb: true, probe: 4, tpA: true },
 };
+// 1.108: Köcher – Anzahl je Pfeil- bzw. Bolzentyp (w.koecher = { Typ: Anzahl }); ohne Köcher gilt der alte Zähler w.munition
+const GESCHOSS_STANDARD = `Jagdpfeil / Jagdbolzen`;
+function geschossName(w) {
+  return w?.geschoss && !/^Jagd/.test(w.geschoss) ? w.geschoss : GESCHOSS_STANDARD;
+}
+function munitionVorrat(w) {
+  if (!w) return null;
+  if (w.koecher && [`Bogen`, `Armbrust`].includes(w.talent)) {
+    let v = w.koecher[geschossName(w)];
+    return v == null ? null : v;
+  }
+  return w.munition ?? null;
+}
+function munitionAbziehen(w) {
+  if (!w) return;
+  if (w.koecher && [`Bogen`, `Armbrust`].includes(w.talent)) {
+    let k = geschossName(w);
+    w.koecher[k] != null && (w.koecher[k] = Math.max(0, w.koecher[k] - 1));
+  } else w.munition != null && w.munition--;
+}
+function koecherText(w) {
+  if (!w?.koecher) return w?.munition == null ? `` : `Munition ${w.munition}`;
+  return Object.entries(w.koecher).filter(([, n]) => n != null).map(([k, n]) => `${k.split(` /`)[0].replace(/pfeil$|bolzen$/i, (x) => x)} ${n}`).join(`, `);
+}
 function geschossRegel(w) {
   if (!w?.geschoss || ![`Bogen`, `Armbrust`].includes(w.talent)) return null;
   let m = ARSENAL_DATEN.munition.find((x) => x.name === w.geschoss);
@@ -1720,6 +1744,11 @@ function fkLadezeit(h, w) {
 }
 
 export {
+  geschossName,
+  munitionVorrat,
+  munitionAbziehen,
+  koecherText,
+  GESCHOSS_STANDARD,
   geschossRegel,
   GESCHOSS_WERTE,
   fkAktuelleWaffe,

@@ -49,6 +49,8 @@ import {
   wmVoraussetzungen,
   fkReichweiten,
   geschossRegel,
+  koecherText,
+  GESCHOSS_STANDARD,
   fkEntfIndex,
   fkAktuelleWaffe,
   fkLadezeit,
@@ -1603,7 +1605,7 @@ function Yl({ blatt } = {}) {
         return jsx(`div`, { style: `margin:0 0 8px`, children: [
           jsx(`label`, { class: `fl`, children: [w.talent === `Armbrust` ? `Bolzen` : `Pfeil`, ` für ${w.name}`, jsx(InfoI, { text: `Typ des Geschosses (Arsenal S. 46–48). Reichweite, Erschwernis und Schaden werden angepasst; Regeln, die den Gegner betreffen, stehen im Schadenswurf.` })] }),
           jsx(`select`, { class: `f`, value: w.geschoss && !/^Jagd/.test(w.geschoss) ? w.geschoss : ``, onChange: (x) => heldAendern((n) => { let v = n.kampf.fk.find((y) => y.id === w.id); v && (v.geschoss = x.target.value || void 0); }),
-            children: [jsx(`option`, { value: ``, children: `Jagdpfeil / -bolzen (Standard)` }), El.munition.filter((m) => !/^Jagd/.test(m.name)).map((m) => jsx(`option`, { value: m.name, children: m.name }, m.name))] }),
+            children: [jsx(`option`, { value: ``, children: `Jagdpfeil / -bolzen (Standard)${w.koecher?.[GESCHOSS_STANDARD] != null ? ` – ${w.koecher[GESCHOSS_STANDARD]} im Köcher` : ``}` }), El.munition.filter((m) => !/^Jagd/.test(m.name)).map((m) => jsx(`option`, { value: m.name, disabled: w.koecher?.[m.name] === 0, children: `${m.name}${w.koecher?.[m.name] != null ? ` – ${w.koecher[m.name]} im Köcher` : ``}` }, m.name))] }),
           g && jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: g.text }),
         ] });
       })(),
@@ -2117,9 +2119,7 @@ function nu() {
                           ` · `,
                           e.w.tp,
                           ` TP`,
-                          e.w.munition === null
-                            ? ``
-                            : ` · Munition ${e.w.munition}`,
+                          koecherText(e.w) ? ` · ${e.w.koecher ? `Köcher: ` : ``}${koecherText(e.w)}` : ``,
                           e.w.geschoss ? ` · ${e.w.geschoss}` : ``,
                         ],
                       }),
@@ -2570,7 +2570,7 @@ function nu() {
                           t.ladezeit = e;
                         }),
                     }),
-                    jsx(Xl, {
+                    ![`Bogen`, `Armbrust`].includes(l.talent) && jsx(Xl, {
                       l: `Munition (leer = unbegrenzt)`,
                       v: l.munition === null ? `` : String(l.munition),
                       set: (e) =>
@@ -2592,6 +2592,26 @@ function nu() {
                     }),
                   min: 0,
                 }),
+                // 1.108: Köcher – Anzahl je Pfeil- bzw. Bolzentyp
+                [`Bogen`, `Armbrust`].includes(l.talent) &&
+                  jsx(`div`, {
+                    style: `margin-top:10px`,
+                    children: [
+                      jsx(`label`, { class: `fl`, children: [`Köcher (leer = unbegrenzt)`, jsx(InfoI, { text: `Anzahl je ${l.talent === `Armbrust` ? `Bolzen` : `Pfeil`}typ. Beim Schuss zählt der Typ herunter, der in den Fernkampf-Mods gewählt ist.` })] }),
+                      El.munition.map((m) =>
+                        jsx(Xl, {
+                          l: m.name,
+                          v: (l.koecher ? l.koecher[m.name] : m.name === GESCHOSS_STANDARD ? l.munition : null) == null ? `` : String(l.koecher ? l.koecher[m.name] : l.munition),
+                          set: (v) =>
+                            d((t) => {
+                              t.koecher ??= t.munition != null ? { [GESCHOSS_STANDARD]: t.munition } : {};
+                              t.koecher[m.name] = v.trim() === `` || !Number.isFinite(Number(v)) ? null : Math.max(0, Number(v));
+                              t.munition = t.koecher[GESCHOSS_STANDARD] ?? null;
+                            }),
+                        }, m.name),
+                      ),
+                    ],
+                  }),
                 [`Bogen`, `Armbrust`].includes(l.talent) &&
                   (() => {
                     let e = El.munition.find((e) => e.name === l.geschoss);

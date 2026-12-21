@@ -896,3 +896,23 @@ test('1.107: Serpentialis und Schlangenstab als Begleiter, Wundsegen, Gnadenform
   assert.equal(r.st.at[0].at, 12); assert.equal(r.st.pa, 4);
   assert.equal(r.w.wunde, 1);
 });
+
+test('1.108: Köcher je Pfeiltyp – Schuss zählt den gewählten Typ herunter', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    const h = H.neuerHeld('K'); for (const k of Object.keys(h.eig)) h.eig[k].start = 14;
+    h.kampf.talente.Bogen = { taw: 10, at: 10 };
+    h.kampf.fk = [{ id: 'b', name: 'Kurzbogen', talent: 'Bogen', tp: '1W6+4', reichweiten: '5/15/25/40/60 (+1/+1/0/0/-1)', ladezeit: '2', munition: 20, koecher: { 'Jagdpfeil / Jagdbolzen': 20, 'Brandpfeil / Brandbolzen': 1 }, geschoss: 'Brandpfeil / Brandbolzen' }];
+    h.kampf.waffe = 'b';
+    const opt = { mod: 0, man: 0, p: [], sf: {}, aw: { art: 0, fk: 0, nah: false }, art: 'AT', waffeId: 'b', talent: 'Bogen' };
+    const p1 = H.kampfProbe(h, opt, () => 0.05);
+    p1.aenderung(h);
+    let leer = ''; try { H.kampfProbe(h, opt, () => 0.05); } catch (e) { leer = e.message; }
+    h.kampf.fk[0].geschoss = undefined;
+    const p2 = H.kampfProbe(h, opt, () => 0.05); p2.aenderung(h);
+    return { text: p1.text, k: h.kampf.fk[0].koecher, leer };
+  });
+  assert.match(r.text, /Brandpfeil: noch 0/);
+  assert.match(r.leer, /Keine Brandpfeil/);
+  assert.deepEqual(r.k, { 'Jagdpfeil / Jagdbolzen': 19, 'Brandpfeil / Brandbolzen': 0 });
+});
