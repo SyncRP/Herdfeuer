@@ -944,3 +944,58 @@ test('1.110: Stabzauber – Kraftfokus −1 AsP (mind. 1), Merkmalsfokus Probe �
   assert.ok(r.schritte.some((x) => /Merkmalsfokus/.test(x)), JSON.stringify(r));
   assert.ok((r.kosten ?? []).some((x) => /Kraftfokus/.test(x)), JSON.stringify(r.kosten));
 });
+
+test('1.112: Freie Wahl in Herkunftstexten – Übernatürliche Begabungen, Meisterhandwerke, Spezialisierung', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    const h = H.neuerHeld('Z'); h.profession = 'Magiebegabte Alchimistin'; h.rasse = 'Mittelländer'; h.kultur = 'Mittelländische Städte';
+    h.talente.Alchimie = h.talente.Alchimie ?? { taw: 0 };
+    h.ers.rkpFrei = { 'Profession:mh': { z: ['Grobschmied', 'Metallguss'] } };
+    const v = H.herkunftVorgaben(h);
+    const ueb = v.frei.find((f) => f.art === 'ueb');
+    h.ers.rkpFrei[ueb.key] = { z: ['Flim Flam Funkel', 'Balsam Salabunde', 'Fulminictus Donnerkeil'] };
+    const spez = v.frei.find((f) => f.art === 'spez');
+    h.ers.rkpFrei[spez.key] = { n: 'Elixiere' };
+    H.rkpAnwenden(h);
+    const a = { zauber: Object.keys(h.zauber).filter((n) => h.zauber[n].ueb).sort(), mh: h.vn.Meisterhandwerk?.ziel, spez: h.talente.Alchimie?.spez, arten: v.frei.map((f) => f.art) };
+    h.ers.rkpFrei[ueb.key] = { z: ['Flim Flam Funkel'] }; h.zauber['Odem Arcanum'].zfw = 3;
+    h.ers.rkpFrei[spez.key] = { n: 'Gifte' };
+    H.rkpAnwenden(h);
+    return { a, b: { zauber: Object.keys(h.zauber).sort(), spez: h.talente.Alchimie?.spez } };
+  });
+  assert.deepEqual(r.a.zauber, ['Balsam Salabunde', 'Flim Flam Funkel', 'Fulminictus Donnerkeil', 'Odem Arcanum']);
+  assert.equal(r.a.mh, 'Alchimie, Grobschmied, Metallguss');
+  assert.match(r.a.spez, /Elixiere/);
+  assert.ok(r.a.arten.includes('spezVerb'), JSON.stringify(r.a.arten));
+  assert.ok(r.b.zauber.includes('Odem Arcanum') && r.b.zauber.includes('Flim Flam Funkel') && !r.b.zauber.includes('Balsam Salabunde'), JSON.stringify(r.b));
+  assert.ok(/Gifte/.test(r.b.spez) && !/Elixiere/.test(r.b.spez), r.b.spez);
+});
+
+test('1.112: Heiler-Variante – Balsam oder Ruhe Körper, dazu Bärenruhe', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    const h = H.neuerHeld('Z'); h.profession = 'Heiler'; h.rasse = 'Mittelländer'; h.kultur = 'Mittelländische Städte';
+    const f = H.herkunftVorgaben(h).frei.find((f) => f.art === 'ueb');
+    h.ers.rkpFrei = { [f.key]: { g: [1] } };
+    H.rkpAnwenden(h);
+    return Object.keys(h.zauber).filter((n) => h.zauber[n].ueb).sort();
+  });
+  assert.deepEqual(r, ['Bärenruhe Winterschlaf', 'Ruhe Körper, ruhe Geist']);
+});
+
+test('1.112: Ewige Flamme – Zusatzschaden 1W3 separat, Schuppenhaut-Begleiter mit RS RkP*/2', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    const h = H.neuerHeld('S'); for (const k of Object.keys(h.eig)) h.eig[k].start = 12;
+    h.kampf.talente['Zweihand-Hiebwaffen'] = { at: 5, pa: 3 };
+    h.kampf.nk.push({ id: 'ef', name: 'Magierstab (Ewige Flamme)', talent: 'Zweihand-Hiebwaffen', tp: '1W6+1', tpkk: '11/5', ini: 0, wmAt: -1, wmPa: -3, dk: 'NS', tpExtra: '1W3', tpExtraName: 'Ewige Flamme (Feuer)', stab: 'Ewige Flamme' });
+    const s = H.schadenWurf(h, { waffeId: 'ef', talent: 'Zweihand-Hiebwaffen', wuchtTP: 0, fkTP: 0 }, { ausdruck: '1W6+1' }, () => 0.5);
+    const k = H.katalogEffekt('Schuppenhaut (Speikobra)', { p: 6 });
+    return { text: s.text, extra: s.extraTP, punkte: s.punkte, beg: k?.begleiter };
+  });
+  assert.match(r.text, /TP Ewige Flamme \(Feuer\) \(separat\)/);
+  assert.equal(r.extra, 2);
+  assert.equal(r.punkte, 5);
+  assert.equal(r.beg.lep, 15);
+  assert.equal(r.beg.rs, 'p/2');
+});

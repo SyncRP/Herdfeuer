@@ -1,6 +1,9 @@
 // Herdfeuer – Oberfläche: status (seit 1.93.4 aus app.js ausgelagert)
 import { EFFEKT_KATALOG } from '../daten/effektkatalog.js';
 import { ZAUBER_DATEN } from '../daten/zauber.js';
+import { STABZAUBER, stabzauberVon, komplexitaetZuschlag } from '../daten/stabzauber.js';
+import { _i } from '../kern/kampf.js';
+import { Fn } from '../kern/werte.js';
 import {
   Dd,
   EIG_FARBEN,
@@ -2806,7 +2809,7 @@ function $({ l: e, v: t, set: n, min: r = -99, max: i = 999 }) {
   });
 }
 
-function ll({ l: e, v: t, set: n }) {
+function ll({ l: e, v: t, set: n, list }) {
   return jsx(Fragment, {
     children: [
       jsx(`label`, {
@@ -2816,6 +2819,7 @@ function ll({ l: e, v: t, set: n }) {
       jsx(`input`, {
         class: `f`,
         value: t,
+        list,
         onInput: (e) => n(e.target.value),
       }),
     ],
@@ -2869,6 +2873,111 @@ function dl() {
   });
 }
 
+// 1.112: Stabzauber aktivieren (WdZ S. 108–111): Kosten, Aktivierungsprobe, Waffe, Hammer, Schuppenhaut, Zauberspeicher
+function stabWaffe(h, art, rkp = 0, tpPaare = 0) {
+  let stab = (h.kampf?.nk ?? []).find((w) => /magierstab|zauberstab/i.test(w.name ?? ``) && !w.stab),
+    basis = { name: `Magierstab`, talent: `Stäbe`, tp: `1W6+1`, tpkk: `11/5`, ini: 0, wmAt: -1, wmPa: -1, dk: `NS` },
+    b = stab ? { ...basis, ...stab } : basis,
+    w = { id: Fn(), spez: !1, fuehrung: `normal`, pers: { at: !1, pa: !1, ini: !1 }, talent2: ``, bf: null, gewicht: 0 };
+  if (art === `flamme`)
+    return { ...w, name: `${b.name} (Ewige Flamme)`, talent: `Zweihand-Hiebwaffen`, tp: b.tp, tpkk: b.tpkk, ini: b.ini, wmAt: b.wmAt, wmPa: b.wmPa - 2, dk: b.dk, tpExtra: `1W3`, tpExtraName: `Ewige Flamme (Feuer)`, notiz: `Nur als Zweihand-Hiebwaffe, WM 0/−2 zusätzlich; +1W3 TP separat (WdZ S. 109)`, stab: `Ewige Flamme` };
+  if (art === `halb`)
+    return { ...w, name: `Magierstab (Halbes Maß)`, talent: `Hiebwaffen`, tp: `1W6`, tpkk: `11/4`, ini: 0, wmAt: -1, wmPa: -1, dk: `N`, notiz: `Kampfwerte wie kurzer Stab (WdZ S. 109)`, stab: `Halbes Maß` };
+  let paare = Math.floor(rkp / 2), tp = Math.min(paare, tpPaare), pa = Math.min(5, paare - tp);
+  return { ...w, name: `Flammenschwert${tp ? ` TP +${tp}` : ``}${pa ? `, Gegner-PA −${pa}` : ``}`, talent: `Schwerter`, tp: `1W6+${4 + tp}`, tpkk: ``, ini: 0, wmAt: 0, wmPa: 0, dk: `N`,
+    notiz: `Elementarer Feuerschaden; Parade des Gegners −${pa}. +1 AsP je Attacke. Patzer: zurück zum Stab (WdZ S. 109f.)`, stab: `Flammenschwert` };
+}
+function StabzauberKarte({ r: rit, mod = 0 }) {
+  let h = aktHeld.value,
+    w = heldWerte.value,
+    sz = stabzauberVon(rit.name),
+    [erg, setErg] = useState(null),
+    [msg, setMsg] = useState(``),
+    [tpPaare, setTpPaare] = useState(0),
+    [hammer, setHammer] = useState(null),
+    [form, setForm] = useState(`Speikobra`),
+    [neu, setNeu] = useState({ zauber: ``, zfp: 0 }),
+    [ausl, setAusl] = useState(null);
+  if (!sz) return null;
+  let akt = sz.akt,
+    aktiveWaffe = (h.kampf?.nk ?? []).find((x) => x.stab),
+    kosten = (n, text) => n > 0 && heldAendern((t) => J(t, `asp`, -n, !0), { art: `AsP`, text: `${text}: −${n} AsP` }),
+    proben = (zus = 0) => Fa(h, w, { ...rit, name: `${sz.name} (Aktivierung)`, probe: akt.probe }, mod + zus),
+    waffeSetzen = (wf) => heldAendern((t) => { t.kampf.nk = t.kampf.nk.filter((x) => !x.stab); wf && (t.kampf.nk.push(wf), (t.kampf.waffe = wf.id)); }, { art: `Kampf`, text: wf ? `${wf.name} als Waffe eingetragen` : `Stabzauber-Waffe entfernt` }),
+    speicher = rit.speicher ?? [],
+    speicherSetzen = (l) => heldAendern((t) => { let r = t.magie.rituale.find((x) => x.id === rit.id); r && (r.speicher = l); }),
+    rkp = erg?.ok ? Math.max(0, erg.punkte ?? 0) : 0,
+    zeile = (t) => jsx(`div`, { class: `small`, style: `margin-top:4px`, children: t });
+  let aktivieren = () => {
+    setMsg(``); setHammer(null);
+    if (!akt.probe) { kosten(akt.asp, sz.name); setErg({ ok: !0, punkte: 0, ohne: !0 }); return; }
+    try {
+      let t = proben();
+      setErg(t); ul(t, `Ritual`);
+      kosten(t.ok ? akt.asp : Math.ceil(akt.asp / 2), sz.name);
+    } catch (x) { setMsg(x.message); }
+  };
+  let ausloesen = (i) => {
+    setMsg(``);
+    let sp = speicher[i], zd = ZAUBER_DATEN.find((z) => z.name === sp.zauber), k = komplexitaetZuschlag(zd?.spalte), weitere = speicher.length - 1;
+    try {
+      let t = proben(k + weitere);
+      t.schritte = [...t.schritte, { text: `Komplexität ${zd?.spalte ?? `?`} des gespeicherten Zaubers`, wert: mitVorzeichen(k) }, ...(weitere ? [{ text: `weitere gespeicherte Zauber`, wert: mitVorzeichen(weitere) }] : [])];
+      ul(t, `Ritual`);
+      setAusl({ t, sp });
+      speicherSetzen(speicher.filter((_, j) => j !== i));
+    } catch (x) { setMsg(x.message); }
+  };
+  return jsx(`div`, { class: `card`, style: `background:var(--surface2);box-shadow:none;margin-top:12px`, children: [
+    jsx(`div`, { class: `t`, children: [`Stabzauber ${sz.name}`, jsx(`span`, { class: `small muted`, children: ` · WdZ S. ${sz.seite}` })] }),
+    zeile(sz.kurz),
+    akt && zeile(jsx(`span`, { class: `muted`, children: [`Aktivierung: `, akt.probe ? `${akt.probe.join(`/`)}` : `ohne Probe`, akt.asp ? ` · ${akt.asp} AsP` : ``, akt.extra ? ` ${akt.extra}` : ``, akt.dauer ? ` · ${akt.dauer}` : ``, ` · Wirkung ${akt.wd}`] })),
+    !akt && zeile(jsx(`span`, { class: `muted`, children: `Wirkt dauerhaft, keine Aktivierung nötig.` })),
+    msg && jsx(`div`, { class: `hinweis`, children: msg }),
+    akt && sz.wirkung !== `speicher` && jsx(`button`, { class: `btn`, style: `margin-top:8px`, onClick: aktivieren, children: akt.probe ? `Aktivieren (würfeln)` : `Aktivieren (−${akt.asp} AsP)` }),
+    erg && !erg.ohne && jsx(WurfErgebnis, { e: erg, kompakt: !0 }),
+    erg && !erg.ohne && !erg.ok && zeile(`Misslungen – halbe Aktivierungskosten abgezogen.`),
+    erg?.ohne && zeile(`Aktiviert, ${akt.asp} AsP abgezogen.`),
+    // Waffenformen: Ewige Flamme, Halbes Maß, Flammenschwert
+    erg?.ok && sz.waffe === `schwert` && jsx(Fragment, { children: [
+      zeile(`${rkp} RkP*: ${Math.floor(rkp / 2)} Paar(e) verteilen – TP +1 je Paar, sonst Gegner-PA −1 je Paar (max. 5).`),
+      jsx(`div`, { class: `row`, style: `margin-top:6px;align-items:center`, children: [jsx(`span`, { class: `small grow`, children: `Paare für TP` }), jsx(Zaehler, { value: Math.min(tpPaare, Math.floor(rkp / 2)), onChange: setTpPaare, min: 0, max: Math.floor(rkp / 2) })] }),
+    ] }),
+    erg?.ok && sz.waffe && jsx(`button`, { class: `btn ton`, style: `margin-top:8px`, onClick: () => waffeSetzen(stabWaffe(h, sz.waffe, rkp, tpPaare)), children: `Als Waffe eintragen` }),
+    aktiveWaffe && sz.waffe && jsx(`button`, { class: `btn ton`, style: `margin:8px 0 0 6px`, onClick: () => waffeSetzen(null), children: `${aktiveWaffe.name} wieder zum Stab` }),
+    // Hammer des Magus
+    erg?.ok && sz.wirkung === `hammer` && jsx(Fragment, { children: [
+      jsx(`button`, { class: `btn ton`, style: `margin-top:8px`, onClick: () => { let x = _i(`3W6`); setHammer({ w: x.txt, sp: x.summe + rkp }); }, children: `Strukturschaden würfeln (3W6 + ${rkp})` }),
+      hammer && zeile(jsx(`b`, { children: `${hammer.sp} Strukturpunkte (Würfel ${hammer.w} + ${rkp} RkP*), Härte zählt nicht.` })),
+      zeile(jsx(`span`, { class: `muted`, children: `Kleidung oder Rüstung einer Person getroffen: KK-Probe +${rkp}, misslingt sie, fliegt sie ${Math.floor(rkp / 4)} Schritt weit und erleidet ${rkp} SP.` })),
+    ] }),
+    // Schuppenhaut
+    erg?.ok && sz.wirkung === `schuppen` && jsx(Fragment, { children: [
+      jsx(`div`, { class: `chips`, style: `margin-top:8px`, children: [`Speikobra`, `Chamäleon`].map((f) => jsx(`button`, { class: `chip` + (form === f ? ` on` : ``), onClick: () => setForm(f), children: f }, f)) }),
+      jsx(KatalogWirkung, { wk: { name: `Schuppenhaut (${form})`, p: rkp }, zfw: 0 }, form),
+    ] }),
+    // Zauberspeicher
+    sz.wirkung === `speicher` && jsx(Fragment, { children: [
+      zeile(speicher.length ? `Gespeichert:` : `Kein Zauber gespeichert.`),
+      speicher.map((sp, i) => jsx(`div`, { class: `row`, style: `margin-top:6px;align-items:center`, children: [
+        jsx(`span`, { class: `grow small`, children: `${sp.zauber} (ZfP* ${sp.zfp})` }),
+        jsx(`button`, { class: `btn ton`, onClick: () => ausloesen(i), children: `Auslösen` }),
+        jsx(`button`, { class: `btn ton`, 'aria-label': `Aus dem Speicher nehmen`, onClick: () => speicherSetzen(speicher.filter((_, j) => j !== i)), children: `×` }),
+      ] }, i)),
+      ausl && jsx(Fragment, { children: [
+        jsx(WurfErgebnis, { e: ausl.t, kompakt: !0 }),
+        ausl.t.ok ? zeile(`${ausl.sp.zauber} wirkt ohne weitere Kosten (ZfP* ${ausl.sp.zfp}).`) : zeile(ausl.t.zwanziger >= 2 ? `Patzer: der Zauber verpufft, weitere gespeicherte Zauber können mit ausgelöst werden.` : `Misslungen: der gespeicherte Zauber verpufft wirkungslos.`),
+        ausl.t.ok && jsx(KatalogWirkung, { wk: { name: ausl.sp.zauber, p: ausl.sp.zfp }, zfw: h.zauber?.[ausl.sp.zauber]?.zfw ?? 0 }),
+      ] }),
+      jsx(`label`, { class: `fl`, children: `Zauber einlegen (Probe auf den Zauber +2, Kosten wie gewohnt)` }),
+      jsx(`input`, { class: `f`, list: `artefakt-sprueche`, placeholder: `Zaubername`, value: neu.zauber, onInput: (x) => setNeu({ ...neu, zauber: x.target.value }) }),
+      jsx(`datalist`, { id: `artefakt-sprueche`, children: ZAUBER_DATEN.map((z) => jsx(`option`, { value: z.name }, z.name)) }),
+      jsx(`div`, { class: `row`, style: `margin-top:6px;align-items:center`, children: [jsx(`span`, { class: `small grow`, children: `ZfP* beim Einlegen` }), jsx(Zaehler, { value: neu.zfp, onChange: (v) => setNeu({ ...neu, zfp: v }), min: 0 })] }),
+      jsx(`button`, { class: `btn ton`, style: `margin-top:6px`, disabled: !ZAUBER_DATEN.some((z) => z.name === neu.zauber), onClick: () => { speicherSetzen([...speicher, { zauber: neu.zauber, zfp: neu.zfp }]); setNeu({ zauber: ``, zfp: 0 }); }, children: `Im Stab speichern` }),
+    ] }),
+  ] });
+}
+
 function fl({ r: e, onClose: t }) {
   let n = aktHeld.value,
     r = heldWerte.value,
@@ -2916,12 +3025,22 @@ function fl({ r: e, onClose: t }) {
             children: [
               jsx(ll, {
                 l: `Name`,
+                list: `stabzauber-namen`,
                 v: e.name,
                 set: (e) =>
                   _((t) => {
                     t.name = e;
                   }),
               }),
+              jsx(`datalist`, { id: `stabzauber-namen`, children: Object.keys(STABZAUBER).map((k) => jsx(`option`, { value: k }, k)) }),
+              stabzauberVon(e.name) && (() => {
+                let sz = stabzauberVon(e.name);
+                return jsx(`button`, {
+                  class: `btn ton`, style: `margin-top:6px`,
+                  onClick: () => _((t) => { t.probe = [...sz.erschaffung.probe]; t.kosten = sz.erschaffung.kosten; t.notiz = t.notiz || `Stabzauber, Erschaffung +${sz.erschaffung.mod}, Volumen ${sz.volumen} (WdZ S. ${sz.seite})`; }),
+                  children: `Erschaffung nach WdZ S. ${sz.seite}: ${sz.erschaffung.probe.join(`/`)} (+${sz.erschaffung.mod}), ${sz.erschaffung.kosten}`,
+                });
+              })(),
               jsx(`label`, {
                 class: `fl`,
                 children: `Ritualkenntnis`,
@@ -3135,6 +3254,7 @@ function fl({ r: e, onClose: t }) {
           : jsx(Fragment, {
               children: [
                 jsx(ModWahl, { value: i, onChange: a }),
+                stabzauberVon(e.name) && jsx(StabzauberKarte, { r: e, mod: i }),
                 c &&
                   jsx(`div`, {
                     class: `hinweis`,
@@ -3175,7 +3295,7 @@ function fl({ r: e, onClose: t }) {
                           l(e.message);
                         }
                       },
-                      children: `Würfeln`,
+                      children: stabzauberVon(e.name) ? `Erschaffung würfeln` : `Würfeln`,
                     }),
                   ],
                 }),
@@ -4501,7 +4621,7 @@ function vl({ af: e, onClose: t }) {
                 },
                 children: `Ladung auslösen`,
               }),
-              ausgeloest && e.spruch && EFFEKT_KATALOG[e.spruch] && jsx(`div`, { class: `wirkung-block`, style: `margin-top:10px`, children: jsx(KatalogWirkung, { wk: { name: e.spruch, p: e.zfp ?? 0, k: `ZfP*` }, zfw: e.zfp ?? 0 }) }),
+              ausgeloest && e.spruch && EFFEKT_KATALOG[e.spruch] && jsx(`div`, { class: `wirkung-block`, style: `margin-top:10px`, children: jsx(KatalogWirkung, { wk: { name: e.spruch, p: e.zfp ?? 0, k: `ZfP*` }, zfw: e.zfp ?? 0, bezahlt: !0 }) }),
               ausgeloest && e.spruch && !EFFEKT_KATALOG[e.spruch] && jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `${e.spruch}: ${zauberDaten.get(e.spruch)?.wirkung ?? `Wirkung laut Buch`} (ZfP* ${e.zfp ?? 0})` }),
               jsx(`div`, {
                 class: `card`,

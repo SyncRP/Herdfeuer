@@ -1401,6 +1401,12 @@ function vi(e, t, n, r = Math.random) {
       n.abfrage !== `fragen` &&
       ((p += e), a.z(`SF ` + n.name, mitVorzeichen(e)));
   }
+  // 1.112: Zusatzschaden, der separat verrechnet wird (z. B. Ewige Flamme +1W3 Feuer, WdZ S. 109)
+  let extra = null;
+  if (o?.w?.tpExtra) {
+    extra = _i(o.w.tpExtra, r);
+    a.z(`${o.w.tpExtraName ?? `Zusatzschaden`}: ${o.w.tpExtra} (Würfel: ${extra.txt}) – separat verrechnen`, `+${extra.summe} TP extra`);
+  }
   let gr = s ? geschossRegel(s) : null;
   if (gr?.tpW) {
     let g = _i(gr.tpW, r);
@@ -1426,7 +1432,8 @@ function vi(e, t, n, r = Math.random) {
       ],
       schritte: a.schritte,
       punkte: m,
-      text: `Schaden ${c} (${n.ausdruck}${t.kritisch ? `, KRITISCH` : ``}): ${m}${t.tpA ? ` TP(A) – gehen gegen die Ausdauer des Gegners (RS zählt)` : ` TP`}`,
+      text: `Schaden ${c} (${n.ausdruck}${t.kritisch ? `, KRITISCH` : ``}): ${m}${t.tpA ? ` TP(A) – gehen gegen die Ausdauer des Gegners (RS zählt)` : ` TP`}${extra ? ` + ${extra.summe} TP ${o.w.tpExtraName ?? `extra`} (separat)` : ``}`,
+      extraTP: extra?.summe,
     }
   );
 }
@@ -3726,7 +3733,7 @@ function wirkungDauer(wk) {
   return { rest: m ? Number(m[1]) * (/woche/i.test(m[2]) ? 7 : 1) : Math.max(1, wk.p), einheit };
 }
 // 1.105: Wirkung auf Werte aus dem Katalog – auf den Helden oder einen Begleiter anwenden
-function KatalogWirkung({ wk, zfw }) {
+function KatalogWirkung({ wk, zfw, bezahlt = !1 }) {
   let h = aktHeld.value,
     [eig, setEig] = useState(`KK`),
     [x, setX] = useState(1),
@@ -3735,7 +3742,7 @@ function KatalogWirkung({ wk, zfw }) {
     maxX = Math.max(1, k0?.maxWahl ?? 1),
     k = k0?.wahl?.art === `zahl` && x > maxX ? katalogEffekt(wk.name, { p: wk.p, w: zfw, x: maxX, eig }) : k0;
   if (!k) return null;
-  if (k.heil) return jsx(HeilWirkung, { k, zfw, h, p: wk.p });
+  if (k.heil) return jsx(HeilWirkung, { k, zfw, h, p: wk.p, bezahlt });
   if (k.begleiter) return jsx(BegleiterWirkung, { k, h, p: wk.p, name: wk.name });
   let d = wirkungDauer(k.dauer ? { wd: k.dauer, k: wk.k, p: wk.p } : wk),
     eintrag = () => ({ id: Kn(), name: k.name, rest: d.rest, einheit: d.einheit, mods: k.mods, x2: k.x2, halb: k.halb, sf: k.sf, flags: k.flags, rsSetzen: k.rsSetzen, hinweis: k.hinweis }),
@@ -3777,7 +3784,7 @@ function BegleiterWirkung({ k, h, p = 0, name }) {
         ...begleiterLeer(),
         name: n > 1 ? `${b.name} ${i + 1}` : b.name,
         art: b.art ?? `tier`,
-        lepMax: b.lep, lep: b.lep, ini: String(wert(b.ini)), pa: wert(b.pa ?? 0), rs: b.rs ?? 0, mr: String(b.mr ?? ``), gs: String(b.gs ?? ``),
+        lepMax: b.lep, lep: b.lep, ini: String(wert(b.ini)), pa: wert(b.pa ?? 0), rs: wert(b.rs ?? 0), mr: String(b.mr ?? ``), gs: String(b.gs ?? ``),
         at: (b.at ?? []).map((a) => ({ n: a.n, dk: a.dk ?? ``, at: wert(a.at), tp: a.tp })),
         notiz: `${name}${dauer ? `, wirkt ${dauer}` : ``}. ${b.notiz ?? ``}`.trim(),
       }));
@@ -3793,7 +3800,7 @@ function BegleiterWirkung({ k, h, p = 0, name }) {
 }
 
 // 1.106: Heilzauber – eingesetzte AsP in LeP umrechnen und auf Held oder Begleiter anwenden
-function HeilWirkung({ k, zfw, h, p = 0 }) {
+function HeilWirkung({ k, zfw, h, p = 0, bezahlt = !1 }) {
   let arten = k.heil.arten ?? [[`Wunden`, k.heil.proAsp ?? 1]],
     [art, setArt] = useState(0),
     [asp, setAsp] = useState(Math.min(10, h.energie?.asp ?? 10)),
@@ -3802,7 +3809,7 @@ function HeilWirkung({ k, zfw, h, p = 0 }) {
     maxLep = k.heil.max ? effektFormel(k.heil.max, { w: zfw }) : 999,
     fest = k.heil.fest ? effektFormel(k.heil.fest, { p, w: zfw }) : k.heil.wunde ? 0 : null,
     lep = fest ?? Math.min(maxLep, Math.floor(asp * faktor)),
-    aspKosten = fest == null ? asp : 0,
+    aspKosten = fest == null && !bezahlt ? asp : 0,
     begl = h.begleiter ?? [],
     werte = berechneWerte(h),
     knopf = (id, label, fn) => jsx(`button`, { class: `btn ton`, style: `margin:6px 6px 0 0`, disabled: fertig.includes(id) || !lep, onClick: () => (fn(), setFertig([...fertig, id])), children: fertig.includes(id) ? `${label} ✓` : label }, id);

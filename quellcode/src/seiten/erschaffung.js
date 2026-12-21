@@ -40,6 +40,8 @@ import {
 import {
   PROF_FIX,
 } from '../daten/professionen.js';
+import { ZAUBER_DATEN } from '../daten/zauber.js';
+import { TALENT_DATEN } from '../daten/talente.js';
 import {
   mitVorzeichen,
   Y,
@@ -147,10 +149,11 @@ function VorgabenKarte({ quelle: q }) {
     wahl = v.wahl.filter((x) => x.quelle === q),
     vn = v.vn.filter((x) => x.quelle.includes(q) && !wahl.some((w) => w.optionen.some((o) => o[0] === x.name))),
     sonst = v.sonst.filter((x) => x.quelle === q),
+    frei = v.frei.filter((x) => x.quelle === q),
     sf = v.sfVerb.filter((x) => x.quelle === q),
     sfFest = v.sf.filter((x) => x.quelle === q && !v.wahl.some((w) => w.sf && w.quelle === q && w.optionen.some((o) => o[0] === x.name))),
     txt = (x) => `${x.name.replace(/ für \[[^\]]+\]/, ``)}${x.ziel ? ` ${x.ziel}` : ``}${x.stufe ? ` ${x.stufe}` : ``}`;
-  if (!vn.length && !wahl.length && !sonst.length && !sf.length && !sfFest.length && q !== `Kultur`) return q === `Profession` ? null : jsx(`div`, { class: `vorgaben small muted`, children: `Keine automatischen Vor- und Nachteile.` });
+  if (!vn.length && !wahl.length && !frei.length && !sonst.length && !sf.length && !sfFest.length && q !== `Kultur`) return q === `Profession` ? null : jsx(`div`, { class: `vorgaben small muted`, children: `Keine automatischen Vor- und Nachteile.` });
   return jsx(`div`, {
     class: `vorgaben`,
     children: [
@@ -166,9 +169,49 @@ function VorgabenKarte({ quelle: q }) {
           }, i)) }),
         ] }, w.key),
       ),
+      frei.map((f) => jsx(FreieWahl, { f }, f.key)),
       sonst.length > 0 && jsx(`div`, { class: `small`, style: `margin-top:6px`, children: [jsx(`span`, { class: `muted`, children: `Außerdem (ohne eigenen Spielwert in der App): ` }), sonst.map((x) => x.t).join(`, `)] }),
       sfFest.length > 0 && jsx(`div`, { class: `small`, style: `margin-top:6px`, children: [jsx(`span`, { class: `muted`, children: `Sonderfertigkeiten (fest): ` }), sfFest.map((x) => `${x.name}${x.ziel ? ` (${x.ziel})` : ``}`).join(`, `)] }),
       (sf.length > 0 || q === `Kultur`) && jsx(`div`, { class: `small`, style: `margin-top:6px`, children: [jsx(`span`, { class: `muted`, children: `Sonderfertigkeiten: ` }), [q === `Kultur` ? `Kulturkunde (${h.kultur}) automatisch` : null, ...sf.map((x) => `${x.name}${x.ziel ? ` (${x.ziel})` : ``} zum halben Preis`)].filter(Boolean).join(`, `)] }),
+    ],
+  });
+}
+
+// 1.112: freie Wahl aus Herkunftstexten (Übernatürliche Begabungen, Meisterhandwerke, Talentspezialisierung nach Wahl)
+var ZAUBER_SORT = ZAUBER_DATEN.map((z) => z.name).sort((a, b) => a.localeCompare(b, `de`));
+function freiSetzen(key, patch) {
+  heldAendern((t) => {
+    t.ers.rkpFrei = { ...(t.ers.rkpFrei ?? {}), [key]: { ...(t.ers.rkpFrei?.[key] ?? {}), ...patch } };
+    rkpAnwenden(t);
+  });
+}
+function FreieWahl({ f }) {
+  let w = f.wert ?? {},
+    chips = (opt, an, setze) => jsx(`div`, { class: `chips`, children: opt.map((o, i) => jsx(`button`, { class: `chip` + (an === i ? ` on` : ``), onClick: () => setze(i), children: o }, o)) }),
+    liste = f.art === `mh` ? TALENT_DATEN.filter((t) => t.gruppe === `Handwerk` && !f.fest.includes(t.name)).map((t) => t.name) : f.art === `ueb` ? ZAUBER_SORT.filter((z) => !f.fest.includes(z)) : [],
+    auswahl = (i) => {
+      let z = [...(w.z ?? [])];
+      return jsx(`select`, {
+        class: `f`, value: z[i] ?? ``, 'aria-label': `${f.art === `mh` ? `Meisterhandwerk` : `Zauber`} ${i + 1} nach Wahl`,
+        onChange: (e) => { z[i] = e.target.value; freiSetzen(f.key, { z }); },
+        children: [jsx(`option`, { value: ``, children: `– ${i + 1}. nach Wahl –` }), ...liste.map((n) => jsx(`option`, { value: n, disabled: z.includes(n) && z[i] !== n, children: n }, n))],
+      }, i);
+    };
+  return jsx(`div`, {
+    class: `vorgaben-wahl`,
+    children: [
+      jsx(`span`, { class: `small muted`, children: f.art === `ueb` ? `Übernatürliche Begabungen: ` : f.art === `mh` ? `Meisterhandwerke: ` : `${f.text}: ` }),
+      f.art === `ueb` && f.fest.length > 0 && jsx(`div`, { class: `chips`, children: f.fest.map((n) => jsx(`span`, { class: `chip gut`, children: n }, n)) }),
+      f.art === `ueb` && f.gruppen.map((g, i) => [jsx(`span`, { class: `small muted`, children: `Wähle eins: ` }), chips(g, Math.min(g.length - 1, w.g?.[i] ?? 0), (k) => { let gw = [...(w.g ?? [])]; gw[i] = k; freiSetzen(f.key, { g: gw }); })]),
+      f.art === `mh` && jsx(`div`, { class: `chips`, children: f.fest.map((n) => jsx(`span`, { class: `chip gut`, children: n }, n)) }),
+      (f.art === `ueb` || f.art === `mh`) && f.n > 0 && jsx(`div`, { class: `frei-auswahl`, children: Array.from({ length: f.n }, (_, i) => auswahl(i)) }),
+      f.art === `spez` && f.talente.length > 1 && chips(f.talente, Math.max(0, f.talente.indexOf(w.t ?? f.talente[0])), (k) => freiSetzen(f.key, { t: f.talente[k] })),
+      f.art === `spez` && jsx(`input`, {
+        class: `f`, placeholder: `Spezialisierung in ${w.t ?? f.talente[0]} eintragen`, value: w.n ?? ``, 'aria-label': `Spezialisierung nach Wahl`,
+        onChange: (e) => freiSetzen(f.key, { n: e.target.value.trim() }),
+      }),
+      f.art === `spezVerb` && chips(f.namen, w.g ?? 0, (k) => freiSetzen(f.key, { g: k })),
+      f.art === `ueb` && jsx(`div`, { class: `small muted`, children: `Die Zauber erscheinen mit ZfW 0 unter Magie und lassen sich dort steigern.` }),
     ],
   });
 }

@@ -1316,6 +1316,29 @@ function sonstZuordnen(t) {
   if ((m = s.match(/^Waffenloser Kampfstil\s+(.+?)\s*\(verbilligt\)/))) return { sfVerb: [m[1] === `Unauer Schule` ? `Unauer Schule` : m[1]] };
   return null;
 }
+// 1.112: Herkunftstexte mit freier Wahl (WdH): Übernatürliche Begabungen, Talentspezialisierung nach Wahl, Meisterhandwerke
+var ZAHLWORT = { eine: 1, einen: 1, ein: 1, zwei: 2, drei: 3, vier: 4 };
+function zauberName(t) {
+  let k = String(t).trim().toLowerCase();
+  return ZAUBER_DATEN.find((z) => z.name.toLowerCase() === k)?.name ?? ZAUBER_DATEN.find((z) => z.name.toLowerCase().startsWith(k))?.name ?? null;
+}
+function freiZuordnen(t) {
+  let s = String(t).trim(), m;
+  if ((m = s.match(/^Übernatürliche Begabungen?\s*\((.+)\)$/))) {
+    let fest = [], gruppen = [];
+    for (let teil of m[1].split(/,\s*(?![a-zäöü])/)) {
+      let o = teil.split(/\s+oder\s+/).map(zauberName);
+      if (o.some((x) => !x)) return null;
+      o.length > 1 ? gruppen.push(o) : fest.push(o[0]);
+    }
+    return { art: `ueb`, fest, gruppen, n: 0 };
+  }
+  if ((m = s.match(/^(.+?)\s+und\s+(eine?n?|zwei|drei|vier)\s+weitere\s+nach Wahl$/)) && zauberName(m[1])) return { art: `ueb`, fest: [zauberName(m[1])], gruppen: [], n: ZAHLWORT[m[2]] };
+  if ((m = s.match(/^Talentspezialisierung\s+(\S+)\s+oder\s+(\S+)$/))) return { art: `spez`, talente: [m[1], m[2]] };
+  if ((m = s.match(/^Talentspezialisierung\s+(\S+)\s+\(nach Wahl\)$/))) return { art: `spez`, talente: [m[1]] };
+  if ((m = s.match(/^Talentspezialisierung\s+(\S+)\s+\((.+?)\s+oder\s+(.+?)\)\s*\(verbilligt\)$/))) return { art: `spezVerb`, talente: [m[1]], namen: [m[2], m[3]] };
+  return null;
+}
 // 1.101: Natürliche Waffen aus dem Ziel lesen, z. B. „Biss (1W+1 TP)“ oder „Biss und Schwanz (je 1W6 TP(A))“
 function natuerlicheWaffen(ziel) {
   let m = String(ziel ?? ``).match(/^(.+?)\s*\((?:je\s*)?(\d*)W6?\s*([+-]\s*\d+)?\s*TP(\(A\))?\)/);
@@ -1394,7 +1417,7 @@ function natRSAusVN(h) {
 }
 
 function herkunftVorgaben(h) {
-  let erg = { vn: [], wahl: [], sonst: [], sfVerb: [], sf: [], lkw: null, spez: [], rituale: [], hz: [], groesse: null, gewicht: null },
+  let erg = { vn: [], wahl: [], frei: [], sonst: [], sfVerb: [], sf: [], lkw: null, spez: [], rituale: [], hz: [], groesse: null, gewicht: null },
     rein = (v, quelle) => {
       let [name, stufe = 0, ziel] = v,
         alt = erg.vn.find((x) => x.name === name);
@@ -1404,14 +1427,29 @@ function herkunftVorgaben(h) {
     };
   for (let [quelle, d] of [[`Rasse`, RASSE_VORGABEN[h.rasse]], [`Kultur`, KULTUR_VORGABEN[h.kultur]], [`Profession`, professionVorgaben(h.profession)]]) {
     if (!d) continue;
-    for (let v of d.vn ?? []) rein(v, quelle);
+    for (let v of d.vn ?? []) {
+      let m = v[0] === `Meisterhandwerk` && String(v[2] ?? ``).match(/^(.+?)\s+und\s+(zwei|drei|eine?n?)\s+(?:weitere\s+)?nach Wahl$/);
+      if (!m) { rein(v, quelle); continue; }
+      let key = `${quelle}:mh`, w = h.ers?.rkpFrei?.[key] ?? {}, z = [m[1], ...(w.z ?? []).filter(Boolean)];
+      erg.frei.push({ key, quelle, art: `mh`, text: `Meisterhandwerk: ${v[2]}`, fest: [m[1]], n: ZAHLWORT[m[2]], wert: w });
+      rein([v[0], v[1], z.join(`, `)], quelle);
+    }
     (d.wahl ?? []).forEach((opt, i) => {
       let key = `${quelle}:${i}`,
         g = Math.min(opt.length - 1, Math.max(0, h.ers?.rkpWahl?.[key] ?? 0));
       erg.wahl.push({ key, quelle, optionen: opt, gewaehlt: g });
       rein(opt[g], quelle);
     });
+    (d.sonst ?? []).forEach(([t], i) => {
+      let f = freiZuordnen(t);
+      if (!f) return;
+      let key = `${quelle}:f${i}`, w = h.ers?.rkpFrei?.[key] ?? {};
+      erg.frei.push({ key, quelle, text: t, ...f, wert: w });
+      f.art === `spez` && w.n && erg.spez.push({ talent: f.talente.includes(w.t) ? w.t : f.talente[0], n: String(w.n).trim(), quelle });
+      f.art === `spezVerb` && erg.sonst.push({ t: `Talentspezialisierung ${f.talente[0]} (${f.namen[w.g ?? 0]}) verbilligt`, quelle });
+    });
     for (let [t] of d.sonst ?? []) {
+      if (freiZuordnen(t)) continue;
       let z = sonstZuordnen(t);
       z?.vn && vnDaten.has(z.vn[0]) ? rein(z.vn, quelle)
         : z?.sfVerb && sfDaten.has(z.sfVerb[0]) ? erg.sfVerb.some((x) => x.name === z.sfVerb[0]) || erg.sfVerb.push({ name: z.sfVerb[0], ziel: z.sfVerb[1], quelle })
@@ -1468,6 +1506,18 @@ function rkpAnwenden(h) {
     (!lk.gottheit || lk.rkp) && ((lk.gottheit = v.lkw.gottheit), (lk.rkp = v.lkw.quelle));
     lk.gottheit === v.lkw.gottheit && (lk.taw = Math.max(lk.taw ?? 0, v.lkw.taw));
   }
+  // 1.112: Spezialisierungen aus früherer Wahl entfernen, wenn sie nicht mehr gelten
+  for (let t of Object.values(h.talente ?? {}))
+    Array.isArray(t?.spezL) && t.spezL.some((e) => e.rkp && !v.spez.some((x) => h.talente[x.talent] === t && x.n.toLowerCase() === e.n.toLowerCase()))
+      && ((t.spezL = t.spezL.filter((e) => !e.rkp || v.spez.some((x) => h.talente[x.talent] === t && x.n.toLowerCase() === e.n.toLowerCase()))), (t.spez = t.spezL.map((e) => e.n).join(`, `)));
+  // 1.112: Übernatürliche Begabungen: gewählte Zauber anlegen (ZfW 0), abgewählte ohne Steigerung wieder entfernen
+  if (h.zauber) {
+    let ueb = new Map();
+    for (let f of v.frei.filter((f) => f.art === `ueb`))
+      for (let z of [...f.fest, ...f.gruppen.map((g, i) => g[Math.min(g.length - 1, f.wert.g?.[i] ?? 0)]), ...(f.wert.z ?? []).slice(0, f.n).filter((z) => zauberDaten.has(z))]) ueb.set(z, f.quelle);
+    for (let [n, z] of Object.entries(h.zauber)) z?.ueb && !ueb.has(n) && (z.zfw || z.se ? delete z.ueb : delete h.zauber[n]);
+    for (let [n, q] of ueb) h.zauber[n] = { zfw: 0, ...(h.zauber[n] ?? {}), ueb: q };
+  }
   for (let x of v.spez) {
     let t = h.talente?.[x.talent];
     if (!t) continue;
@@ -1503,7 +1553,7 @@ function rkpAnwenden(h) {
   h.ers.rkpFuer = rkpSchluessel(h);
 }
 function rkpSchluessel(h) {
-  return `${h.rasse}|${h.kultur}|${h.profession}|${JSON.stringify(h.ers?.rkpWahl ?? {})}`;
+  return `${h.rasse}|${h.kultur}|${h.profession}|${JSON.stringify(h.ers?.rkpWahl ?? {})}|${JSON.stringify(h.ers?.rkpFrei ?? {})}`;
 }
 // 1.96: Vorgaben einer Profession; bei Varianten zusammen mit der Grundprofession (ohne, was die Variante ersetzt)
 function professionVorgaben(name, tiefe = 0) {
