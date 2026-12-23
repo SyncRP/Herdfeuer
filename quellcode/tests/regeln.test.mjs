@@ -1110,3 +1110,40 @@ test('1.116: Hexen, Schelme, Tänzer, Schamanen, Alchimisten – Grundwerte, GP,
   assert.equal(w('Klabauterlehrling', 'Sich Verstecken'), 8);
   assert.equal(w('Schwarze Witwe', 'Geisterruf'), 6);
 });
+
+test('1.117: Geweihte – KaP, MR, Liturgiekenntnis, Start-Liturgien und Wechsel der Profession', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const d = JSON.parse(await readFile(new URL('../public/daten/wdh-pakete-1.json', import.meta.url), 'utf8'));
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, alle = [...H.professionDaten.values()];
+    const h = H.neuerHeld('G'); h.rasse = 'Mittelländer'; h.kultur = 'Mittelländische Städte'; h.profession = 'Geweihter des Praios'; h.liturgien.Reisesegen = true;
+    H.rkpAnwenden(h);
+    const praios = { lit: Object.keys(h.liturgien), lk: { ...h.liturgiekenntnis }, kap: H.berechneWerte(h).kapMax };
+    H.rkpAnwenden(h); const zweimal = Object.keys(h.liturgien).length;
+    h.profession = "Al'Anfaner Ritus"; H.rkpAnwenden(h);
+    const boron = { lit: Object.keys(h.liturgien), lk: { ...h.liturgiekenntnis }, sonst: H.herkunftVorgaben(h).sonst.map((x) => x.t) };
+    h.profession = 'Standard-Krieger'; H.rkpAnwenden(h);
+    return { praios, zweimal, boron, danach: Object.keys(h.liturgien),
+      ohneKap: alle.filter((x) => /^Geweihte[rs]? /.test(x.name) && (!x.kap || !x.mr)).map((x) => x.name),
+      gp: ['Geweihter des Praios (Hüterorden)', "Geweihter des Boron (Al'Anfaner Ritus, Diener Golgaris)", 'Geweihter des Nandus (Rechtshelfer)', 'Krieger aus Rommilys (Gänseritter)'].map((p) => H.professionGP(p)),
+      bild: ['Bannstrahler (nicht geweiht)', 'Golgarit (geweiht)', 'Rahja-Kavalier', 'Draconiterin (sakraler Zweig)', 'Geweihter des Boron (Marbide)'].map((p) => H.heldKlasse({ profession: p })),
+      laie: H.professionDaten.get('Bannstrahler (nicht geweiht)').kap, alt: H.professionDaten.get('Marbide')?.name };
+  });
+  assert.equal(r.praios.kap, 24);
+  assert.equal(r.praios.lk.gottheit, 'Praios'); assert.equal(r.praios.lk.taw, 3);
+  assert.equal(r.praios.lit.length, 21, r.praios.lit.join());
+  assert.equal(r.zweimal, 21);
+  assert.equal(r.boron.lk.gottheit, "Boron (Al'Anfa)");
+  assert.ok(r.boron.lit.includes('Segen der Heiligen Velvenya') && r.boron.lit.includes('Reisesegen') && !r.boron.lit.includes('Ucuris Geleit'));
+  assert.ok(r.boron.sonst.some((t) => /Ruf in Borons Arme/.test(t)));
+  assert.deepEqual(r.danach, ['Reisesegen']);
+  assert.deepEqual(r.ohneKap, []);
+  assert.deepEqual(r.gp, [16, 12, 11, 19]);
+  assert.equal(r.laie, 0);
+  assert.deepEqual(r.bild, ['paladin', 'paladin', 'krieger', 'geweiht_hesinde', 'geweiht_boron']);
+  assert.equal(r.alt, 'Geweihter des Boron (Marbide)');
+  const w = (p, t) => d[p].z.filter((r) => r[1] === t).reduce((a, r) => a + r[2], 0);
+  assert.equal(w('Bannstrahler (geweiht)', 'Kusliker Zeichen'), 8);
+  assert.equal(w('Geweihte der Travia (Badilakanerin)', 'Überzeugen'), 2);
+  assert.equal(w('Geweihter des Swafnir (Hirte der Walwütigen)', 'Schwimmen'), 3);
+});

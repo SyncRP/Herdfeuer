@@ -1306,7 +1306,7 @@ function sonstZuordnen(t) {
   if (/^(Gabe )?Prophezeien$/.test(s)) return { vn: [`Prophezeien`, 0] };
   if ((m = s.match(/^(?:Magisches )?Meisterhandwerk\s*\(([^)]+)\)/))) return { vn: [`Meisterhandwerk`, 0, m[1]] };
   // 1.102: Liturgiekenntnis, Talentspezialisierung, Rituale, magische SF
-  if ((m = s.match(/^Liturgiekenntnis\s*\(([^)]+)\)\s*\+?\s*(\d+)/))) return { lkw: [m[1].trim(), +m[2]] };
+  if ((m = s.match(/^Liturgiekenntnis\s*\((.+)\)\s*\+?\s*(\d+)/))) return { lkw: [m[1].trim(), +m[2]] };
   if ((m = s.match(/^Talentspezialisierung\s+([A-ZÄÖÜ][\wäöüß/-]*(?:\s[A-ZÄÖÜ][\wäöüß/-]*)?)\s*\(([^)]+)\)$/)) && !/\boder\b/.test(s)) return { spez: [m[1], m[2]] };
   let verb = /\(verbilligt\)$/.test(s), kern = s.replace(/\s*\(verbilligt\)$/, ``);
   if ((m = kern.match(/^(Verbotene Pforten|Invocatio Integra|Zauberzeichen|Matrixregeneration I|Form der Formlosigkeit)$/))) return verb ? { sfVerb: [m[1]] } : { sf: [m[1]] };
@@ -1416,8 +1416,9 @@ function natRSAusVN(h) {
   return Math.min(3, h?.vn?.[`Natürlicher Rüstungsschutz`]?.stufe ?? 0);
 }
 
+var liturgieNamen = new Set(LITURGIE_DATEN.map((x) => x.name));
 function herkunftVorgaben(h) {
-  let erg = { vn: [], wahl: [], frei: [], sonst: [], sfVerb: [], sf: [], lkw: null, spez: [], rituale: [], hz: [], groesse: null, gewicht: null },
+  let erg = { vn: [], wahl: [], frei: [], sonst: [], sfVerb: [], sf: [], lkw: null, spez: [], rituale: [], hz: [], lit: [], groesse: null, gewicht: null },
     rein = (v, quelle) => {
       let [name, stufe = 0, ziel] = v,
         alt = erg.vn.find((x) => x.name === name);
@@ -1460,6 +1461,9 @@ function herkunftVorgaben(h) {
         : erg.sonst.push({ t, quelle });
     }
     for (let z of d.hz ?? []) erg.hz.includes(z) || erg.hz.push(z);
+    // 1.117: Start-Liturgien; „A oder B“ und nicht im Katalog geführte bleiben Hinweistext
+    for (let z of d.lit ?? []) liturgieNamen.has(z) ? erg.lit.some((x) => x.name === z) || erg.lit.push({ name: z, quelle }) : erg.sonst.push({ t: `Liturgie: ${z}`, quelle });
+    d.litVerb?.length && erg.sonst.push({ t: `Liturgien verbilligt: ${d.litVerb.join(`, `)}`, quelle });
     for (let [name, ziel] of d.sfVerb ?? []) erg.sfVerb.some((x) => x.name === name) || erg.sfVerb.push({ name, ziel, quelle });
     for (let [name, ziel] of d.sf ?? []) erg.sf.some((x) => x.name === name && (!/^Merkmalskenntnis/.test(name) || x.ziel === ziel)) || erg.sf.push({ name, ziel, quelle });
     (d.sfWahl ?? []).forEach((opt, i) => {
@@ -1505,6 +1509,13 @@ function rkpAnwenden(h) {
     let lk = h.liturgiekenntnis;
     (!lk.gottheit || lk.rkp) && ((lk.gottheit = v.lkw.gottheit), (lk.rkp = v.lkw.quelle));
     lk.gottheit === v.lkw.gottheit && (lk.taw = Math.max(lk.taw ?? 0, v.lkw.taw));
+  }
+  // 1.117: Start-Liturgien der Profession ohne Kosten; bei Wechsel nur die selbst gesetzten wieder entfernen
+  if (h.liturgien) {
+    for (let n of h.ers?.rkpLit ?? []) delete h.liturgien[n];
+    let neu = v.lit.map((x) => x.name).filter((n) => !h.liturgien[n]);
+    for (let n of neu) h.liturgien[n] = !0;
+    h.ers && (neu.length || h.ers.rkpLit) && (h.ers.rkpLit = neu);
   }
   // 1.112: Spezialisierungen aus früherer Wahl entfernen, wenn sie nicht mehr gelten
   for (let t of Object.values(h.talente ?? {}))
@@ -1572,6 +1583,8 @@ function professionVorgaben(name, tiefe = 0) {
     sfVerb: [...f(b.sfVerb), ...(d.sfVerb ?? [])],
     sonst: [...(b.sonst ?? []), ...(d.sonst ?? []).map((t) => [t])],
     hz: [...(b.hz ?? []), ...(d.hz ?? [])],
+    lit: d.lit ?? b.lit,
+    litVerb: d.litVerb ?? b.litVerb,
     basis: d.basis,
   };
 }

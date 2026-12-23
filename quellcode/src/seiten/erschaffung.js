@@ -151,6 +151,7 @@ function VorgabenKarte({ quelle: q }) {
     sonst = v.sonst.filter((x) => x.quelle === q),
     frei = v.frei.filter((x) => x.quelle === q),
     sf = v.sfVerb.filter((x) => x.quelle === q),
+    lit = v.lit.filter((x) => x.quelle === q),
     sfFest = v.sf.filter((x) => x.quelle === q && !v.wahl.some((w) => w.sf && w.quelle === q && w.optionen.some((o) => o[0] === x.name))),
     txt = (x) => `${x.name.replace(/ für \[[^\]]+\]/, ``)}${x.ziel ? ` ${x.ziel}` : ``}${x.stufe ? ` ${x.stufe}` : ``}`;
   if (!vn.length && !wahl.length && !frei.length && !sonst.length && !sf.length && !sfFest.length && q !== `Kultur`) return q === `Profession` ? null : jsx(`div`, { class: `vorgaben small muted`, children: `Keine automatischen Vor- und Nachteile.` });
@@ -171,6 +172,7 @@ function VorgabenKarte({ quelle: q }) {
       ),
       frei.map((f) => jsx(FreieWahl, { f }, f.key)),
       sonst.length > 0 && jsx(`div`, { class: `small`, style: `margin-top:6px`, children: [jsx(`span`, { class: `muted`, children: `Außerdem (ohne eigenen Spielwert in der App): ` }), sonst.map((x) => x.t).join(`, `)] }),
+      lit.length > 0 && jsx(`div`, { class: `small`, style: `margin-top:6px`, children: [jsx(`span`, { class: `muted`, children: `Liturgien (fest): ` }), lit.map((x) => x.name).join(`, `)] }),
       sfFest.length > 0 && jsx(`div`, { class: `small`, style: `margin-top:6px`, children: [jsx(`span`, { class: `muted`, children: `Sonderfertigkeiten (fest): ` }), sfFest.map((x) => `${x.name}${x.ziel ? ` (${x.ziel})` : ``}`).join(`, `)] }),
       (sf.length > 0 || q === `Kultur`) && jsx(`div`, { class: `small`, style: `margin-top:6px`, children: [jsx(`span`, { class: `muted`, children: `Sonderfertigkeiten: ` }), [q === `Kultur` ? `Kulturkunde (${h.kultur}) automatisch` : null, ...sf.map((x) => `${x.name}${x.ziel ? ` (${x.ziel})` : ``} zum halben Preis`)].filter(Boolean).join(`, `)] }),
     ],

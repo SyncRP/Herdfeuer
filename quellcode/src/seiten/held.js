@@ -5881,6 +5881,11 @@ function heldKlasse(e, t) {
   let n = (e.profession || ``).toLowerCase(),
     r = (e) => e.test(n),
     pt = professionDaten.get(e.profession || ``)?.typ ?? ``;
+  // 1.117: Ordenskrieger vor den Geweihten prüfen (auch „nicht geweiht“)
+  if (r(/^golgarit|^bannstrahl/)) return `paladin`;
+  if (r(/^draconiter/)) return `geweiht_hesinde`;
+  if (r(/rahja-kavalier|tarisharim|al'drakorhim|beni uchak|beni dervez/)) return `krieger`;
+  if (r(/^prediger vom bund/)) return `priester`;
   if (pt === `geweiht` || r(/geweiht|priester/)) {
     let t = (e.liturgiekenntnis?.gottheit || ``) + ` ` + (e.profession || ``);
     /angrosch/i.test(t) && (t += ` Ingerimm`);
