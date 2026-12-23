@@ -6,7 +6,7 @@ import { ODUN, blutSF } from '../daten/odun.js';
 import { Blutgeist, GrosseMeditation, MagieAnalyse, istBesessener } from './magiewerk.js';
 import { STABZAUBER, stabzauberVon, komplexitaetZuschlag } from '../daten/stabzauber.js';
 import { _i } from '../kern/kampf.js';
-import { Fn } from '../kern/werte.js';
+import { Fn, effektZeilen } from '../kern/werte.js';
 import {
   Dd,
   EIG_FARBEN,
@@ -1997,7 +1997,7 @@ function el() {
     [_fo, _setFo] = useState(null),
     i = [
       [`Lebensenergie`, t.lepMax, `(KO+KO+KK)/2`],
-      [`Ausdauer`, t.aupMax, `(MU+KO+GE)/2`],
+      [`Ausdauer`, t.aupMax, `(MU+KO+GE)/2${effektZeilen(e, `aup`).map(([n, w]) => ` ${w > 0 ? `+` : `−`} ${Math.abs(w)} (${n})`).join(``)}`],
       [
         `Astralenergie`,
         t.aspMax,
@@ -3376,6 +3376,7 @@ function fl({ r: e, onClose: t }) {
                   ],
                 }),
                 o.ok && e.katalog && [`Haut des Odûn`, `Blut des Odûn`].includes(ritualVon(e.name)?.n) && jsx(OdunWirkung, { k: ritualVon(e.name), p: Math.max(0, o.punkte ?? 0), teile: vnWahl.teile ?? [] }),
+                !o.ok && e.katalog && ritualVon(e.name)?.n === `Melodie der Kunstfertigkeit` && jsx(KatalogWirkung, { wk: { name: `Melodie der Kunstfertigkeit (misslungen)`, p: 0, k: `TaP*` }, zfw: 0 }),
                 o.ok && e.katalog && ritualVon(e.name) && !ritualVon(e.name).akt && jsx(RitualWirkung, { k: ritualVon(e.name), p: Math.max(0, o.punkte ?? 0), w: g?.rkw ?? 0 }),
                 jsx(`div`, {
                   class: `row`,

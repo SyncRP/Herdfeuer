@@ -1044,7 +1044,8 @@ function berechneWerte(e) {
       vnWirkung(e, `AuP`) +
       e.zukauf.aup +
       e.mods.aup -
-      e.verw.alter.aup,
+      e.verw.alter.aup +
+      effektSumme(e, `aup`),
     te = b
       ? P(e, `Gefäß der Sterne`)
         ? runden((aE.MU + aE.IN + aE.CH + aE.CH) / 2)
@@ -1137,7 +1138,8 @@ function berechneWerte(e) {
   }
   let _e = D - pe - _.aw + ge + awBoni(e).reduce((s, x) => s + x[1], 0) + effektSumme(e, `aw`),
     ve = e.energie.lep ?? C,
-    ye = e.energie.aup ?? ee,
+    // 1.131: nach dem Ende eines AuP-Bonus nie über dem Maximum
+    ye = Math.min(e.energie.aup ?? ee, ee),
     be = e.energie.asp ?? w,
     xe = e.energie.kap ?? T,
     Se =

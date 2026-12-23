@@ -1,7 +1,9 @@
 // Herdfeuer – Spieldaten (nur Werte, kein Buchtext): Wirkungen von Zaubern und Liturgien auf Werte (seit 1.105)
 // Formeln: p = ZfP*/LkP*, w = ZfW/LkW, x = gewählte Zahl (wahl.art `zahl`). Ergebnisse werden kaufmännisch gerundet.
 // mods-Schlüssel: MU…KK, at, pa, fk, ini, mr, gs, aw (Ausweichen), tp (Nahkampf-TP), rs (alle Zonen), be,
-//   probe (alle Proben), talent (alle Talentproben), zauber (alle Zauberproben), `t:Talent` (ein Talent).
+//   probe (alle Proben), talent (alle Talentproben), zauber (alle Zauberproben), `t:Talent` (Probe auf ein Talent erleichtert),
+//   `taw:Talent` (Talentwert steigt, auch Kampftalente), `taw:@tal` (gewähltes Talent), aup (AuP-Maximum).
+// y: zweite gewählte Zahl (zahl2). talWahl: `handwerk` oder Liste. deckel: Talentwert höchstens verdoppeln. ersetzt: ersetzt einen laufenden Effekt gleichen Namens.
 // x2: Werte, die verdoppelt werden (gs, ini = INI-Basiswert). sf: Sonderfertigkeiten für die Dauer.
 // flags: ohneBasis (Eigenschaftsänderung ändert AT/PA/INI/MR-Basis nicht), keineLePMali, keineWundMali.
 // ziel: selbst | fremd | beide. dauer: ersetzt die Wirkungsdauer des Spruchs (z. B. bei „augenblicklich“).
@@ -9,7 +11,7 @@ const TIERWERTE = [`MU`, `KL`, `IN`, `CH`, `FF`, `GE`, `KO`, `KK`, `at`, `pa`, `
 export const EFFEKT_KATALOG = {
   // --- 1.121: Rituale (Wege der Zauberei S. 106–174); p = RkP*, w = RkW ---
   'Tanz der Ermutigung': { dauer: `p*2 Stunden`, ziel: `beide`, wahl: { art: `zahl`, label: `MU-Bonus (2 nur bei höchstens fünf Zuschauern)`, max: `2` }, mods: { MU: `x` } },
-  'Firuns Jagd': { dauer: `p Stunden`, ziel: `beide`, wahl: { art: `zahl`, label: `GE-Bonus (2 nur mit zwei Haupttänzern)`, max: `2` }, mods: { GE: `x` }, hinweis: `Zusätzliche AuP nach AsP-Aufwand bitte von Hand.` },
+  'Firuns Jagd': { dauer: `p Stunden`, ziel: `beide`, wahl: { art: `zahl`, label: `GE-Bonus (2 nur mit zwei Haupttänzern)`, max: `2` }, zahl2: { label: `Zusätzliche AuP (je Person und Punkt 2 AsP)`, max: 60, start: 5 }, mods: { GE: `x`, aup: `y` } },
   'Rahjas Begehren': { dauer: `1 SR`, ziel: `beide`, mods: { 't:Betören': `p/2` }, hinweis: `Hält an, solange getanzt wird.` },
   'Tanz der Unantastbarkeit': { dauer: `p SR`, ziel: `selbst`, wahl: { art: `zahl`, label: `Schutz in RS-Punkten`, max: `8` }, mods: { rs: `x` }, kostenText: `2 AsP und Probe +2 je Punkt` },
   'Tanz der Liebe': { dauer: `p*2 Stunden`, ziel: `beide`, mods: { KL: `-1` }, hinweis: `Nur für von der Tänzerin Umgarnte.` },
@@ -28,15 +30,18 @@ export const EFFEKT_KATALOG = {
   'Farben des Krieges': { dauer: `p Tage`, ziel: `beide`, mods: { MU: `2`, at: `2`, fk: `2`, 't:Sinnenschärfe': `4` }, hinweis: `Nur beim Verfolgen des Kriegsziels, sonst kehren sich die Boni um.` },
   'Herz des Tieres': { dauer: `p Tage`, ziel: `beide`, wahl: { art: `verteilen`, label: `RkP* verteilen (Meister nennt vier Werte)`, max: `p`, auf: TIERWERTE }, hinweis: `Je 3 LeP, die jeder Teilnehmer opfert, 1 Punkt mehr.` },
   'Kraft des Tieres': { dauer: `p SR`, ziel: `selbst`, wahl: { art: `verteilen`, label: `RkP* verteilen (Meisterentscheid)`, max: `p`, auf: TIERWERTE } },
-  Jagdfieber: { dauer: `p Stunden`, ziel: `selbst`, mods: { 't:Fährtensuchen': `p` }, hinweis: `AuP +2 × RkP* bitte von Hand. Danach 1 Erschöpfung je Stunde.` },
-  'Reißgrams Fährte': { dauer: `p Stunden`, ziel: `beide`, mods: { 't:Fährtensuchen': `p` }, hinweis: `AuP +2 × RkP* bitte von Hand. Danach 1 Erschöpfung je Stunde.` },
+  Jagdfieber: { dauer: `p Stunden`, ziel: `selbst`, mods: { 't:Fährtensuchen': `p`, aup: `2*p` }, hinweis: `Danach 1 Erschöpfung je Stunde.` },
+  'Reißgrams Fährte': { dauer: `p Stunden`, ziel: `beide`, mods: { 't:Fährtensuchen': `p`, aup: `2*p` }, hinweis: `Danach 1 Erschöpfung je Stunde.` },
   'Kraft der Tayas': { dauer: `p Tage`, ziel: `beide`, mods: { 't:Sagen/Legenden': `p/3` } },
   Tauschplatz: { dauer: `p Stunden`, ziel: `beide`, mods: { 't:Schätzen': `p/2` }, hinweis: `Übervorteilen um RkP* erschwert, Lügen um das Doppelte.` },
   'Weg des Windes': { dauer: `p Stunden`, ziel: `beide`, mods: { 't:Athletik': `p`, 't:Körperbeherrschung': `p` }, hinweis: `GS 10 über Schnee und Eis, stündlich eine Minute GS 20. Danach je Stunde 1W6−3 SP.` },
   'Zorn des Berglöwen': { dauer: `p*10 KR`, ziel: `selbst`, sf: [`Sturmangriff`, `Wuchtschlag`, `Niederwerfen`], hinweis: `Kampfrausch nach WdH S. 254. Danach Selbstbeherrschung −RkP*, sonst Blutrausch.` },
   'Der Ruf des Krieges': { dauer: `12 Stunden`, ziel: `beide`, mods: { at: `2` }, flags: [`keineWundMali`], hinweis: `Nur für den nächsten Kampf; dazu der Vorteil Zäher Hund. Ungläubige erhalten den halben Nutzen.` },
   'Der Schutz Rastullahs': { dauer: `13 Stunden`, ziel: `beide`, mods: { mr: `2`, MU: `2` }, flags: [`ohneMR`], hinweis: `Ungläubige erhalten den halben Nutzen.` },
-  'Sturm der Wüste': { dauer: `12 Stunden`, ziel: `beide`, mods: { 't:Reiten': `p/3` }, sf: [`Reiterkampf`], hinweis: `Lanzenreiten +RkP*/3 bitte von Hand. Ungläubige erhalten den halben Nutzen.` },
+  'Sturm der Wüste': { dauer: `12 Stunden`, ziel: `beide`, mods: { 'taw:Reiten': `p/3`, 'taw:Lanzenreiten': `p/3` }, sf: [`Reiterkampf`], hinweis: `Ungläubige erhalten den halben Nutzen.` },
+  'Melodie der Kunstfertigkeit': { dauer: `1 Stunden`, ziel: `selbst`, talWahl: `handwerk`, deckel: true, ersetzt: true, mods: { 'taw:@tal': `2*p` }, hinweis: `Je weitere Stunde eine neue Probe, um 2 je gespielter Stunde erschwert.` },
+  'Melodie der Kunstfertigkeit (misslungen)': { dauer: `7 Tage`, ziel: `selbst`, talWahl: `handwerk`, ersetzt: true, mods: { 't:@tal': `-5` }, hinweis: `Die Melodie lässt sich 7 Tage lang nicht nutzen.` },
+  'Lied der Lieder': { dauer: `3 SR`, ziel: `selbst`, wahl: { art: `zahl`, label: `Gespielte Spielrunden`, max: `99` }, kostenText: `1 AsP je 2 SR`, talWahl: [`Musizieren`, `Singen`, `beide`], ersetzt: true, mods: { 'taw:@tal': `x`, CH: `ab(p/5)`, ...Object.fromEntries([`MU`, `KL`, `IN`, `FF`, `GE`, `KO`, `KK`].map((n) => [n, `-ab(p/5)`])) }, hinweis: `Es zählt die höchste Zahl an TaP* der Proben. Spielt der Elf weiter, einfach mit mehr Spielrunden erneut anwenden. Nach dem Ende klingt alles binnen 3 SR ab.` },
   Zaubermelodie: { dauer: `p SR`, ziel: `selbst`, mods: { zauber: `3` } },
   // --- Zauber (Liber Cantiones) ---
   'Adlerauge Luchsenohr': { dauer: `1 SR`, ziel: `beide`, mods: { 't:Sinnenschärfe': `p` }, hinweis: `Plötzlicher Lärm, grelles Licht oder Gestank: Selbstbeherrschung, sonst W20 Sekunden desorientiert.` },

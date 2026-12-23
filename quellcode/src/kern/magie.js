@@ -832,22 +832,31 @@ var W_ATOM = String.raw`(?:\d+\s?[×x]\s?)?(?:\d*W\d+|ZfP\*|LkP\*|ZfW|LkW)(?:\s?
   W_AUSDRUCK = new RegExp(`${W_ATOM}(?:\\s?[+−-]\\s?(?:${W_ATOM}|\\d+(?![\\d,.]|\\s?(?:Schritt|KR|SR|Stunde|Tag|Woche|Meile))))*`, `g`),
   W_ZIEL = { MU: `MU`, KL: `KL`, IN: `IN`, CH: `CH`, FF: `FF`, GE: `GE`, KO: `KO`, KK: `KK`, AT: `at`, PA: `pa`, FK: `fk`, INI: `ini`, MR: `mr`, GS: `gs` };
 // 1.105: Wirkung eines Zaubers/einer Liturgie auf Werte aus dem Katalog berechnen
-function effektFormel(f, { p = 0, w = 0, x = 0 } = {}) {
-  let t = String(f).replace(/\bp\b/g, `(${p})`).replace(/\bw\b/g, `(${w})`).replace(/\bx\b/g, `(${x})`);
+function effektFormel(f, { p = 0, w = 0, x = 0, y = 0 } = {}) {
+  let t = String(f).replace(/\bp\b/g, `(${p})`).replace(/\bw\b/g, `(${w})`).replace(/\bx\b/g, `(${x})`).replace(/\by\b/g, `(${y})`);
   // 1.106: ab(…) = abrunden, auf(…) = aufrunden
   let roh = t.replace(/\bab\(/g, `(`).replace(/\bauf\(/g, `(`);
   if (!/^[\d\s()+\-*/.]+$/.test(roh)) return 0;
   let v = Function(`return (${t.replace(/\bab\(/g, `Math.floor(`).replace(/\bauf\(/g, `Math.ceil(`)})`)();
   return Math.round(v + 1e-9 * Math.sign(v));
 }
-function katalogEffekt(name, { p = 0, w = 0, x = 0, eig = `` } = {}) {
+function katalogEffekt(name, { p = 0, w = 0, x = 0, y = 0, eig = ``, tal = ``, taw = 0 } = {}) {
   let k = EFFEKT_KATALOG[name];
   if (!k) return null;
   let mods = {};
   for (let [key, f] of Object.entries(k.mods ?? {})) {
     let kk = key === `@eig` ? eig : key;
     if (!kk) continue;
-    let v = effektFormel(f, { p, w, x });
+    let v = effektFormel(f, { p, w, x, y });
+    if (/@tal$/.test(key)) {
+      if (!tal) continue;
+      // höchstens Verdopplung des Talentwerts
+      k.deckel && (v = Math.min(v, Math.max(0, taw)));
+      let vor = key.slice(0, -4), ziele = tal === `beide` ? k.talWahl.filter((n) => n !== `beide`) : [tal];
+      tal === `beide` && (v = Math.floor(v / 2));
+      v && ziele.forEach((n) => (mods[vor + n] = v));
+      continue;
+    }
     v && (mods[kk] = (mods[kk] ?? 0) + v);
   }
   return {
@@ -864,13 +873,16 @@ function katalogEffekt(name, { p = 0, w = 0, x = 0, eig = `` } = {}) {
     ziel: k.ziel ?? `selbst`,
     dauer: k.dauer ? Math.max(1, effektFormel(k.dauer.split(` `)[0], { p, w, x })) + ` ` + k.dauer.split(` `).slice(1).join(` `) : null,
     wahl: k.wahl ?? null,
+    zahl2: k.zahl2 ?? null,
+    talWahl: k.talWahl ?? null,
+    ersetzt: !!k.ersetzt,
     maxWahl: k.wahl?.max ? Math.max(0, Math.floor(effektFormel(k.wahl.max.replace(`/`, `/`), { p, w, x: 0 }) + 0)) : null,
     kostenText: k.kostenText ?? ``,
   };
 }
 function effektText(x) {
-  let t = [], namen = { at: `AT`, pa: `PA`, fk: `FK`, ini: `INI`, mr: `MR`, gs: `GS`, aw: `Ausweichen`, tp: `Nahkampf-TP`, rs: `RS`, be: `BE`, probe: `alle Proben`, talent: `Talentproben`, zauber: `Zauberproben` };
-  for (let [k, v] of Object.entries(x.mods ?? {})) t.push(`${k.startsWith(`t:`) ? k.slice(2) : (namen[k] ?? k)} ${v > 0 ? `+` : `−`}${Math.abs(v)}`);
+  let t = [], namen = { at: `AT`, pa: `PA`, fk: `FK`, ini: `INI`, mr: `MR`, gs: `GS`, aw: `Ausweichen`, tp: `Nahkampf-TP`, rs: `RS`, be: `BE`, probe: `alle Proben`, talent: `Talentproben`, zauber: `Zauberproben`, aup: `AuP` };
+  for (let [k, v] of Object.entries(x.mods ?? {})) t.push(`${k.startsWith(`t:`) ? k.slice(2) : k.startsWith(`taw:`) ? `TaW ${k.slice(4)}` : (namen[k] ?? k)} ${v > 0 ? `+` : `−`}${Math.abs(v)}`);
   x.x2?.includes(`gs`) && t.push(`GS ×2`);
   x.halb?.includes(`gs`) && t.push(`GS halbiert`);
   x.x2?.includes(`ini`) && t.push(`INI-Basis ×2`);

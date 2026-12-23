@@ -1469,3 +1469,22 @@ test('1.130: Schaden zeigt die gefallenen Würfel, Summen bleiben als Zahl', asy
   });
   assert.deepEqual(r[0], [{ w: 4, s: 6 }, { w: 4, s: 6 }]); assert.equal(r[1], 12); assert.deepEqual(r[2], [{ w: 5, s: 0 }]); assert.equal(r[3], 5);
 });
+
+test('1.131: Lied der Lieder, Melodie der Kunstfertigkeit, Sturm der Wüste und AuP-Boni', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, W = (h) => H.berechneWerte(h), h = H.neuerHeld('T'), t = {};
+    for (const k of Object.keys(h.eig)) h.eig[k].start = 13;
+    h.talente.Singen = { taw: 7 }; h.talente.Musizieren = { taw: 5 }; h.talente.Holzbearbeitung = { taw: 4 }; h.talente.Reiten = { taw: 6 }; h.kampf.talente.Lanzenreiten = { taw: 5, at: 5 };
+    const mit = (n, o, art = {}) => { const x = structuredClone(h), k = H.katalogEffekt(n, o); x.kampf.effekte = [{ id: 'e', name: k.name, rest: 3, einheit: 'SR', mods: k.mods, sf: k.sf }]; Object.assign(x.energie, art); return [x, k]; };
+    t.lied = H.katalogEffekt('Lied der Lieder', { p: 11, x: 5, tal: 'Singen', taw: 7 }).mods; t.beide = H.katalogEffekt('Lied der Lieder', { p: 4, x: 5, tal: 'beide' }).mods;
+    t.mel = [3, 1].map((p) => H.katalogEffekt('Melodie der Kunstfertigkeit', { p, tal: 'Holzbearbeitung', taw: 4 }).mods); t.fehl = H.katalogEffekt('Melodie der Kunstfertigkeit (misslungen)', { tal: 'Holzbearbeitung', taw: 4 }).mods;
+    const [m] = mit('Melodie der Kunstfertigkeit', { p: 3, tal: 'Holzbearbeitung', taw: 4 }), pr = H.talentProbe(m, W(m), 'Holzbearbeitung', { mod: 0, sf: {} }, () => 0.1); t.probe = [pr.punkte, pr.schritte.some((s) => /Melodie.*\(TaW\)/.test(s.text))];
+    const [s] = mit('Sturm der Wüste', { p: 10 }), at = (x) => H.kampftalentWerte(x, W(x)).get('Lanzenreiten').at; t.lanze = at(s) - at(h); t.sf = H.katalogEffekt('Sturm der Wüste', { p: 10 }).sf;
+    const [f] = mit('Firuns Jagd', { p: 4, x: 1, y: 6 }), [j] = mit('Jagdfieber', { p: 5 }); t.aup = [W(f).aupMax - W(h).aupMax, W(j).aupMax - W(h).aupMax, W(f).eig.GE - W(h).eig.GE];
+    const zu = structuredClone(h); zu.energie.aup = W(h).aupMax + 8; t.deckel = W(zu).aup - W(h).aupMax;
+    return t;
+  });
+  assert.deepEqual(r.lied, { 'taw:Singen': 5, CH: 2, MU: -2, KL: -2, IN: -2, FF: -2, GE: -2, KO: -2, KK: -2 }); assert.deepEqual(r.beide, { 'taw:Musizieren': 2, 'taw:Singen': 2 });
+  assert.deepEqual(r.mel, [{ 'taw:Holzbearbeitung': 4 }, { 'taw:Holzbearbeitung': 2 }]); assert.deepEqual(r.fehl, { 't:Holzbearbeitung': -5 });
+  assert.deepEqual(r.probe, [8, true]); assert.equal(r.lanze, 3); assert.deepEqual(r.sf, ['Reiterkampf']); assert.deepEqual(r.aup, [6, 10, 1]); assert.equal(r.deckel, 0);
+});

@@ -148,6 +148,7 @@ import {
   wzText,
   xn,
   zauberDaten,
+  effektSumme,
   effektZeilen,
   EFFEKT_WERTE,
   Kn,
@@ -808,13 +809,18 @@ function Klappkarte({
   });
 }
 
+function tawZeilen(e, n, a) {
+  effektZeilen(e, `taw:${n}`).forEach(([k, w]) => a.z(`Effekt ${k} (TaW)`, mitVorzeichen(w)));
+}
 function kampftalentWerte(e, t) {
   let n = new Map();
   for (let [r, i] of Object.entries(e.kampf.talente)) {
     let a = _n.get(r);
     if (!a) continue;
     let o = effektiveBE(a.be, t.beEff),
-      s = Hr(e, `AT/PA (Wert)`, r);
+      s = Hr(e, `AT/PA (Wert)`, r),
+      // 1.131: Effekte auf den Kampftalentwert; die Punkte gehen in die Attacke (Lanzenreiten kennt nur AT)
+      tawE = effektSumme(e, `taw:${r}`);
     if (a.art === `FK`)
       n.set(r, {
         name: r,
@@ -823,7 +829,8 @@ function kampftalentWerte(e, t) {
         atA: i.taw,
         paA: 0,
         ebe: o,
-        at: t.fkBasis + i.taw - o - t.wm.fk,
+        tawE,
+        at: t.fkBasis + i.taw + tawE - o - t.wm.fk,
         pa: null,
         hinweis: ``,
       });
@@ -842,7 +849,8 @@ function kampftalentWerte(e, t) {
         atA: i.at,
         paA: e,
         ebe: o,
-        at: t.atBasis + i.at - Math.floor(o / 2) - t.wm.atpa + s,
+        tawE,
+        at: t.atBasis + i.at + tawE - Math.floor(o / 2) - t.wm.atpa + s,
         pa: t.paBasis + e - Math.ceil(o / 2) - t.wm.atpa + s,
         hinweis: a,
       });
@@ -969,8 +977,9 @@ function gi(e, t, n = Math.random) {
       t === `FK`
         ? (i.z(`FK-Basis` + effHinweis(e, `fk`), r.fkBasis),
           i.z(`TaW ${f.name}`, mitVorzeichen(f.taw)),
+          tawZeilen(e, f.name, i),
           i.z(`eBE`, mitVorzeichen(-f.ebe)),
-          (a = r.fkBasis + f.taw - f.ebe))
+          (a = r.fkBasis + f.taw + (f.tawE ?? 0) - f.ebe))
         : t === `PA`
           ? (i.z(`PA-Basis` + effHinweis(e, `pa`), r.paBasis),
             i.z(`PA-Anteil ${f.name}`, mitVorzeichen(f.paA)),
@@ -981,11 +990,12 @@ function gi(e, t, n = Math.random) {
             (a = r.paBasis + f.paA - Math.ceil(f.ebe / 2)))
           : (i.z(`AT-Basis` + effHinweis(e, `at`), r.atBasis),
             i.z(`AT-Anteil ${f.name}`, mitVorzeichen(f.atA)),
+            tawZeilen(e, f.name, i),
             i.z(
               `eBE (halbe, abgerundet)`,
               mitVorzeichen(-Math.floor(f.ebe / 2)),
             ),
-            (a = r.atBasis + f.atA - Math.floor(f.ebe / 2)));
+            (a = r.atBasis + f.atA + (f.tawE ?? 0) - Math.floor(f.ebe / 2)));
       let o = t === `FK` ? r.wm.fk : r.wm.atpa;
       if (
         (o && i.z(wzText(e, t === `FK` ? `fk` : `atpa`), mitVorzeichen(-o)),
@@ -1863,7 +1873,8 @@ function zi(e, t, n = Math.random) {
   if (!i) throw new q(`Kampftalent Lanzenreiten ist nicht aktiviert.`);
   let a = new RechenSchritte(),
     o = i.at;
-  (a.z(`AT Lanzenreiten`, o),
+  (a.z(`AT Lanzenreiten`, o - (i.tawE ?? 0)),
+    tawZeilen(e, `Lanzenreiten`, a),
     P(e, `Turnierreiterei`) && (a.z(`Turnierreiterei`, `+5`), (o += 5)));
   let s = Ri[t.ziel][1] + t.bewegung;
   (a.z(`Ziel und Bewegung`, mitVorzeichen(-s)),
@@ -2245,6 +2256,8 @@ function talentProbe(e, t, n, r, i = Math.random) {
     r.spez &&
       o.spez &&
       ((c += 2), s.z(`Talentspezialisierung ${o.spez} (TaW)`, `+2`)),
+    // 1.131: Effekte, die den Talentwert heben (z. B. Lied der Lieder)
+    effektZeilen(e, `taw:${n}`).forEach(([k, w]) => ((c += w), s.z(`Effekt ${k} (TaW)`, mitVorzeichen(w)))),
     s.z(`Erschwernis (eingegeben)`, mitVorzeichen(r.mod)),
     s.z(`eBE (effektive Behinderung)`, mitVorzeichen(l)));
   let u = pa(fa(e, `Talentprobe`, n, a.gruppe), r.sf ?? {}, s),
@@ -3848,9 +3861,16 @@ function KatalogWirkung({ wk, zfw, bezahlt = !1 }) {
     [x, setX] = useState(1),
     [fertig, setFertig] = useState([]),
     [vert, setVert] = useState({}),
-    k0 = katalogEffekt(wk.name, { p: wk.p, w: zfw, x, eig }),
+    [yw, setY] = useState(null),
+    [talW, setTal] = useState(``),
+    def = EFFEKT_KATALOG[wk.name],
+    y = yw ?? def?.zahl2?.start ?? 0,
+    talente = Array.isArray(def?.talWahl) ? def.talWahl.filter((n) => n === `beide` ? def.talWahl.every((m) => m === `beide` || h.talente[m]) : h.talente[n]).sort((a, b) => (h.talente[b]?.taw ?? -1) - (h.talente[a]?.taw ?? -1)) : def?.talWahl === `handwerk` ? Object.keys(h.talente).filter((n) => talentDaten.get(n)?.gruppe === `Handwerk`).sort((a, b) => (h.talente[b].taw ?? 0) - (h.talente[a].taw ?? 0)) : [],
+    tal = talente.includes(talW) ? talW : (talente[0] ?? ``),
+    opt = { p: wk.p, w: zfw, y, eig, tal, taw: h.talente[tal]?.taw ?? 0 },
+    k0 = katalogEffekt(wk.name, { ...opt, x }),
     maxX = Math.max(1, k0?.maxWahl ?? 1),
-    k = k0?.wahl?.art === `zahl` && x > maxX ? katalogEffekt(wk.name, { p: wk.p, w: zfw, x: maxX, eig }) : k0;
+    k = k0?.wahl?.art === `zahl` && x > maxX ? katalogEffekt(wk.name, { ...opt, x: maxX }) : k0;
   if (!k) return null;
   let summeV = Object.values(vert).reduce((a, b) => a + b, 0), restV = (k.maxWahl ?? 0) - summeV;
   if (k.wahl?.art === `verteilen`) for (let [n, v] of Object.entries(vert)) v && (k.mods[n] = (k.mods[n] ?? 0) + v);
@@ -3883,8 +3903,22 @@ function KatalogWirkung({ wk, zfw, bezahlt = !1 }) {
         jsx(`span`, { class: `small grow`, children: `${k.wahl.label} (höchstens ${maxX})${k.kostenText ? ` · Kosten: ${k.kostenText}` : ``}` }),
         jsx(Zaehler, { value: Math.min(x, maxX), min: 1, max: maxX, onChange: setX }),
       ] }),
+      k.zahl2 && jsx(`div`, { class: `row`, style: `gap:8px;align-items:center;margin-top:6px`, children: [
+        jsx(`span`, { class: `small grow`, children: k.zahl2.label }),
+        jsx(Zaehler, { value: y, min: 0, max: k.zahl2.max, onChange: setY }),
+      ] }),
+      k.talWahl && (talente.length
+        ? jsx(`label`, { class: `row`, style: `gap:8px;align-items:center;margin-top:6px`, children: [
+            jsx(`span`, { class: `small`, children: `Talent:` }),
+            jsx(`select`, { class: `f`, "aria-label": `Talent für die Wirkung`, value: tal, onChange: (e) => setTal(e.target.value), children: talente.map((n) => jsx(`option`, { value: n, children: n === `beide` ? `beide (je 2 SR +1)` : `${n} (TaW ${h.talente[n]?.taw ?? 0})` }, n)) }),
+          ] })
+        : jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `Kein passendes Talent aktiviert.` })),
       jsx(`div`, { children: [
-        k.ziel !== `fremd` && knopf(`ich`, `Auf ${h.name || `mich`} anwenden`, () => heldAendern((t) => { t.kampf.effekte = [...(t.kampf.effekte ?? []), eintrag()]; }, { art: `Effekt`, text: `${k.name}: ${text} (${d.rest} ${d.einheit})` })),
+        k.ziel !== `fremd` && knopf(k.ersetzt ? `ich${x}${tal}` : `ich`, `Auf ${h.name || `mich`} anwenden`, () => heldAendern((t) => {
+          t.kampf.effekte = [...(t.kampf.effekte ?? []).filter((z) => !k.ersetzt || z.name !== k.name), eintrag()];
+          // zusätzliche AuP kommen auch zum aktuellen Stand dazu
+          k.mods.aup && typeof t.energie.aup === `number` && (t.energie.aup += k.mods.aup);
+        }, { art: `Effekt`, text: `${k.name}: ${text} (${d.rest} ${d.einheit})` })),
         k.ziel !== `selbst` && begl.map((b) => knopf(b.id, `Auf ${b.name} anwenden`, () => heldAendern((t) => { let z = (t.begleiter ?? []).find((y) => y.id === b.id); z && (z.effekte = [...(z.effekte ?? []), eintrag()]); }, { art: `Effekt`, text: `${k.name} auf ${b.name}: ${text}` }))),
       ] }),
     ],
