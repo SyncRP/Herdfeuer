@@ -1543,6 +1543,7 @@ function MantelBereich({ zurFinte }) {
             } else {
               let tp = Y(6),
                 s = yi(e, { tp, tpA: !1, zone: regelAn(e, `Zonen`) ? 4 : 7, rsAbziehen: !0, ignorieren: !1 });
+              r.wuerfel = [...r.wuerfel, { w: tp, s: 6, lbl: `Schaden` }];
               r.text += ` – 1W6 = ${tp} TP: ${s.text}`;
               r.schritte = [...r.schritte, ...s.schritte];
               heldAendern((h) => { s.aenderung(h); }, { art: `Schaden`, text: r.text });
@@ -1590,6 +1591,7 @@ function mantelWerfen(e, w, n = Math.random) {
   r.titel = `Mantel werfen (Schmutzige Tricks)`;
   if (r.ok) {
     let v = Y(6, n);
+    r.wuerfel = [...r.wuerfel, { w: v, s: 6, lbl: `Verlust` }];
     r.schritte = [...r.schritte, { text: `Verlust 1W6`, wert: String(v) }];
     r.text += ` – der Gegner verliert ${v} AuP oder ${v} INI (deine Wahl)`;
   }
@@ -3495,18 +3497,13 @@ function au() {
           jsx(`button`, {
             class: `btn ton`,
             onClick: () => {
-              let e = Y(6) + Y(6) + 4,
+              let wu = [Y(6), Y(6)], e = wu[0] + wu[1] + 4,
                 t = `Sturz vom Pferd: ${e} SP(A) (2W6+4); mit gelungener Körperbeherrschung nur 1W6+4. Danach am Boden.`;
               (i({
                 titel: `Sturz`,
                 ok: !1,
                 text: t,
-                wuerfel: [
-                  {
-                    w: e,
-                    s: 0,
-                  },
-                ],
+                wuerfel: wu.map((w) => ({ w, s: 6 })),
                 schritte: [],
               }),
                 heldAendern(

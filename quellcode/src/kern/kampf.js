@@ -1222,6 +1222,8 @@ function _i(e, t = Math.random) {
   return {
     summe: s.reduce((e, t) => e + t, 0) + o,
     txt: s.join(`+`) + (o ? mitVorzeichen(o) : ``),
+    // 1.130: einzelne Würfel für die Anzeige
+    wuerfel: s.map((w) => ({ w, s: a })),
     ok: !0,
   };
 }
@@ -1491,7 +1493,8 @@ function Pi(e, t, n, r, i = Math.random) {
   let a = berechneWerte(e),
     o = new RechenSchritte(),
     s = Y(6, i),
-    c = s;
+    c = s,
+    wu = [{ w: s, s: 6 }];
   o.z(`1W6`, s);
   let l = /\+(\d+)/.exec(t);
   if (
@@ -1499,7 +1502,7 @@ function Pi(e, t, n, r, i = Math.random) {
     P(e, `Hruruzat`) && /tritt/i.test(n))
   ) {
     let e = Y(6, i);
-    ((c += e), o.z(`Hruruzat: Tritte 2W6`, `+` + e));
+    ((c += e), wu.push({ w: e, s: 6 }), o.z(`Hruruzat: Tritte 2W6`, `+` + e));
   }
   if (a.eig.KK > 10 && regelAn(e, `TPKK`)) {
     let e = Math.floor((a.eig.KK - 10) / 3);
@@ -1518,12 +1521,7 @@ function Pi(e, t, n, r, i = Math.random) {
     {
       titel: `Waffenloser Schaden`,
       ok: !0,
-      wuerfel: [
-        {
-          w: c,
-          s: 0,
-        },
-      ],
+      wuerfel: wu,
       schritte: o.schritte,
       text: `${c} TP(A) – RS abziehen, voll von der AU, halb von der LE; Wundschwelle des Gegners +2`,
     }

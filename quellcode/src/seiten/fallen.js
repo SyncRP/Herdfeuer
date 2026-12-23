@@ -317,9 +317,11 @@ function FallenFenster() {
               style: `margin-top:12px`,
               disabled: !/\d/.test(w.tp ?? ``),
               onClick: () => {
-                let s = Math.max(0, _i(String(w.tp).replace(/\s/g, ``).replace(/−/g, `-`).replace(/w/g, `W`)).summe),
+                let wurf = _i(String(w.tp).replace(/\s/g, ``).replace(/−/g, `-`).replace(/w/g, `W`)),
+                  s = Math.max(0, wurf.summe),
                   r = yi(e, { tp: s, tpA: w.tpA, zone: regelAn(e, `Zonen`) ? null : 7, rsAbziehen: w.rs, ignorieren: !1 }),
                   n = [];
+                wurf.wuerfel?.length && (r.wuerfel = wurf.wuerfel);
                 r.titel = `Schaden durch Falle (${w.tp} = ${s})`;
                 heldAendern((h) => { n = r.aenderung(h); }, { art: `Schaden`, text: r.text });
                 (setFolgen(n), setErg(r), (letzterWurf.value = r));

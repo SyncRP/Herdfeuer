@@ -1478,17 +1478,17 @@ nav.bottom button {
 @keyframes w-puls { 0% { box-shadow: inset 0 0 0 2px #e0b02a, 0 0 0 0 #f6d365aa; } 100% { box-shadow: inset 0 0 0 2px #e0b02a, 0 0 0 16px #f6d36500; } }
 @media (prefers-reduced-motion: reduce) { .wurf-neu, .wurf-neu .w20 { animation: none !important; } }
 
-/* 1.129: W20-Ergebnis im Umriss eines Ikosaeders */
-.w20.w-ikosa { position: relative; width: 62px; height: 65px; background: none; border: 0; border-radius: 0; --rand: var(--c, var(--muted)); --flaeche: var(--surface2); }
-.w20-umriss { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.w20-umriss .rand { fill: var(--flaeche); stroke: var(--rand); stroke-width: 5; stroke-linejoin: round; }
-.w20-umriss .kante { fill: none; stroke: var(--rand); stroke-width: 2; stroke-linejoin: round; opacity: .45; }
-.w-ikosa .w-zahl { position: relative; padding-top: 8px; line-height: 1; }
-.wurf-ok .w-ikosa { --rand: #2e9e4f; }
-.wurf-bad .w-ikosa { --rand: #d23a3a; }
-.wurf-krit .w-ikosa { background: none; --rand: #c08a00; --flaeche: #f6d365; }
-.wurf-patzer .w-ikosa { background: none; --rand: #d23a3a; --flaeche: #6b0d0d; }
-.wurf-neu.wurf-krit .w-ikosa { animation: w-rein .35s ease-out both; }
+/* 1.129: W20 und W6 in ihrem Umriss */
+.w20.w-form { position: relative; width: 62px; height: 65px; background: none; border: 0; border-radius: 0; --rand: var(--c, var(--muted)); --flaeche: var(--surface2); }
+.w-umriss { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.w-umriss .rand { fill: var(--flaeche); stroke: var(--rand); stroke-width: 5; stroke-linejoin: round; }
+.w-umriss .kante { fill: none; stroke: var(--rand); stroke-width: 2; stroke-linejoin: round; opacity: .45; }
+.w-umriss .zahl { font-size: 33px; font-weight: 700; fill: currentColor; }
+.wurf-ok .w-form { --rand: #2e9e4f; }
+.wurf-bad .w-form { --rand: #d23a3a; }
+.wurf-krit .w-form { background: none; --rand: #c08a00; --flaeche: #f6d365; }
+.wurf-patzer .w-form { background: none; --rand: #d23a3a; --flaeche: #6b0d0d; }
+.wurf-neu.wurf-krit .w-form { animation: w-rein .35s ease-out both; }
 
 /* 1.16: Leiste einstellen */
 .leiste-liste .item { padding: 6px 8px 6px 12px; min-height: 48px; }

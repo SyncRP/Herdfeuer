@@ -1458,3 +1458,14 @@ test('1.129: Statistik je Gerät und Würfelform', async () => {
   assert.deepEqual(Object.keys(r.me.geraete), ['gich']); assert.equal(r.me.geraete.gich.h20, 'neu'); assert.equal(r.ohne.length, 1);
   assert.deepEqual(r.ini, [false]); assert.deepEqual(r.nacht.slice(0, 2), [false, true]); assert.deepEqual(r.ff, [true]); assert.deepEqual(r.alt, [false, true]);
 });
+
+test('1.130: Schaden zeigt die gefallenen Würfel, Summen bleiben als Zahl', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, h = H.neuerHeld('T'); for (const k of Object.keys(h.eig)) h.eig[k].start = 11;
+    h.kampf.talente.Schwerter = { taw: 8, at: 4, pa: 4 }; h.kampf.nk = [{ id: 's', name: 'Schwert', talent: 'Schwerter', tp: '2W6+4', tpkk: '11/4', wmAt: 0, wmPa: 0, ini: 0, bf: 1, gewicht: 80, dk: 'N' }];
+    const s = { waffeId: 's', talent: 'Schwerter', tp: '2W6+4', kritisch: false, wuchtTP: 0, tpFaktor: 1, tpA: false, fkTP: 0, entfTP: 0 };
+    const a = H.schadenWurf(h, s, { ausdruck: '2W6+4' }, () => 0.5), b = H.schadenWurf(h, s, { ausdruck: '5' }, () => 0.5);
+    return [a.wuerfel, a.punkte, b.wuerfel, b.punkte];
+  });
+  assert.deepEqual(r[0], [{ w: 4, s: 6 }, { w: 4, s: 6 }]); assert.equal(r[1], 12); assert.deepEqual(r[2], [{ w: 5, s: 0 }]); assert.equal(r[3], 5);
+});

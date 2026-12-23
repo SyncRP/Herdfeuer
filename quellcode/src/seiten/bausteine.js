@@ -1376,7 +1376,8 @@ function vi(e, t, n, r = Math.random) {
     c = o?.w.name ?? s?.name ?? t.talent,
     l = _i(n.ausdruck || `1W6`, r);
   a.z(`Trefferpunkte ${n.ausdruck} (Würfel: ${l.txt})`, l.summe);
-  let u = l.summe;
+  let u = l.summe,
+    wu = [...(l.wuerfel ?? [])];
   (s &&
     t.entfTP &&
     (a.z(`Entfernung (TP-Modifikator der Waffe)`, mitVorzeichen(t.entfTP)),
@@ -1411,11 +1412,13 @@ function vi(e, t, n, r = Math.random) {
   let extra = null;
   if (o?.w?.tpExtra) {
     extra = _i(o.w.tpExtra, r);
+    wu.push(...(extra.wuerfel ?? []).map((x) => ({ ...x, lbl: o.w.tpExtraName ?? `extra` })));
     a.z(`${o.w.tpExtraName ?? `Zusatzschaden`}: ${o.w.tpExtra} (Würfel: ${extra.txt}) – separat verrechnen`, `+${extra.summe} TP extra`);
   }
   let gr = s ? geschossRegel(s) : null;
   if (gr?.tpW) {
     let g = _i(gr.tpW, r);
+    wu.push(...(g.wuerfel ?? []).map((x) => ({ ...x, lbl: gr.name })));
     a.z(`Geschoss ${gr.name}: +${gr.tpW} (Würfel: ${g.txt})`, mitVorzeichen(g.summe));
     p += g.summe;
   }
@@ -1431,12 +1434,8 @@ function vi(e, t, n, r = Math.random) {
     {
       titel: `Schaden ${c}`,
       ok: !0,
-      wuerfel: [
-        {
-          w: m,
-          s: 0,
-        },
-      ],
+      // die gefallenen Würfel; feste TP ohne Würfel als Summe
+      wuerfel: wu.length ? wu : [{ w: m, s: 0 }],
       schritte: a.schritte,
       punkte: m,
       text: `Schaden ${c} (${n.ausdruck}${t.kritisch ? `, KRITISCH` : ``}): ${m}${t.tpA ? ` TP(A) – gehen gegen die Ausdauer des Gegners (RS zählt)` : ` TP`}${extra ? ` + ${extra.summe} TP ${o.w.tpExtraName ?? `extra`} (separat)` : ``}`,
@@ -3681,11 +3680,24 @@ function istIkosaeder(x, erg) {
   if (x?.eig) return !0;
   return !/W6/.test(x?.lbl ?? ``) && !/^(Schaden|Ausdauerschaden|Waffenloser Schaden|Initiative|Verschnauf|Sturz$)/.test(erg?.titel ?? ``) && x?.w >= 1 && x.w <= 20;
 }
-function W20Umriss() {
-  return jsx(`svg`, { class: `w20-umriss`, viewBox: `0 0 100 104`, "aria-hidden": `true`, children: [
-    jsx(`polygon`, { class: `rand`, points: `50,3 94,27 94,77 50,101 6,77 6,27` }),
-    jsx(`path`, { class: `kante`, d: `M50 18 84 76H16ZM50 3V18M6 27 50 18 94 27 84 76 94 77M84 76 50 101 16 76 6 77M16 76 6 27` }),
-  ] });
+/** W6 am Wurf erkennen; ohne Angabe (älterer Verlauf) an der Beschriftung. */
+function istWuerfel6(x) {
+  return x?.s === 6 || (x?.s === void 0 && /1W6/.test(x?.lbl ?? ``));
+}
+// 1.130: die Zahl steht als SVG-Text genau in der Mitte der vorderen Fläche (Ziffern sind rund 0,71 em hoch)
+function WuerfelBild({ x, w20 }) {
+  let zahl = (cx, cy) => jsx(`text`, { class: `zahl`, x: cx, y: cy, dy: `.355em`, "text-anchor": `middle`, children: x.w });
+  return w20
+    ? jsx(`svg`, { class: `w-umriss`, viewBox: `0 0 100 104`, role: `img`, "aria-label": `W20: ${x.w}`, children: [
+        jsx(`polygon`, { class: `rand`, points: `50,3 94,27 94,77 50,101 6,77 6,27` }),
+        jsx(`path`, { class: `kante`, d: `M50 15 83 71H17ZM50 3V15M6 27 50 15 94 27 83 71 94 77M83 71 50 101 17 71 6 77M17 71 6 27` }),
+        zahl(50, 52),
+      ] })
+    : jsx(`svg`, { class: `w-umriss`, viewBox: `0 0 100 104`, role: `img`, "aria-label": `W6: ${x.w}`, children: [
+        jsx(`path`, { class: `rand`, d: `M5 27 25 7H95V77L75 99H5Z` }),
+        jsx(`path`, { class: `kante`, d: `M5 27H75V99M75 27 95 7` }),
+        zahl(40, 63),
+      ] });
 }
 function WurfErgebnis({ e, kompakt: t = !1 }) {
   let erg = e, [n, r] = useState(!t),
@@ -3707,12 +3719,12 @@ function WurfErgebnis({ e, kompakt: t = !1 }) {
           jsx(
             `div`,
             {
-              class: `w20` + (istIkosaeder(e, erg) ? ` w-ikosa` : ``),
+              class: `w20` + (istIkosaeder(e, erg) || istWuerfel6(e) ? ` w-form` : ``),
               style: {
                 "--c": e.eig ? EIG_FARBEN[e.eig] : void 0,
               },
               title: e.lbl ?? e.eig,
-              children: [istIkosaeder(e, erg) && jsx(W20Umriss, {}), jsx(`span`, { class: `w-zahl`, children: e.w }), e.lbl && jsx(`small`, { class: `w-lbl`, children: e.lbl })],
+              children: [istIkosaeder(e, erg) || istWuerfel6(e) ? jsx(WuerfelBild, { x: e, w20: istIkosaeder(e, erg) }) : e.w, e.lbl && jsx(`small`, { class: `w-lbl`, children: e.lbl })],
             },
             t,
           ),

@@ -2104,7 +2104,8 @@ function wurfEintrag(e, t) {
       text: e.text || ``,
       art: wurfArt(e),
       w20: istW20Wurf(e),
-      wuerfel: (e.wuerfel || []).map((e) => e?.w ?? e).filter((e) => typeof e == `number`).slice(0, 12),
+      // bei W20-Würfen nur die W20 teilen, sonst zählten W6 in der Tabelle als W20
+      wuerfel: (e.wuerfel || []).filter((x) => !istW20Wurf(e) || (x?.s ?? 20) === 20).map((e) => e?.w ?? e).filter((e) => typeof e == `number`).slice(0, 12),
       schritte: (e.schritte || []).slice(0, 18).map((e) => [String(e?.text ?? e?.[0] ?? ``), String(e?.wert ?? e?.[1] ?? ``)]),
     }),
   );
