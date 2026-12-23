@@ -194,6 +194,22 @@ test('Nachtruhe mit besonderem Raum: Auftrag trägt den Raum, Spieler würfelt d
   await warteBis(async () => { const l = (await heldLokal()).energie?.lep; return l === null || l >= vorher + 3; }, 'LeP mindestens +3 (1W6 + 2)');
 });
 
+test('Regeln: Meister schaltet den Zuschlag bei schwierigen Fallen ab, Spieler übernimmt', async () => {
+  await M.page.keyboard.press('Escape');
+  if (!(await M.page.locator('.sb-held').isVisible())) await M.page.getByRole('button', { name: 'Mehr', exact: true }).last().click();
+  await M.page.locator('.sb-held').click();
+  await M.page.getByRole('button', { name: /^Regeln (festlegen|ändern) …$/ }).click();
+  const sheet = M.page.locator('.sheet', { hasText: 'Regeln der Party festlegen' });
+  await sheet.locator('label.item', { hasText: 'Schwierige Fallen' }).click();
+  await sheet.getByRole('button', { name: 'Speichern' }).click();
+  await warteBis(async () => (await party('regeln'))?.opt?.FallenZuschlag === false, 'Regel auf dem Server');
+  assert.notEqual((await heldLokal()).opt.FallenZuschlag, false);
+  await S.page.reload();
+  await S.page.getByRole('button', { name: 'Bild schließen' }).click({ timeout: 4000 }).catch(() => {});
+  await S.page.locator('.sheet', { hasText: 'Neue Regeln vom Meister' }).getByRole('button', { name: 'Verstanden' }).click({ timeout: 15000 });
+  await warteBis(async () => (await heldLokal()).opt.FallenZuschlag === false, 'Regel beim Spieler');
+});
+
 test('Keine Fehler auf beiden Geräten', () => {
   assert.deepEqual([...M.fehler, ...S.fehler], []);
 });

@@ -622,7 +622,7 @@ function KampfProbe({ anf: e, onClose: t }) {
       }),
       !y && jsx(`div`, { class: `seiten-reiter`, children: jsx(G, { value: reiter, options: [[`wurf`, `Wurf`], [`mods`, O === `FK` ? `Fernkampf-Mods` : `Nahkampf-Mods`]], onChange: setReiter }) }),
       reiter === `mods` && !y
-        ? jsx(O === `FK` ? Yl : Jl, { blatt: !0 })
+        ? jsx(O === `FK` ? Yl : Jl, { blatt: !0, zurFinte: O === `AT` && de && ce ? () => { o(1); c({ x: 2 }); setReiter(`wurf`); } : null })
         : jsx(Fragment, { children: [
       ge.at || ge.pa
         ? jsx(`div`, {
@@ -1511,19 +1511,22 @@ function ql({ titel: e, info: t, children: n, start: r = !1, blatt }) {
 }
 
 // 1.125: Mantel im Kampf (Klingentänzer S. 141): Ausweichen +2, Klinge greifen, Finte, Schmutzige Tricks
-function MantelBereich() {
+function MantelBereich({ zurFinte }) {
   let e = aktHeld.value,
     t = e.kampf.ks,
-    [erg, setErg] = useState(null);
+    [erg, setErg] = useState(null),
+    [ansage, setAnsage] = useState(0),
+    [bew, setBew] = useState(!0),
+    [msg, setMsg] = useState(``);
   return jsx(Fragment, {
     children: [
       jsx(Wl, {
-        t: [`Mantel um Schulter und Arm`, jsx(InfoI, { text: `Ausweichen +2. Den Mantel vorschnellen lassen wirkt wie eine Finte. Den Mantel werfen: im waffenlosen Kampf „Schmutzige Tricks“ wählen (1W6 AuP oder INI).` })],
+        t: [`Mantel um Schulter und Arm`, jsx(InfoI, { text: `Klingentänzer S. 141: Ausweichen +2. Den Mantel vorschnellen lassen wirkt wie eine Finte, ihn zu werfen wie „Schmutzige Tricks“ (Raufen-AT).` })],
         s: `Ausweichen +2`,
         children: jsx(SchalterFeld, {
           checked: !!t.mantel,
           label: `Mantel um Schulter und Arm`,
-          onChange: (v) => (setErg(null), heldAendern((h) => { h.kampf.ks.mantel = v; v || (h.kampf.ks.mantelGriff = !1); })),
+          onChange: (v) => (setErg(null), heldAendern((h) => { h.kampf.ks.mantel = v; v || ((h.kampf.ks.mantelGriff = !1), (h.kampf.ks.mantelFinte = !1)); })),
         }),
       }),
       t.mantel &&
@@ -1548,12 +1551,53 @@ function MantelBereich() {
           },
           children: t.mantelGriff ? `Klinge gegriffen: Entwaffnen +2` : `Gegnerische Klinge greifen (FF-Probe)`,
         }),
+      t.mantel &&
+        zurFinte &&
+        jsx(`button`, {
+          class: `btn ton block`,
+          style: `margin-top:8px`,
+          onClick: () => (heldAendern((h) => { h.kampf.ks.mantelFinte = !0; }), zurFinte()),
+          children: `Mantel vorschnellen lassen (Finte)`,
+        }),
+      t.mantel &&
+        jsx(Fragment, {
+          children: [
+            jsx(`div`, { class: `row`, style: `margin-top:12px;align-items:center`, children: [jsx(`span`, { class: `grow`, children: `Mantel werfen: Ansage` }), jsx(Zaehler, { value: ansage, onChange: setAnsage, min: 0, max: 20 })] }),
+            jsx(Wl, { t: `Gegner ist bewaffnet`, s: `Raufen-AT +1`, children: jsx(SchalterFeld, { checked: bew, label: `Gegner ist bewaffnet`, onChange: setBew }) }),
+            msg && jsx(`div`, { class: `hinweis`, children: msg }),
+            jsx(`button`, {
+              class: `btn ton block`,
+              style: `margin-top:8px`,
+              onClick: () => {
+                setMsg(``);
+                try {
+                  let r = mantelWerfen(e, { ansage, bewaffnet: bew });
+                  heldAendern((h) => { (r.aenderung(h), Object.assign(h.kampf.ks, { mantel: !1, mantelGriff: !1, mantelFinte: !1 })); }, { art: `Kampf`, text: r.text });
+                  (setErg(r), (letzterWurf.value = r));
+                } catch (x) { setMsg(x.message); }
+              },
+              children: `Mantel werfen (Raufen-AT)`,
+            }),
+          ],
+        }),
       erg && jsx(`div`, { class: `small`, style: `margin-top:8px`, children: erg.text }),
     ],
   });
 }
+/** Mantel werfen: waffenloses Manöver Schmutzige Tricks, bei Erfolg 1W6 AuP- oder INI-Verlust. */
+function mantelWerfen(e, w, n = Math.random) {
+  let r = Ni(e, { tal: `Raufen`, art: `AT`, man: `Schmutzige Tricks`, ansage: w.ansage, bewaffnet: w.bewaffnet, mod: 0 }, n);
+  r.titel = `Mantel werfen (Schmutzige Tricks)`;
+  if (r.ok) {
+    let v = Y(6, n);
+    r.schritte = [...r.schritte, { text: `Verlust 1W6`, wert: String(v) }];
+    r.text += ` – der Gegner verliert ${v} AuP oder ${v} INI (deine Wahl)`;
+  }
+  r.text += `. Der Mantel ist geworfen.`;
+  return r;
+}
 
-function Jl({ blatt } = {}) {
+function Jl({ blatt, zurFinte } = {}) {
   let e = aktHeld.value,
     t = e.kampf.ks,
     n = ii(e),
@@ -1611,7 +1655,7 @@ function Jl({ blatt } = {}) {
         min: -6,
         max: 6,
       }),
-      jsx(MantelBereich, {}),
+      jsx(MantelBereich, { zurFinte }),
       jsx(`button`, {
         class: `btn txt`,
         style: `margin-top:8px;padding-left:0`,
@@ -3861,6 +3905,7 @@ function pu() {
 }
 
 export {
+  mantelWerfen,
   gefuehrteWaffe,
   KampfAktion,
   Vl,

@@ -1342,6 +1342,7 @@ function gi(e, t, n = Math.random) {
     aenderung: (e) => {
       // 1.125: gegriffene Klinge gilt nur für das nächste Entwaffnen
       y.name === `Entwaffnen` && e.kampf.ks.mantelGriff && (e.kampf.ks.mantelGriff = !1);
+      /^Finte/.test(y.name) && e.kampf.ks.mantelFinte && (e.kampf.ks.mantelFinte = !1);
       v.forEach((t) => t(e));
     },
   };
@@ -1815,6 +1816,9 @@ function Ni(e, t, n = Math.random) {
     t.art === `PA` &&
       (c += ` – Parade gegen Waffe: auch gelungen trifft halber Waffenschaden (außer DK Handgemenge oder Eisenarm)`);
   }
+  // 1.127: Blutgeist verstärkt Raufen bzw. Ringen (WdZ S. 172)
+  let bg = e.magie?.blutgeist, bgn = bg && bg.kampfTal === t.tal ? (t.art === `AT` ? bg.at : bg.pa) || 0 : 0;
+  bgn && (i.z(`Blutgeist ${bg.tier}`, mitVorzeichen(bgn)), (s -= bgn));
   t.mod && i.z(`Erschwernis (eingegeben)`, mitVorzeichen(-t.mod));
   let d = ai(e, t.art, i),
     f = 0;
@@ -1844,6 +1848,7 @@ function Ni(e, t, n = Math.random) {
       schritte: i.schritte,
       aenderung: (e) => {
         e.kampf.kr.akt++;
+        bgn && e.magie.blutgeist?.einmal && Object.assign(e.magie.blutgeist, { at: 0, pa: 0, einmal: !1 });
       },
     }
   );
@@ -2217,6 +2222,8 @@ function probe3W20(e, t, n, r, i, a, mir = !1) {
     {
       ok: u,
       tap: u ? d : 0,
+      // 1.127: um wie viele Punkte die Probe verfehlt wurde
+      fehl: u ? 0 : l >= 0 ? Math.max(0, -f) : o.reduce((s, w, k) => s + Math.max(0, w - (t[k] + l)), 0),
       wu: o,
       einsen: s,
       zwanziger: c,
@@ -2264,6 +2271,7 @@ function talentProbe(e, t, n, r, i = Math.random) {
     })),
     schritte: s.schritte,
     punkte: m.tap,
+    fehl: m.fehl,
     einsen: m.einsen,
     zwanziger: m.zwanziger,
   };
@@ -2404,6 +2412,8 @@ function ya(e, t, n, r, i = Math.random) {
 // 1.119: Vor-/Nachteile, die Ritualproben erschweren (WdH S. 266, 269); w = Auswahl im Ritualfenster
 function ritualErschwernis(h, w = {}) {
   let erg = [], madas = h.vn?.[`Madas Fluch`];
+  // 1.127: Bindungsrituale in den Kammern zu Kuslik (Hallen arkaner Macht)
+  w.kuslik && erg.push([`Halle der Metamorphosen zu Kuslik`, -3]);
   madas && w.vollmond && erg.push([`Madas Fluch (Vollmond ±3 Tage)`, Math.max(1, madas.stufe || 1)]);
   let sm = h.vn?.[`Seffer Manich`] ? SEFFER_WAHL.find((x) => x[0] === (w.seffer ?? `voll`)) : null;
   sm?.[2] && erg.push([`Seffer Manich: ${sm[1]}`, sm[2]]);
@@ -4037,6 +4047,7 @@ export {
   oa,
   sa,
   probe3W20,
+  kraftfokus,
   talentProbe,
   va,
   ya,

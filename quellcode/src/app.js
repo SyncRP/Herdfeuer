@@ -266,6 +266,7 @@ import {
   Fa,
   Ja,
   Ra,
+  to,
 } from './seiten/bausteine.js';
 import {
   Do,
@@ -304,6 +305,7 @@ import {
 import {
   KampfSeite,
   Wl,
+  mantelWerfen,
 } from './seiten/kampf.js';
 import {
   Hd,
@@ -403,7 +405,9 @@ import {
 import {
   mindestwerteSetzen,
 } from './seiten/erschaffung.js';
-import { falleEntschaerfen, falleOhneProbe, falleReaktion, falleSuchen, fallenLicht } from './seiten/fallen.js';
+import { BLUTGEISTER } from './daten/blutgeist.js';
+import { analyseMods, analyseSchritt, geistAufnehmen, geistKontrolle, geistKraft, geistVerlassen, grosseMeditation, stufen } from './seiten/magiewerk.js';
+import { falleEntschaerfen, falleForamen, falleOhneProbe, falleReaktion, falleSuchen, fallenLicht } from './seiten/fallen.js';
 // 1.21: Fehlerprotokoll – sammelt Abstürze lokal, damit sie gemeldet werden können
 var FEHLER_KEY = `dsa41.fehler`;
 function fehlerMerken(e, t) {
@@ -10129,7 +10133,11 @@ var Rm = document.getElementById(`app`);
     schadenNehmen: yi,
     erschaffungAbschliessen: oc,
     kampfSituation: ii,
-    fallen: { falleSuchen, falleEntschaerfen, falleOhneProbe, falleReaktion, fallenLicht },
+    magiewerk: { BLUTGEISTER, analyseMods, analyseSchritt, geistAufnehmen, geistKontrolle, geistKraft, geistVerlassen, grosseMeditation, stufen },
+    mantelWerfen,
+    zauberDa: (n) => zauberDaten.has(n),
+    werkstatt: to,
+    fallen: { falleForamen, falleSuchen, falleEntschaerfen, falleOhneProbe, falleReaktion, fallenLicht },
     meditation: Ra,
     beschwoerung: Ja,
     fkMod: si,

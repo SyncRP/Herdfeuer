@@ -908,7 +908,8 @@ function hi(e, t, n, r, i, a, o) {
         if (
           ((s.erschw = c),
           o.z(`Finte${u(`Finte`)}, Ansage`, mitVorzeichen(-c)),
-          (s.effekt = ` – Finte: gegnerische PA +${l(c, `Finte`)}`),
+          e.kampf.ks.mantelFinte && o.z(`Mantel vorschnellen lassen`, `wie Finte`),
+          (s.effekt = ` – Finte${e.kampf.ks.mantelFinte ? ` mit dem Mantel` : ``}: gegnerische PA +${l(c, `Finte`)}`),
           (s.name = `Finte`),
           r === 3)
         ) {

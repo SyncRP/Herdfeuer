@@ -3,6 +3,7 @@ import { EFFEKT_KATALOG } from '../daten/effektkatalog.js';
 import { ZAUBER_DATEN } from '../daten/zauber.js';
 import { RITUALE, ritualVon, ritualKosten, ritualWerte, ritualKenntnis } from '../daten/rituale.js';
 import { ODUN, blutSF } from '../daten/odun.js';
+import { Blutgeist, GrosseMeditation, MagieAnalyse, istBesessener } from './magiewerk.js';
 import { STABZAUBER, stabzauberVon, komplexitaetZuschlag } from '../daten/stabzauber.js';
 import { _i } from '../kern/kampf.js';
 import { Fn } from '../kern/werte.js';
@@ -2000,7 +2001,7 @@ function el() {
       [
         `Astralenergie`,
         t.aspMax,
-        t.magiebegabt ? `(MU+IN+CH)/2` : `nicht magiebegabt`,
+        t.magiebegabt ? `(MU+IN+CH)/2${e.magie.grosseMed ? ` + ${e.magie.grosseMed} (Große Meditation)` : ``}` : `nicht magiebegabt`,
       ],
       [
         `Karmaenergie`,
@@ -3111,6 +3112,8 @@ function RitualKarte({ r, mod, wahl, setWahl }) {
     erg?.ok && jsx(RitualWirkung, { k, p: Math.max(0, erg.punkte ?? 0), w: Pa(h, r)?.rkw ?? 0 }, String(erg.text)),
   ] });
 }
+// 1.127: Bindungsrituale (Erstverzauberung des Traditionsgegenstands)
+const bindungsritual = (n) => /^(Bindung de|Weihe de|Kristallbindung)/i.test(String(n ?? ``).trim());
 function fl({ r: e, onClose: t }) {
   let [vnWahl, setVnWahl] = useState({});
   let n = aktHeld.value,
@@ -3398,6 +3401,15 @@ function fl({ r: e, onClose: t }) {
                 stabzauberVon(e.name) && jsx(StabzauberKarte, { r: e, mod: i }),
                 !stabzauberVon(e.name) && ritualVon(e.name) && !e.katalog && jsx(RitualUebernehmen, { r: e }),
                 !stabzauberVon(e.name) && ritualVon(e.name) && e.katalog && jsx(RitualKarte, { r: e, mod: i, wahl: vnWahl, setWahl: setVnWahl }),
+                bindungsritual(e.name) &&
+                  jsx(`label`, {
+                    class: `row`,
+                    style: `margin-top:12px`,
+                    children: [
+                      jsx(`input`, { type: `checkbox`, checked: !!vnWahl.kuslik, onChange: (ev) => setVnWahl({ ...vnWahl, kuslik: ev.target.checked }) }),
+                      jsx(`span`, { class: `grow`, children: `In der Halle der Metamorphosen zu Kuslik: −3` }),
+                    ],
+                  }),
                 n.vn?.[`Madas Fluch`] &&
                   jsx(`label`, {
                     class: `row`,
@@ -4302,7 +4314,7 @@ function gl({ open: e, onClose: t }) {
                       }),
                       !Za.find((e) => e.id === a.klein)?.fix &&
                         jsx($, {
-                          l: `Wie oft (Stufen/Komponenten/Bonuspunkte)`,
+                          l: `Wie oft (Stufen, Komponenten, Bonuspunkte)`,
                           v: a.anzahl,
                           set: (e) =>
                             o({
@@ -4557,6 +4569,16 @@ function _l() {
               Icon.pfeil,
             ],
           }),
+          ...[
+            P(e, `Große Meditation`) && [`gmed`, `Große Meditation`, `AsP dauerhaft erhöhen${e.magie.grosseMed ? ` · bisher +${e.magie.grosseMed}` : ``}`],
+            (e.zauber[`Analys Arcanstruktur`] || e.zauber[`Oculus Astralis`]) && [`ana`, `Magieanalyse`, e.magie.analyse && !e.magie.analyse.ende ? `läuft: ${e.magie.analyse.zfp} Punkte` : `Artefakt, Zauber oder Elixier untersuchen`],
+            istBesessener(e) && [`blutg`, `Blutgeist`, e.magie.blutgeist ? e.magie.blutgeist.tier : `Tiergeist aufnehmen und beherrschen`],
+          ].filter(Boolean).map(([k, n, s]) =>
+            jsx(`button`, {
+              class: `item`,
+              onClick: () => a(k),
+              children: [jsx(`div`, { class: `grow`, children: [jsx(`div`, { class: `t`, children: n }), jsx(`div`, { class: `s`, children: s })] }), Icon.pfeil],
+            }, k)),
           jsx(`button`, {
             class: `item`,
             onClick: () => a(`besch`),
@@ -4635,6 +4657,9 @@ function _l() {
         open: i === `med`,
         onClose: () => a(``),
       }),
+      i === `gmed` && jsx(GrosseMeditation, { open: !0, onClose: () => a(``) }),
+      i === `ana` && jsx(MagieAnalyse, { open: !0, onClose: () => a(``) }),
+      i === `blutg` && jsx(Blutgeist, { open: !0, onClose: () => a(``) }),
       jsx(hl, {
         open: i === `besch`,
         onClose: () => a(``),

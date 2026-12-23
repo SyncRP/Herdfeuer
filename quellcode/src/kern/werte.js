@@ -1056,7 +1056,9 @@ function berechneWerte(e) {
         (r?.asp ?? 0) +
         vnWirkung(e, `AsP`) +
         e.zukauf.asp +
-        e.mods.asp -
+        e.mods.asp +
+        // 1.127: Zugewinn aus der Großen Meditation
+        (e.magie.grosseMed ?? 0) -
         e.magie.aspPerm
       : 0,
     T = x

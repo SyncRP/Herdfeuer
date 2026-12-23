@@ -1396,3 +1396,48 @@ test('1.126: Schwierige Fallen – Zuschlag je Probe ist Meisterentscheid', asyn
   assert.ok(r.aus.schritte.some((s) => /Meisterentscheid/.test(s.text)) && r.aus.schritte.some((s) => /24/.test(s.wert)));
   assert.equal(r.leicht[0], r.leicht[1]);
 });
+
+test('1.127: Große Meditation, Magieanalyse, Blutgeist, Foramen und Mantelwurf', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, M = H.magiewerk, W = (h) => H.berechneWerte(h), erg = {};
+    const basis = () => { const h = H.neuerHeld('T'); for (const k of Object.keys(h.eig)) h.eig[k].start = 13; h.vn.Vollzauberer = {}; h.magiebegabt = true; h.magie.reps = ['Mag']; h.magie.rk[0].rkw = 9; h.ap.gesamt = 1000; h.talente.Selbstbeherrschung = { taw: 8 }; h.talente.Magiekunde = { taw: 13 }; h.talente.Sinnenschärfe = { taw: 9 }; return h; };
+    const wirft = (f) => { try { f(); return ''; } catch (e) { return e.message; } };
+    // Große Meditation
+    let h = basis(); erg.ohneSF = wirft(() => M.grosseMeditation(h, W(h), {}));
+    h.sf['Große Meditation'] = {}; const vor = W(h).aspMax;
+    let g = M.grosseMeditation(h, W(h), { ort: 'kuslik', unruhig: true, sonst: 0 }, () => 0.3); g.aenderung(h);
+    erg.gm = [g.plus, W(h).aspMax - vor, h.ap.ausgegeben, g.erg.schritte.map((s) => s.text).filter((t) => /Kuslik|Rückzug/.test(t)).length];
+    h.ap.ausgegeben = 700; erg.wenigAP = wirft(() => M.grosseMeditation(h, W(h), {})); h.ap.ausgegeben = 0; h.magie.aspPerm = 1; erg.perm = wirft(() => M.grosseMeditation(h, W(h), {}));
+    // Analyse: Buchbeispiel WdZ S. 52 (Zuschlag 10)
+    h = basis(); h.zauber['Analys Arcanstruktur'] = { zfw: 14, rep: 'Mag' }; h.talente.Magiekunde.taw = 11;
+    const w = { weg: 'analys', art: 'artefakt', vor: 8, pasp: 6, schaff: 8, arc: 27, fremd: false, komplex: 0, missl: false, tarn: 0, sonst: 0 };
+    const sum = (z) => z.reduce((s, x) => s + x[1], 0);
+    erg.mod = [sum(M.analyseMods(h, w)), sum(M.analyseMods(h, { ...w, kuslik: true }))];
+    let a = M.analyseSchritt(h, W(h), w, null, () => 0.3), b = M.analyseSchritt(h, W(h), w, a.stand, () => 0.3), c = M.analyseSchritt(h, W(h), w, b.stand, () => 0.95);
+    erg.ana = [a.stand.zfp, a.kosten, b.stand.zfp, b.stand.std, b.kosten, c.stand.ende, c.stand.zfp]; erg.stufen = [3, 7, 12, 18, 19].map((n) => M.stufen('artefakt', n).length);
+    h.zauber['Oculus Astralis'] = { zfw: 14, rep: 'Mag' }; const o = M.analyseSchritt(h, W(h), { ...w, weg: 'oculus' }, null, () => 0.3); erg.oc = [o.stand.zfp <= o.stand.oz, o.stand.zfp > 0, o.kosten, o.erg.wuerfel.length];
+    // Blutgeist
+    h = basis(); h.energie.asp = 20; h.vn.Meisterhandwerk = { stufe: 0, ziel: 'alt' }; h.zauber.Katzenaugen = { zfw: 4 };
+    M.geistAufnehmen(h, 'Wildkatze', false); erg.bg = [W(h).asp, h.vn.Meisterhandwerk.ziel, !!h.zauber.Hexenkrallen, h.zauber.Katzenaugen.zfw];
+    h.zauber.Hexenkrallen.zfw = 3; M.geistVerlassen(h); erg.weg = [h.vn.Meisterhandwerk.ziel, !!h.zauber.Hexenkrallen, h.zauber.Katzenaugen.zfw, h.magie.blutgeist];
+    M.geistAufnehmen(h, 'Wildkatze', true); erg.wieder = [h.zauber.Hexenkrallen.zfw, W(h).asp];
+    const k1 = M.geistKontrolle(h, W(h), false, () => 0.1), k2 = M.geistKontrolle(h, W(h), false, () => 0.93); const e0 = h.erschoepfung; k2.aenderung(h); erg.kon = [k1.erg.ok, /Volle Kontrolle|Knapp/.test(k1.erg.text), /übernimmt/.test(k2.erg.text), /Blutrausch/.test(k2.erg.text), h.magie.blutgeist.stunden, h.erschoepfung - e0];
+    h.talente.Schleichen = { taw: 4 }; erg.kraft = M.geistKraft(h, W(h), 'Schleichen', 5, () => 0.4); erg.kraftE = M.geistKraft(h, W(h), 'GE', 3, () => 0.4).kosten;
+    // Zauber gibt es alle
+    erg.fehlt = Object.values(M.BLUTGEISTER).flatMap((x) => x.zauber).filter((n) => !H.zauberDa(n)); erg.zahl = Object.keys(M.BLUTGEISTER).length;
+    // Foramen
+    h = basis(); h.zauber['Foramen Foraminor'] = { zfw: 8, rep: 'Mag' }; const f = H.fallen.falleForamen(h, W(h), { schwer: 9, meister: 0, sonst: 0, fAsp: 4 }, () => 0.3); erg.fo = [f.ok, f.kosten, f.schritte.find((s) => /halbe Schwierigkeit/.test(s.text)).wert];
+    // Mantel werfen
+    h.kampf.talente.Raufen = { taw: 8, at: 4, pa: 4 }; erg.keinSF = wirft(() => H.mantelWerfen(h, { ansage: 0, bewaffnet: true })); h.sf['Schmutzige Tricks'] = {};
+    erg.mw = H.mantelWerfen(h, { ansage: 0, bewaffnet: true }, () => 0.3);
+    return erg;
+  });
+  assert.match(r.ohneSF, /fehlt/); assert.deepEqual(r.gm, [5, 5, 400, 2]); assert.match(r.wenigAP, /AP/); assert.match(r.perm, /zurückgekauft/);
+  assert.deepEqual(r.mod, [10, 7]); assert.equal(r.ana[1], 6); assert.equal(r.ana[4], 3); assert.equal(r.ana[3], 1); assert.ok(r.ana[2] > r.ana[0]); assert.equal(r.ana[5], true); assert.equal(r.ana[6], r.ana[2]);
+  assert.deepEqual(r.stufen, [1, 2, 3, 4, 5]); assert.deepEqual(r.oc, [true, true, 11, 9]);
+  assert.deepEqual(r.bg, [13, 'GE, Akrobatik, Klettern, Schleichen', true, 4]); assert.deepEqual(r.weg, ['alt', false, 4, null]); assert.deepEqual(r.wieder, [3, 13]);
+  assert.deepEqual(r.kon.slice(0, 4), [true, true, true, true]); assert.equal(r.kon[4], 12); assert.equal(r.kon[5], 1);
+  assert.equal(r.kraft.kosten, 5); assert.equal(r.kraft.erg.ok, true); assert.equal(r.kraftE, 6);
+  assert.deepEqual(r.fehlt, []); assert.equal(r.zahl, 15);
+  assert.deepEqual(r.fo, [true, 4, '+5']); assert.match(r.keinSF, /nicht verfügbar/); assert.match(r.mw.text, /verliert \d AuP oder/);
+});

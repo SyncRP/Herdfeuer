@@ -3,8 +3,8 @@ import { Fragment, aktHeld, fallenOffen, heldAendern, heldWerte, jsx, letzterWur
 import { FALLEN, FALLEN_LICHT } from '../daten/fallen.js';
 import { RechenSchritte, Y, mitVorzeichen } from '../kern/proben.js';
 import { regelAn, runden, vnWirkungS } from '../kern/werte.js';
-import { _i } from '../kern/kampf.js';
-import { G, InfoI, Lr, SchalterFeld, Sheet, WurfErgebnis, talentProbe, yi } from './bausteine.js';
+import { J, _i } from '../kern/kampf.js';
+import { G, InfoI, Lr, SchalterFeld, Sheet, WurfErgebnis, kraftfokus, talentProbe, va, yi } from './bausteine.js';
 import { Q } from './held.js';
 import { spezListe } from './talente.js';
 
@@ -48,6 +48,11 @@ function fallenSuchMods(e, w) {
   return z;
 }
 var summe = (z) => z.reduce((s, x) => s + x[1], 0);
+/** Zauberwurf ohne Kosten- und Wirkungsteil: die Kosten weisen die Fenster selbst aus. */
+function nurProbe(r) {
+  let i = r.schritte.findIndex((s) => /^(— Wirkung|Kosten)/.test(s.text));
+  return { titel: r.titel, ok: r.ok, text: String(r.text).replace(/\s*–\s*Kosten:.*$/, ``), wuerfel: r.wuerfel, schritte: i < 0 ? r.schritte : r.schritte.slice(0, i), punkte: r.punkte, einsen: r.einsen, zwanziger: r.zwanziger, patzer: r.patzer };
+}
 function fertig(titel, a, r, text) {
   return { ...r, titel, schritte: [...a.schritte, ...r.schritte], text: text ?? r.text };
 }
@@ -122,6 +127,21 @@ function falleEntschaerfen(e, t, w, n = Math.random) {
   let f = fertig(`Falle entschärfen (${w.talent})`, a, r, da ? `FALLE ENTSCHÄRFT – ${r.text}` : r.ok ? `${tap} von ${ziel} TaP* nach ${sr} SR – ${r.text}` : `Nicht entschärft, die Falle kann auslösen – ${r.text}`);
   return { ...f, entschaerft: da, stand: ziel && !da ? { tap, sr } : null };
 }
+/** FORAMEN hält den Mechanismus fest: Zauberprobe, erschwert um die halbe Schwierigkeit (Katakomben und Kavernen S. 64). */
+function falleForamen(e, t, w, n = Math.random) {
+  if (!e.zauber?.[`Foramen Foraminor`]) throw Error(`Foramen Foraminor ist nicht gelernt.`);
+  let kosten = kraftfokus(e, { asp: Math.max(2, w.fAsp), zeilen: [] }).asp;
+  if (t.asp < kosten) throw Error(`Dafür sind ${kosten} AsP nötig, vorhanden: ${t.asp}.`);
+  let a = new RechenSchritte(),
+    s = w.schwer + w.meister,
+    z = [[`halbe Schwierigkeit der Falle (${s})`, runden(s / 2)]];
+  w.sonst && z.push([`Sonstiges`, w.sonst]);
+  for (let [k, v] of z) a.z(k, mitVorzeichen(v));
+  let r = nurProbe(va(e, t, `Foramen Foraminor`, { mod: summe(z) }, n));
+  r.ok || (kosten = Math.ceil(kosten / 2));
+  a.z(`Kosten${r.ok ? `` : ` (misslungen: halb)`}`, `${kosten} AsP`);
+  return { ...fertig(`Falle blockieren (Foramen)`, a, r, `${r.ok ? `FALLE BLOCKIERT` : `Nicht blockiert, die Falle kann auslösen`} – ${r.text} · −${kosten} AsP`), kosten };
+}
 /** Auslösung: IN-Probe nach den Überraschungsregeln, Sinnenschärfe statt Kriegskunst; danach Rettung um die halbe Schwierigkeit erschwert. */
 function falleReaktion(e, t, w, n = Math.random) {
   let a = new RechenSchritte(),
@@ -160,9 +180,10 @@ function FallenFenster() {
     t = heldWerte.value,
     [teil, setTeil] = useState(fallenOffen.value === `ent` ? `ent` : `such`),
     [name, setName] = useState(``),
-    [w, setW] = useState(() => ({ tarn: 5, schwer: 5, tap: 0, meister: 0, licht: `fackel`, hell: 10, plan: 0, hilfe: 0, sonst: 0, angst: !0, instinkt: !0, nase: `plus`, hoehle: !1, sinn: !1, schwach: !1, werkzeug: 0, talent: [`Schlösser Knacken`, `Feinmechanik`].sort((x, y) => (e.talente[y]?.taw ?? -9) - (e.talente[x]?.taw ?? -9))[0], rettung: `kb`, tp: `1W6`, rs: !0, tpA: !1 })),
+    [w, setW] = useState(() => ({ tarn: 5, schwer: 5, tap: 0, meister: 0, licht: `fackel`, hell: 10, plan: 0, hilfe: 0, sonst: 0, angst: !0, instinkt: !0, nase: `plus`, hoehle: !1, sinn: !1, schwach: !1, werkzeug: 0, talent: [`Schlösser Knacken`, `Feinmechanik`].sort((x, y) => (e.talente[y]?.taw ?? -9) - (e.talente[x]?.taw ?? -9))[0], rettung: `kb`, tp: `1W6`, rs: !0, tpA: !1, fAsp: 2 })),
     [erg, setErg] = useState(null),
     [folgen, setFolgen] = useState([]),
+    [fMsg, setFMsg] = useState(``),
     setze = (k) => (v) => (setW({ ...w, [k]: v }), k !== `rettung` && setErg(null)),
     stand = e.falle ?? null,
     f = FALLEN.find((x) => x.n === name),
@@ -255,6 +276,28 @@ function FallenFenster() {
                 onClick: () => (zeige({ titel: `Falle entschärfen`, ok: !0, text: `FALLE ENTSCHÄRFT ohne Probe: ${ohne} Spielrunden Zeit genommen (TaW ${e.talente[w.talent].taw} über 10 und über der Schwierigkeit ${ohne}).`, wuerfel: [], schritte: [] }), heldAendern((h) => { delete h.falle; })),
                 children: `Zeit nehmen: ${ohne} SR, ohne Probe`,
               }),
+            e.zauber?.[`Foramen Foraminor`] &&
+              jsx(Fragment, {
+                children: [
+                  jsx(`h2`, { class: `sec`, children: `Mit Foramen blockieren` }),
+                  w.tap > 0 && jsx(Q, { l: `Schwierigkeit (Meister)`, v: w.schwer, set: setze(`schwer`), min: 0, max: 30 }),
+                  jsx(Q, { l: `Kosten in AsP (2 bis 12)`, v: w.fAsp, set: setze(`fAsp`), min: 2, max: 12 }),
+                  fMsg && jsx(`div`, { class: `hinweis`, children: fMsg }),
+                  jsx(`button`, {
+                    class: `btn ton block`,
+                    style: `margin-top:8px`,
+                    onClick: () => {
+                      setFMsg(``);
+                      try {
+                        let r = falleForamen(e, t, w);
+                        zeige(r, `Zauber`);
+                        heldAendern((h) => { J(h, `asp`, -r.kosten, !0); });
+                      } catch (x) { setFMsg(x.message); }
+                    },
+                    children: `Foramen wirken (Probe +${runden((w.schwer + w.meister) / 2)})`,
+                  }),
+                ],
+              }),
           ],
         }),
       teil === `aus` &&
@@ -294,4 +337,4 @@ function FallenFenster() {
 function FallenGlobal() {
   return fallenOffen.value ? jsx(FallenFenster, {}) : null;
 }
-export { FallenGlobal, falleEntschaerfen, falleOhneProbe, falleReaktion, falleSuchen, falleZiel, fallenLicht, fallenSuchMods };
+export { Zeile, nurProbe, mitTalent, summe, falleForamen, FallenGlobal, falleEntschaerfen, falleOhneProbe, falleReaktion, falleSuchen, falleZiel, fallenLicht, fallenSuchMods };
