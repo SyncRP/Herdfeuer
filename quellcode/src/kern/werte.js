@@ -1,3 +1,5 @@
+import { ritualVon, ritualWerte, ritualKenntnis } from '../daten/rituale.js';
+import { STABZAUBER } from '../daten/stabzauber.js';
 import { KULTUR_VORGABEN, RASSE_VORGABEN } from '../daten/vorgaben.js';
 import { PROFESSION_VORGABEN } from '../daten/professionsvorgaben.js';
 import { PROF_TAL, PROF_TAL_BASIS } from '../daten/professionstalente.js';
@@ -1305,6 +1307,10 @@ function sonstZuordnen(t) {
   if ((m = s.match(/^(Elfische Weltsicht|Zweistimmiger Gesang|Kristallgebunden|Geräuschhexerei)$/))) return { vn: [m[1], 0] };
   if (/^(Gabe )?Prophezeien$/.test(s)) return { vn: [`Prophezeien`, 0] };
   if ((m = s.match(/^(?:Magisches )?Meisterhandwerk\s*\(([^)]+)\)/))) return { vn: [`Meisterhandwerk`, 0, m[1]] };
+  // 1.120: Ritualfertigkeiten und Rituallisten der Schamanen, Zibiljas und Zaubertänzer (Ritualkatalog)
+  if ((m = s.match(/^Geister rufen \+(\d+), bannen \+(\d+), binden \+(\d+), aufnehmen \+(\d+)$/))) return { geister: { [`Geister rufen`]: +m[1], [`Geister bannen`]: +m[2], [`Geister binden`]: +m[3], [`Geister aufnehmen`]: +m[4] } };
+  if ((m = s.match(/^(?:Rituale?|Magische Tänze): (.+)$/))) return { ritualListe: m[1].split(/[,;] /).map((x) => x.trim()) };
+  if ((m = s.match(/^(.+?)( \(verbilligt\))?$/)) && ritualVon(m[1])?.n === m[1]) return m[2] ? { ritualVerb: m[1] } : { ritual: m[1] };
   // 1.102: Liturgiekenntnis, Talentspezialisierung, Rituale, magische SF
   if ((m = s.match(/^Liturgiekenntnis\s*\((.+)\)\s*\+?\s*(\d+)/))) return { lkw: [m[1].trim(), +m[2]] };
   if ((m = s.match(/^Talentspezialisierung\s+([A-ZÄÖÜ][\wäöüß/-]*(?:\s[A-ZÄÖÜ][\wäöüß/-]*)?)\s*\(([^)]+)\)$/)) && !/\boder\b/.test(s)) return { spez: [m[1], m[2]] };
@@ -1457,6 +1463,8 @@ function herkunftVorgaben(h) {
         : z?.sf && sfDaten.has(z.sf[0]) ? erg.sf.some((x) => x.name === z.sf[0]) || erg.sf.push({ name: z.sf[0], ziel: z.sf[1], quelle })
         : z?.lkw ? (erg.lkw = { gottheit: z.lkw[0], taw: z.lkw[1], quelle })
         : z?.spez ? erg.spez.push({ talent: z.spez[0], n: z.spez[1], quelle })
+        : z?.geister ? (erg.geister = z.geister)
+        : z?.ritualListe ? z.ritualListe.forEach((n) => erg.rituale.some((x) => x.name === n) || erg.rituale.push({ name: n, quelle }))
         : z?.ritual ? erg.rituale.some((x) => x.name === z.ritual) || erg.rituale.push({ name: z.ritual, quelle })
         : erg.sonst.push({ t, quelle });
     }
@@ -1546,12 +1554,20 @@ function rkpAnwenden(h) {
       let m = String(x.ziel).match(/^([^:+)]+?)\s*\)?\s*(?:\+\s*(\d+))?(?:[:)]|$)/), trad = (m?.[1] ?? x.ziel).replace(/[()]/g, ``).trim(), id = rkId(trad), r = h.magie.rk.find((r) => r.id === id);
       m?.[2] && (r.rkw = Math.max(r.rkw ?? 0, +m[2]));
     }
+    // 1.120: Schamanen haben vier Ritualfertigkeiten statt einer Ritualkenntnis (WdZ S. 149)
+    if (v.geister) {
+      h.magie.rk = h.magie.rk.filter((r) => !(r.rkp && r.rkw == null && /Schaman/i.test(r.name)));
+      for (let [name, w] of Object.entries(v.geister)) {
+        let id = `rkp-` + name.toLowerCase().replace(/[^a-zäöü]+/g, `-`), r = h.magie.rk.find((x) => x.name === name);
+        r ? (r.rkw = Math.max(r.rkw ?? 0, w)) : h.magie.rk.push({ id, name, spalte: `E`, rkw: w, rkp: !0 });
+      }
+    } else h.magie.rk = h.magie.rk.filter((r) => !(r.rkp && /^Geister (rufen|bannen|binden|aufnehmen)$/.test(r.name)));
     h.magie.hauszauber = [...v.hz];
     h.magie.rituale = h.magie.rituale.filter((r) => !r.rkp);
     for (let x of v.rituale) {
       if (h.magie.rituale.some((r) => r.name === x.name)) continue;
-      let trad = RITUAL_TRADITION[x.name], rk = trad ? (h.magie.rk.find((r) => r.name.includes(trad))?.id ?? h.magie.rk[0]?.id) : h.magie.rk[0]?.id;
-      h.magie.rituale.push({ id: Rn(), name: x.name, rk: rk ?? ``, probe: [`KL`, `IN`, `CH`], kosten: ``, dauer: ``, rw: ``, wd: ``, notiz: `Aus der Profession (${x.quelle})`, rkp: !0 });
+      let kat = ritualVon(x.name), stab = STABZAUBER[x.name]?.erschaffung, trad = RITUAL_TRADITION[x.name], rk = ritualKenntnis(h.magie.rk, kat) ?? (trad ? (h.magie.rk.find((r) => r.name.includes(trad))?.id ?? h.magie.rk[0]?.id) : h.magie.rk[0]?.id);
+      h.magie.rituale.push({ id: Rn(), name: x.name, rk: rk ?? ``, probe: stab ? [...stab.probe] : [`KL`, `IN`, `CH`], kosten: stab?.kosten ?? ``, dauer: ``, rw: ``, wd: ``, ...(kat ? ritualWerte(kat) : {}), notiz: `Aus der Profession (${x.quelle})`, rkp: !0 });
     }
   }
   // 1.101: Natürliche Waffen als Waffen auf der Seite „Kampf“; natürlicher RS

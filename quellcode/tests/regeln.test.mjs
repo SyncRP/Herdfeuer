@@ -1196,3 +1196,28 @@ test('1.119: INI der Profession, Achaz-Liturgien, neue Vor-/Nachteile und Traumg
   assert.ok(r.lit2.includes('Bindung der Schlange') && r.lit2.includes('Elementwandlung'), r.lit2.join());
   assert.equal(r.sfZ, 75);
 });
+
+test('1.120: Ritualkatalog – Proben, Kosten, Start-Rituale und Ritualfertigkeiten der Schamanen', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, held = (p) => { const h = H.neuerHeld('T'); h.rasse = 'Mittelländer'; h.kultur = 'Mittelländische Städte'; h.profession = p; H.rkpAnwenden(h); return h; };
+    const k = held('Kaskjua'), z = held('Zibilja'), t = held('Zahorische(r) Hazaqi (Zaubertänzer)'), s = held('Scharlatanische Seherin'), g = held('Geode'), m = held('Magier'), d = held('Medizinmann (Tocamuyac)');
+    const rit = (h, n) => h.magie.rituale.find((x) => x.name === n), rk = (h, n) => h.magie.rk.find((x) => x.id === rit(h, n)?.rk)?.name;
+    const text = (x) => x.schritte.map((y) => JSON.stringify(y)).join('|');
+    const wurf = H.ritualProbe(k, H.berechneWerte(k), rit(k, 'Macht der Elemente'), 0, () => 0.5, { grad: 1 });
+    const anz = k.magie.rituale.length; H.rkpAnwenden(k);
+    return {
+      n: H.RITUALE.length, probe: [rit(k, 'Exorzismus').probe, rit(z, 'Traumseherin').probe, rit(t, 'Zarpada').probe, rit(s, 'Bindung der Kugel').probe, rit(g, 'Weihe der Schlange').probe, rit(m, 'Bindung des Stabes').probe].map((x) => x.join('/')),
+      rk: [rk(k, 'Exorzismus'), rk(z, 'Traumseherin'), rk(t, 'Zarpada'), rk(s, 'Bindung der Kugel'), rk(g, 'Weihe der Schlange')],
+      werte: k.magie.rk.filter((x) => /^Geister/.test(x.name)).map((x) => x.rkw), alle: k.magie.rituale.every((x) => x.katalog || x.name === 'Weihe der Keule'), gleich: anz === k.magie.rituale.length,
+      toc: d.magie.rituale.map((x) => x.name), text: text(wurf), kosten: H.ritualKosten('3W6 AsP', 1, () => 0.5).asp, fest: H.ritualKosten('13 AsP (1 pAsP)').asp, alias: H.ritualVon('M’char Utrak Rikaii')?.s,
+    };
+  });
+  assert.equal(r.n, 147);
+  assert.deepEqual(r.probe, ['MU/CH/KK', 'IN/IN/CH', 'MU/CH/CH', 'KL/CH/FF', 'MU/IN/CH', 'KL/CH/FF']);
+  assert.match(r.rk[0], /Geister bannen/); assert.match(r.rk[1], /Zibilja/); assert.match(r.rk[2], /Zaubert/); assert.match(r.rk[3], /Scharlatan/); assert.match(r.rk[4], /Geode/);
+  assert.deepEqual(r.werte, [2, 1, 1, 0]);
+  assert.ok(r.alle && r.gleich);
+  assert.ok(r.toc.includes('Reinigen des Wassers') && r.toc.includes('Exorzismus'), r.toc.join());
+  assert.match(r.text, /Grad 3.*4/); assert.match(r.text, /Grad erhöht/);
+  assert.equal(r.kosten, 16); assert.equal(r.fest, 13); assert.equal(r.alias, 160);
+});

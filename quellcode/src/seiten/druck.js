@@ -588,7 +588,7 @@ function DruckKompakt() {
                     ` `,
                     Pa(e, t)?.rkw ?? ``,
                     `)`,
-                    t.kosten ? ` · ${t.kosten} AsP` : ``,
+                    t.kosten ? ` · ${/AsP|LeP/.test(t.kosten) ? t.kosten : `${t.kosten} AsP`}` : ``,
                   ],
                 },
                 t.id,
@@ -1227,7 +1227,7 @@ function Bogen41() {
                   e.magie.rituale.map((e) => [
                     e.name,
                     e.probe.join(`/`),
-                    e.kosten ? `${e.kosten} AsP` : ``,
+                    e.kosten ? `${/AsP|LeP/.test(e.kosten) ? e.kosten : `${e.kosten} AsP`}` : ``,
                   ]),
                 ),
               ),

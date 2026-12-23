@@ -1,5 +1,6 @@
 const __APP_VERSION__ = `1.15.1`;
 // Spieldaten (seit 1.94 in src/daten/)
+import { RITUALE, ritualVon, ritualKosten } from './daten/rituale.js';
 import { ZAUBER_VARIANTEN } from './daten/zaubervarianten.js';
 import { EFFEKT_KATALOG } from './daten/effektkatalog.js';
 import { PROF_FIX, PROF_GRUPPE, PROFESSION_DATEN } from './daten/professionen.js';
@@ -10115,6 +10116,9 @@ var Rm = document.getElementById(`app`);
     nachtruhe: Jo,
     zauberProbe: va,
     ritualProbe: Fa,
+    RITUALE,
+    ritualVon,
+    ritualKosten,
     liturgieProbe: ta,
     probe3W20,
     zauber: (n) => zauberDaten.get(n),

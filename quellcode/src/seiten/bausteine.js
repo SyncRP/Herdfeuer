@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: bausteine (seit 1.93.4 aus app.js ausgelagert)
+import { ritualVon } from '../daten/rituale.js';
 import { EFFEKT_KATALOG } from '../daten/effektkatalog.js';
 import { ZAUBER_VARIANTEN } from '../daten/zaubervarianten.js';
 import { WuerfelTeller } from './wuerfel3d.js';
@@ -2420,6 +2421,10 @@ function Fa(e, t, n, r, i = Math.random, wahl = {}) {
   let o = new RechenSchritte();
   (o.z(`${a.name} (RkW)`, a.rkw),
     r && o.z(`Erschwernis (eingegeben)`, mitVorzeichen(r)));
+  // 1.120: Grunderschwernis aus dem Ritualkatalog, Grad-Erhöhung bei Schamanen (WdZ S. 155)
+  let kat = n.katalog ? ritualVon(n.name) : null;
+  kat && !wahl.aktivierung && kat.m && (o.z(kat.g ? `Grad ${kat.g} (WdZ S. ${kat.s})` : `${kat.n} (WdZ S. ${kat.s})`, mitVorzeichen(kat.m)), (r += kat.m));
+  kat?.g && wahl.grad > 0 && (o.z(`um ${wahl.grad} Grad erhöht (je +2)`, mitVorzeichen(2 * wahl.grad)), (r += 2 * wahl.grad));
   for (let [name, w] of ritualErschwernis(e, wahl)) (o.z(name, mitVorzeichen(w)), (r += w));
   let s = probe3W20(
       n.probe,

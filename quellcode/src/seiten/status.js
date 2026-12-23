@@ -1,6 +1,7 @@
 // Herdfeuer – Oberfläche: status (seit 1.93.4 aus app.js ausgelagert)
 import { EFFEKT_KATALOG } from '../daten/effektkatalog.js';
 import { ZAUBER_DATEN } from '../daten/zauber.js';
+import { RITUALE, ritualVon, ritualKosten, ritualWerte, ritualKenntnis } from '../daten/rituale.js';
 import { STABZAUBER, stabzauberVon, komplexitaetZuschlag } from '../daten/stabzauber.js';
 import { _i } from '../kern/kampf.js';
 import { Fn } from '../kern/werte.js';
@@ -2979,6 +2980,61 @@ function StabzauberKarte({ r: rit, mod = 0 }) {
   ] });
 }
 
+// 1.120: Werte eines Rituals aus dem Katalog (Wege der Zauberei) übernehmen
+function RitualUebernehmen({ r }) {
+  let k = ritualVon(r.name);
+  if (!k) return null;
+  return jsx(`button`, {
+    class: `btn ton`,
+    style: `margin-top:8px`,
+    onClick: () =>
+      heldAendern((h) => {
+        let t = h.magie.rituale.find((x) => x.id === r.id), rk = ritualKenntnis(h.magie.rk, k);
+        if (!t) return;
+        Object.assign(t, ritualWerte(k));
+        rk && (t.rk = rk);
+      }, { art: `Ritual`, text: `${k.n}: Werte aus WdZ S. ${k.s}` }),
+    children: `Werte aus dem Buch: ${k.p.join(`/`)}${k.m ? ` (${mitVorzeichen(k.m)})` : ``}, ${k.k} · WdZ S. ${k.s}`,
+  });
+}
+function RitualKarte({ r, mod, wahl, setWahl }) {
+  let h = aktHeld.value,
+    w = heldWerte.value,
+    k = ritualVon(r.name),
+    [erg, setErg] = useState(null),
+    [kosten, setKosten] = useState(0),
+    [ab, setAb] = useState(!1),
+    [msg, setMsg] = useState(``),
+    zeile = (t) => jsx(`div`, { class: `small`, style: `margin-top:4px`, children: t });
+  if (!k) return null;
+  let aktivieren = () => {
+    setMsg(``);
+    try {
+      let t = Fa(h, w, { ...r, name: `${k.n} (Aktivierung)`, probe: k.akt.p, katalog: !1 }, mod), a = ritualKosten(k.akt.k).asp;
+      setErg(t); ul(t, `Ritual`); setAb(!1);
+      // Kugelzauber kosten auch bei Misslingen voll (WdZ S. 112)
+      setKosten(t.ok || k.t === `Kugelzauber` ? a : Math.ceil(a / 2));
+    } catch (x) { setMsg(x.message); }
+  };
+  return jsx(`div`, { class: `card`, style: `background:var(--surface2);box-shadow:none;margin-top:12px`, children: [
+    jsx(`div`, { class: `t`, children: [k.n, jsx(`span`, { class: `small muted`, children: ` · ${k.t}${k.g ? ` Grad ${k.g}` : ``} · WdZ S. ${k.s}` })] }),
+    zeile(k.w),
+    k.m !== 0 && zeile(`Grunderschwernis ${mitVorzeichen(k.m)} wird ${k.akt ? `bei der Erschaffung ` : ``}eingerechnet.`),
+    k.mt && zeile(jsx(`span`, { class: `muted`, children: `Zuschläge oben eintragen: ${k.mt}` })),
+    k.g && k.g < 6 && jsx(`div`, { class: `row`, style: `margin-top:8px;align-items:center`, children: [
+      jsx(`span`, { class: `small grow`, children: `Grad erhöhen (je +2 und +1W6 AsP)` }),
+      jsx(Zaehler, { value: Math.min(wahl.grad ?? 0, 6 - k.g), onChange: (n) => setWahl({ ...wahl, grad: n }), min: 0, max: 6 - k.g }),
+    ] }),
+    k.akt && zeile(jsx(`span`, { class: `muted`, children: `Aktivierung: ${k.akt.p.join(`/`)} · ${k.akt.k}${k.akt.d ? ` · ${k.akt.d}` : ``}` })),
+    k.akt && jsx(`button`, { class: `btn`, style: `margin-top:8px`, onClick: aktivieren, children: `Aktivieren (würfeln)` }),
+    msg && jsx(`div`, { class: `hinweis`, children: msg }),
+    erg && jsx(WurfErgebnis, { e: erg, kompakt: !0 }),
+    erg && /AsP/.test(k.akt.k) && jsx(`div`, { class: `row`, style: `margin-top:8px;align-items:center`, children: [
+      jsx(Zaehler, { value: kosten, onChange: setKosten, min: 0, max: 99 }),
+      jsx(`button`, { class: `btn ton grow`, disabled: ab || kosten <= 0, onClick: () => { heldAendern((t) => J(t, `asp`, -kosten, !0), { art: `AsP`, text: `${k.n}: −${kosten} AsP` }); setAb(!0); }, children: ab ? `Abgezogen` : `${kosten} AsP abziehen` }),
+    ] }),
+  ] });
+}
 function fl({ r: e, onClose: t }) {
   let [vnWahl, setVnWahl] = useState({});
   let n = aktHeld.value,
@@ -3034,7 +3090,8 @@ function fl({ r: e, onClose: t }) {
                     t.name = e;
                   }),
               }),
-              jsx(`datalist`, { id: `stabzauber-namen`, children: Object.keys(STABZAUBER).map((k) => jsx(`option`, { value: k }, k)) }),
+              jsx(`datalist`, { id: `stabzauber-namen`, children: [...new Set([...Object.keys(STABZAUBER), ...RITUALE.flatMap((x) => [x.n, ...(x.a ?? [])])])].sort((a, b) => a.localeCompare(b, `de`)).map((k) => jsx(`option`, { value: k }, k)) }),
+              ritualVon(e.name) && jsx(RitualUebernehmen, { r: e }),
               stabzauberVon(e.name) && (() => {
                 let sz = stabzauberVon(e.name);
                 return jsx(`button`, {
@@ -3257,6 +3314,8 @@ function fl({ r: e, onClose: t }) {
               children: [
                 jsx(ModWahl, { value: i, onChange: a }),
                 stabzauberVon(e.name) && jsx(StabzauberKarte, { r: e, mod: i }),
+                !stabzauberVon(e.name) && ritualVon(e.name) && !e.katalog && jsx(RitualUebernehmen, { r: e }),
+                !stabzauberVon(e.name) && ritualVon(e.name) && e.katalog && jsx(RitualKarte, { r: e, mod: i, wahl: vnWahl, setWahl: setVnWahl }),
                 n.vn?.[`Madas Fluch`] &&
                   jsx(`label`, {
                     class: `row`,
@@ -3299,9 +3358,12 @@ function fl({ r: e, onClose: t }) {
                         try {
                           let t = Fa(n, r, e, i, void 0, vnWahl);
                           (s(t), ul(t, `Ritual`), p(!1));
-                          let a = /\d+/.exec(e.kosten),
-                            o = a ? Number(a[0]) : 0;
-                          (d(t.ok ? o : Math.ceil(o / 2)),
+                          let kat = e.katalog ? ritualVon(e.name) : null,
+                            kw = ritualKosten(e.kosten, kat?.g ? (vnWahl.grad ?? 0) : 0),
+                            o = kw.asp;
+                          // Ringrituale kosten auch bei Misslingen voll (WdZ S. 128)
+                          kw.text && (t.schritte = [...t.schritte, { text: `Kosten ${kw.text}`, wert: `${o} AsP` }]);
+                          (d(t.ok || kat?.t === `Ringritual` ? o : Math.ceil(o / 2)),
                             t.einsen === 3 &&
                               g &&
                               heldAendern(
@@ -3318,7 +3380,7 @@ function fl({ r: e, onClose: t }) {
                           l(e.message);
                         }
                       },
-                      children: stabzauberVon(e.name) ? `Erschaffung würfeln` : `Würfeln`,
+                      children: stabzauberVon(e.name) || (e.katalog && ritualVon(e.name)?.akt) ? `Erschaffung würfeln` : `Würfeln`,
                     }),
                   ],
                 }),
@@ -4322,7 +4384,7 @@ function _l() {
                         class: `s`,
                         children: [
                           t.probe.join(`/`),
-                          t.kosten ? ` · ${t.kosten} AsP` : ``,
+                          t.kosten ? ` · ${/AsP|LeP/.test(t.kosten) ? t.kosten : `${t.kosten} AsP`}` : ``,
                           n
                             ? ` · ${n.name.replace(/^Ritualkenntnis /, ``)}`
                             : ``,
