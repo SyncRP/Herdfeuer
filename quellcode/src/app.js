@@ -2555,7 +2555,7 @@ var PROF_KAT = {},
   _pk = (e, t) => t.forEach((t) => (PROF_KAT[t] = e));
 (_pk(`K`, [`Amazone`, `Fähnrich`, `Gardist`, `Gladiator`, `Jahrmarktskämpfer`, `Krieger`, `Ritter`, `Schwertgeselle`, `Soldat`, `Söldner`, `Stammeskrieger`, `Aranischer Sippenkrieger`]),
   _pk(`R`, [`Botenreiter`, `Entdecker`, `Fernhändler`, `Fischer`, `Fuhrmann`, `Grenzjäger`, `Großwildjäger`, `Sklavenjäger`, `Kopfgeldjäger`, `Hirte`, `Jäger`, `Karawanenführer`, `Kundschafter`, `Prospektor`, `Schiffer`, `Schmuggler`, `Seefahrer`, `Straßenräuber`]),
-  _pk(`G`, [`Ausrufer`, `Barde`, `Bettler`, `Dieb`, `Einbrecher`, `Gaukler`, `Händler`, `Herold`, `Hofkünstler`, `Höfling`, `Kurtisane`, `Hure`, `Privatlehrer`, `Schriftsteller`, `Spitzel`, `Streuner`, `Taugenichts`]),
+  _pk(`G`, [`Ausrufer`, `Barde`, `Bettler`, `Dieb`, `Einbrecher`, `Gaukler`, `Händler`, `Herold`, `Hofkünstler`, `Höfling`, `Kurtisane`, `Hure`, `Privatlehrer`, `Schriftsteller`, `Spitzel`, `Streuner`, `Taugenichts`, `Tänzer`]),
   _pk(`H`, [`Bader`, `Bauer`, `Bergmann`, `Domestik`, `Edelhandwerker`, `Gelehrter`, `Handwerker`, `Rattenfänger`, `Schreiber`, `Tagelöhner`, `Tierbändiger`, `Wundarzt`, `Wirt`, `Quacksalber`]),
   _pk(`M`, [`Alchimist`, `Derwisch, Rufer der Macht Rastullahs`, `Druide`, `Durro-Dûn (Tierkrieger)`, `Geode`, `Hexe`, `Kristallomant`, `Magier`, `Scharlatan`, `Schelm`, `Zaubertänzer`, `Zibilja`, `Schamane`, `Elfischer Kämpfer`, `Legendensänger`, `Wildnisläufer`, `Zauberweber`]));
 var PROF_STICH = { "Durro-Dûn (Tierkrieger)": [`tierkrieger`], Zaubertänzer: [`sharisad`, `tänzer`, `hazaqi`, `majuna`], "Derwisch, Rufer der Macht Rastullahs": [`derwisch`], "Aranischer Sippenkrieger": [`sippenkrieger`] };

@@ -1576,10 +1576,10 @@ function professionVorgaben(name, tiefe = 0) {
   };
 }
 // GP einer Profession; Varianten mit „+N GP“ kommen zur Grundprofession dazu
-function professionGP(name) {
+function professionGP(name, tiefe = 0) {
   let p = professionDaten.get(name),
     b = (PROFESSION_VORGABEN[name] ?? PROFESSION_VORGABEN[PROF_FIX[name]])?.basis;
-  return (p?.gp ?? 0) + (b ? (professionDaten.get(b)?.gp ?? 0) : 0);
+  return (p?.gp ?? 0) + (b && b !== name && tiefe < 4 ? professionGP(b, tiefe + 1) : 0);
 }
 function sfVerbilligt(h, name) {
   let n = String(name).replace(/ \((2|3)\.\)$/, ``);

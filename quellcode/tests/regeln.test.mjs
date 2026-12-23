@@ -1079,3 +1079,34 @@ test('1.115: Magier und Druiden – AsP, MR, Vorgaben, alte Namen, Start-Zauber'
   assert.equal(w('Erzelementarist (Magier, Drakonia)', 'Gesteinskunde'), 5);
   assert.ok(Object.values(d).every((v) => v.z.every((r) => !(r[0] === 'Kampftalent' && r[1] === 'Fahrzeuge Lenken'))));
 });
+
+test('1.116: Hexen, Schelme, Tänzer, Schamanen, Alchimisten – Grundwerte, GP, Vorgaben', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const d = JSON.parse(await readFile(new URL('../public/daten/wdh-pakete-1.json', import.meta.url), 'utf8'));
+  const r = await page.evaluate((d) => {
+    const H = globalThis.__herdfeuer, pd = H.professionDaten, alle = [...pd.values()];
+    const held = (p) => { const h = H.neuerHeld('M'); h.profession = p; h.rasse = 'Mittelländer'; h.kultur = 'Mittelländische Städte'; for (const k of Object.keys(h.eig)) h.eig[k].start = 12; H.rkpAnwenden(h); return h; };
+    const vg = (p) => { const v = H.herkunftVorgaben(held(p)); return { vn: v.vn.map((x) => x.name + ' ' + x.stufe), sf: v.sf.map((x) => x.name) }; };
+    const zauber = [...H.zauberDaten.keys()], fehlt = [];
+    for (const [p, v] of Object.entries(d)) for (const z of v.z) if (z[0] === 'Zauber') for (const n of z[3] ?? [z[1]]) if (!zauber.includes(n)) fehlt.push(p + ': ' + n);
+    return { ohne: alle.filter((x) => ['Hexe', 'Geode', 'Scharlatan', 'Schelm', 'Zaubertänzer', 'Durro-Dûn (Tierkrieger)'].includes(x.gruppe) && !x.asp).map((x) => x.name), fehlt,
+      gp: ['Tulamidische Sharisad (Zaubertänzerin)', "Chamib al'Chimie der Drachenei-Akademie zu Khunchom", 'Vagabundin', 'Unterhändler', 'Tochter der Erde'].map((p) => H.professionGP(p)),
+      asp: H.berechneWerte(held('Schöne der Nacht')).aspMax, aspBeispiel: pd.get('Schöne der Nacht').asp, alt: pd.get('Hazaqi')?.name, darna: pd.get('Darna')?.name,
+      hazaqi: vg('Hazaqi'), chamib: vg("Chamib al'Chimie der Drachenei-Akademie zu Khunchom"), kammer: vg('Kammerjäger') };
+  }, d);
+  assert.deepEqual(r.ohne, []);
+  assert.deepEqual(r.fehlt, []);
+  assert.deepEqual(r.gp, [9, 16, 12, 6, 16]);
+  assert.equal(r.aspBeispiel, 13);
+  assert.ok(r.asp >= 13 + 18, 'AsP ' + r.asp);
+  assert.equal(r.alt, 'Zahorische(r) Hazaqi (Zaubertänzer)');
+  assert.equal(r.darna, 'Medizinmann (Darna)');
+  assert.ok(r.hazaqi.vn.includes('Halbzauberer 0') && r.hazaqi.vn.includes('Eitelkeit 5') && r.hazaqi.sf.includes('Aufmerksamkeit'), JSON.stringify(r.hazaqi));
+  assert.ok(r.chamib.vn.includes('Viertelzauberer 0') && r.chamib.vn.includes('Goldgier 7'));
+  assert.ok(!r.kammer.vn.some((x) => x.startsWith('Goldgier')) && r.kammer.vn.includes('Krankhafte Reinlichkeit 5'));
+  const w = (p, t) => d[p].z.filter((r) => r[1] === t).reduce((a, r) => a + r[2], 0);
+  assert.equal(w('Tochter der Erde', 'Kochen'), 7);
+  assert.equal(w('Schöne der Nacht', 'Wildnisleben'), 0);
+  assert.equal(w('Klabauterlehrling', 'Sich Verstecken'), 8);
+  assert.equal(w('Schwarze Witwe', 'Geisterruf'), 6);
+});
