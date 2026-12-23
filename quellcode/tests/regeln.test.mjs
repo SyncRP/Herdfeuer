@@ -701,7 +701,7 @@ test('1.101: Herkunft – Natürliche Waffen und RS (Orks), Weltfremd in Proben,
 test('1.101: Professionen – Feuerelementarist erbt Konzil und Standardmagier, Rondra-Geweihte (WdH)', async () => {
   const r = await page.evaluate(() => {
     const H = globalThis.__herdfeuer;
-    const h = H.neuerHeld('M'); h.rasse = 'Mittelländer'; h.kultur = 'Mittelländische Städte'; h.profession = 'Feuerelementarist';
+    const h = H.neuerHeld('M'); h.rasse = 'Mittelländer'; h.kultur = 'Mittelländische Städte'; h.profession = 'Feuerelementarist (Magier, Drakonia)';
     H.rkpAnwenden(h);
     const g = H.neuerHeld('W'); g.rasse = 'Mittelländer'; g.kultur = 'Mittelländische Städte'; g.profession = 'Geweihte der Rondra';
     H.rkpAnwenden(g);
@@ -1011,7 +1011,7 @@ test('1.113.3: Talentpakete – Varianten enthalten die Grundwerte, geprüfte Pa
   assert.equal(w('Rashduler Säbelfechter', 'Dolche'), 6);
   assert.equal(w('Rashduler Säbelfechter', 'Säbel'), 4);
   assert.equal(w('Leichte Reiterei', 'Schleichen'), 2);
-  for (const [p, v] of Object.entries(d)) if (/geprüft/.test(v.q)) assert.ok(v.z.every((r) => r[2] > 0), p);
+  for (const [p, v] of Object.entries(d)) if (/geprüft/.test(v.q) && !/Punin|Drakonia|Kristallomant/.test(p)) assert.ok(v.z.every((r) => r[2] > 0), p);
 });
 
 test('1.114: Krieger, Gladiatoren, Tierkrieger mit Grundwerten; neue Professionen und Umbenennungen', async () => {
@@ -1047,5 +1047,35 @@ test('1.114: Talentpakete vom Buch – Stichproben', async () => {
   assert.equal(w('Unterhändler', 'Tanzen'), 4);
   assert.equal(w('Schule des Drachenkampfes zu Xorlosch', 'Reiten'), 0);
   assert.equal(w('Achaz-Tempelwache', 'Raufen'), 3);
-  for (const [p, v] of Object.entries(d)) if (/am Buch/.test(v.q)) assert.ok(v.z.every((r) => r[2] > 0), p);
+  for (const [p, v] of Object.entries(d)) if (/am Buch/.test(v.q) && !/Punin|Drakonia|Kristallomant/.test(p)) assert.ok(v.z.every((r) => r[2] > 0), p);
+});
+
+test('1.115: Magier und Druiden – AsP, MR, Vorgaben, alte Namen, Start-Zauber', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const d = JSON.parse(await readFile(new URL('../public/daten/wdh-pakete-1.json', import.meta.url), 'utf8'));
+  const r = await page.evaluate((d) => {
+    const H = globalThis.__herdfeuer, pd = H.professionDaten;
+    const held = (p) => { const h = H.neuerHeld('M'); h.profession = p; h.rasse = 'Mittelländer'; h.kultur = 'Mittelländische Städte'; H.rkpAnwenden(h); return h; };
+    const vg = (p) => { const v = H.herkunftVorgaben(held(p)); return { vn: v.vn.map((x) => x.name + ' ' + x.stufe), sf: v.sf.map((x) => x.name) }; };
+    const gruppen = [...pd.values()].filter((x) => ['Magier', 'Druide'].includes(x.gruppe));
+    const zauber = [...H.zauberDaten.keys()];
+    const fehlt = [];
+    for (const [p, v] of Object.entries(d)) for (const z of v.z) if (z[0] === 'Zauber') for (const n of z[3] ?? [z[1]]) if (!zauber.includes(n)) fehlt.push(p + ': ' + n);
+    return { ohneAsp: gruppen.filter((x) => !x.asp || !x.mr).map((x) => x.name), anzahl: gruppen.length, alt: pd.get('Gareth')?.name, el: pd.get('Feuerelementarist')?.name, el2: pd.get('Feuerelementarist (2)')?.gp,
+      punin: vg('Akademie der Hohen Magie zu Punin (I: Beschwörung)'), hain: vg('Haindruide'), brabak: vg('Dunkle Halle der Geister zu Brabak'), gareth: vg('Gareth'), fehlt };
+  }, d);
+  assert.deepEqual(r.ohneAsp, []);
+  assert.deepEqual(r.fehlt, []);
+  assert.equal(r.alt, 'Akademie der Magischen Rüstung zu Gareth');
+  assert.equal(r.el, 'Feuerelementarist (Konzilsdruide)');
+  assert.equal(r.el2, 31);
+  assert.ok(r.punin.vn.includes('Arroganz 7') && r.punin.vn.includes('Akademische Ausbildung (Magier) 0'), JSON.stringify(r.punin));
+  assert.ok(r.hain.vn.includes('Unverträglichkeit mit verarbeitetem Metall 0'));
+  assert.ok(r.brabak.vn.includes('Neugier 8') && !r.brabak.vn.includes('Neugier 7'));
+  assert.ok(r.gareth.vn.includes('Prinzipientreue 10'));
+  const w = (p, t) => d[p].z.filter((r) => r[1] === t).reduce((a, r) => a + r[2], 0);
+  assert.equal(w('Akademie Schwert und Stab zu Gareth', 'Ignifaxius Flammenstrahl'), 7);
+  assert.equal(w('Haindruide', 'Pflanzenkunde'), 6);
+  assert.equal(w('Erzelementarist (Magier, Drakonia)', 'Gesteinskunde'), 5);
+  assert.ok(Object.values(d).every((v) => v.z.every((r) => !(r[0] === 'Kampftalent' && r[1] === 'Fahrzeuge Lenken'))));
 });

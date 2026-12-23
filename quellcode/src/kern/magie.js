@@ -788,6 +788,8 @@ var WIRKUNG_SONDER = {
   ...Object.fromEntries(Object.entries(FAXIUS).map(([n, el]) => [n, { anzahl: !0, element: el, kosten: { asp: `TP` }, text: (k) => `Schaden ${k}W6 TP (Rüstungsschutz zählt).` }])),
   // LC S. 124: 5W6+ZfP*/2 TP bis 1 Schritt vom Zentrum, je weiterem Schritt −1 und der niedrigste Würfel
   ...Object.fromEntries(Object.entries(SPHAERO).map(([n, el]) => [n, { sphaero: !0, element: el, kosten: { asp: 21, lep: `1W6`, ersch: 1 }, text: () => `Schaden 5W6+ZfP*/2 TP für alle bis 1 Schritt vom Zentrum; RS wird abgezogen.` }])),
+  // LC S. 296: 2W6+ZfP* TP, Kosten = angerichtete TP
+  'Zorn der Elemente': { kosten: { asp: `TP` }, text: () => `Schaden 2W6+ZfP* TP (Rüstungsschutz zählt). Ausweichen und Schildparade +12, dazu die Nebenwirkung des gewählten Elements.` },
   // LC S. 91: 1 AsP je SP
   'Fulminictus Donnerkeil': { kosten: { asp: `SP` } },
   // LC S. 149: 1W20+5 SP (+ RS metallischer Rüstungsteile), Kosten W20 AsP (eigener Wurf)

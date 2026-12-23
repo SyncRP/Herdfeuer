@@ -10131,6 +10131,7 @@ var Rm = document.getElementById(`app`);
     impXml,
     impKat,
     prof2Werte,
+    zauberDaten,
     professionDaten,
     partyGleich,
     nscErzeugen,
