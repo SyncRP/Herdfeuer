@@ -5,7 +5,39 @@
 // x2: Werte, die verdoppelt werden (gs, ini = INI-Basiswert). sf: Sonderfertigkeiten für die Dauer.
 // flags: ohneBasis (Eigenschaftsänderung ändert AT/PA/INI/MR-Basis nicht), keineLePMali, keineWundMali.
 // ziel: selbst | fremd | beide. dauer: ersetzt die Wirkungsdauer des Spruchs (z. B. bei „augenblicklich“).
+const TIERWERTE = [`MU`, `KL`, `IN`, `CH`, `FF`, `GE`, `KO`, `KK`, `at`, `pa`, `tp`, `gs`, ...[`Athletik`, `Klettern`, `Körperbeherrschung`, `Schleichen`, `Schwimmen`, `Selbstbeherrschung`, `Sich Verstecken`, `Sinnenschärfe`, `Fährtensuchen`, `Orientierung`, `Wildnisleben`].map((n) => `t:${n}`)];
 export const EFFEKT_KATALOG = {
+  // --- 1.121: Rituale (Wege der Zauberei S. 106–174); p = RkP*, w = RkW ---
+  'Tanz der Ermutigung': { dauer: `p*2 Stunden`, ziel: `beide`, wahl: { art: `zahl`, label: `MU-Bonus (2 nur bei höchstens fünf Zuschauern)`, max: `2` }, mods: { MU: `x` } },
+  'Firuns Jagd': { dauer: `p Stunden`, ziel: `beide`, wahl: { art: `zahl`, label: `GE-Bonus (2 nur mit zwei Haupttänzern)`, max: `2` }, mods: { GE: `x` }, hinweis: `Zusätzliche AuP nach AsP-Aufwand bitte von Hand.` },
+  'Rahjas Begehren': { dauer: `1 SR`, ziel: `beide`, mods: { 't:Betören': `p/2` }, hinweis: `Hält an, solange getanzt wird.` },
+  'Tanz der Unantastbarkeit': { dauer: `p SR`, ziel: `selbst`, wahl: { art: `zahl`, label: `Schutz in RS-Punkten`, max: `8` }, mods: { rs: `x` }, kostenText: `2 AsP und Probe +2 je Punkt` },
+  'Tanz der Liebe': { dauer: `p*2 Stunden`, ziel: `beide`, mods: { KL: `-1` }, hinweis: `Nur für von der Tänzerin Umgarnte.` },
+  'Tanz der Weisheit': { dauer: `p*2 Stunden`, ziel: `beide`, mods: { KL: `1`, 't:Menschenkenntnis': `p` }, hinweis: `Menschenkenntnis nur zum Durchschauen von Lügen.` },
+  'Tanz des Ungehorsams': { dauer: `p*2 Stunden`, ziel: `beide`, wahl: { art: `zahl`, label: `MR-Bonus`, max: `20` }, mods: { mr: `x` }, kostenText: `3 AsP und Probe +1 je Punkt` },
+  'Weisheit der Schrift': { dauer: `w/2 Tage`, ziel: `beide`, mods: { 't:Überzeugen': `7` }, hinweis: `Gilt für eine einzige Probe. Alternativ sinkt eine Schlechte Eigenschaft um RkP*/2.` },
+  Hexenschuss: { dauer: `1 SR`, ziel: `beide`, mods: { GE: `-6`, KO: `-6`, KK: `-6` }, nameZusatz: ` (Rücken)`, hinweis: `Je SR Gegenprobe KO; gelingt sie, sinken die Abzüge um 1. Bis dahin bitte verlängern.` },
+  'Hexenschuss (Kopf)': { dauer: `1 SR`, ziel: `beide`, mods: { MU: `-6`, KL: `-6`, IN: `-6`, zauber: `-p-3` }, hinweis: `Je SR Gegenprobe KO; gelingt sie, sinken die Abzüge um 1. Bis dahin bitte verlängern.` },
+  'Pech an den Hals wünschen': { dauer: `p Tage`, ziel: `beide`, mods: { MU: `-1`, KL: `-1`, IN: `-1`, CH: `-1`, FF: `-1`, GE: `-1`, KO: `-1`, KK: `-1`, at: `-1`, pa: `-1`, aw: `-1`, fk: `-1` }, flags: [`ohneBasis`], hinweis: `Dazu Pechmagnet und Tollpatsch.` },
+  'Zunge lähmen': { dauer: `p Stunden`, ziel: `beide`, mods: { zauber: `-7` }, hinweis: `Nur Zauber mit gesprochener Formel.` },
+  Krötengift: { dauer: `7 Tage`, ziel: `beide`, mods: { CH: `-1`, FF: `-1` }, hinweis: `Hält bis zur magischen Heilung (mindestens 7 LeP) an.` },
+  Orbitarium: { dauer: `p SR`, ziel: `selbst`, wahl: { art: `zahl`, label: `Bonus (2 bis 5 nach Situation)`, max: `5` }, mods: { 't:Sternkunde': `x` } },
+  'Schutz des Dolches': { dauer: `p SR`, ziel: `selbst`, mods: { 't:Sich Verstecken': `w`, 't:Schwimmen': `w`, 't:Wildnisleben': `w` }, hinweis: `Nur in weitgehend natürlicher Umgebung.` },
+  'Weg des Dolches': { dauer: `p KR`, ziel: `selbst`, wahl: { art: `zahl`, label: `Bonus auf Orientierung`, max: `7` }, mods: { 't:Orientierung': `x` } },
+  'Brazoragh Ghorkai': { dauer: `p Stunden`, ziel: `beide`, wahl: { art: `verteilen`, label: `RkP* verteilen`, max: `p`, auf: [`at`, `pa`, `tp`] }, mods: { 't:Selbstbeherrschung': `p` }, hinweis: `Höchstens bis zum nächsten Sonnenaufgang. Jeder Hieb gilt als Angriff zum Niederwerfen.` },
+  'Farben des Krieges': { dauer: `p Tage`, ziel: `beide`, mods: { MU: `2`, at: `2`, fk: `2`, 't:Sinnenschärfe': `4` }, hinweis: `Nur beim Verfolgen des Kriegsziels, sonst kehren sich die Boni um.` },
+  'Herz des Tieres': { dauer: `p Tage`, ziel: `beide`, wahl: { art: `verteilen`, label: `RkP* verteilen (Meister nennt vier Werte)`, max: `p`, auf: TIERWERTE }, hinweis: `Je 3 LeP, die jeder Teilnehmer opfert, 1 Punkt mehr.` },
+  'Kraft des Tieres': { dauer: `p SR`, ziel: `selbst`, wahl: { art: `verteilen`, label: `RkP* verteilen (Meisterentscheid)`, max: `p`, auf: TIERWERTE } },
+  Jagdfieber: { dauer: `p Stunden`, ziel: `selbst`, mods: { 't:Fährtensuchen': `p` }, hinweis: `AuP +2 × RkP* bitte von Hand. Danach 1 Erschöpfung je Stunde.` },
+  'Reißgrams Fährte': { dauer: `p Stunden`, ziel: `beide`, mods: { 't:Fährtensuchen': `p` }, hinweis: `AuP +2 × RkP* bitte von Hand. Danach 1 Erschöpfung je Stunde.` },
+  'Kraft der Tayas': { dauer: `p Tage`, ziel: `beide`, mods: { 't:Sagen/Legenden': `p/3` } },
+  Tauschplatz: { dauer: `p Stunden`, ziel: `beide`, mods: { 't:Schätzen': `p/2` }, hinweis: `Übervorteilen um RkP* erschwert, Lügen um das Doppelte.` },
+  'Weg des Windes': { dauer: `p Stunden`, ziel: `beide`, mods: { 't:Athletik': `p`, 't:Körperbeherrschung': `p` }, hinweis: `GS 10 über Schnee und Eis, stündlich eine Minute GS 20. Danach je Stunde 1W6−3 SP.` },
+  'Zorn des Berglöwen': { dauer: `p*10 KR`, ziel: `selbst`, sf: [`Sturmangriff`, `Wuchtschlag`, `Niederwerfen`], hinweis: `Kampfrausch nach WdH S. 254. Danach Selbstbeherrschung −RkP*, sonst Blutrausch.` },
+  'Der Ruf des Krieges': { dauer: `12 Stunden`, ziel: `beide`, mods: { at: `2` }, flags: [`keineWundMali`], hinweis: `Nur für den nächsten Kampf; dazu der Vorteil Zäher Hund. Ungläubige erhalten den halben Nutzen.` },
+  'Der Schutz Rastullahs': { dauer: `13 Stunden`, ziel: `beide`, mods: { mr: `2`, MU: `2` }, flags: [`ohneMR`], hinweis: `Ungläubige erhalten den halben Nutzen.` },
+  'Sturm der Wüste': { dauer: `12 Stunden`, ziel: `beide`, mods: { 't:Reiten': `p/3` }, sf: [`Reiterkampf`], hinweis: `Lanzenreiten +RkP*/3 bitte von Hand. Ungläubige erhalten den halben Nutzen.` },
+  Zaubermelodie: { dauer: `p SR`, ziel: `selbst`, mods: { zauber: `3` } },
   // --- Zauber (Liber Cantiones) ---
   'Adlerauge Luchsenohr': { dauer: `1 SR`, ziel: `beide`, mods: { 't:Sinnenschärfe': `p` }, hinweis: `Plötzlicher Lärm, grelles Licht oder Gestank: Selbstbeherrschung, sonst W20 Sekunden desorientiert.` },
   Armatrutz: { dauer: `1 SR`, ziel: `selbst`, wahl: { art: `zahl`, label: `Zusätzlicher RS`, max: `w/2` }, mods: { rs: `x` }, kostenText: `x·x − ZfP*/2 AsP, mindestens 4`, hinweis: `Keine Behinderung; wirkt nur gegen materielle Angriffe, nicht gegen Zauber wie den Fulminictus.` },

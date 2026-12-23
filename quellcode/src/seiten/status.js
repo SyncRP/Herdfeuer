@@ -62,6 +62,7 @@ import {
   eo,
   qa,
   za,
+  effektFormel,
 } from '../kern/magie.js';
 import {
   Sa,
@@ -2997,6 +2998,25 @@ function RitualUebernehmen({ r }) {
     children: `Werte aus dem Buch: ${k.p.join(`/`)}${k.m ? ` (${mitVorzeichen(k.m)})` : ``}, ${k.k} · WdZ S. ${k.s}`,
   });
 }
+// 1.121: Wirkung eines gelungenen Rituals – Effekte auf Werte und Heilung
+function RitualWirkung({ k, p = 0, w = 0 }) {
+  let h = aktHeld.value,
+    start = k.lep ? Math.max(0, effektFormel(k.lep, { p, w })) : 0,
+    [lep, setLep] = useState(start),
+    [fertig, setFertig] = useState([]),
+    effekte = (k.eff ?? [k.n]).filter((n) => EFFEKT_KATALOG[n]);
+  if (!k.lep && !effekte.length) return null;
+  let heilen = (id, name, fn) => jsx(`button`, { class: `btn ton`, style: `margin:6px 6px 0 0`, disabled: fertig.includes(id) || lep <= 0, onClick: () => { heldAendern(fn, { art: `LeP`, text: `${k.n}: ${name} +${lep} LeP` }); setFertig([...fertig, id]); }, children: fertig.includes(id) ? `${name} ✓` : `${name} +${lep} LeP` }, id);
+  return jsx(`div`, { class: `wirkung-block`, style: `margin-top:10px`, children: [
+    ...effekte.map((n) => jsx(KatalogWirkung, { wk: { name: n, p, k: `RkP*` }, zfw: w }, n)),
+    k.lep && jsx(`div`, { children: [
+      jsx(`div`, { class: `row`, style: `align-items:center;margin-top:6px`, children: [jsx(`span`, { class: `small grow`, children: k.lep === `0` ? `Zu heilende LeP (vorher angesagt)` : `Heilung in LeP` }), jsx(Zaehler, { value: lep, onChange: setLep, min: 0, max: 99 })] }),
+      heilen(`ich`, h.name || `Held`, (t) => J(t, `lep`, lep, !0)),
+      (h.begleiter ?? []).map((b) => heilen(b.id, b.name, (t) => { let z = (t.begleiter ?? []).find((x) => x.id === b.id); z && (z.lep = Math.min(z.lepMax ?? 999, (z.lep ?? 0) + lep)); })),
+    ] }),
+  ] });
+}
+const FLUCH_ART = [[1, `Kalte Wut (vom Vertrauten überbracht)`], [2, `Lodernder Zorn: doppelte Kosten`], [3, `permanent oder auf einen Gegenstand: dreifache Kosten`], [6, `permanent im Zorn: sechsfache Kosten`]];
 function RitualKarte({ r, mod, wahl, setWahl }) {
   let h = aktHeld.value,
     w = heldWerte.value,
@@ -3025,6 +3045,14 @@ function RitualKarte({ r, mod, wahl, setWahl }) {
       jsx(`span`, { class: `small grow`, children: `Grad erhöhen (je +2 und +1W6 AsP)` }),
       jsx(Zaehler, { value: Math.min(wahl.grad ?? 0, 6 - k.g), onChange: (n) => setWahl({ ...wahl, grad: n }), min: 0, max: 6 - k.g }),
     ] }),
+    k.t === `Hexenfluch` && jsx(`select`, { class: `f`, style: `margin-top:8px`, value: String(wahl.fluch ?? 1), onChange: (ev) => setWahl({ ...wahl, fluch: Number(ev.target.value) }), children: FLUCH_ART.map(([n, t]) => jsx(`option`, { value: String(n), children: t }, n)) }),
+    (k.t === `Zaubertanz` || k.mus) && jsx(`div`, { class: `row`, style: `margin-top:8px;align-items:center`, children: [
+      jsx(`span`, { class: `small grow`, children: `Vorprobe ${k.mus ? `Musizieren ${mitVorzeichen(k.mus)}` : `Tanzen`} wird mitgewürfelt, TaP* zählen dazu. Zuschlag:` }),
+      jsx(Zaehler, { value: wahl.vorMod ?? 0, onChange: (n) => setWahl({ ...wahl, vorMod: n }), min: -20, max: 30 }),
+    ] }),
+    k.tal && !k.beide && jsx(`div`, { class: `chips`, style: `margin-top:8px`, children: [`Musizieren`, `Singen`].map((x) => jsx(`button`, { class: `chip` + (wahl.lied === x ? ` on` : ``), disabled: (h.talente?.[x]?.taw ?? null) === null, onClick: () => setWahl({ ...wahl, lied: x }), children: `${x} ${h.talente?.[x]?.taw ?? `–`}` }, x)) }),
+    k.tal && k.beide && zeile(`Probe auf Musizieren und auf Singen, beide müssen gelingen.`),
+    k.t === `Vertrautenzauber` && zeile(jsx(`span`, { class: `muted`, children: `Eigenschaften der Hexe, Ritualkenntnis und AsP des Vertrauten. Zaubert er allein: seine Eigenschaften, Probe −15 (WdZ S. 125).` })),
     k.akt && zeile(jsx(`span`, { class: `muted`, children: `Aktivierung: ${k.akt.p.join(`/`)} · ${k.akt.k}${k.akt.d ? ` · ${k.akt.d}` : ``}` })),
     k.akt && jsx(`button`, { class: `btn`, style: `margin-top:8px`, onClick: aktivieren, children: `Aktivieren (würfeln)` }),
     msg && jsx(`div`, { class: `hinweis`, children: msg }),
@@ -3033,6 +3061,7 @@ function RitualKarte({ r, mod, wahl, setWahl }) {
       jsx(Zaehler, { value: kosten, onChange: setKosten, min: 0, max: 99 }),
       jsx(`button`, { class: `btn ton grow`, disabled: ab || kosten <= 0, onClick: () => { heldAendern((t) => J(t, `asp`, -kosten, !0), { art: `AsP`, text: `${k.n}: −${kosten} AsP` }); setAb(!0); }, children: ab ? `Abgezogen` : `${kosten} AsP abziehen` }),
     ] }),
+    erg?.ok && jsx(RitualWirkung, { k, p: Math.max(0, erg.punkte ?? 0), w: Pa(h, r)?.rkw ?? 0 }, String(erg.text)),
   ] });
 }
 function fl({ r: e, onClose: t }) {
@@ -3063,7 +3092,7 @@ function fl({ r: e, onClose: t }) {
         children: [
           e.probe.join(` / `),
           ` · `,
-          g ? `${g.name} ${g.rkw ?? `–`}` : `Ritualkenntnis fehlt`,
+          e.katalog && ritualVon(e.name)?.tal ? `Talentprobe Musizieren oder Singen` : g ? `${g.name} ${g.rkw ?? `–`}` : `Ritualkenntnis fehlt`,
         ],
       }),
       jsx(`div`, {
@@ -3258,7 +3287,7 @@ function fl({ r: e, onClose: t }) {
                       children: [
                         o.ok
                           ? `Gelungen`
-                          : `Misslungen (Vorgabe: halbe Kosten, bitte nach Regelwerk prüfen)`,
+                          : e.katalog && [`Ringritual`, `Zaubertanz`, `Trommelzauber`].includes(ritualVon(e.name)?.t) ? `Misslungen` : `Misslungen (Vorgabe: halbe Kosten, bitte nach Regelwerk prüfen)`,
                         ` – AsP abziehen`,
                       ],
                     }),
@@ -3290,8 +3319,13 @@ function fl({ r: e, onClose: t }) {
                         }),
                       ],
                     }),
+                    e.katalog && ritualVon(e.name)?.t === `Vertrautenzauber` && jsx(`div`, { children: [
+                      jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: `Die AsP zahlt der Vertraute:` }),
+                      ...(n.begleiter ?? []).filter((b) => b.aspMax > 0).map((b) => jsx(`button`, { class: `btn ton`, style: `margin:6px 6px 0 0`, disabled: f || u <= 0, onClick: () => { heldAendern((h) => { let z = (h.begleiter ?? []).find((x) => x.id === b.id); z && (z.asp = Math.max(0, (z.asp ?? 0) - u)); }, { art: `AsP`, text: `${b.name}: −${u} AsP` }); p(!0); }, children: `${b.name}: −${u} AsP` }, b.id)),
+                    ] }),
                   ],
                 }),
+                o.ok && e.katalog && ritualVon(e.name) && !ritualVon(e.name).akt && jsx(RitualWirkung, { k: ritualVon(e.name), p: Math.max(0, o.punkte ?? 0), w: g?.rkw ?? 0 }),
                 jsx(`div`, {
                   class: `row`,
                   style: `margin-top:14px`,
@@ -3360,10 +3394,12 @@ function fl({ r: e, onClose: t }) {
                           (s(t), ul(t, `Ritual`), p(!1));
                           let kat = e.katalog ? ritualVon(e.name) : null,
                             kw = ritualKosten(e.kosten, kat?.g ? (vnWahl.grad ?? 0) : 0),
-                            o = kw.asp;
-                          // Ringrituale kosten auch bei Misslingen voll (WdZ S. 128)
+                            keule = kat?.g ? Math.min(3, (n.magie.rituale ?? []).filter((x) => /^Zauber der Keule/i.test(x.name ?? ``)).length) : 0,
+                            o = keule && kw.asp > 0 ? Math.max(1, kw.asp - keule) : kw.asp * (kat?.t === `Hexenfluch` ? (vnWahl.fluch ?? 1) : 1);
+                          keule && (t.schritte = [...t.schritte, { text: `Zauber der Keule (WdZ S. 168)`, wert: `−${keule} AsP` }]);
+                          // volle Kosten auch bei Misslingen: Ringrituale (WdZ S. 128), Tänze (S. 142), Trommelzauber (S. 173); misslungene Tanzen-Probe kostet nichts
                           kw.text && (t.schritte = [...t.schritte, { text: `Kosten ${kw.text}`, wert: `${o} AsP` }]);
-                          (d(t.ok || kat?.t === `Ringritual` ? o : Math.ceil(o / 2)),
+                          (d(t.vorprobe && kat?.t === `Zaubertanz` ? 0 : t.ok || [`Ringritual`, `Zaubertanz`, `Trommelzauber`].includes(kat?.t) ? o : Math.ceil(o / 2)),
                             t.einsen === 3 &&
                               g &&
                               heldAendern(

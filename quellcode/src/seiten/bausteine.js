@@ -2412,7 +2412,26 @@ const SEFFER_WAHL = [
   [`reise1`, `auf Reisen, eines von beiden fehlt`, 8],
   [`ohne`, `beides fehlt`, 12],
 ];
+// 1.121: Elfenlieder – Probe auf Musizieren oder Singen statt Ritualkenntnis (WdZ S. 136–139)
+function liedProbe(e, t, n, kat, mod, wahl, i) {
+  let taw = (x) => e.talente?.[x]?.taw ?? null,
+    da = [`Musizieren`, `Singen`].filter((x) => taw(x) !== null);
+  if (kat.beide ? da.length < 2 : !da.length) throw Error(`${n.name}: Dafür ${kat.beide ? `müssen die Talente Musizieren und Singen` : `muss das Talent Musizieren oder Singen`} aktiviert sein.`);
+  let erst = da.includes(wahl.lied) ? wahl.lied : [...da].sort((a, b) => taw(b) - taw(a))[0],
+    wurf = (tal) => {
+      let x = talentProbe(e, t, tal, { mod: mod + kat.m, sf: {} }, i);
+      x.schritte = x.schritte.flatMap((y) => (y.text === `Erschwernis (eingegeben)` ? [...(kat.m ? [{ ...y, text: `${kat.n} (WdZ S. ${kat.s})`, wert: mitVorzeichen(kat.m) }] : []), ...(mod ? [{ ...y, wert: mitVorzeichen(mod) }] : [])] : [y]));
+      return { ...x, titel: `${kat.n} – ${tal}`, text: `${kat.n}, ${x.text}`, einsen: 0, ritual: n };
+    },
+    a = wurf(erst);
+  if (!kat.beide || !a.ok) return a;
+  let b = wurf(da.find((x) => x !== erst));
+  return { ...b, schritte: [{ text: `${erst}-Probe gelungen: TaP*`, wert: String(a.punkte) }, ...b.schritte], punkte: Math.min(a.punkte ?? 0, b.punkte ?? 0) };
+}
 function Fa(e, t, n, r, i = Math.random, wahl = {}) {
+  let kat = n.katalog ? ritualVon(n.name) : null;
+  if (kat?.passiv) throw Error(`${kat.n} wirkt dauerhaft, dafür ist keine Probe nötig.`);
+  if (kat?.tal) return liedProbe(e, t, n, kat, r, wahl, i);
   let a = Pa(e, n);
   if (!a || a.rkw === null)
     throw Error(
@@ -2422,14 +2441,25 @@ function Fa(e, t, n, r, i = Math.random, wahl = {}) {
   (o.z(`${a.name} (RkW)`, a.rkw),
     r && o.z(`Erschwernis (eingegeben)`, mitVorzeichen(r)));
   // 1.120: Grunderschwernis aus dem Ritualkatalog, Grad-Erhöhung bei Schamanen (WdZ S. 155)
-  let kat = n.katalog ? ritualVon(n.name) : null;
   kat && !wahl.aktivierung && kat.m && (o.z(kat.g ? `Grad ${kat.g} (WdZ S. ${kat.s})` : `${kat.n} (WdZ S. ${kat.s})`, mitVorzeichen(kat.m)), (r += kat.m));
   kat?.g && wahl.grad > 0 && (o.z(`um ${wahl.grad} Grad erhöht (je +2)`, mitVorzeichen(2 * wahl.grad)), (r += 2 * wahl.grad));
+  // Hilfe der Keule: Schamanenrituale je Ritual um 1 erleichtert, höchstens 3 (WdZ S. 167)
+  let hilfe = kat?.g ? Math.min(3, (e.magie?.rituale ?? []).filter((x) => /^Hilfe der Keule/i.test(x.name ?? ``)).length) : 0;
+  hilfe && (o.z(`Hilfe der Keule (WdZ S. 167)`, mitVorzeichen(-hilfe)), (r -= hilfe));
+  // 1.121: Vorprobe – Zaubertanz auf Tanzen (WdZ S. 141), Trommelzauber auf Musizieren (WdZ S. 173); TaP* als zusätzliche Punkte
+  let vorTal = kat?.t === `Zaubertanz` ? `Tanzen` : kat?.mus ? `Musizieren` : null, bonus = 0;
+  if (vorTal) {
+    if ((e.talente?.[vorTal]?.taw ?? null) === null) throw Error(`${n.name}: Zuerst ist eine Probe auf ${vorTal} nötig, das Talent ist nicht aktiviert.`);
+    let v = talentProbe(e, t, vorTal, { mod: (kat.mus ?? 0) + (wahl.vorMod ?? 0), sf: {} }, i);
+    if (!v.ok) return { ...v, titel: `${n.name}: Vorprobe ${vorTal}`, text: `${n.name} – Vorprobe ${v.text}`, einsen: 0, ritual: n, vorprobe: !0 };
+    bonus = v.punkte ?? 0;
+    o.z(`Vorprobe ${vorTal}${kat.mus ? ` (${mitVorzeichen(kat.mus)})` : ``} gelungen (${v.wuerfel.map((x) => x.w).join(`, `)}): TaP* zusätzlich`, mitVorzeichen(bonus));
+  }
   for (let [name, w] of ritualErschwernis(e, wahl)) (o.z(name, mitVorzeichen(w)), (r += w));
   let s = probe3W20(
       n.probe,
       n.probe.map((e) => t.probe[e]),
-      a.rkw,
+      a.rkw + bonus,
       r + sfBoni(e, t, `ZAU`, o),
       o,
       i,
@@ -3766,10 +3796,13 @@ function KatalogWirkung({ wk, zfw, bezahlt = !1 }) {
     [eig, setEig] = useState(`KK`),
     [x, setX] = useState(1),
     [fertig, setFertig] = useState([]),
+    [vert, setVert] = useState({}),
     k0 = katalogEffekt(wk.name, { p: wk.p, w: zfw, x, eig }),
     maxX = Math.max(1, k0?.maxWahl ?? 1),
     k = k0?.wahl?.art === `zahl` && x > maxX ? katalogEffekt(wk.name, { p: wk.p, w: zfw, x: maxX, eig }) : k0;
   if (!k) return null;
+  let summeV = Object.values(vert).reduce((a, b) => a + b, 0), restV = (k.maxWahl ?? 0) - summeV;
+  if (k.wahl?.art === `verteilen`) for (let [n, v] of Object.entries(vert)) v && (k.mods[n] = (k.mods[n] ?? 0) + v);
   if (k.heil) return jsx(HeilWirkung, { k, zfw, h, p: wk.p, bezahlt });
   if (k.begleiter) return jsx(BegleiterWirkung, { k, h, p: wk.p, name: wk.name });
   let d = wirkungDauer(k.dauer ? { wd: k.dauer, k: wk.k, p: wk.p } : wk),
@@ -3786,6 +3819,14 @@ function KatalogWirkung({ wk, zfw, bezahlt = !1 }) {
       k.wahl?.art === `eig` && jsx(`label`, { class: `row`, style: `gap:8px;align-items:center;margin-top:6px`, children: [
         jsx(`span`, { class: `small`, children: `Eigenschaft:` }),
         jsx(`select`, { class: `f`, style: `width:auto`, value: eig, onChange: (e) => setEig(e.target.value), children: EIGENSCHAFTEN.map((n) => jsx(`option`, { value: n, children: n }, n)) }),
+      ] }),
+      k.wahl?.art === `verteilen` && jsx(`div`, { style: `margin-top:6px`, children: [
+        jsx(`div`, { class: `small`, children: `${k.wahl.label}: noch ${restV} von ${k.maxWahl}` }),
+        k.wahl.auf.length > 4 && jsx(`select`, { class: `f`, style: `margin-top:4px`, value: ``, onChange: (e) => { let n = e.target.value; n && setVert({ ...vert, [n]: vert[n] ?? 0 }); e.target.value = ``; }, children: [jsx(`option`, { value: ``, children: `Wert hinzufügen …` }), ...k.wahl.auf.filter((n) => !(n in vert)).map((n) => jsx(`option`, { value: n, children: n.replace(/^t:/, ``).replace(/^(at|pa|tp|gs)$/, (s) => s.toUpperCase()) }, n))] }),
+        ...(k.wahl.auf.length > 4 ? Object.keys(vert) : k.wahl.auf).map((n) => jsx(`div`, { class: `row`, style: `gap:8px;align-items:center;margin-top:6px`, children: [
+          jsx(`span`, { class: `small grow`, children: n.replace(/^t:/, ``).replace(/^(at|pa|tp|gs)$/, (s) => s.toUpperCase()) }),
+          jsx(Zaehler, { value: vert[n] ?? 0, min: 0, max: (vert[n] ?? 0) + Math.max(0, restV), onChange: (v) => setVert({ ...vert, [n]: v }) }),
+        ] }, n)),
       ] }),
       k.wahl?.art === `zahl` && jsx(`div`, { class: `row`, style: `gap:8px;align-items:center;margin-top:6px`, children: [
         jsx(`span`, { class: `small grow`, children: `${k.wahl.label} (höchstens ${maxX})${k.kostenText ? ` · Kosten: ${k.kostenText}` : ``}` }),

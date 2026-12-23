@@ -1066,7 +1066,7 @@ function berechneWerte(e) {
         (e.karma?.permVerl ?? 0)
       : 0,
     ne =
-      runden((aB.MU + aB.KL + aB.KO) / 5) +
+      runden((aB.MU - (e.kampf?.effekte ?? []).reduce((s, x) => s + (x.rest > 0 && x.flags?.includes(`ohneMR`) ? Number(x.mods?.MU) || 0 : 0), 0) + aB.KL + aB.KO) / 5) +
       S(`mr`) +
       vnWirkung(e, `MR`) +
       e.zukauf.mr +
@@ -1310,7 +1310,7 @@ function sonstZuordnen(t) {
   // 1.120: Ritualfertigkeiten und Rituallisten der Schamanen, Zibiljas und Zaubertänzer (Ritualkatalog)
   if ((m = s.match(/^Geister rufen \+(\d+), bannen \+(\d+), binden \+(\d+), aufnehmen \+(\d+)$/))) return { geister: { [`Geister rufen`]: +m[1], [`Geister bannen`]: +m[2], [`Geister binden`]: +m[3], [`Geister aufnehmen`]: +m[4] } };
   if ((m = s.match(/^(?:Rituale?|Magische Tänze): (.+)$/))) return { ritualListe: m[1].split(/[,;] /).map((x) => x.trim()) };
-  if ((m = s.match(/^(.+?)( \(verbilligt\))?$/)) && ritualVon(m[1])?.n === m[1]) return m[2] ? { ritualVerb: m[1] } : { ritual: m[1] };
+  if ((m = s.match(/^(.+?)( \(verbilligt\))?$/)) && !/\(/.test(m[1]) && ritualVon(m[1])) return m[2] ? { ritualVerb: m[1] } : { ritual: m[1] };
   // 1.102: Liturgiekenntnis, Talentspezialisierung, Rituale, magische SF
   if ((m = s.match(/^Liturgiekenntnis\s*\((.+)\)\s*\+?\s*(\d+)/))) return { lkw: [m[1].trim(), +m[2]] };
   if ((m = s.match(/^Talentspezialisierung\s+([A-ZÄÖÜ][\wäöüß/-]*(?:\s[A-ZÄÖÜ][\wäöüß/-]*)?)\s*\(([^)]+)\)$/)) && !/\boder\b/.test(s)) return { spez: [m[1], m[2]] };

@@ -1212,7 +1212,7 @@ test('1.120: Ritualkatalog – Proben, Kosten, Start-Rituale und Ritualfertigkei
       toc: d.magie.rituale.map((x) => x.name), text: text(wurf), kosten: H.ritualKosten('3W6 AsP', 1, () => 0.5).asp, fest: H.ritualKosten('13 AsP (1 pAsP)').asp, alias: H.ritualVon('M’char Utrak Rikaii')?.s,
     };
   });
-  assert.equal(r.n, 147);
+  assert.equal(r.n, 224);
   assert.deepEqual(r.probe, ['MU/CH/KK', 'IN/IN/CH', 'MU/CH/CH', 'KL/CH/FF', 'MU/IN/CH', 'KL/CH/FF']);
   assert.match(r.rk[0], /Geister bannen/); assert.match(r.rk[1], /Zibilja/); assert.match(r.rk[2], /Zaubert/); assert.match(r.rk[3], /Scharlatan/); assert.match(r.rk[4], /Geode/);
   assert.deepEqual(r.werte, [2, 1, 1, 0]);
@@ -1220,4 +1220,38 @@ test('1.120: Ritualkatalog – Proben, Kosten, Start-Rituale und Ritualfertigkei
   assert.ok(r.toc.includes('Reinigen des Wassers') && r.toc.includes('Exorzismus'), r.toc.join());
   assert.match(r.text, /Grad 3.*4/); assert.match(r.text, /Grad erhöht/);
   assert.equal(r.kosten, 16); assert.equal(r.fest, 13); assert.equal(r.alias, 160);
+});
+
+test('1.121: Rituale mit Vorprobe, Elfenlieder, Keule, Effekte', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, held = (p) => { const h = H.neuerHeld('T'); h.rasse = 'Mittelländer'; h.kultur = 'Mittelländische Städte'; h.profession = p; H.rkpAnwenden(h); return h; };
+    const text = (x) => x.schritte.map((y) => JSON.stringify(y)).join('|'), fehler = (f) => { try { f(); return ''; } catch (e) { return e.message; } };
+    const folge = (...w) => { let i = 0; return () => (w[Math.min(i++, w.length - 1)] - 0.5) / 20; };
+    const rit = (n, rk) => { const k = H.ritualVon(n); return { id: 'r', name: n, rk, probe: [...k.p], kosten: k.k, katalog: true }; };
+    const h = H.neuerHeld('T'); h.magie.rk = [{ id: 'x', name: 'Ritualkenntnis (Zaubertänze)', rkw: 5 }, { id: 'g', name: 'Geister binden', rkw: 5 }];
+    const w = () => H.berechneWerte(h), wurf = (n, rk, f, wahl) => H.ritualProbe(h, w(), rit(n, rk), 0, f, wahl);
+    delete h.talente.Tanzen; delete h.talente.Musizieren; delete h.talente.Singen;
+    const ohneTanz = fehler(() => wurf('Tanz der Ermutigung', 'x', folge(5)));
+    h.talente.Tanzen = { taw: 4 }; h.talente.Musizieren = { taw: 7 };
+    const gut = wurf('Tanz der Ermutigung', 'x', folge(5)), schlecht = wurf('Tanz der Ermutigung', 'x', folge(19));
+    const lied = wurf('Zaubermelodie', '', folge(5)), beide = fehler(() => wurf('Sorgenlied', '', folge(5)));
+    h.magie.rituale = [{ id: 'k', name: 'Hilfe der Keule' }, { id: 'l', name: 'Hilfe der Keule' }];
+    const jagd = wurf('Jagdfieber', 'g', folge(5));
+    const mr0 = w().mr; h.eig.MU.start = 13; const mrA = w();
+    h.kampf.effekte = [{ id: 'e', name: 'Schutz', rest: 5, einheit: 'Stunden', mods: { mr: 2, MU: 5 }, flags: ['ohneMR'] }]; const mrB = w();
+    const d = held('Durro-Dûn'), dw = held('Derwisch, Rufer der Macht Rastullahs'), a = held('Kristallomant');
+    return { ohneTanz, gut: [gut.ok, gut.punkte, text(gut)], schlecht: [schlecht.ok, !!schlecht.vorprobe], lied: [lied.ok, lied.punkte, text(lied)], beide, jagd: text(jagd), mr: mrB.mr - mrA.mr, mu: mrB.eig.MU - mrA.eig.MU,
+      odun: d.magie.rituale.map((x) => x.name), rkD: d.magie.rk.map((x) => x.name), derw: dw.magie.rituale.map((x) => [x.name, x.probe.join('/')]), krist: a.magie.rituale.map((x) => [x.name, x.kosten]), schaf: H.ritualVon('Attributo (Schamanenritual)').rk, vert: H.ritualVon('Schlaf rauben (Vertrauter)').t, fluch: H.ritualVon('Schlaf rauben').t };
+  });
+  assert.match(r.ohneTanz, /Tanzen/);
+  assert.equal(r.gut[0], true); assert.equal(r.gut[1], 9, 'RkW 5 + TaP* 4'); assert.match(r.gut[2], /Vorprobe Tanzen/);
+  assert.deepEqual(r.schlecht, [false, true]);
+  assert.equal(r.lied[0], true); assert.equal(r.lied[1], 1, 'TaW 7 − 6'); assert.match(r.lied[2], /Zaubermelodie/);
+  assert.match(r.beide, /Musizieren und Singen/);
+  assert.match(r.jagd, /Hilfe der Keule.*2/);
+  assert.equal(r.mr, 2); assert.equal(r.mu, 5);
+  assert.ok(r.odun.includes('Hauch des Odûn')); assert.ok(r.rkD.some((x) => /Durro/.test(x)));
+  assert.deepEqual(r.derw.find((x) => /Ruf des Krieges/.test(x[0]))?.[1], 'MU/CH/KO');
+  assert.ok(r.krist.some((x) => x[0] === 'Kristallbindung' && /13 AsP/.test(x[1])), JSON.stringify(r.krist));
+  assert.equal(r.schaf, 'Geister binden'); assert.equal(r.vert, 'Vertrautenzauber'); assert.equal(r.fluch, 'Hexenfluch');
 });
