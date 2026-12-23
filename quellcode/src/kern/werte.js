@@ -13,7 +13,7 @@ import { REGEL_DATEN } from '../daten/regeln.js';
 import { GOETTER_DATEN } from '../daten/goetter.js';
 
 // 1.29: Professionsliste nach Wege der Helden bereinigt (Namen, Fehleinträge, Hauptprofession)
-var PROF_WEG = new Set(["Besonderer Besitz", "Breitgefächerte Bildung", "Quecksilbers zu Festum", "Stammes krieger", "Zwerg mit seiner Resistenz gegen minemlische Gifte"]);
+var PROF_WEG = new Set(["Besonderer Besitz", "Breitgefächerte Bildung", "Quecksilbers zu Festum", "Zwerg mit seiner Resistenz gegen minemlische Gifte"]);
 var Nt = TALENT_DATEN,
   Pt = [
     {
@@ -1557,7 +1557,7 @@ function rkpSchluessel(h) {
 }
 // 1.96: Vorgaben einer Profession; bei Varianten zusammen mit der Grundprofession (ohne, was die Variante ersetzt)
 function professionVorgaben(name, tiefe = 0) {
-  let d = PROFESSION_VORGABEN[name];
+  let d = PROFESSION_VORGABEN[name] ?? PROFESSION_VORGABEN[PROF_FIX[name]];
   if (!d) return null;
   // 1.101: Grundprofession rekursiv (z. B. Feuerelementarist → Konzil der Elemente → Magier)
   let b = d.basis && d.basis !== name && tiefe < 4 ? professionVorgaben(d.basis, tiefe + 1) : null;
@@ -1578,7 +1578,7 @@ function professionVorgaben(name, tiefe = 0) {
 // GP einer Profession; Varianten mit „+N GP“ kommen zur Grundprofession dazu
 function professionGP(name) {
   let p = professionDaten.get(name),
-    b = PROFESSION_VORGABEN[name]?.basis;
+    b = (PROFESSION_VORGABEN[name] ?? PROFESSION_VORGABEN[PROF_FIX[name]])?.basis;
   return (p?.gp ?? 0) + (b ? (professionDaten.get(b)?.gp ?? 0) : 0);
 }
 function sfVerbilligt(h, name) {
@@ -1608,7 +1608,7 @@ function prof2Werte(h) {
   let p = h?.prof2;
   if (!p?.art) return { gp: 0, ap: 0, akt: 5 };
   if (p.art === `frei`) return { gp: Number(p.gp) || 0, ap: Number(p.ap) || 0, akt: 5 };
-  let basis = professionDaten.get(p.art === `veteran` ? p.name || h.profession : p.name)?.gp ?? 0,
+  let basis = professionGP(p.art === `veteran` ? p.name || h.profession : p.name),
     plus = p.art === `breit` ? 7 : 3;
   return { gp: basis + plus, ap: (basis + plus) * 50, akt: 8 };
 }

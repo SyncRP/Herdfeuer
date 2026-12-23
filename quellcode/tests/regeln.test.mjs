@@ -51,8 +51,8 @@ const rechne = (h) => page.evaluate((h) => { const w = __herdfeuer.berechneWerte
 
 test('Basiswerte nach DSA 4.1 (Mittelländer, alle Eigenschaften 13)', async () => {
   const w = await rechne(await held());
-  assert.equal(w.lepMax, 30, 'LeP = (KO+KO+KK)/2 + 10');
-  assert.equal(w.aupMax, 30, 'AuP = (MU+KO+GE)/2 + 10');
+  assert.equal(w.lepMax, 32, 'LeP = (KO+KO+KK)/2 + 10, Krieger +2 (WdH S. 103)');
+  assert.equal(w.aupMax, 33, 'AuP = (MU+KO+GE)/2 + 10, Krieger +3 (WdH S. 103)');
   assert.equal(w.mr, 4, 'MR = (MU+KL+KO)/5 − 4');
   assert.equal(w.iniBasis, 10, 'INI = (2·MU+IN+GE)/5');
   assert.equal(w.atBasis, 8, 'AT = (MU+GE+KK)/5');
@@ -509,8 +509,9 @@ test('1.93: Zweite Profession – GP, AP-Bonus, Aktivierungen und Einlesen', asy
     const hx = H.heldAusImport(xml);
     const tx = H.impText(`Profession: ${p1}\nVorteile: Veteran, Zäher Hund`, 'Foto');
     const ht = H.heldAusImport(tx);
-    return { g1: pd.get(p1).gp, g2: pd.get(p2).gp, breit, vet, frei, keine, hx: hx.prof2, ht: ht.prof2, p2 };
+    return { g1: H.professionGP(p1), g2: H.professionGP(p2), variante: H.prof2Werte({ prof2: { art: 'breit', name: 'Unterhändler' } }).gp, breit, vet, frei, keine, hx: hx.prof2, ht: ht.prof2, p2 };
   });
+  assert.equal(r.variante, 13, 'Legendensänger 4 + Unterhändler 2 + 7');
   assert.deepEqual(r.breit, { gp: r.g2 + 7, ap: (r.g2 + 7) * 50, akt: 8 });
   assert.deepEqual(r.vet, { gp: r.g1 + 3, ap: (r.g1 + 3) * 50, akt: 8 });
   assert.deepEqual(r.frei, { gp: 12, ap: 400, akt: 5 });
@@ -1011,4 +1012,40 @@ test('1.113.3: Talentpakete – Varianten enthalten die Grundwerte, geprüfte Pa
   assert.equal(w('Rashduler Säbelfechter', 'Säbel'), 4);
   assert.equal(w('Leichte Reiterei', 'Schleichen'), 2);
   for (const [p, v] of Object.entries(d)) if (/geprüft/.test(v.q)) assert.ok(v.z.every((r) => r[2] > 0), p);
+});
+
+test('1.114: Krieger, Gladiatoren, Tierkrieger mit Grundwerten; neue Professionen und Umbenennungen', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    const held = (p) => { const h = H.neuerHeld('K'); for (const k of Object.keys(h.eig)) h.eig[k].start = 12; h.profession = p; return h; };
+    const w = (p) => { const a = H.berechneWerte(held('')), b = H.berechneWerte(held(p)); return [b.lepMax - a.lepMax, b.aupMax - a.aupMax]; };
+    const vg = (p) => { const v = H.herkunftVorgaben(held(p)); return { vn: v.vn.map((x) => x.name), sf: v.sf.map((x) => x.name) }; };
+    return { werte: Object.keys(H.berechneWerte(held(''))).filter((k) => /lep|aup/i.test(k)), gareth: w('Krieger aus Gareth'), baburin: w('Krieger aus Baburin'), fasar: w('Fasarer Gladiator'), wolf: w('Wolf'),
+      hyl: vg('Krieger aus Hylailos'), wolfV: vg('Wolf'), alt: vg('Stammeskrieger'), troll: vg('Stammeskrieger der Trollzacker'), wald: vg('Stammeskrieger der Waldmenschen'), adersin: vg('Adersin'), wand: vg('Wanderer') };
+  });
+  assert.deepEqual(r.gareth, [2, 3], JSON.stringify(r));
+  assert.deepEqual(r.baburin, [1, 3]);
+  assert.deepEqual(r.fasar, [1, 2]);
+  assert.deepEqual(r.wolf, [0, 5]);
+  assert.ok(r.hyl.sf.includes('Rüstungsgewöhnung I') && !r.hyl.sf.includes('Linkhand') && r.hyl.vn.includes('Prinzipientreue'));
+  assert.ok(r.wolfV.vn.includes('Viertelzauberer') && r.wolfV.vn.includes('Schutzgeist'));
+  assert.ok(r.troll.vn.includes('Eisern') && r.troll.sf.includes('Hammerfaust') && !r.troll.sf.includes('Aufmerksamkeit'));
+  assert.ok(r.wald.sf.includes('Hruruzat'));
+  assert.ok(r.adersin.vn.includes('Arroganz') && r.adersin.vn.includes('Schulden'));
+  assert.ok(r.wand.vn.includes('Sippenlosigkeit') && !r.wand.vn.includes('Viertelzauberer'));
+  assert.deepEqual(r.alt, r.troll);
+});
+
+test('1.114: Talentpakete vom Buch – Stichproben', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const d = JSON.parse(await readFile(new URL('../public/daten/wdh-pakete-1.json', import.meta.url), 'utf8'));
+  const w = (p, t) => d[p].z.filter((r) => r[1] === t).reduce((a, r) => a + r[2], 0);
+  assert.equal(w('Wolf', 'Fährtensuchen'), 6);
+  assert.equal(w('Fischotter', 'Fallenstellen'), 0);
+  assert.equal(w('Kanutepeku', 'Sich Verstecken'), 1);
+  assert.equal(w('Auenläufer', 'Fährtensuchen'), 5);
+  assert.equal(w('Unterhändler', 'Tanzen'), 4);
+  assert.equal(w('Schule des Drachenkampfes zu Xorlosch', 'Reiten'), 0);
+  assert.equal(w('Achaz-Tempelwache', 'Raufen'), 3);
+  for (const [p, v] of Object.entries(d)) if (/am Buch/.test(v.q)) assert.ok(v.z.every((r) => r[2] > 0), p);
 });

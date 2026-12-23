@@ -916,7 +916,7 @@ function WdhPaketKarte() {
               style: `margin-top:4px`,
               children: /am Buch/.test(t.q)
                 ? `Direkt von der Buchseite in Wege der Helden übernommen. Zeilen mit „oder“ antippen und Talent wählen.`
-                : /geprüft 1\.113/.test(t.q)
+                : /geprüft 1\.11\d/.test(t.q)
                 ? `Aus Wege der Helden übernommen und mit zwei Texterkennungen gegengeprüft, einzelne Fehler sind möglich. Zeilen mit „oder“ antippen und Talent wählen.`
                 : `Aus Wege der Helden per Texterkennung übernommen. Bitte mit dem Buch vergleichen, bevor du buchst. Zeilen mit „oder“ antippen und Talent wählen.`,
             }),

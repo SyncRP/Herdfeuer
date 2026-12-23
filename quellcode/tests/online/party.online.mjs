@@ -108,10 +108,10 @@ test('Schaden: Meister sendet 5 TP ohne Rüstung, Spieler übernimmt', async () 
   const post = S.page.locator('.meister-post');
   await post.getByText('Treffer: 5 TP').waitFor();
   await post.getByRole('button', { name: 'Übernehmen' }).click();
-  await warteBis(async () => (await heldLokal()).energie?.lep === 20, 'LeP 25 → 20 beim Spieler');
-  await warteBis(async () => (await party(`mitglieder/${S.heldId}`))?.lep === 20, 'neue LeP beim Server');
+  await warteBis(async () => (await heldLokal()).energie?.lep === 22, 'LeP 27 → 22 beim Spieler');
+  await warteBis(async () => (await party(`mitglieder/${S.heldId}`))?.lep === 22, 'neue LeP beim Server');
   await M.page.locator('button', { hasText: /^Party$/ }).last().click();
-  await M.page.locator('td', { hasText: /^20$/ }).first().waitFor();
+  await M.page.locator('td', { hasText: /^22$/ }).first().waitFor();
   await M.foto('4-schaden');
 });
 
