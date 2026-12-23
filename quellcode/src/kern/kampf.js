@@ -975,6 +975,7 @@ function hi(e, t, n, r, i, a, o) {
           (s.name = `Entwaffnen`),
           o.z(`Entwaffnen: Grunderschwernis`, `−8`),
           c && o.z(`Ansage`, mitVorzeichen(-c)),
+          e.kampf.ks.mantelGriff && ((s.erschw -= 2), o.z(`Klinge mit dem Mantel gegriffen`, `+2`)),
           (s.effekt = ` – Entwaffnen: kein Schaden; Gegner KK-Probe, um die Waffe zu halten (WdS S. 61)`));
         break;
       case 8: {
@@ -1111,6 +1112,7 @@ function hi(e, t, n, r, i, a, o) {
           (s.name = r === 4 ? `Waffe zerbrechen` : `Entwaffnen`),
           o.z(`${s.name}: Grunderschwernis`, `−8`),
           c && o.z(`Ansage`, mitVorzeichen(-c)),
+          r === 5 && e.kampf.ks.mantelGriff && ((s.erschw -= 2), o.z(`Klinge mit dem Mantel gegriffen`, `+2`)),
           (s.effekt =
             r === 4
               ? ` – Waffe zerbrechen: danach KK-Probe (erleichtert um den BF der gegnerischen Waffe); der Gegner kann die Waffe fallen lassen`

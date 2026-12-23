@@ -851,6 +851,8 @@ function awBoni(e) {
     n.push([`Akrobatik TaW ${t} (ab 12: +1, je 3 weitere +1)`, 1 + Math.floor((t - 12) / 3)]);
   e.vn?.Flink && n.push([`Vorteil Flink`, 1]);
   e.vn?.[`Behäbig`] && n.push([`Nachteil Behäbig`, -1]);
+  // 1.125: Mantel um Schulter und Arm (Klingentänzer S. 141)
+  e.kampf?.ks?.mantel && n.push([`Mantel im Kampf`, 2]);
   return n;
 }
 // --- 1.16: Boni und Mali namentlich im Rechenweg ---

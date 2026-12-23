@@ -264,6 +264,8 @@ import {
   InfoI,
   zauberVariante,
   Fa,
+  Ja,
+  Ra,
 } from './seiten/bausteine.js';
 import {
   Do,
@@ -401,6 +403,7 @@ import {
 import {
   mindestwerteSetzen,
 } from './seiten/erschaffung.js';
+import { falleEntschaerfen, falleOhneProbe, falleReaktion, falleSuchen, fallenLicht } from './seiten/fallen.js';
 // 1.21: Fehlerprotokoll – sammelt Abstürze lokal, damit sie gemeldet werden können
 var FEHLER_KEY = `dsa41.fehler`;
 function fehlerMerken(e, t) {
@@ -3855,6 +3858,17 @@ function Eo() {
               },
               children: `Würfeln`,
             }),
+            k === `tal` &&
+              [`Sinnenschärfe`, `Schlösser Knacken`, `Feinmechanik`, `Zwergennase`, `Gefahreninstinkt`].includes(A) &&
+              jsx(`button`, {
+                class: `btn txt block`,
+                style: `margin-top:6px`,
+                onClick: () => {
+                  let art = [`Schlösser Knacken`, `Feinmechanik`].includes(A) ? `ent` : `such`;
+                  (sheetSchliessen(), setTimeout(() => (fallenOffen.value = art), 80));
+                },
+                children: `Fallen suchen und entschärfen …`,
+              }),
             k === `tal` &&
               A &&
               jsx(`button`, {
@@ -9077,6 +9091,8 @@ var heldLoeschenId = signal(null);
 
 // --- 1.53: Komfort am Spieltisch ---
 var erholungGlobal = signal(null),
+  // 1.125: Fenster „Fallen“ (such | ent)
+  fallenOffen = signal(null),
   // 1.64: Nachtruhe, die der Meister angesetzt hat (Auftrag bleibt bis zum Würfeln bestehen)
   nachtAuftrag = signal(null);
 
@@ -10112,6 +10128,9 @@ var Rm = document.getElementById(`app`);
     schadenNehmen: yi,
     erschaffungAbschliessen: oc,
     kampfSituation: ii,
+    fallen: { falleSuchen, falleEntschaerfen, falleOhneProbe, falleReaktion, fallenLicht },
+    meditation: Ra,
+    beschwoerung: Ja,
     fkMod: si,
     awBoni,
     patzer: (art, rnd, h, nat) => ui(art, new RechenSchritte(), rnd, h, nat),
@@ -10338,6 +10357,7 @@ export {
   eigModSchritte,
   eigeneVerdeckt,
   erholungGlobal,
+  fallenOffen,
   eu,
   farbModus,
   fc,

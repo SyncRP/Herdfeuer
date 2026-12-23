@@ -1,0 +1,43 @@
+// Herdfeuer – Spieldaten (nur Werte, kein Buchtext): Fallen nach Katakomben und Kavernen S. 62–74
+// t/s: Tarnung und Schwierigkeit [von, bis] (s null = lässt sich nicht entschärfen); tap: feste TaP*-Summe statt Aufschlag; tp: Schaden als Würfel, sp: ohne RS, tpA: gegen AuP
+export const FALLEN = [
+  { n: `Fallgrube`, a: `primitiv`, t: [1, 12], s: [0, 0], schaden: `je Schritt Tiefe 1W6−1 SP`, tp: `2W6-2`, sp: true, hilfe: `Mit Brett, Leiter oder Sprung überqueren`, seite: 66 },
+  { n: `Speergrube`, a: `primitiv`, t: [1, 12], s: [0, 0], schaden: `Sturzschaden +4W6 SP, Wundschwelle gesenkt`, tp: `6W6-2`, sp: true, hilfe: `Mit Brett, Leiter oder Sprung überqueren`, seite: 66 },
+  { n: `Klappengrube`, a: `mechanisch`, t: [5, 15], s: [3, 3], schaden: `wie Fallgrube`, tp: `2W6-2`, sp: true, hilfe: `Klappe beschweren`, seite: 66 },
+  { n: `Alarmfalle`, a: `mechanisch`, t: [4, 12], s: [1, 6], schaden: `keiner, alarmiert Wachen`, hilfe: `Auslöser umgehen oder überschreiten`, seite: 67 },
+  { n: `Giftnadel`, a: `primitiv oder mechanisch`, t: [3, 12], s: [0, 0], tap: 12, schaden: `1 TP + Gift`, tp: `1`, hilfe: `Rüstung an den Händen macht sie meist wirkungslos`, seite: 67 },
+  { n: `Todesrutsche`, a: `primitiv`, t: [2, 7], s: [0, 0], schaden: `Länge in Schritt × 1W6 TP(A)`, tp: `3W6`, tpA: true, hilfe: `Rutsche nicht betreten`, seite: 67 },
+  { n: `Rolltreppe`, a: `mechanisch`, t: [5, 15], s: [6, 12], schaden: `wie Todesrutsche`, tp: `3W6`, tpA: true, hilfe: `Mit Keilen blockieren`, seite: 67 },
+  { n: `Tritt- und Grifffalle`, a: `primitiv`, t: [0, 10], s: [0, 0], schaden: `1W3 bis 3W6 TP`, tp: `1W6`, hilfe: `Handschuhe, festes Schuhwerk, Decken`, seite: 68 },
+  { n: `Spießzaun`, a: `mechanisch`, t: [2, 12], s: [1, 3], schaden: `2W6+4 TP`, tp: `2W6+4`, hilfe: `Blockieren oder meiden`, seite: 68 },
+  { n: `Nagelbrett`, a: `mechanisch`, t: [4, 15], s: [2, 6], schaden: `1W6 bis 2W6+3 TP`, tp: `1W6`, hilfe: `Blockieren oder ausheben`, seite: 68 },
+  { n: `Alles Gute kommt von oben`, a: `primitiv`, t: [2, 3], s: [1, 1], schaden: `je nach Inhalt`, hilfe: `Gefäß herabnehmen`, seite: 68 },
+  { n: `Stein von oben`, a: `mechanisch`, t: [2, 5], s: [4, 6], schaden: `1W6+4 bis 3W6+10 TP`, tp: `1W6+4`, hilfe: `Auslöser überspringen`, seite: 69 },
+  { n: `Bolzenschleuder`, a: `mechanisch`, t: [5, 10], s: [4, 12], schaden: `1W6+6 TP oder nach Armbrust`, tp: `1W6+6`, hilfe: `Abschusslöcher verstopfen`, seite: 69 },
+  { n: `Speerschleuder`, a: `mechanisch`, t: [5, 10], s: [4, 12], schaden: `2W6+6 TP und mehr`, tp: `2W6+6`, hilfe: `Abschusslöcher verstopfen`, seite: 69 },
+  { n: `Schwingende Säulen`, a: `mechanisch`, t: [10, 10], s: null, schaden: `Sturz nach Tiefe (4 Schritt)`, tp: `4W6-4`, sp: true, hilfe: `Mit schweren Gegenständen prüfen; Sprung: Athletik +5`, seite: 70 },
+  { n: `Pendel`, a: `mechanisch`, t: [4, 12], s: [6, 13], schaden: `6W6+5 TP`, tp: `6W6+5`, hilfe: `Blockieren oder ausschwingen lassen`, seite: 71 },
+  { n: `Fallbeil`, a: `mechanisch`, t: [4, 12], s: [6, 13], schaden: `1W20+10 TP`, tp: `1W20+10`, hilfe: `Blockieren`, seite: 71 },
+  { n: `Kreissäge`, a: `magomechanisch`, t: [4, 12], s: [6, 13], schaden: `4W6+8 TP`, tp: `4W6+8`, hilfe: `Blockieren, Antimagie`, seite: 71 },
+  { n: `Seitenschwinger`, a: `mechanisch`, t: [6, 14], s: [8, 15], schaden: `6W6+5 TP`, tp: `6W6+5`, hilfe: `Blockieren`, seite: 71 },
+  { n: `Pendelkette`, a: `mechanisch`, t: [4, 12], s: [6, 15], schaden: `6W6+5 TP`, tp: `6W6+5`, hilfe: `Kurbelwelle blockieren`, seite: 71 },
+  { n: `Zermalmer`, a: `(mago-)mechanisch oder magisch`, t: [2, 8], s: [6, 13], schaden: `tödlich`, hilfe: `Blockieren oder Ausgang aufbrechen`, seite: 72 },
+  { n: `Presse`, a: `(mago-)mechanisch oder magisch`, t: [6, 15], s: [8, 15], schaden: `tödlich`, hilfe: `Decke abstützen`, seite: 72 },
+  { n: `Einsturz`, a: `(mago-)mechanisch`, t: [5, 12], s: [6, 13], schaden: `tödlich`, hilfe: `Auslöser meiden`, seite: 72 },
+  { n: `Walze`, a: `(mago-)mechanisch`, t: [0, 5], s: [4, 8], schaden: `2W20+10 TP`, tp: `2W20+10`, hilfe: `Weglaufen`, seite: 72 },
+  { n: `Sprühfalle: Flammenwolke`, a: `mechanisch`, t: [7, 15], s: [6, 15], schaden: `5W6 TP im Radius von 3 Schritt`, tp: `5W6`, hilfe: `Düse verstopfen`, seite: 72 },
+  { n: `Sprühfalle: Drachenodem`, a: `mechanisch`, t: [7, 15], s: [6, 15], schaden: `6W6 TP, eventuell Folgeschaden`, tp: `6W6`, hilfe: `Düse verstopfen`, seite: 72 },
+  { n: `Sprühfalle: Säurenebel`, a: `mechanisch`, t: [7, 15], s: [6, 15], schaden: `5W6 TP, auch Strukturschaden`, tp: `5W6`, hilfe: `Düse verstopfen`, seite: 72 },
+  { n: `Sprühfalle: Giftspritze`, a: `mechanisch`, t: [7, 15], s: [6, 15], schaden: `nach Gift`, hilfe: `Düse verstopfen`, seite: 72 },
+  { n: `Zauberzeichen`, a: `magisch`, t: [0, 12], s: null, schaden: `nach Zauberzeichen`, hilfe: `Beschädigen oder durch Kleintiere entladen`, seite: 73 },
+  { n: `Custodosigil-Bombe`, a: `magisch`, t: [4, 10], s: [0, 0], zfp: true, schaden: `1W6 bis 6W6+6 TP`, tp: `3W6`, hilfe: `Schwierigkeit = 2 × ZfP* des Zaubers`, seite: 74 },
+];
+// Lichtquellen: Helligkeit [üblich, von, bis] – senkt die Dunkelheit von 16
+export const FALLEN_LICHT = [
+  [`hell`, `Tageslicht / hell`, 16, 16, 16],
+  [`kerze`, `Kerze`, 5, 4, 6],
+  [`fackel`, `Fackel`, 10, 8, 12],
+  [`laterne`, `Laterne`, 10, 6, 14],
+  [`magie`, `Zauberlicht`, 8, 1, 16],
+  [`dunkel`, `völlig dunkel`, 0, 0, 0],
+];

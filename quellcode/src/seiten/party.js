@@ -142,6 +142,7 @@ import {
   Q,
   heldKlasse,
   portraitPfad,
+  SchlafRaum,
 } from './held.js';
 import {
   Wl,
@@ -2672,6 +2673,7 @@ function MeisterKarte({ mitglieder: mit }) {
     [voll, setVoll] = useState(!1),
     [vollWunden, setVollWunden] = useState(!0),
     [nUmst, setNUmst] = useState(0),
+    [nRaum, setNRaum] = useState(``),
     [nStd, setNStd] = useState(8),
     anfragen = Object.entries(partyDaten.value?.anfragen ?? {}).filter(([, a]) => a).sort((a, b) => b[1].t - a[1].t),
     empf = (titel) =>
@@ -2745,6 +2747,8 @@ function MeisterKarte({ mitglieder: mit }) {
               jsx(`h3`, { children: [`🌙 Nachtruhe ansetzen`, jsx(InfoI, { text: `Jeder gewählte Held würfelt auf seinem Gerät nach WdS: LeP 1W6 (+1 bei KO-Probe), Zauberer AsP 1W6 (+1 bei IN-Probe), Geweihte KaP nur mit Expertenregel. Schlafplatz, Wetter und Wache legst du hier fest.` })] }),
               empf(`Wer schläft`),
               jsx(Q, { l: `Schlafplatz, Wetter, Wache (−8 bis +2)`, v: nUmst, set: setNUmst, min: -8, max: 2 }),
+              jsx(`label`, { class: `fl`, children: `Besonderer Raum` }),
+              jsx(SchlafRaum, { value: nRaum, onChange: setNRaum }),
               jsx(Q, { l: `Stunden Schlaf`, v: nStd, set: setNStd, min: 0, max: 24 }),
               jsx(`button`, {
                 class: `btn block`,
@@ -2753,7 +2757,7 @@ function MeisterKarte({ mitglieder: mit }) {
                 onClick: async () => {
                   try {
                     let id = `r` + Date.now().toString(36);
-                    for (let h of wahl) await kampfSetzen(`aktionen/${h}/${id}`, { art: `rast`, text: `Der Meister ruft zur Nachtruhe`, umst: nUmst, stunden: nStd, t: Date.now() });
+                    for (let h of wahl) await kampfSetzen(`aktionen/${h}/${id}`, { art: `rast`, text: `Der Meister ruft zur Nachtruhe`, umst: nUmst, stunden: nStd, ...(nRaum ? { raum: nRaum } : {}), t: Date.now() });
                     (zeigeMeldung(`Nachtruhe ${anHelden(wahl.length)} gesendet`, !1, `ok`), sheetSchliessen());
                   } catch (e) {
                     zeigeMeldung(e.message, !1);
@@ -2965,7 +2969,7 @@ function MeisterPost() {
                   jsx(`div`, {
                     children:
                       a.art === `rast`
-                        ? `Nachtruhe: Regeneration würfeln${a.umst ? ` · Umstände ${mitVorzeichen(a.umst)}` : ``}${a.stunden != null ? ` · ${a.stunden} Std.` : ``}`
+                        ? `Nachtruhe: Regeneration würfeln${a.umst ? ` · Umstände ${mitVorzeichen(a.umst)}` : ``}${a.stunden != null ? ` · ${a.stunden} Std.` : ``}${a.raum ? ` · ${a.raum === `meditation` ? `Meditationskammer` : `Schlafkunde`}` : ``}`
                         : a.art === `auffuellen`
                         ? `Alles auffüllen: LeP, AuP, AsP, KaP voll${a.wunden ? `, Wunden geheilt` : ``}`
                         : a.art === `schaden`
@@ -2980,7 +2984,7 @@ function MeisterPost() {
                 disabled: !richtig,
                 onClick: () => {
                   try {
-                    if (a.art === `rast`) return ((nachtAuftrag.value = { code: s.code, heldId: s.heldId, id, umst: a.umst ?? 0, stunden: a.stunden ?? 8 }), (erholungGlobal.value = `nacht`));
+                    if (a.art === `rast`) return ((nachtAuftrag.value = { code: s.code, heldId: s.heldId, id, umst: a.umst ?? 0, raum: a.raum ?? ``, stunden: a.stunden ?? 8 }), (erholungGlobal.value = `nacht`));
                     if (a.art === `auffuellen`)
                       heldAendern(
                         (e) => {

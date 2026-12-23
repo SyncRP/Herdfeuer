@@ -3674,6 +3674,7 @@ function ml({ open: e, onClose: t }) {
     r = heldWerte.value,
     [i, a] = useState(Math.floor(Ia(n) / 2)),
     [o, s] = useState(!1),
+    [ort, setOrt] = useState(``),
     [c, l] = useState(null),
     [u, d] = useState(null),
     [f, p] = useState(``);
@@ -3719,6 +3720,8 @@ function ml({ open: e, onClose: t }) {
                   onChange: s,
                 }),
               }),
+              jsx(`label`, { class: `fl`, children: `Besonderer Ort` }),
+              jsx(G, { value: ort, options: [[``, `keiner`], [`donnerbach`, `Donnerbach −2`], [`kuslik`, `Kuslik −3, +1 AsP`]], onChange: setOrt }),
               jsx($, {
                 l: `LeP umwandeln (sinnvoll höchstens ${m})`,
                 v: h,
@@ -3744,6 +3747,7 @@ function ml({ open: e, onClose: t }) {
                     let e = Ra(n, r, {
                       erl: i,
                       thonnys: o,
+                      ort,
                       n: h,
                     });
                     (d(e.erg),
@@ -3871,9 +3875,16 @@ function hl({ open: e, onClose: t }) {
             jsx($, {
               l: `Ort (−7 bis +7)`,
               v: s.ort,
-              set: h(`ort`),
+              set: (v) => c({ ...s, ort: v, raum: `` }),
               min: -7,
               max: 7,
+            }),
+            jsx(`div`, {
+              class: `chips`,
+              style: `margin-top:6px`,
+              children: [[`Angepasster Beschwörungsraum`, -4], [`Eigene Kammer für Element oder Domäne`, -7]].map(([k, v]) =>
+                jsx(`button`, { class: `chip` + (s.raum === k ? ` on` : ``), onClick: () => c({ ...s, raum: s.raum === k ? `` : k, ort: s.raum === k ? 0 : v }), children: `${k} (bis −${-v})` }, k),
+              ),
             }),
             jsx($, {
               l: `Geschenke / Donarien`,
@@ -4164,6 +4175,13 @@ function gl({ open: e, onClose: t }) {
                 jsx(`div`, {
                   class: `hinweis`,
                   children: l,
+                }),
+              i.schritt < i.schritte &&
+                P(n, `Kraftlinienmagie I`) &&
+                jsx(cl, {
+                  t: `In der Halle der Metamorphosen zu Kuslik`,
+                  s: `alle Proben −3 dank Kraftlinienmagie I`,
+                  children: jsx(SchalterFeld, { checked: !!i.kuslik, onChange: (v) => heldAendern((h) => { h.magie.werkstatt.kuslik = v; }) }),
                 }),
               i.schritt < i.schritte &&
                 jsx(`button`, {

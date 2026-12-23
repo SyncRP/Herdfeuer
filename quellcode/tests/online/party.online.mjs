@@ -180,6 +180,20 @@ test('Versionen: Meister sieht veraltete Spieler, Spieler sieht ältere eigene A
   await M.page.locator('.versions-hinweis').waitFor({ state: 'detached', timeout: 15000 });
 });
 
+test('Nachtruhe mit besonderem Raum: Auftrag trägt den Raum, Spieler würfelt damit', async () => {
+  await meisterKnopf('Nachtruhe');
+  const sheet = M.page.locator('.sheet', { hasText: 'Nachtruhe ansetzen' });
+  await sheet.getByText('Schlafkunde', { exact: true }).click();
+  await sheet.getByRole('button', { name: 'Nachtruhe senden' }).click();
+  await warteBis(async () => Object.values((await party(`aktionen/${S.heldId}`)) ?? {}).some((a) => a.art === 'rast' && a.raum === 'schlafkunde'), 'Raum im Auftrag');
+  const vorher = (await heldLokal()).energie?.lep;
+  await S.page.locator('.meister-post', { hasText: 'Nachtruhe' }).getByRole('button').first().click();
+  const nacht = S.page.locator('.sheet', { hasText: 'Schlafraum nach der Schlafkunde' });
+  await nacht.waitFor({ timeout: 15000 });
+  await nacht.getByRole('button', { name: /Nachtruhe|würfeln/i }).last().click();
+  await warteBis(async () => { const l = (await heldLokal()).energie?.lep; return l === null || l >= vorher + 3; }, 'LeP mindestens +3 (1W6 + 2)');
+});
+
 test('Keine Fehler auf beiden Geräten', () => {
   assert.deepEqual([...M.fehler, ...S.fehler], []);
 });

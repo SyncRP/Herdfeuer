@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: talente (seit 1.93.4 aus app.js ausgelagert)
+import { fallenOffen } from '../app.js';
 import {
   Al,
   Ao,
@@ -473,6 +474,7 @@ function Sl() {
         onInput: a,
         placeholder: `Talent suchen …`,
       }),
+      e.ers.fertig && (!i.trim() || /fall/i.test(i)) && jsx(`button`, { class: `btn txt`, style: `padding-left:0`, onClick: () => (fallenOffen.value = `such`), children: `Fallen suchen und entschärfen` }),
       c.length === 0 &&
         jsx(`div`, {
           class: `leer`,

@@ -1,5 +1,7 @@
 // Herdfeuer – Spieldaten (nur Werte, kein Buchtext). Ausgelagert aus app.js.
 
+import { FALLEN } from './fallen.js';
+
 // Meisterschirm-Tabellen
 export const SCHIRM = [
   [`Zauberei`, `Zauberprobe: Modifikatoren`, [
@@ -115,4 +117,10 @@ export const SCHIRM = [
     [`Auge / Herz`, `+20 / +13 / +10`], [`Vierbeiner Rumpf`, `+4 / +3 / +2`], [`Vierbeiner Bein`, `+10 / +7 / +5`], [`Vierbeiner Kopf`, `+16 / +11 / +8`],
     [`Vierbeiner Schwanz`, `+8–16 / +5–11 / +4–8`], [`verwundbare Stelle`, `+12 / +8 / +6`], [`Sinnesorgane`, `+16 / +11 / +8 oder mehr`],
   ]],
+  [`Talente`, `Fallen: suchen und entschärfen`, [
+    [`Suchen (Sinnenschärfe)`, `+Tarnung (1–15)`], [`Entschärfen (Schlösser Knacken, Feinmechanik)`, `+Schwierigkeit (1–18)`], [`Meisterlicher Fallenbauer`, `bis +7`], [`Dunkelheit`, `16 − Helligkeit`],
+    [`Kerze / Fackel / Laterne`, `4–6 / 8–12 / 6–14 Helligkeit`], [`Spezialisierung Fallen`, `−2`], [`Kenntnis der Falle`, `−1 bis −5`], [`Werkzeug`, `−7 / −3 / 0 / +3 / +7 (fehlt)`],
+    [`Ab Schwierigkeit 10`, `doppelte Schwierigkeit an TaP*, 1 Probe je SR`], [`Ohne Probe`, `Schwierigkeit in SR, wenn TaW über 10 und über der Schwierigkeit`], [`Ausgelöst`, `IN-Probe (Überraschung, mit Sinnenschärfe), dann Körperbeherrschung oder Ausweichen + halbe Schwierigkeit`],
+  ]],
+  [`Talente`, `Fallen: Tarnung, Schwierigkeit, Schaden`, FALLEN.map((f) => [f.n, `T ${f.t.join(`–`)} · S ${f.s ? (f.tap ? `${f.tap} TaP*` : f.zfp ? `2 × ZfP*` : f.s[0] === f.s[1] ? f.s[0] : f.s.join(`–`)) : `–`} · ${f.schaden}`])],
 ];

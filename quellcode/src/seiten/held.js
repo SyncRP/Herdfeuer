@@ -748,7 +748,12 @@ function Jo(e, t, n = Math.random) {
     l = Ko(r),
     u = Wo(r),
     d = r.verw.lager.aktiv && r.verw.lager.qual < 0,
-    f = Y(6, n);
+    f = Y(6, n),
+    // 1.125: Schlafräume und Meditationskammern der Akademien (Hallen arkaner Macht S. 14f.)
+    schlafk = t.raum === `schlafkunde`,
+    inBonus = schlafk ? 1 : t.raum === `meditation` ? 2 : 0;
+  // Die luxuriöse Schlafstätte ersetzt Lagerplatz und einen eingegebenen Schlafplatz-Bonus
+  schlafk && ((l = 0), (d = !1), (t = { ...t, umst: Math.min(0, t.umst || 0) }));
   a.z(`LeP: 1W6`, f);
   // 1.64: alle gewürfelten Würfel anzeigen (LeP-W6, KO-W20, AsP-W6, IN-W20)
   let wl = [{ w: f, lbl: `LeP 1W6` }];
@@ -763,6 +768,7 @@ function Jo(e, t, n = Math.random) {
     o && (a.z(`Schnelle Heilung`, mitVorzeichen(o)), (f += o)),
     c && (a.z(`Schlechte Regeneration`, `−1`), f--),
     t.umst && (a.z(`Umstände`, mitVorzeichen(t.umst)), (f += t.umst)),
+    schlafk && (a.z(`Luxuriöse Schlafstätte (Schlafkunde)`, `+2`), (f += 2)),
     l && (a.z(`Lagerplatz`, mitVorzeichen(l)), (f += l)),
     u <= -99
       ? (a.z(`Wasser-/Nahrungsmangel: keine Regeneration`, `0`), (f = 0))
@@ -782,8 +788,9 @@ function Jo(e, t, n = Math.random) {
       _mr && (a.z(`Meisterliche Regeneration: fester Bonus`, `+3`), (e += 3)),
       (p = Y(20, n)),
       wl.push({ w: p, eig: `IN`, lbl: `IN-Probe` }),
-      a.z(`IN-Probe (${p} gegen ${i.eig.IN})`, p <= i.eig.IN ? `+1` : `0`),
-      p <= i.eig.IN && e++,
+      inBonus && a.z(schlafk ? `Schlafkunde: IN-Probe erleichtert` : `Meditationskammer: IN-Probe erleichtert`, `+${inBonus}`),
+      a.z(`IN-Probe (${p} gegen ${i.eig.IN + inBonus})`, p <= i.eig.IN + inBonus ? `+1` : `0`),
+      p <= i.eig.IN + inBonus && e++,
       s && (a.z(s > 0 ? `Astrale Regeneration` : `Astrale Regeneration / Astraler Block`, mitVorzeichen(s)), (e += s)));
     let _best = null;
     for (let t of Object.keys(r.sf)) {
@@ -799,6 +806,7 @@ function Jo(e, t, n = Math.random) {
         ? a.z(`SF ${_best[0]}: ersetzt durch Meisterliche Regeneration`, `0`)
         : (a.z(`SF ` + _best[0], mitVorzeichen(_best[1])), (e += _best[1])));
     (t.umst && (a.z(`Umstände`, mitVorzeichen(t.umst)), (e += t.umst)),
+      schlafk && (a.z(`Luxuriöse Schlafstätte (Schlafkunde)`, `+2`), (e += 2)),
       l && (a.z(`Lagerplatz`, mitVorzeichen(l)), (e += l)));
     let o = Aa(r);
     (o > 0 &&
@@ -3788,6 +3796,21 @@ function TrankBereich(p) {
   });
 }
 
+// 1.125: besondere Räume für die Nachtruhe
+var SCHLAFRAUM = [
+  [``, `keiner`, ``],
+  [`schlafkunde`, `Schlafkunde`, `Schlafraum nach der Schlafkunde: +2 LeP, +2 AsP, IN-Probe um 1 erleichtert`],
+  [`meditation`, `Meditationskammer`, `Meditationskammer: IN-Probe für den zusätzlichen AsP um 2 erleichtert`],
+];
+function SchlafRaum({ value, onChange }) {
+  return jsx(Fragment, {
+    children: [
+      jsx(G, { value, options: SCHLAFRAUM.map((x) => [x[0], x[1]]), onChange }),
+      value && jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: SCHLAFRAUM.find((x) => x[0] === value)?.[2] }),
+    ],
+  });
+}
+
 function ErholungSheet({ open: e, onClose: t, start: _start }) {
   let n = aktHeld.value,
     r = heldWerte.value,
@@ -3804,6 +3827,7 @@ function ErholungSheet({ open: e, onClose: t, start: _start }) {
     [ee, te] = useState(``),
     [tTyp, setTTyp] = useState(`heil`),
     [krank, setKrank] = useState(!1),
+    [raum, setRaum] = useState(``),
     [tQual, setTQual] = useState(`C`),
     [tInv, setTInv] = useState(null),
     [tFrei, setTFrei] = useState(``),
@@ -3811,7 +3835,7 @@ function ErholungSheet({ open: e, onClose: t, start: _start }) {
   let auftrag = nachtAuftrag.value && n && nachtAuftrag.value.heldId === n.id ? nachtAuftrag.value : null,
     nachtErlaubt = !spielerGebunden(n) || !!auftrag;
   useEffect(() => {
-    auftrag && (s(auftrag.umst), l(auftrag.stunden));
+    auftrag && (s(auftrag.umst), l(auftrag.stunden), setRaum(auftrag.raum ?? ``));
   }, [auftrag?.id]);
   useEffect(() => {
     if (!e) return;
@@ -3923,6 +3947,9 @@ function ErholungSheet({ open: e, onClose: t, start: _start }) {
                 min: 0,
                 max: 24,
               }),
+            !auftrag && jsx(`label`, { class: `fl`, children: `Besonderer Raum` }),
+            !auftrag && jsx(SchlafRaum, { value: raum, onChange: setRaum }),
+            auftrag && raum && jsx(`div`, { class: `small`, style: `margin-top:8px`, children: SCHLAFRAUM.find((x) => x[0] === raum)?.[2] }),
             jsx(Wl, {
               t: `Held ist erkrankt`,
               s: `keine LeP, höchstens 1 AsP (WdS S. 160)`,
@@ -3937,6 +3964,7 @@ function ErholungSheet({ open: e, onClose: t, start: _start }) {
                     umst: o,
                     stunden: c,
                     krank,
+                    raum,
                   });
                   (C(e.erg), fc(e.erg, `Regeneration`, e.h));
                   if (auftrag) {
@@ -6061,6 +6089,7 @@ export {
   trankBeschreibung,
   TrankBereich,
   ErholungSheet,
+  SchlafRaum,
   yc,
   bc,
   xc,

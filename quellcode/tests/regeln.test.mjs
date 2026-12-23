@@ -1324,3 +1324,60 @@ test('1.122: Soldaten und Söldner mit gemeinsamen Grundwerten (WdH S. 113, 116)
   assert.equal(r.alt, 'Leichte Reiterei (Söldner)'); assert.equal(r.gp, 8); assert.deepEqual(r.be.slice(2), [6, 10]);
   assert.ok(r.sf.includes('Rüstungsgewöhnung I') && r.sf.includes('Standfest (Talente)'), r.sf.join());
 });
+
+test('1.125: Fallen, Mantel im Kampf und besondere Orte', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, F = H.fallen, h = H.neuerHeld('T'), w = (h) => H.berechneWerte(h);
+    for (const k of Object.keys(h.eig)) h.eig[k].start = 13;
+    h.talente.Sinnenschärfe = { taw: 10 }; h.talente['Schlösser Knacken'] = { taw: 12 }; h.talente.Körperbeherrschung = { taw: 6 };
+    const mit = (n, stufe) => { const x = structuredClone(h); x.vn[n] = { stufe }; return x; };
+    const licht = [F.fallenLicht(h, 10).mod, F.fallenLicht(h, 0).mod, F.fallenLicht(mit('Nachtblind', 1), 6).mod, F.fallenLicht(mit('Nachtsicht', 1), 6).mod, F.fallenLicht(mit('Nachtsicht', 1), 12).mod, F.fallenLicht(mit('Nachtsicht', 1), 0).mod, F.fallenLicht(mit('Dämmerungssicht', 1), 6).mod];
+    const o = { tarn: 5, schwer: 5, tap: 0, meister: 0, hell: 16, plan: 0, hilfe: 0, sonst: 0, werkzeug: 0, talent: 'Schlösser Knacken', rettung: 'kb', nase: 'plus', angst: true, instinkt: true };
+    const such = F.falleSuchen(h, w(h), { ...o, hell: 10 }, () => 0.4), blind = F.falleSuchen(h, w(h), { ...o, tarn: 15, hell: 0 }, () => 0.4);
+    const neu = F.falleSuchen(mit('Neugier', 8), w(h), { ...o, Neugier: true }, () => 0.9);
+    const leicht = F.falleEntschaerfen(h, w(h), { ...o, werkzeug: -3 }, () => 0.4);
+    const lang = F.falleEntschaerfen(h, w(h), { ...o, schwer: 10 }, () => 0.1), lang2 = F.falleEntschaerfen(h, w(h), { ...o, schwer: 10, stand: { tap: 19, sr: 4 } }, () => 0.1);
+    const nadel = F.falleEntschaerfen(h, w(h), { ...o, schwer: 0, tap: 12 }, () => 0.1);
+    const ohne = [F.falleOhneProbe(h, o), F.falleOhneProbe(h, { ...o, schwer: 12 }), F.falleOhneProbe(h, { ...o, talent: 'Feinmechanik' })];
+    const auf = [F.falleReaktion(h, w(h), o, () => 0.96).ok, F.falleReaktion(h, w(h), o, () => 0.2).ok, F.falleReaktion(h, w(h), { ...o, rettung: 'aw', schwer: 10 }, () => 0.2).schritte];
+    // Mantel
+    const aw0 = w(h).ausweichen, m = structuredClone(h); m.kampf.ks.mantel = true;
+    // Orte
+    const z = structuredClone(h); z.vn.Vollzauberer = {}; z.energie.lep = 5; z.energie.asp = 1;
+    const nacht = (raum, x = {}) => H.nachtruhe(z, { umst: 0, stunden: 8, raum, ...x }, () => 0.3).erg;
+    z.sf['Astrale Meditation'] = {}; const wz = w(z), med = (ort) => H.meditation(z, { ...wz, magiebegabt: true, asp: 5, aspMax: 40, lep: 25 }, { n: 5, erl: 0, ort }, () => 0.3).erg;
+    return { licht, such, blind, neu, leicht, lang, lang2, nadel, ohne, auf, aw: w(m).ausweichen - aw0, n0: nacht(''), n1: nacht('schlafkunde'), n1b: nacht('schlafkunde', { umst: 3 }), n2: nacht('meditation'), m0: med(''), m1: med('kuslik'), m2: med('donnerbach'), magie: wz.magiebegabt };
+  });
+  assert.deepEqual(r.licht, [6, 16, 16, 5, 1, 16, 5]);
+  assert.ok(r.such.schritte.some((s) => /Tarnung/.test(s.text)) && r.such.schritte.some((s) => /Dunkelheit/.test(s.text)));
+  assert.equal(r.such.ok, true); assert.equal(r.blind.ok, false);
+  assert.equal(r.neu.ok, false); assert.match(r.neu.text, /Neugier/);
+  assert.equal(r.leicht.entschaerft, true); assert.equal(r.leicht.stand, null);
+  assert.equal(r.lang.entschaerft, false); assert.ok(r.lang.stand.tap > 0 && r.lang.stand.sr === 1); assert.equal(r.lang2.entschaerft, true);
+  assert.equal(r.nadel.schritte.some((s) => /Schwierigkeit der Falle/.test(s.text)), false);
+  assert.deepEqual(r.ohne, [5, 0, 0]); assert.deepEqual(r.auf.slice(0, 2), [false, true]);
+  assert.ok(r.auf[2].some((s) => /halbe Schwierigkeit/.test(s.text) && /5/.test(s.wert)));
+  assert.equal(r.aw, 2);
+  const lep = (e) => Number(/LeP \+(\d+)/.exec(e.text)[1]), asp = (e) => Number(/AsP \+(\d+)/.exec(e.text)?.[1]);
+  assert.equal(lep(r.n1) - lep(r.n0), 2); assert.equal(lep(r.n1b), lep(r.n1)); assert.equal(lep(r.n2), lep(r.n0));
+  if (r.magie) { assert.equal(asp(r.n1) - asp(r.n0), 2); assert.ok(r.n2.schritte.some((s) => /Meditationskammer/.test(s.text))); }
+  assert.match(r.m0.text, /in 5 AsP/); assert.match(r.m1.text, /in 6 AsP/); assert.ok(r.m2.schritte.some((s) => /Donnerbach/.test(s.text)));
+});
+
+test('1.125: Klinge mit dem Mantel gegriffen erleichtert ein Entwaffnen, Beschwörung nennt jeden Posten', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, h = H.neuerHeld('T');
+    for (const k of Object.keys(h.eig)) h.eig[k].start = 13; h.sf.Entwaffnen = {}; h.sf.Binden = {}; h.kampf.talente.Schwerter = { taw: 10, at: 5, pa: 5 };
+    h.kampf.nk = [{ id: 's', name: 'Schwert', talent: 'Schwerter', tp: '1W6+4', wmAt: 0, wmPa: 0, ini: 0, bf: 1, gewicht: 80, dk: 'N', tpkk: '11/4' }];
+    const wurf = (x) => H.kampfProbe(x, { art: 'AT', waffeId: 's', talent: 'Schwerter', mod: 0, man: 7, p: { x: 0 }, sf: {}, aw: { art: 0, fk: 0, nah: false } }, () => 0.3);
+    let a, b, nach, fehler = '';
+    try { a = wurf(h); const m = structuredClone(h); m.kampf.ks.mantel = m.kampf.ks.mantelGriff = true; b = wurf(m); b.aenderung(m); nach = m.kampf.ks.mantelGriff; } catch (e) { fehler = e.message; }
+    let be = null; try { h.vn.Vollzauberer = {}; h.zauber['Elementarer Diener'] = { zfw: 10 }; const z = { typ: 2, bs: 4, wn: 0, ausr: -1, faeh: 0, zeit: 0, ort: -7, raum: 'Kammer', gesch: 0, mat: 0, eig: 2, sonst: 0 }; be = H.beschwoerung(h, H.berechneWerte(h), 'Elementarer Diener', z, () => 0.3).schritte; } catch (e) { fehler += ' | ' + e.message; }
+    return { a: a?.schritte, b: b?.schritte, nach, be, fehler };
+  });
+  assert.equal(r.fehler, '');
+  assert.ok(r.a.some((s) => /Entwaffnen: Grund/.test(s.text)));
+  assert.ok(!r.a.some((s) => /Mantel/.test(s.text)) && r.b.some((s) => /Mantel/.test(s.text)));
+  assert.equal(r.nach, false);
+  for (const n of ['Ausrüstung', 'Kammer', 'Besondere Eigenschaften']) assert.ok(r.be.some((s) => s.text === n), n);
+});

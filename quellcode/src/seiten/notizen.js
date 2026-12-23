@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: notizen (seit 1.93.4 aus app.js ausgelagert)
+import { FallenGlobal } from './fallen.js';
 import { WuerfelTeller } from './wuerfel3d.js';
 import {
   Df,
@@ -683,7 +684,7 @@ function Hintergrund({ start }) {
 
 function Wurzel() {
   let start = appModus.value !== `meister` && !aktHeld.value;
-  return jsx(Fragment, { children: [jsx(Hintergrund, { start }), appModus.value === `meister` ? jsx(MeisterApp, {}) : jsx(HauptApp, {}), appModus.value !== `meister` && aktHeld.value && jsx(ErholungGlobal, {}), jsx(UebergabeAutomatisch, {})] });
+  return jsx(Fragment, { children: [jsx(Hintergrund, { start }), appModus.value === `meister` ? jsx(MeisterApp, {}) : jsx(HauptApp, {}), appModus.value !== `meister` && aktHeld.value && jsx(ErholungGlobal, {}), appModus.value !== `meister` && aktHeld.value && jsx(FallenGlobal, {}), jsx(UebergabeAutomatisch, {})] });
 }
 
 export {

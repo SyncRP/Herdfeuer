@@ -1339,7 +1339,11 @@ function gi(e, t, n = Math.random) {
     schritte: i.schritte,
     patzer: D.typ === -1,
     kritisch: ae,
-    aenderung: (e) => v.forEach((t) => t(e)),
+    aenderung: (e) => {
+      // 1.125: gegriffene Klinge gilt nur für das nächste Entwaffnen
+      y.name === `Entwaffnen` && e.kampf.ks.mantelGriff && (e.kampf.ks.mantelGriff = !1);
+      v.forEach((t) => t(e));
+    },
   };
   return (
     O.treffer &&
@@ -2497,12 +2501,16 @@ function Ra(e, t, n, r = Math.random) {
     mitVorzeichen(-n.erl),
   ),
     n.thonnys && i.z(`Thonnys`, `−3`));
+  // 1.125: besondere Orte (Hallen arkaner Macht): Donnerbach −2; Kuslik −3 und 1 AsP mehr
+  let ortErl = { donnerbach: 2, kuslik: 3 }[n.ort] ?? 0,
+    ortAsp = n.ort === `kuslik` ? 1 : 0;
+  ortErl && i.z(n.ort === `kuslik` ? `Halle der Metamorphosen zu Kuslik` : `Seminar zu Donnerbach (Nodix)`, mitVorzeichen(-ortErl));
   let a = [`IN`, `CH`, `KO`],
     o = probe3W20(
       a,
       a.map((e) => t.probe[e]),
       0,
-      -n.erl - (n.thonnys ? 3 : 0) + sfBoni(e, t, `ZAU`, i),
+      -n.erl - ortErl - (n.thonnys ? 3 : 0) + sfBoni(e, t, `ZAU`, i),
       i,
       r,
     ),
@@ -2510,13 +2518,14 @@ function Ra(e, t, n, r = Math.random) {
   o.ok &&
     (n.thonnys || i.z(`Einsatz zum Anstoßen`, `−1 AsP`),
     i.z(`Umwandlung (${n.n} Spielrunden)`, `${n.n} LeP → ${n.n} AsP`),
+    ortAsp && i.z(`Halle der Metamorphosen zu Kuslik`, `+1 AsP`),
     n.thonnys ||
       ((s = Y(3, r) - 1),
       i.z(`Erschöpfung der Meditation: 1W3−1 LeP`, mitVorzeichen(-s))));
   let c = t.lep - n.n - s,
-    l = Math.min(t.aspMax, t.asp - +!n.thonnys + n.n),
+    l = Math.min(t.aspMax, t.asp - +!n.thonnys + n.n + ortAsp),
     u = o.ok
-      ? `Astrale Meditation gelungen: ${n.n} LeP in AsP umgewandelt (${n.n} SR)${s > 0 ? `, danach −${s} LeP` : ``}. LeP ${c}, AsP ${l}`
+      ? `Astrale Meditation gelungen: ${n.n} LeP in ${n.n + ortAsp} AsP umgewandelt (${n.n} SR)${s > 0 ? `, danach −${s} LeP` : ``}. LeP ${c}, AsP ${l}`
       : `Astrale Meditation misslungen: ${o.text}`;
   return {
     erg: {
@@ -2544,7 +2553,8 @@ function Ja(e, t, n, r, i = Math.random) {
   (r.typ === 2 &&
     P(e, `Elementarist`) &&
     (a.z(`SF Elementarist (EG S. 142)`, `−3`), (s -= 3)),
-    o && a.z(`weitere Modifikatoren`, mitVorzeichen(o)));
+    // 1.125: jeder Posten einzeln benannt
+    [[`Ausrüstung`, r.ausr], [`Fähigkeiten des Beschwörers`, r.faeh], [`Zeit / Sternkonstellation`, r.zeit], [r.raum || `Ort`, r.ort], [`Geschenke / Donarien`, r.gesch], [`Qualität der Materialien`, r.mat], [`Besondere Eigenschaften`, r.eig], [`Sonstiges`, r.sonst]].forEach(([k, v]) => v && a.z(k, mitVorzeichen(v))));
   let c = Aa(e);
   if (e.magie.ort.typ === `in einem Nodix` && c > 0 && r.typ !== 4) {
     let e = r.typ === 2 ? Math.floor(c / 4) : Math.floor(c / 2);
@@ -2577,12 +2587,15 @@ function to(e, t, n = Math.random) {
   if (!e.talente.Magiekunde)
     throw Error(`Talent Magiekunde ist nicht eingetragen.`);
   let a = new RechenSchritte(),
-    o = Math.floor(i.zuschlag / 2),
+    halb = Math.floor(i.zuschlag / 2),
+    o = halb - (i.kuslik && P(e, `Kraftlinienmagie I`) ? 3 : 0),
     s = 0,
     c = 0,
     l = 0,
     u = !1,
     d = [];
+  a.z(`halber Zuschlag der Forschung`, mitVorzeichen(halb));
+  i.kuslik && P(e, `Kraftlinienmagie I`) && a.z(`Halle der Metamorphosen zu Kuslik (Kraftlinienmagie I)`, `−3`);
   for (let r = 0; r < 2; r++) {
     let f = talentProbe(
       e,
@@ -2636,7 +2649,7 @@ function to(e, t, n = Math.random) {
         (i.zfp = 0),
         (f += ` – Schritt ${i.schritt} von ${i.schritte} geschafft`),
         i.schritt >= i.schritte &&
-          (f += `. FORSCHUNG ABGESCHLOSSEN: neuen Zauber eintragen (ZfW = niedrigster ZfW − ${o}, mind. 0; Kosten ${mitVorzeichen(i.kosten)} AsP) und ${i.ap} AP bezahlen.`)));
+          (f += `. FORSCHUNG ABGESCHLOSSEN: neuen Zauber eintragen (ZfW = niedrigster ZfW − ${halb}, mind. 0; Kosten ${mitVorzeichen(i.kosten)} AsP) und ${i.ap} AP bezahlen.`)));
   return (
     a.z(`Ergebnis`, ``),
     {

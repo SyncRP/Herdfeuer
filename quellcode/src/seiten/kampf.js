@@ -60,6 +60,7 @@ import {
   Y,
   fa,
   mitVorzeichen,
+  eigenschaftsProbe,
 } from '../kern/proben.js';
 import {
   An,
@@ -1509,6 +1510,49 @@ function ql({ titel: e, info: t, children: n, start: r = !1, blatt }) {
   });
 }
 
+// 1.125: Mantel im Kampf (Klingentänzer S. 141): Ausweichen +2, Klinge greifen, Finte, Schmutzige Tricks
+function MantelBereich() {
+  let e = aktHeld.value,
+    t = e.kampf.ks,
+    [erg, setErg] = useState(null);
+  return jsx(Fragment, {
+    children: [
+      jsx(Wl, {
+        t: [`Mantel um Schulter und Arm`, jsx(InfoI, { text: `Ausweichen +2. Den Mantel vorschnellen lassen wirkt wie eine Finte. Den Mantel werfen: im waffenlosen Kampf „Schmutzige Tricks“ wählen (1W6 AuP oder INI).` })],
+        s: `Ausweichen +2`,
+        children: jsx(SchalterFeld, {
+          checked: !!t.mantel,
+          label: `Mantel um Schulter und Arm`,
+          onChange: (v) => (setErg(null), heldAendern((h) => { h.kampf.ks.mantel = v; v || (h.kampf.ks.mantelGriff = !1); })),
+        }),
+      }),
+      t.mantel &&
+        jsx(`button`, {
+          class: `btn ton block`,
+          style: `margin-top:8px`,
+          disabled: !!t.mantelGriff,
+          onClick: () => {
+            let r = eigenschaftsProbe(e, heldWerte.value, `FF`, { mod: 0, sf: {} });
+            r.titel = `Klinge mit dem Mantel greifen (FF)`;
+            if (r.ok) {
+              r.text += ` – das nächste Entwaffnen ist um 2 erleichtert`;
+              heldAendern((h) => { h.kampf.ks.mantelGriff = !0; }, { art: `Kampf`, text: r.text });
+            } else {
+              let tp = Y(6),
+                s = yi(e, { tp, tpA: !1, zone: regelAn(e, `Zonen`) ? 4 : 7, rsAbziehen: !0, ignorieren: !1 });
+              r.text += ` – 1W6 = ${tp} TP: ${s.text}`;
+              r.schritte = [...r.schritte, ...s.schritte];
+              heldAendern((h) => { s.aenderung(h); }, { art: `Schaden`, text: r.text });
+            }
+            (setErg(r), (letzterWurf.value = r));
+          },
+          children: t.mantelGriff ? `Klinge gegriffen: Entwaffnen +2` : `Gegnerische Klinge greifen (FF-Probe)`,
+        }),
+      erg && jsx(`div`, { class: `small`, style: `margin-top:8px`, children: erg.text }),
+    ],
+  });
+}
+
 function Jl({ blatt } = {}) {
   let e = aktHeld.value,
     t = e.kampf.ks,
@@ -1567,6 +1611,7 @@ function Jl({ blatt } = {}) {
         min: -6,
         max: 6,
       }),
+      jsx(MantelBereich, {}),
       jsx(`button`, {
         class: `btn txt`,
         style: `margin-top:8px;padding-left:0`,
