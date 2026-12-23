@@ -21,7 +21,7 @@ export const EFFEKT_KATALOG = {
   'Pech an den Hals wünschen': { dauer: `p Tage`, ziel: `beide`, mods: { MU: `-1`, KL: `-1`, IN: `-1`, CH: `-1`, FF: `-1`, GE: `-1`, KO: `-1`, KK: `-1`, at: `-1`, pa: `-1`, aw: `-1`, fk: `-1` }, flags: [`ohneBasis`], hinweis: `Dazu Pechmagnet und Tollpatsch.` },
   'Zunge lähmen': { dauer: `p Stunden`, ziel: `beide`, mods: { zauber: `-7` }, hinweis: `Nur Zauber mit gesprochener Formel.` },
   Krötengift: { dauer: `7 Tage`, ziel: `beide`, mods: { CH: `-1`, FF: `-1` }, hinweis: `Hält bis zur magischen Heilung (mindestens 7 LeP) an.` },
-  Orbitarium: { dauer: `p SR`, ziel: `selbst`, wahl: { art: `zahl`, label: `Bonus (2 bis 5 nach Situation)`, max: `5` }, mods: { 't:Sternkunde': `x` } },
+  Orbitarium: { dauer: `p SR`, ziel: `selbst`, wahl: { art: `zahl`, label: `Bonus (2 bis 5 nach Situation)`, max: `5` }, mods: { 't:Sternenkunde': `x` } },
   'Schutz des Dolches': { dauer: `p SR`, ziel: `selbst`, mods: { 't:Sich Verstecken': `w`, 't:Schwimmen': `w`, 't:Wildnisleben': `w` }, hinweis: `Nur in weitgehend natürlicher Umgebung.` },
   'Weg des Dolches': { dauer: `p KR`, ziel: `selbst`, wahl: { art: `zahl`, label: `Bonus auf Orientierung`, max: `7` }, mods: { 't:Orientierung': `x` } },
   'Brazoragh Ghorkai': { dauer: `p Stunden`, ziel: `beide`, wahl: { art: `verteilen`, label: `RkP* verteilen`, max: `p`, auf: [`at`, `pa`, `tp`] }, mods: { 't:Selbstbeherrschung': `p` }, hinweis: `Höchstens bis zum nächsten Sonnenaufgang. Jeder Hieb gilt als Angriff zum Niederwerfen.` },

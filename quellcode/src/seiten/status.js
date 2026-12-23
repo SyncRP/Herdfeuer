@@ -2,6 +2,7 @@
 import { EFFEKT_KATALOG } from '../daten/effektkatalog.js';
 import { ZAUBER_DATEN } from '../daten/zauber.js';
 import { RITUALE, ritualVon, ritualKosten, ritualWerte, ritualKenntnis } from '../daten/rituale.js';
+import { ODUN, blutSF } from '../daten/odun.js';
 import { STABZAUBER, stabzauberVon, komplexitaetZuschlag } from '../daten/stabzauber.js';
 import { _i } from '../kern/kampf.js';
 import { Fn } from '../kern/werte.js';
@@ -63,6 +64,7 @@ import {
   qa,
   za,
   effektFormel,
+  effektText,
 } from '../kern/magie.js';
 import {
   Sa,
@@ -3016,7 +3018,51 @@ function RitualWirkung({ k, p = 0, w = 0 }) {
     ] }),
   ] });
 }
+// 1.122: Haut und Blut des Odûn je Tier (WdZ S. 170f.)
+// die Tierkrieger-Varianten heißen in der App wie ihr Tier, z. B. Profession „Bär“
+const odunTier = (h) => h.magie?.odun || (ODUN[h.profession] ? h.profession : ``);
+function odunEffekt(h, k, teile, p) {
+  let o = ODUN[odunTier(h)];
+  if (!o) return null;
+  let blut = k.n === `Blut des Odûn`,
+    mods = {}, sf = [], waffen = [], texte = [],
+    dazu = (m) => { for (let [n, f] of Object.entries(m ?? {})) { let v = effektFormel(f, { p, w: 0 }); v && (mods[n] = (mods[n] ?? 0) + v); } };
+  if (blut) {
+    let x = blutSF(o.blut, (n) => !!h.sf?.[n] && !h.sf[n].ausEffekt);
+    sf = x.sf; dazu(o.blut.mods); x.voll && dazu(o.blut.voll); o.blut.text && texte.push(o.blut.text);
+  } else
+    for (let t of o.haut.filter((x) => teile.includes(x.n))) {
+      dazu(t.mods); t.waffe && waffen.push(t.waffe); t.text && texte.push(`${t.n}: ${t.text}`);
+      sf.push(...(t.sf ?? []).filter((n) => !h.sf?.[n]));
+      if (t.tatze) { let m = Math.min(p, Math.max(0, (heldWerte.value?.eig?.FF ?? 0) - 2)); m && (mods.FF = -m); }
+    }
+  return { name: `${k.n} (${odunTier(h)})`, mods, sf, waffen, hinweis: texte.join(` `), flags: [], rest: Math.max(1, blut ? p * 5 : p), einheit: blut ? `KR` : `SR` };
+}
+function OdunWirkung({ k, p, teile }) {
+  let h = aktHeld.value,
+    [fertig, setFertig] = useState(!1),
+    [x] = useState(() => odunEffekt(h, k, teile, p));
+  if (!x) return jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: `Wähle dein Odûn-Tier, dann startet die Wirkung als Effekt.` });
+  let text = [effektText({ mods: x.mods, sf: x.sf }), ...x.waffen.map(([n, tp]) => `${n} ${tp} TP`)].filter(Boolean).join(`, `);
+  return jsx(`div`, { class: `wirkung-block`, style: `margin-top:10px`, children: jsx(`div`, { class: `katalog-wirkung`, children: [
+    jsx(`div`, { class: `small`, children: [jsx(`b`, { children: `Auf Werte: ` }), text || `keine festen Werte`, ` · ${x.rest} ${x.einheit}`] }),
+    x.hinweis && jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: x.hinweis }),
+    jsx(`button`, { class: `btn ton`, style: `margin-top:6px`, disabled: fertig, onClick: () => { heldAendern((t) => { t.kampf.effekte = [...(t.kampf.effekte ?? []), { id: Rn(), ...x }]; }, { art: `Effekt`, text: `${x.name}: ${text}` }); setFertig(!0); }, children: fertig ? `Effekt läuft ✓` : `Effekt starten` }),
+  ] }) });
+}
+function OdunWahl({ k, wahl, setWahl }) {
+  let h = aktHeld.value, tier = odunTier(h), o = ODUN[tier], teile = wahl.teile ?? [];
+  return jsx(`div`, { style: `margin-top:8px`, children: [
+    jsx(`label`, { class: `fl`, children: `Odûn-Tier` }),
+    jsx(`select`, { class: `f`, value: tier, 'aria-label': `Odûn-Tier`, onChange: (ev) => { let v = ev.target.value; heldAendern((t) => { t.magie.odun = v; }, { art: `Magie`, text: `Odûn: ${v || `keiner`}` }); setWahl({ ...wahl, teile: [] }); }, children: [jsx(`option`, { value: ``, children: `– wählen –` }), ...Object.keys(ODUN).map((n) => jsx(`option`, { value: n, children: n }, n))] }),
+    o && k.n === `Hauch des Odûn` && jsx(`div`, { class: `small`, style: `margin-top:6px`, children: [`Meisterhandwerk: `, o.hauch, ` · je 2 AsP 1 Punkt Bonus, Raufen/Ringen für einen Kampf je 3 AsP`] }),
+    o && k.n === `Hauch des Odûn` && h.vn?.Meisterhandwerk?.ziel !== o.hauch && jsx(`button`, { class: `btn ton`, style: `margin-top:6px`, onClick: () => heldAendern((t) => { t.vn.Meisterhandwerk = { ...(t.vn.Meisterhandwerk ?? { stufe: 0 }), ziel: o.hauch, ausRKP: !0 }; }, { art: `Vorteil`, text: `Meisterhandwerk: ${o.hauch}` }), children: `Als Vorteil Meisterhandwerk eintragen` }),
+    o && k.n === `Haut des Odûn` && jsx(`div`, { class: `chips`, style: `margin-top:8px`, children: o.haut.map((x) => jsx(`button`, { class: `chip` + (teile.includes(x.n) ? ` on` : ``), 'aria-pressed': teile.includes(x.n), onClick: () => setWahl({ ...wahl, teile: teile.includes(x.n) ? teile.filter((n) => n !== x.n) : [...teile, x.n] }), children: x.n }, x.n)) }),
+    o && k.n === `Haut des Odûn` && jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: `Körperteile vor dem Wurf wählen, je Verwandlung 4 AsP.` }),
+  ] });
+}
 const FLUCH_ART = [[1, `Kalte Wut (vom Vertrauten überbracht)`], [2, `Lodernder Zorn: doppelte Kosten`], [3, `permanent oder auf einen Gegenstand: dreifache Kosten`], [6, `permanent im Zorn: sechsfache Kosten`]];
+export { odunEffekt };
 function RitualKarte({ r, mod, wahl, setWahl }) {
   let h = aktHeld.value,
     w = heldWerte.value,
@@ -3045,6 +3091,7 @@ function RitualKarte({ r, mod, wahl, setWahl }) {
       jsx(`span`, { class: `small grow`, children: `Grad erhöhen (je +2 und +1W6 AsP)` }),
       jsx(Zaehler, { value: Math.min(wahl.grad ?? 0, 6 - k.g), onChange: (n) => setWahl({ ...wahl, grad: n }), min: 0, max: 6 - k.g }),
     ] }),
+    k.t === `Odûn-Gabe` && jsx(OdunWahl, { k, wahl, setWahl }),
     k.t === `Hexenfluch` && jsx(`select`, { class: `f`, style: `margin-top:8px`, value: String(wahl.fluch ?? 1), onChange: (ev) => setWahl({ ...wahl, fluch: Number(ev.target.value) }), children: FLUCH_ART.map(([n, t]) => jsx(`option`, { value: String(n), children: t }, n)) }),
     (k.t === `Zaubertanz` || k.mus) && jsx(`div`, { class: `row`, style: `margin-top:8px;align-items:center`, children: [
       jsx(`span`, { class: `small grow`, children: `Vorprobe ${k.mus ? `Musizieren ${mitVorzeichen(k.mus)}` : `Tanzen`} wird mitgewürfelt, TaP* zählen dazu. Zuschlag:` }),
@@ -3325,6 +3372,7 @@ function fl({ r: e, onClose: t }) {
                     ] }),
                   ],
                 }),
+                o.ok && e.katalog && [`Haut des Odûn`, `Blut des Odûn`].includes(ritualVon(e.name)?.n) && jsx(OdunWirkung, { k: ritualVon(e.name), p: Math.max(0, o.punkte ?? 0), teile: vnWahl.teile ?? [] }),
                 o.ok && e.katalog && ritualVon(e.name) && !ritualVon(e.name).akt && jsx(RitualWirkung, { k: ritualVon(e.name), p: Math.max(0, o.punkte ?? 0), w: g?.rkw ?? 0 }),
                 jsx(`div`, {
                   class: `row`,
@@ -3395,7 +3443,7 @@ function fl({ r: e, onClose: t }) {
                           let kat = e.katalog ? ritualVon(e.name) : null,
                             kw = ritualKosten(e.kosten, kat?.g ? (vnWahl.grad ?? 0) : 0),
                             keule = kat?.g ? Math.min(3, (n.magie.rituale ?? []).filter((x) => /^Zauber der Keule/i.test(x.name ?? ``)).length) : 0,
-                            o = keule && kw.asp > 0 ? Math.max(1, kw.asp - keule) : kw.asp * (kat?.t === `Hexenfluch` ? (vnWahl.fluch ?? 1) : 1);
+                            o = keule && kw.asp > 0 ? Math.max(1, kw.asp - keule) : kw.asp * (kat?.t === `Hexenfluch` ? (vnWahl.fluch ?? 1) : kat?.n === `Haut des Odûn` ? Math.max(1, vnWahl.teile?.length ?? 0) : 1);
                           keule && (t.schritte = [...t.schritte, { text: `Zauber der Keule (WdZ S. 168)`, wert: `−${keule} AsP` }]);
                           // volle Kosten auch bei Misslingen: Ringrituale (WdZ S. 128), Tänze (S. 142), Trommelzauber (S. 173); misslungene Tanzen-Probe kostet nichts
                           kw.text && (t.schritte = [...t.schritte, { text: `Kosten ${kw.text}`, wert: `${o} AsP` }]);

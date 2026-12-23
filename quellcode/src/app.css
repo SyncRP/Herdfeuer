@@ -2618,3 +2618,6 @@ html.scroll-gesperrt { overflow: hidden; }
 /* 1.112: freie Wahl in den Vorgaben */
 .frei-auswahl { display: grid; grid-template-columns: 1fr; gap: 6px; margin-top: 6px; }
 .vorgaben-wahl .f { width: 100%; }
+
+/* 1.122: Marke im hellen Design kräftiger (Kontrast ≥ 4,5) */
+.rkp-marke { color: color-mix(in srgb, var(--accent) 80%, var(--text, currentColor)); }

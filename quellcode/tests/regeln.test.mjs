@@ -549,7 +549,7 @@ test('1.95: Vorgaben von Rasse und Kultur (WdH), verbilligte SF, Mindestwerte de
   assert.deepEqual([r.sinn.stufe, r.sinn.ziel], [1, 'Sicht']);
   assert.equal(r.zechen, 'Zechen');
   assert.deepEqual([r.gel, r.auf], [75, 200]);
-  assert.deepEqual([r.ko, r.kk, r.mu], [13, 12, 10], 'MU bleibt beim Standardwert');
+  assert.deepEqual([r.ko, r.kk, r.mu], [13, 12, 12], 'KO/KK der Waffengattung, MU der Grundprofession Söldner (WdH S. 116)');
   assert.deepEqual([r.g.groesse, r.g.gewicht], ['128+2W6', 80]);
 });
 
@@ -1010,7 +1010,7 @@ test('1.113.3: Talentpakete – Varianten enthalten die Grundwerte, geprüfte Pa
   assert.equal(w('Krieger aus Hylailos', 'Reiten'), 1);
   assert.equal(w('Rashduler Säbelfechter', 'Dolche'), 6);
   assert.equal(w('Rashduler Säbelfechter', 'Säbel'), 4);
-  assert.equal(w('Leichte Reiterei', 'Schleichen'), 2);
+  assert.equal(w('Leichte Reiterei (Söldner)', 'Schleichen'), 2);
   for (const [p, v] of Object.entries(d)) if (/geprüft/.test(v.q) && !/Punin|Drakonia|Kristallomant/.test(p)) assert.ok(v.z.every((r) => r[2] > 0), p);
 });
 
@@ -1254,4 +1254,34 @@ test('1.121: Rituale mit Vorprobe, Elfenlieder, Keule, Effekte', async () => {
   assert.deepEqual(r.derw.find((x) => /Ruf des Krieges/.test(x[0]))?.[1], 'MU/CH/KO');
   assert.ok(r.krist.some((x) => x[0] === 'Kristallbindung' && /13 AsP/.test(x[1])), JSON.stringify(r.krist));
   assert.equal(r.schaf, 'Geister binden'); assert.equal(r.vert, 'Vertrautenzauber'); assert.equal(r.fluch, 'Hexenfluch');
+});
+
+test('1.122: Odûn-Tiere – Haut und Blut des Odûn, Waffen nur während des Effekts', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, h = H.neuerHeld('T'), haut = H.ritualVon('Haut des Odûn'), blut = H.ritualVon('Blut des Odûn');
+    h.magie.odun = 'Bär';
+    const x = H.odunEffekt(h, haut, ['Fell', 'Gebiss'], 6), b1 = H.odunEffekt(h, blut, [], 4);
+    h.sf.Wuchtschlag = { bez: 'AP' }; h.sf.Hammerschlag = { bez: 'AP' };
+    const b2 = H.odunEffekt(h, blut, [], 4);
+    const vor = h.kampf.nk.length; h.kampf.effekte = [{ id: 'q', ...x }]; H.effekteNachfuehren(h); H.effekteNachfuehren(h);
+    const mit = h.kampf.nk.map((w) => [w.name, w.tp]), rs = h.kampf.effRS; h.kampf.effekte[0].rest = 0; H.effekteNachfuehren(h);
+return { n: Object.keys(H.ODUN).length, x, b1: [b1.sf, b1.rest, b1.einheit], b2: b2.sf, mit, rs, nach: h.kampf.nk.length - vor };
+  });
+  assert.equal(r.n, 9); assert.equal(r.x.mods.rs, 2); assert.equal(r.x.rest, 6);
+  assert.deepEqual(r.b1, [['Wuchtschlag', 'Niederwerfen', 'Hammerfaust'], 20, 'KR']);
+  assert.deepEqual(r.b2, ['Befreiungsschlag', 'Niederwerfen', 'Hammerfaust']);
+  assert.equal(r.mit.filter((x) => /Bärengebiss/.test(x[0])).length, 1); assert.equal(r.rs, 2); assert.equal(r.nach, 0);
+  const S = await import('../src/daten/sonderfertigkeiten.js'), O = (await import('../src/daten/odun.js')).ODUN, namen = new Set(Object.values(S).filter(Array.isArray).flat().map((x) => x.name));
+  assert.deepEqual(Object.values(O).flatMap((o) => [...o.blut.sf, ...o.blut.reihe]).filter((n) => !namen.has(n)), []);
+});
+
+test('1.122: Soldaten und Söldner mit gemeinsamen Grundwerten (WdH S. 113, 116)', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, d = (n) => { const x = H.professionDaten.get(n); return [x.lep, x.aup, x.soMin, x.soMax]; };
+    const sf = (n) => { const h = H.neuerHeld('T'); h.rasse = 'Mittelländer'; h.kultur = 'Mittelreich'; h.profession = n; H.rkpAnwenden(h); return Object.keys(h.sf); };
+    return { so: d('Schützin (Soldat)'), sa: d('Sappeur (Söldner)'), sr: d('Schwere Reiterei (Soldat)'), alt: H.professionDaten.get('Leichte Reiterei')?.name, sf: sf('Seesöldner (Söldner)'), gp: H.professionGP('Schütze (Söldner)'), be: d('Beschützer') };
+  });
+  assert.deepEqual(r.so, [0, 2, 3, 8]); assert.deepEqual(r.sa, [1, 4, 2, 10]); assert.deepEqual(r.sr, [0, 2, 5, 12]);
+  assert.equal(r.alt, 'Leichte Reiterei (Söldner)'); assert.equal(r.gp, 8); assert.deepEqual(r.be.slice(2), [6, 10]);
+  assert.ok(r.sf.includes('Rüstungsgewöhnung I') && r.sf.includes('Standfest (Talente)'), r.sf.join());
 });

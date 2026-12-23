@@ -1,5 +1,6 @@
 const __APP_VERSION__ = `1.15.1`;
 // Spieldaten (seit 1.94 in src/daten/)
+import { ODUN } from './daten/odun.js';
 import { RITUALE, ritualVon, ritualKosten } from './daten/rituale.js';
 import { ZAUBER_VARIANTEN } from './daten/zaubervarianten.js';
 import { EFFEKT_KATALOG } from './daten/effektkatalog.js';
@@ -291,6 +292,7 @@ import {
   favUmschalten,
   il,
   nutzZaehlen,
+  odunEffekt,
 } from './seiten/status.js';
 import {
   Cl,
@@ -10119,6 +10121,8 @@ var Rm = document.getElementById(`app`);
     RITUALE,
     ritualVon,
     ritualKosten,
+    odunEffekt,
+    ODUN,
     liturgieProbe: ta,
     probe3W20,
     zauber: (n) => zauberDaten.get(n),
@@ -10486,3 +10490,22 @@ export {
   zr,
   zusatzSichten,
 };
+
+// 1.122: Eingabefelder ohne eigene Beschriftung bekommen den Text davor als Namen für Vorleseprogramme
+{
+  let geplant = !1;
+  const text = (el) => (el?.textContent ?? ``).replace(/\s+/g, ` `).trim().slice(0, 80),
+    benennen = () => {
+      geplant = !1;
+      for (const f of document.querySelectorAll(`select, input:not([type=hidden]), textarea`)) {
+        if (f.labels?.length || (f.hasAttribute(`aria-label`) && !f.dataset.autoName)) continue;
+        // nächster Text davor, sonst eine Ebene höher; Zeichen wie − und + zählen nicht
+        let n = ``;
+        for (let k = 0, x = f.closest(`.stepper`) ?? f; x && k < 4 && !n; k++, x = x.parentElement)
+          for (let e = x.previousElementSibling; e && !n; e = e.previousElementSibling) /[a-zäöü]{2}/i.test(text(e)) && (n = text(e));
+        n ||= `Wert`;
+        n && f.getAttribute(`aria-label`) !== n && (f.setAttribute(`aria-label`, n), (f.dataset.autoName = `1`));
+      }
+    };
+  new MutationObserver(() => { geplant || ((geplant = !0), requestAnimationFrame(benennen)); }).observe(document.documentElement, { childList: !0, subtree: !0 });
+}
