@@ -914,8 +914,11 @@ function WdhPaketKarte() {
             jsx(`div`, {
               class: `small muted`,
               style: `margin-top:4px`,
-              children: `Aus Wege der Helden per Texterkennung übernommen. Bitte mit dem Buch vergleichen, bevor du buchst. Zeilen mit „oder“ antippen und Talent wählen.`,
+              children: /geprüft 1\.113/.test(t.q)
+                ? `Aus Wege der Helden übernommen und mit zwei Texterkennungen gegengeprüft. Zeilen mit „oder“ antippen und Talent wählen.`
+                : `Aus Wege der Helden per Texterkennung übernommen. Bitte mit dem Buch vergleichen, bevor du buchst. Zeilen mit „oder“ antippen und Talent wählen.`,
             }),
+            t.u?.length > 0 && jsx(`div`, { class: `small`, style: `color:var(--warn);margin-top:4px`, children: [`Unsicher, bitte im Buch nachsehen: `, t.u.join(`, `)] }),
             t.h && jsx(`div`, { class: `small`, style: `color:var(--warn);margin-top:4px`, children: t.h }),
             t.sf && jsx(`div`, { class: `small`, style: `margin-top:6px`, children: [`Sonderfertigkeiten laut Buch: `, t.sf] }),
             jsx(`button`, {
