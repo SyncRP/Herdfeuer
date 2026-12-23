@@ -261,6 +261,7 @@ import {
   yo,
   InfoI,
   zauberVariante,
+  Fa,
 } from './seiten/bausteine.js';
 import {
   Do,
@@ -10113,6 +10114,7 @@ var Rm = document.getElementById(`app`);
     patzer: (art, rnd, h, nat) => ui(art, new RechenSchritte(), rnd, h, nat),
     nachtruhe: Jo,
     zauberProbe: va,
+    ritualProbe: Fa,
     liturgieProbe: ta,
     probe3W20,
     zauber: (n) => zauberDaten.get(n),

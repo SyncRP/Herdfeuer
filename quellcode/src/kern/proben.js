@@ -79,6 +79,7 @@ function fa(e, t, n, r = ``, i = ``) {
     vn === `Herausragender Sinn` && tal && n === `Sinnenschärfe` && a.push({ name: `VN Sinn`, wert: 5 * Math.max(1, w), abfrage: `fragen`, label: `Herausragender Sinn${z}`, text: `Probe mit diesem Sinn: erleichtert um ${5 * Math.max(1, w)} (WdH S. 253).` });
     vn === `Eingeschränkter Sinn` && tal && n === `Sinnenschärfe` && a.push({ name: `VN Sinn eingeschränkt`, wert: -5, abfrage: `fragen`, label: `Eingeschränkter Sinn${z}`, text: `Probe mit diesem Sinn: erschwert um 5 (WdH S. 262).` });
     vn === `Fluch der Finsternis` && w && zau && a.push({ name: `VN Fluch der Finsternis`, wert: -w, abfrage: `fragen`, label: `Bei Tag (Fluch der Finsternis)`, text: `Zauber bei Tag: erschwert um ${w} (WdH S. 263).` });
+    vn === `Madas Fluch` && zau && a.push({ name: `VN Madas Fluch`, wert: -Math.max(1, w), abfrage: `fragen`, label: `Vollmond ±3 Tage (Madas Fluch)`, text: `Drei Tage vor bis drei Tage nach Vollmond, Tag und Nacht: erschwert um ${Math.max(1, w)} (WdH S. 266).` });
     vn === `Wesen der Nacht` && w && zau && a.push({ name: `VN Wesen der Nacht`, wert: w, abfrage: `fragen`, label: `Bei Nacht (Wesen der Nacht)`, text: `Zauber bei Nacht: erleichtert um ${w} (WdH S. 258).` });
   }
   for (let o of Object.keys(e.sf)) {

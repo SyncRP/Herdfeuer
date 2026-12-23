@@ -91,6 +91,7 @@ import {
 } from '../kern/werte.js';
 import {
   Fa,
+  SEFFER_WAHL,
   G,
   Ja,
   Klappkarte,
@@ -2979,6 +2980,7 @@ function StabzauberKarte({ r: rit, mod = 0 }) {
 }
 
 function fl({ r: e, onClose: t }) {
+  let [vnWahl, setVnWahl] = useState({});
   let n = aktHeld.value,
     r = heldWerte.value,
     [i, a] = useState(0),
@@ -3255,6 +3257,27 @@ function fl({ r: e, onClose: t }) {
               children: [
                 jsx(ModWahl, { value: i, onChange: a }),
                 stabzauberVon(e.name) && jsx(StabzauberKarte, { r: e, mod: i }),
+                n.vn?.[`Madas Fluch`] &&
+                  jsx(`label`, {
+                    class: `row`,
+                    style: `margin-top:12px`,
+                    children: [
+                      jsx(`input`, { type: `checkbox`, checked: !!vnWahl.vollmond, onChange: (ev) => setVnWahl({ ...vnWahl, vollmond: ev.target.checked }) }),
+                      jsx(`span`, { class: `grow`, children: `Vollmond ±3 Tage (Madas Fluch): +${Math.max(1, n.vn[`Madas Fluch`].stufe || 1)}` }),
+                    ],
+                  }),
+                n.vn?.[`Seffer Manich`] &&
+                  jsx(Fragment, {
+                    children: [
+                      jsx(`label`, { class: `fl`, children: `Seffer Manich und Neroth (WdH S. 269)` }),
+                      jsx(`select`, {
+                        class: `f`,
+                        value: vnWahl.seffer ?? `voll`,
+                        onChange: (ev) => setVnWahl({ ...vnWahl, seffer: ev.target.value }),
+                        children: SEFFER_WAHL.map(([k, t, w]) => jsx(`option`, { value: k, children: w ? `${t} (+${w})` : t }, k)),
+                      }),
+                    ],
+                  }),
                 c &&
                   jsx(`div`, {
                     class: `hinweis`,
@@ -3274,7 +3297,7 @@ function fl({ r: e, onClose: t }) {
                       onClick: () => {
                         l(``);
                         try {
-                          let t = Fa(n, r, e, i);
+                          let t = Fa(n, r, e, i, void 0, vnWahl);
                           (s(t), ul(t, `Ritual`), p(!1));
                           let a = /\d+/.exec(e.kosten),
                             o = a ? Number(a[0]) : 0;

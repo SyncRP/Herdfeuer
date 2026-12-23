@@ -118,6 +118,7 @@ import {
   mitVorzeichen,
   pa,
   sfBoni,
+  eigeneReps,
 } from '../kern/proben.js';
 import {
   Cn,
@@ -151,6 +152,7 @@ import {
   effektZeilen,
   EFFEKT_WERTE,
   Kn,
+  professionDaten,
 } from '../kern/werte.js';
 import {
   nHelden,
@@ -1621,6 +1623,8 @@ function initiativeWurf(e, t, n = Math.random) {
       l = n;
     i.z(`INI-Grundwert (2×MU ${t.MU} + IN ${t.IN} + GE ${t.GE}) / 5${t !== r.eig && [`MU`, `IN`, `GE`].some((k) => t[k] !== r.eig[k]) ? ` – ohne Eigenschaftsboni, die keine Basiswerte ändern` : ``}`, n);
     c && (i.z(`Rasse ${e.rasse}`, mitVorzeichen(c)), (l += c));
+    let pIni = professionDaten.get(e.profession)?.ini ?? 0;
+    pIni && (i.z(`Profession ${e.profession}`, mitVorzeichen(pIni)), (l += pIni));
     for (let [t, n] of rrL(e, `INI`)) (i.z(t, mitVorzeichen(n)), (l += n));
     {
       let x2 = (e.kampf?.effekte ?? []).filter((x) => x.rest > 0 && x.x2?.includes(`ini`));
@@ -2288,7 +2292,10 @@ function va(e, t, n, r, i = Math.random) {
     r.mod && s.z(`Erschwernis (eingegeben)`, mitVorzeichen(r.mod)),
     /\+MR/i.test(a.notiz) &&
       r.mr &&
-      (s.z(`MR des Ziels`, mitVorzeichen(r.mr)), (l += r.mr)),
+      // 1.119: Vorteil Unbeschwertes Zaubern – MR bis 7 zählt in schelmischer Repräsentation nicht (WdH S. 257)
+      (e.vn?.[`Unbeschwertes Zaubern`] && r.mr <= 7 && (o.rep || eigeneReps(e)[0]) === `Sch`
+        ? s.z(`MR des Ziels ${r.mr} – Unbeschwertes Zaubern (bis MR 7)`, `±0`)
+        : (s.z(`MR des Ziels`, mitVorzeichen(r.mr)), (l += r.mr))),
     regelAn(e, `ZauberOpt`) &&
       (r.folgeversuche &&
         (s.z(
@@ -2389,7 +2396,22 @@ function ya(e, t, n, r, i = Math.random) {
   };
 }
 
-function Fa(e, t, n, r, i = Math.random) {
+// 1.119: Vor-/Nachteile, die Ritualproben erschweren (WdH S. 266, 269); w = Auswahl im Ritualfenster
+function ritualErschwernis(h, w = {}) {
+  let erg = [], madas = h.vn?.[`Madas Fluch`];
+  madas && w.vollmond && erg.push([`Madas Fluch (Vollmond ±3 Tage)`, Math.max(1, madas.stufe || 1)]);
+  let sm = h.vn?.[`Seffer Manich`] ? SEFFER_WAHL.find((x) => x[0] === (w.seffer ?? `voll`)) : null;
+  sm?.[2] && erg.push([`Seffer Manich: ${sm[1]}`, sm[2]]);
+  return erg;
+}
+const SEFFER_WAHL = [
+  [`voll`, `Seffer Manich und Neroth vorhanden`, 0],
+  [`eins`, `eines von beiden fehlt`, 6],
+  [`reise`, `auf Reisen: kleines Neroth und Auszüge, oder junge Sippenchronik`, 4],
+  [`reise1`, `auf Reisen, eines von beiden fehlt`, 8],
+  [`ohne`, `beides fehlt`, 12],
+];
+function Fa(e, t, n, r, i = Math.random, wahl = {}) {
   let a = Pa(e, n);
   if (!a || a.rkw === null)
     throw Error(
@@ -2398,6 +2420,7 @@ function Fa(e, t, n, r, i = Math.random) {
   let o = new RechenSchritte();
   (o.z(`${a.name} (RkW)`, a.rkw),
     r && o.z(`Erschwernis (eingegeben)`, mitVorzeichen(r)));
+  for (let [name, w] of ritualErschwernis(e, wahl)) (o.z(name, mitVorzeichen(w)), (r += w));
   let s = probe3W20(
       n.probe,
       n.probe.map((e) => t.probe[e]),
@@ -3959,6 +3982,7 @@ export {
   va,
   ya,
   Fa,
+  SEFFER_WAHL,
   Ra,
   Ja,
   to,

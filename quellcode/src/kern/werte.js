@@ -1071,7 +1071,7 @@ function berechneWerte(e) {
       e.mods.mr +
       effektSumme(e, `mr`),
     re =
-      (runden((aB.MU * 2 + aB.IN + aB.GE) / 5) + (t?.ini ?? 0) + vnWirkung(e, `INI`)) * (effektX2(e, `ini`) ? 2 : 1) +
+      (runden((aB.MU * 2 + aB.IN + aB.GE) / 5) + (t?.ini ?? 0) + (r?.ini ?? 0) + vnWirkung(e, `INI`)) * (effektX2(e, `ini`) ? 2 : 1) +
       e.mods.ini +
       effektSumme(e, `ini`),
     E = runden((aB.MU + aB.GE + aB.KK) / 5) + e.mods.at + effektSumme(e, `at`),

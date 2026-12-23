@@ -1174,3 +1174,25 @@ test('1.118: Weltliche Professionen vom Buch – Werte, Vorgaben und Pakete', as
   assert.match(JSON.stringify(r.mz), /Akademische Ausbildung \(Gelehrter\)/);
   assert.match(JSON.stringify(r.mz), /Ungläubige/);
 });
+
+test('1.119: INI der Profession, Achaz-Liturgien, neue Vor-/Nachteile und Traumgänger', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, held = (p) => { const h = H.neuerHeld('T'); h.rasse = 'Mittelländer'; h.kultur = 'Mittelländische Städte'; h.profession = p; H.rkpAnwenden(h); return h; };
+    const d = held('Dieb'), b = held('Bettler'), s = held('Schelmin'), z = held('Zibilja'), k = held('Kaskjua'), zs = held('Priester der Zsahh'), hs = held('Priester der H\'Szint');
+    s.magiebegabt = true; s.magie.reps = ['Sch'];
+    const mrZauber = [...H.zauberDaten.values()].find((x) => /\+MR/i.test(x.notiz)).name; s.zauber[mrZauber] = { zfw: 7, rep: 'Sch' };
+    const probe = (mr, sf = {}) => H.zauberProbe(s, H.berechneWerte(s), mrZauber, { mod: 0, mr, sf }, () => 0.5).schritte.map((x) => JSON.stringify(x)).join('|');
+    const mr7 = probe(7), mr8 = probe(8); s.vn['Madas Fluch'] = { stufe: 2 }; const mond = probe(0, { 'VN Madas Fluch': true }), ohne = probe(0);
+    z.magie.rk = [{ id: 'x', name: 'Ritualkenntnis Zibilja', rkw: 5 }];
+    const rit = (w) => H.ritualProbe(z, H.berechneWerte(z), { name: 'R', probe: ['MU', 'IN', 'CH'], rk: 'x' }, 0, () => 0.5, w).schritte.map((x) => JSON.stringify(x)).join('|');
+    return { ini: H.berechneWerte(d).iniBasis - H.berechneWerte(b).iniBasis, mr7, mr8, mond, ohne, rit6: rit({ seffer: 'eins' }), rit0: rit({}), zvn: Object.keys(z.vn), kvn: k.vn['Madas Fluch']?.stufe, svn: !!s.vn['Unbeschwertes Zaubern'], lit: Object.keys(zs.liturgien), lit2: Object.keys(hs.liturgien), sf: H.sfAP(held('Seherin von Heute und Morgen'), 'Traumgänger'), sfZ: H.sfAP(z, 'Traumgänger') };
+  });
+  assert.equal(r.ini, 1);
+  assert.match(r.mr7, /Unbeschwertes Zaubern/); assert.doesNotMatch(r.mr8, /Unbeschwertes/);
+  assert.match(r.mond, /Vollmond/); assert.doesNotMatch(r.ohne, /Vollmond/);
+  assert.match(r.rit6, /eines von beiden fehlt.*6/); assert.doesNotMatch(r.rit0, /Seffer/);
+  assert.ok(r.zvn.includes('Seffer Manich')); assert.equal(r.kvn, 1); assert.ok(r.svn);
+  assert.ok(r.lit.includes('Alte Schuppen') && r.lit.includes('Schutz des Geleges'), r.lit.join());
+  assert.ok(r.lit2.includes('Bindung der Schlange') && r.lit2.includes('Elementwandlung'), r.lit2.join());
+  assert.equal(r.sfZ, 75);
+});
