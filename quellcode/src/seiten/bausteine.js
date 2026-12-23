@@ -3694,9 +3694,10 @@ function WuerfelBild({ x, w20 }) {
         zahl(50, 52),
       ] })
     : jsx(`svg`, { class: `w-umriss`, viewBox: `0 0 100 104`, role: `img`, "aria-label": `W6: ${x.w}`, children: [
-        jsx(`path`, { class: `rand`, d: `M5 27 25 7H95V77L75 99H5Z` }),
-        jsx(`path`, { class: `kante`, d: `M5 27H75V99M75 27 95 7` }),
-        zahl(40, 63),
+        // gerade von vorn, damit die Zahl auch im ganzen Umriss mittig steht
+        jsx(`rect`, { class: `rand`, x: 6, y: 8, width: 88, height: 88, rx: 12 }),
+        jsx(`path`, { class: `kante`, d: `M22 24H78V80H22ZM9.5 11.5 22 24M90.5 11.5 78 24M90.5 92.5 78 80M9.5 92.5 22 80` }),
+        zahl(50, 52),
       ] });
 }
 function WurfErgebnis({ e, kompakt: t = !1 }) {
