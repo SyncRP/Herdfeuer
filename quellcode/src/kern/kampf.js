@@ -110,6 +110,11 @@ function sichtNK(e, t, notiz) {
       n = m;
     }
   }
+  // 1.124: SF Blindkampf (WdS S. 73) – Sichtabzüge höchstens 2, auch gegen Unsichtbare; nicht in Distanzklasse P
+  if (n > 2 && P(e, `Blindkampf`)) {
+    notiz.push(`SF Blindkampf: Sichtabzug höchstens 2 (${n} → 2); gilt nicht in Distanzklasse P`);
+    n = 2;
+  }
   return n;
 }
 function wasserNK(e, t, arr, notiz, art) {

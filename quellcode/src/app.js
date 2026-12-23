@@ -5239,7 +5239,7 @@ function gegenstandKatalog() {
   if (_katalog) return _katalog;
   let k = [],
     neu = (name, kat, gewicht, wert, extra = {}) => name && k.push({ name, kat, gewicht: Math.round(gewicht * 100) / 100, wert: Math.round(wert * 100) / 100, ...extra });
-  for (let w of El.nk ?? []) / im Nahkampf$|\(einhändig\)$/.test(w.name) || neu(w.name, `Nahkampfwaffe`, katalogZahl(w.gewicht), katalogZahl(w.preis), { quelle: `Arsenal` });
+  for (let w of El.nk ?? []) / im Nahkampf$|\(einhändig\)$/.test(w.name) || /^Klingentänzer/.test(w.quelleText ?? ``) || neu(w.name, `Nahkampfwaffe`, katalogZahl(w.gewicht), katalogZahl(w.preis), { quelle: `Arsenal` });
   for (let w of El.fk ?? []) {
     let g = String(w.gewicht ?? ``).split(`+`).map(katalogZahl);
     neu(w.name, `Fernkampfwaffe`, g[0] || 0, katalogZahl(w.preis), { quelle: `Arsenal` });

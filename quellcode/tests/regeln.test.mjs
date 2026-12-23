@@ -1170,7 +1170,7 @@ test('1.118: Weltliche Professionen vom Buch – Werte, Vorgaben und Pakete', as
   assert.deepEqual(r.so, [[4, null], [5, 10], [7, 12], [1, null]]);
   assert.deepEqual(r.alias, ['Fähnrich der Fußkämpfer (Festum)', 'Walfänger oder Haijäger', 'Handwerker']);
   assert.deepEqual(r.taw, [7, 5, 5, 6, 0, 7, 7]);
-  assert.deepEqual(r.ohne.length, 4, r.ohne.join());
+  assert.deepEqual(r.ohne.length, 0, r.ohne.join()); // seit 1.124 auch die vier Akademien aus Q11
   assert.match(JSON.stringify(r.mz), /Akademische Ausbildung \(Gelehrter\)/);
   assert.match(JSON.stringify(r.mz), /Ungläubige/);
 });
@@ -1273,6 +1273,27 @@ return { n: Object.keys(H.ODUN).length, x, b1: [b1.sf, b1.rest, b1.einheit], b2:
   assert.equal(r.mit.filter((x) => /Bärengebiss/.test(x[0])).length, 1); assert.equal(r.rs, 2); assert.equal(r.nach, 0);
   const S = await import('../src/daten/sonderfertigkeiten.js'), O = (await import('../src/daten/odun.js')).ODUN, namen = new Set(Object.values(S).filter(Array.isArray).flat().map((x) => x.name));
   assert.deepEqual(Object.values(O).flatMap((o) => [...o.blut.sf, ...o.blut.reihe]).filter((n) => !namen.has(n)), []);
+});
+
+test('1.124: Quellenbände Klingentänzer, Verschworene Gemeinschaften, Katakomben und Kavernen', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const pak = JSON.parse(await readFile(new URL('../public/daten/wdh-pakete-1.json', import.meta.url), 'utf8')), L = 'Akademie zu Ehren Anshag von Glodenhofs zu Arivor (Laienbruder der Ardariten)';
+  const wert = (p, n) => pak[p].z.find((x) => x[1] === n)?.[2] ?? 0;
+  assert.deepEqual(['Körperbeherrschung', 'Reiten', 'Orientierung', 'Kriegskunst'].map((n) => wert('Birkholter Krieger', n)), [5, 3, 5, 6]);
+  assert.deepEqual([wert('Festumer Krieger der Kavalliersschule', 'Lanzenreiten'), wert('Methumiser Krieger', 'Bosparano'), wert('Neethaner Kriegerin', 'Kriegskunst'), wert('Krieger aus Baliho', 'Wildnisleben'), wert(L, 'Götter/Kulte')], [5, 5, 3, 2, 5]);
+  const r = await page.evaluate((L) => {
+    const H = globalThis.__herdfeuer, sf = (n) => { const h = H.neuerHeld('T'); h.rasse = 'Mittelländer'; h.kultur = 'Mittelreich'; h.profession = n; H.rkpAnwenden(h); return Object.keys(h.sf); }, g = (n) => H.wesenZuGegner(H.WESEN.find((x) => x.n === n)), D = (n) => H.professionDaten.get(n);
+    return { ne: sf('Neethaner Kriegerin'), fe: sf('Festumer Krieger der Kavalliersschule'), l: [D(L).gp, D(L).soMin, D(L).soMax, sf(L)], am: [g('Amazone').at, g('Amazone').ws, g('Amazone').iniBasis], fw: [g('Feuerwühler').lepMax, g('Feuerwühler').ws, g('Feuerwühler').wr] };
+  }, L);
+  for (const n of ['Reiterkampf', 'Rüstungsgewöhnung I', 'Linkhand']) assert.ok(r.ne.includes(n) && r.fe.includes(n), n);
+  assert.deepEqual(r.l.slice(0, 3), [21, 5, 12]); assert.ok(r.l[3].includes('Schildkampf I'));
+  const bk = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, h = H.neuerHeld('T'), w = (s) => { h.kampf.ks.sicht = s; const x = H.kampfSituation(h); return [x.at, x.pa]; };
+    const ohne = w('Dunkelheit'); h.sf.Blindkampf = { bez: 'AP' };
+    return [ohne, w('Dunkelheit'), w('Gegner unsichtbar'), w('klar')];
+  });
+  assert.deepEqual(bk, [[8, 8], [2, 2], [2, 2], [0, 0]]);
+  assert.deepEqual(r.am, [18, 9, 15]); assert.deepEqual(r.fw, [100, 12, 'held']);
 });
 
 test('1.123: Bestiarium und Arsenal am Buch verglichen', async () => {
