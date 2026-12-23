@@ -61,6 +61,9 @@ import {
   bi,
   ci,
   ei,
+  schildEBE,
+  ansageMalus,
+  nebenMods,
   hi,
   li,
   ni,
@@ -884,6 +887,7 @@ function Zr(e, t, n, r) {
 }
 
 function nahkampfWerte(e, t, n = kampftalentWerte(e, t)) {
+  let nb = regelAn(e, `WM`) ? nebenMods(e) : { at: 0, ini: 0 };
   return e.kampf.nk.map((r) => {
     let i = Math.max(0, Sn.indexOf(r.fuehrung)),
       a = regelAn(e, `Waffen`),
@@ -915,7 +919,7 @@ function nahkampfWerte(e, t, n = kampftalentWerte(e, t)) {
     return {
       w: r,
       tpkk: o,
-      at: s ? s.at + u(r.wmAt, Cn, e.kampf.wms.at, r.pers?.at ?? !1) : null,
+      at: s ? s.at + u(r.wmAt, Cn, e.kampf.wms.at, r.pers?.at ?? !1) + nb.at : null,
       pa:
         s && s.pa !== null
           ? s.pa + u(r.wmPa, wn, e.kampf.wms.pa, r.pers?.pa ?? !1)
@@ -923,6 +927,7 @@ function nahkampfWerte(e, t, n = kampftalentWerte(e, t)) {
       ini:
         t.iniEff +
         (regelAn(e, `WM`) ? r.ini : 0) +
+        nb.ini +
         (c ? e.kampf.wms.ini : 0) +
         (l && r.pers?.ini ? 1 : 0),
       tpMod: a ? Tn[i] : 0,
@@ -1004,8 +1009,10 @@ function gi(e, t, n = Math.random) {
       ) {
         let n = Math.max(0, Sn.indexOf(c.w.fuehrung)),
           r = regelAn(e, `WM`) ? (t === `PA` ? c.w.wmPa : c.w.wmAt) : 0;
+        let nbA = t === `AT` && regelAn(e, `WM`) ? nebenMods(e).at : 0;
         (r && i.z(`Waffenmodifikator (WM)`, mitVorzeichen(r)),
           (a += r),
+          nbA && (i.z(`AT-WM ${e.kampf.nebenName || e.kampf.neben} (WdS S. 70)`, mitVorzeichen(nbA)), (a += nbA)),
           (c.tpkk ?? 0) < 0 &&
             (i.z(
               `TP/KK: KK unter der Schwelle (je Schritt −1)`,
@@ -1050,15 +1057,16 @@ function gi(e, t, n = Math.random) {
     (_rest && i.z(`nicht zugeordnet (bitte melden)`, mitVorzeichen(_rest)),
       i.z(`= Ausweichen`, h));
   } else if (u === `PA` && p === `Schild`)
-    ((h = ei(e, r)),
+    ((h = ei(e, r, d || void 0)),
       (g = `Schild-Parade`),
       i.z(`PA-Basis`, r.paBasis),
       i.z(`WM Schild`, mitVorzeichen(e.kampf.nebenWM)),
+      schildEBE(e, r, d || void 0) && i.z(`halbe eBE (aufgerundet, WdS S. 70)`, mitVorzeichen(-schildEBE(e, r, d || void 0))),
       r.wm.schild && i.z(wzText(e, `schild`), mitVorzeichen(-r.wm.schild)),
       P(e, `Waffenmeister (Schild)`) && i.z(`Waffenmeister (Schild), WdS S. 191`, `+2`),
       i.z(
         `SF Linkhand/Schildkampf`,
-        mitVorzeichen(h - r.paBasis - e.kampf.nebenWM + r.wm.schild - (P(e, `Waffenmeister (Schild)`) ? 2 : 0)),
+        mitVorzeichen(h - r.paBasis - e.kampf.nebenWM + schildEBE(e, r, d || void 0) + r.wm.schild - (P(e, `Waffenmeister (Schild)`) ? 2 : 0)),
       ),
       i.z(`= Schild-Parade`, h));
   else if (u === `PA` && p === `Parierwaffe` && c) {
@@ -1140,7 +1148,7 @@ function gi(e, t, n = Math.random) {
         throw new q(
           `Ausweichen vor Fernkampf: Optionalregel Fernkampf ist ausgeschaltet.`,
         );
-      ((x = (n.fk === 1 ? 5 : 10) + (n.nah ? 2 : 0)),
+      ((x = (n.fk === 1 ? 4 : 8) + (n.nah ? 2 : 0)),
         i.z(
           `Ausweichen vor Fernkampfangriff (nur ohne Nahkampf, Schütze beobachtet)`,
           mitVorzeichen(-x),
@@ -1164,6 +1172,7 @@ function gi(e, t, n = Math.random) {
         improv: m,
         waffe: c?.w ?? null,
         ktTaW: f?.taw ?? 0,
+        fkWert: u === `FK` ? h : 0,
       },
       i,
     )),
@@ -1186,8 +1195,10 @@ function gi(e, t, n = Math.random) {
         String(n.wert).trim() === `?` ? Number(e) || 0 : Number(n.wert) || 0;
       r && ((ee += r), i.z(`SF ` + n.name, mitVorzeichen(-r)));
     }
-  let te = u === `AT` ? e.kampf.mpBonus : 0;
-  te && i.z(`Meisterparade-Bonus aus letzter Parade`, mitVorzeichen(-te));
+  let te = u === `AT` || (u !== `FK` && !e.kampf.mpNurAT) ? e.kampf.mpBonus : 0,
+    am = e.kampf.ansageMalus || 0;
+  te && i.z(e.kampf.mpNurAT ? `Bonus aus dem Binden` : `Meisterparade-Bonus aus letzter Parade`, mitVorzeichen(te));
+  am && (i.z(`misslungene Ansage davor (WdS S. 59)`, mitVorzeichen(-am)), (ee -= am));
   let w = 0,
     T = 0;
   if (u === `FK`) {
@@ -1227,6 +1238,7 @@ function gi(e, t, n = Math.random) {
           `Reiten`,
           {
             mod: Ii(e, t.reiten, a),
+            ohneBE: !0,
           },
           n,
         );
@@ -1311,7 +1323,8 @@ function gi(e, t, n = Math.random) {
       c && c.w.gewicht > r.eig.KK * 10 && (ce++, e.push(`schwere Waffe`)),
       ce && (se = ` – AuP −${ce} (${e.join(`, `)})`));
   }
-  let le = `${g}: ${D.text}${ie}${y.effekt}${se}${ne ? ` – Reiten-Probe gelungen` : ``}`,
+  let amN = D.ok ? 0 : ansageMalus(e, y);
+  let le = `${g}: ${D.text}${ie}${D.ok || !y.name ? y.effekt : ` – ${y.name} misslungen`}${amN ? `: nächste Aktion +${amN} erschwert` : ``}${se}${ne ? ` – Reiten-Probe gelungen` : ``}`,
     ue = regelAn(e, `Abwarten`) && e.kampf.kr.abwarten;
   (ue &&
     (le +=
@@ -1328,8 +1341,9 @@ function gi(e, t, n = Math.random) {
         (ue && (e.kampf.kr.abwarten = !1),
         u !== `FK` && e.kampf.kr.akt++,
         ce && (J(e, `aup`, -ce), (e.kampf.kr.aup += ce)),
-        u === `AT` && (e.kampf.mpBonus = 0),
-        u === `PA` && (e.kampf.mpBonus = D.ok ? y.mp : 0),
+        te && ((e.kampf.mpBonus = 0), (e.kampf.mpNurAT = !1)),
+        u === `PA` && D.ok && (y.mp || y.mpAT) && ((e.kampf.mpBonus = y.mp || y.mpAT), (e.kampf.mpNurAT = !y.mp)),
+        (e.kampf.ansageMalus = D.ok ? 0 : ansageMalus(e, y)),
         u === `FK` && l && munitionVorrat(l.w) !== null)
       ) {
         let t = e.kampf.fk.find((e) => e.id === l.w.id);
@@ -1393,6 +1407,8 @@ function vi(e, t, n, r = Math.random) {
     (a.z(`Entfernung (TP-Modifikator der Waffe)`, mitVorzeichen(t.entfTP)),
     (u += t.entfTP)),
     t.kritisch &&
+      // 1.133: mehrere Multiplikatoren – nur der höchste zählt (WdS S. 84)
+      !(t.tpFaktor === 3 && n.hammerVerfehlt) &&
       (a.z(`Kritischer Treffer: Würfel + Waffenzuschlag verdoppelt`, `×2`),
       (u *= 2)));
   let d = t.wuchtTP;
@@ -1438,8 +1454,8 @@ function vi(e, t, n, r = Math.random) {
   return (
     n.unterWasserHalb &&
       !s &&
-      (a.z(`unter Wasser: halbe TP`, mitVorzeichen(-(m - Math.floor(m / 2)))),
-      (m = Math.floor(m / 2))),
+      (a.z(`unter Wasser: halbe TP`, mitVorzeichen(-(m - runden(m / 2)))),
+      (m = runden(m / 2))),
     a.z(`= Trefferpunkte${t.tpA ? ` (Ausdauerschaden)` : ``}`, m),
     {
       titel: `Schaden ${c}`,
@@ -1454,6 +1470,15 @@ function vi(e, t, n, r = Math.random) {
   );
 }
 
+// 1.133: Eine Wunde senkt die laufende Initiative sofort (WdS S. 55, Kopfwunde zusätzlich 2W6, S. 108)
+function wundINI(e, vorher, extra) {
+  let ini = e.kampf.kr?.ini;
+  if (ini == null) return [];
+  let d = Math.max(0, vorher - berechneWerte(e).iniEff) + extra;
+  if (!d) return [];
+  e.kampf.kr.ini = ini - d;
+  return [`Initiative sinkt um ${d} auf ${ini - d}`];
+}
 function yi(e, t, n = Math.random) {
   let r = berechneWerte(e),
     i = new RechenSchritte();
@@ -1462,7 +1487,17 @@ function yi(e, t, n = Math.random) {
     (i.z(`TP(A)`, t.tp), t.rsAbziehen && i.z(`gRS`, mitVorzeichen(-n)));
     let a = Math.max(0, t.tp - n);
     i.z(`= SP(A) gegen AuP`, a);
-    let o = Math.min(a, r.aup);
+    // 1.133: halbe SP(A) sind echte SP; Wundschwelle um 2 erhöht (WdS S. 57, 87)
+    let o = Math.min(a, r.aup),
+      lp = runden(a / 2),
+      wd = 0;
+    lp && i.z(`davon echte SP gegen LeP (die Hälfte)`, mitVorzeichen(-lp));
+    if (regelAn(e, `Wunden`) && lp) {
+      let d = r.ws - runden(r.eig.KO / 2) + 2,
+        K = r.eig.KO;
+      wd = lp > runden(1.5 * K) + d ? 3 : lp > K + d ? 2 : +(lp > r.ws + 2);
+      i.z(`Wundschwelle bei TP(A): ${String(r.ws + 2).replace(`.`, `,`)}`, wd ? `${wd} Wunde(n)` : `keine Wunde`);
+    }
     return {
       titel: `Ausdauerschaden`,
       ok: !0,
@@ -1473,12 +1508,14 @@ function yi(e, t, n = Math.random) {
         },
       ],
       schritte: i.schritte,
-      wunden: 0,
+      wunden: wd,
       zone: 7,
-      text: `${a} SP(A) erlitten – AuP jetzt ${r.aup - o} / ${r.aupMax}${r.aup - o <= 0 ? ` – AuP 0: kampfunfähig` : ``}`,
+      text: `${a} SP(A) erlitten – AuP jetzt ${r.aup - o} / ${r.aupMax}${r.aup - o <= 0 ? ` – AuP 0: kampfunfähig` : ``}${lp ? `; LeP −${lp}, jetzt ${r.lep - lp} / ${r.lepMax}` : ``}${wd ? ` – ${wd} Wunde(n)` : ``}`,
       aenderung: (e) => {
-        let t = J(e, `aup`, -o, !0);
-        return t ? [t] : [];
+        let t = [J(e, `aup`, -o, !0), lp && J(e, `lep`, -lp)].filter(Boolean),
+          v = berechneWerte(e).iniEff;
+        wd && ((e.wunden[7] += wd), t.push(...wundINI(e, v, 0)));
+        return t;
       },
     };
   }
@@ -1529,6 +1566,7 @@ function yi(e, t, n = Math.random) {
       if (a === 0) {
         let e = Y(6, n) + Y(6, n);
         ((r.hinweis = `INI sofort −${e} (2W6)`),
+          (r.ini = e),
           i.z(`Kopfwunde: INI sofort −2W6`, mitVorzeichen(-e)));
       } else
         (a === 1 || a === 2) &&
@@ -1612,6 +1650,7 @@ function yi(e, t, n = Math.random) {
         m && (e.kampf.kr.amBoden = m));
       let n = J(e, `lep`, -s);
       n && t.push(n);
+      let v = berechneWerte(e).iniEff;
       for (let n of l) {
         e.wunden[a]++;
         let r = J(e, `aup`, -n.aup, !0);
@@ -1621,6 +1660,7 @@ function yi(e, t, n = Math.random) {
         }
         n.hinweis && t.push(n.hinweis);
       }
+      l.length && t.push(...wundINI(e, v, l.reduce((e, t) => e + (t.ini ?? 0), 0)));
       return t;
     },
   };
@@ -1666,7 +1706,8 @@ function initiativeWurf(e, t, n = Math.random) {
     mitVorzeichen(-s),
   ),
     r.wm.ini && i.z(wzText(e, `ini`), mitVorzeichen(-r.wm.ini)),
-    o !== r.iniEff && i.z(`Waffen-INI-Mod.`, mitVorzeichen(o - r.iniEff)),
+    a && regelAn(e, `WM`) && nebenMods(e).ini && i.z(`INI-Mod. ${e.kampf.nebenName || e.kampf.neben}`, mitVorzeichen(nebenMods(e).ini)),
+    o - r.iniEff - (a && regelAn(e, `WM`) ? nebenMods(e).ini : 0) && i.z(`Waffen-INI-Mod.`, mitVorzeichen(o - r.iniEff - (a && regelAn(e, `WM`) ? nebenMods(e).ini : 0))),
     (o -= sfBoni(e, r, `INI`, i)));
   let c = Math.min(4, e.kampf.ks.ueberzahl);
   (c > 0 &&
@@ -1911,15 +1952,17 @@ function ta(e, t, n, r, i = Math.random) {
     l = Math.max(0, Math.min(4, r.aufstufen ?? 0)),
     u = Math.min(8, (c ? 0 : s) + l),
     d = a.taw ?? 0;
-  if (u > 0 && u * 3 > d)
+  // 1.133: Was schon gelernt ist (etwa aus der Profession), wirkt auch mit zu niedriger LkW; nur Aufstufen verlangt sie (WdG S. 242, 248)
+  if (l > 0 && u * 3 > d)
     throw Error(
-      `Grad ${Bi[u]} erfordert eine Liturgiekenntnis von mindestens ${u * 3} (vorhanden: ${d}).`,
+      `Aufstufen auf Grad ${Bi[u]} erfordert eine Liturgiekenntnis von mindestens ${u * 3} (vorhanden: ${d}).`,
     );
   let f = new RechenSchritte(),
-    p = Vi(u) + 2 * l;
+    // 1.133: primäre Segnung, um eine Stufe erhöht: Zuschlag ±0 (WdG S. 243)
+    p = Vi(u) + 2 * (c ? Math.max(0, l - 1) : l);
   (f.z(`Liturgiekenntnis (LkW)`, d),
     c
-      ? f.z(`Primäre Segnung: wie Grad 0`, `−2`)
+      ? f.z(l ? `Primäre Segnung, aufgestuft auf ${Bi[u]}` : `Primäre Segnung: wie Grad 0`, mitVorzeichen(p))
       : f.z(
           `Grad ${Bi[s]}${l ? ` (aufgestuft auf ${Bi[u]}, je Stufe +2)` : ``}`,
           mitVorzeichen(p),
@@ -2013,7 +2056,7 @@ function ra(e, t, n, r, i = Math.random) {
     g = 0;
   return (
     m.ok
-      ? ((g = Math.floor(m.tap / 2) + (l ? 2 : 5)),
+      ? ((g = runden(m.tap / 2) + (l ? 2 : 5)),
         u.z(`Wirkung: LkP*/2 + ${l ? 2 : 5}`, `+` + g),
         J(a, `kap`, -5, !0),
         Xi(a, 5),
@@ -2135,7 +2178,7 @@ function sa(e, t, n = Math.random) {
     m;
   if (f.ok) {
     ((p =
-      Math.floor(i.eig.IN / (s.alveranisch ? 4 : 5)) + Math.floor(f.tap / 10)),
+      runden(i.eig.IN / (s.alveranisch ? 4 : 5) + f.tap / 10)),
       u.z(`Zugewinn: IN/${s.alveranisch ? 4 : 5} + LkP*/10`, `+` + p));
     let e = r.energie.kap;
     ((r.karma.queste += p),
@@ -2251,7 +2294,8 @@ function talentProbe(e, t, n, r, i = Math.random) {
     o = e.talente[n],
     s = new RechenSchritte(),
     c = o.taw,
-    l = effektiveBE(a.be, t.beEff);
+    // 1.133: ohneBE – die Behinderung steckt schon in den Zuschlägen (Reiten im Kampf)
+    l = r.ohneBE ? 0 : effektiveBE(a.be, t.beEff);
   (s.z(`Talentwert (TaW)`, c),
     r.spez &&
       o.spez &&
@@ -2530,13 +2574,15 @@ function Ra(e, t, n, r = Math.random) {
   // 1.125: besondere Orte (Hallen arkaner Macht): Donnerbach −2; Kuslik −3 und 1 AsP mehr
   let ortErl = { donnerbach: 2, kuslik: 3 }[n.ort] ?? 0,
     ortAsp = n.ort === `kuslik` ? 1 : 0;
+  // 1.133: SF Konzentrationsstärke erleichtert die Meditation um 2 (WdZ S. 16)
+  P(e, `Konzentrationsstärke`) && i.z(`SF Konzentrationsstärke`, `−2`);
   ortErl && i.z(n.ort === `kuslik` ? `Halle der Metamorphosen zu Kuslik` : `Seminar zu Donnerbach (Nodix)`, mitVorzeichen(-ortErl));
   let a = [`IN`, `CH`, `KO`],
     o = probe3W20(
       a,
       a.map((e) => t.probe[e]),
       0,
-      -n.erl - ortErl - (n.thonnys ? 3 : 0) + sfBoni(e, t, `ZAU`, i),
+      -n.erl - ortErl - (n.thonnys ? 3 : 0) - (P(e, `Konzentrationsstärke`) ? 2 : 0) + sfBoni(e, t, `ZAU`, i),
       i,
       r,
     ),
@@ -2583,7 +2629,7 @@ function Ja(e, t, n, r, i = Math.random) {
     [[`Ausrüstung`, r.ausr], [`Fähigkeiten des Beschwörers`, r.faeh], [`Zeit / Sternkonstellation`, r.zeit], [r.raum || `Ort`, r.ort], [`Geschenke / Donarien`, r.gesch], [`Qualität der Materialien`, r.mat], [`Besondere Eigenschaften`, r.eig], [`Sonstiges`, r.sonst]].forEach(([k, v]) => v && a.z(k, mitVorzeichen(v))));
   let c = Aa(e);
   if (e.magie.ort.typ === `in einem Nodix` && c > 0 && r.typ !== 4) {
-    let e = r.typ === 2 ? Math.floor(c / 4) : Math.floor(c / 2);
+    let e = r.typ === 2 ? runden(c / 4) : runden(c / 2);
     e > 0 && (a.z(`Nodix (KS ${c})`, mitVorzeichen(-e)), (s -= e));
   }
   let l = va(
@@ -2613,7 +2659,7 @@ function to(e, t, n = Math.random) {
   if (!e.talente.Magiekunde)
     throw Error(`Talent Magiekunde ist nicht eingetragen.`);
   let a = new RechenSchritte(),
-    halb = Math.floor(i.zuschlag / 2),
+    halb = runden(i.zuschlag / 2),
     o = halb - (i.kuslik && P(e, `Kraftlinienmagie I`) ? 3 : 0),
     s = 0,
     c = 0,
@@ -2704,7 +2750,7 @@ function ro(e, t, n, r, i, a, o = Math.random) {
       },
       o,
     ),
-    l = c.ok ? Math.floor((c.punkte ?? 0) / 2) : -7;
+    l = c.ok ? runden((c.punkte ?? 0) / 2) : -7;
   s.z(
     c.ok
       ? `Hilfstalent ${r} gelungen (${c.punkte} TaP*): halbe TaP* als Erleichterung`

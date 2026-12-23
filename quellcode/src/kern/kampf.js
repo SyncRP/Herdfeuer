@@ -1,5 +1,5 @@
 // Herdfeuer – Rechenkern: kampf (seit 1.93.3 aus app.js ausgelagert)
-import { Mn, P, _n, berechneWerte, jn, kn, regelAn, sfDaten, vnWirkungS } from './werte.js';
+import { Mn, P, _n, berechneWerte, jn, kn, regelAn, sfDaten, vnWirkungS, effektiveBE, runden } from './werte.js';
 import { RechenSchritte, Y, mitVorzeichen } from './proben.js';
 import { ARSENAL_DATEN } from '../daten/arsenal.js';
 
@@ -62,10 +62,24 @@ function Xr(e, t, n) {
   }
   return ((i.z = s), (i.reiten = o ? null : a ? 0 : 6), i);
 }
-function ei(e, t) {
+// 1.133: eBE der Hauptwaffe geht zur Hälfte (aufgerundet) auch von der Schildparade ab (WdS S. 70)
+function schildEBE(e, t, tal) {
+  let n = tal ?? e.kampf.nk.find((n) => n.id === e.kampf.waffe)?.talent ?? e.kampf.nk[0]?.talent,
+    r = _n.get(n);
+  return Math.ceil((r && r.art === `NK` ? effektiveBE(r.be, t.beEff) : t.beEff) / 2);
+}
+// 1.133: AT- und INI-Modifikator von Schild oder Parierwaffe (WdS S. 70); alte Helden: aus dem Arsenal nachgeschlagen
+function nebenMods(e) {
+  let k = e.kampf;
+  if (!k.neben || k.neben === `keine`) return { at: 0, ini: 0 };
+  let n = ARSENAL_DATEN.schilde.find((n) => n.name === k.nebenName);
+  return { at: k.nebenAT ?? n?.wmAt ?? 0, ini: k.nebenINI ?? n?.ini ?? 0 };
+}
+function ei(e, t, tal) {
   return (
     t.paBasis +
     e.kampf.nebenWM -
+    schildEBE(e, t, tal) -
     t.wm.schild +
     (P(e, `Schildkampf II`)
       ? 5
@@ -719,6 +733,11 @@ var di = [
       sf: `Binden`,
       params: [
         {
+          k: `y`,
+          l: `eigene Ansage (SF Meisterparade)`,
+          def: 0,
+        },
+        {
           k: `x`,
           l: `Ansage der gegn. AT`,
           def: 0,
@@ -998,7 +1017,7 @@ function hi(e, t, n, r, i, a, o) {
           (s.effekt = ` – Stumpfer Schlag: Schaden als TP(A)`));
         break;
       case 10: {
-        let e = Math.floor(t.gs / 2);
+        let e = runden(t.gs / 2);
         ((s.erschw = 4 + c),
           (s.wuchtTP = c + 4 + e),
           (s.schwierig = !0),
@@ -1085,7 +1104,7 @@ function hi(e, t, n, r, i, a, o) {
           (s.mp = c),
           (s.name = `Meisterparade`),
           o.z(`Meisterparade, Ansage`, mitVorzeichen(-c)),
-          (s.effekt = ` – Meisterparade: nächste AT +${c} erleichtert`));
+          (s.effekt = ` – Meisterparade: nächste Angriffs- oder Abwehraktion +${c} erleichtert`));
         break;
       case 2:
         if (!(P(e, `Parierwaffen I`) || P(e, `Meisterparade`)))
@@ -1098,7 +1117,15 @@ function hi(e, t, n, r, i, a, o) {
             `Binden: Parade +4 bzw. gegnerische Ansage, wenn höher`,
             mitVorzeichen(-s.erschw),
           ),
-          (s.effekt = ` – Binden (Wirkung WdS S. 68)`));
+          (() => {
+            // 1.133: Gesamt-Ansage erleichtert die nächste eigene Attacke und erschwert die Reaktion des Gegners (WdS S. 67)
+            let y = Math.max(0, Math.round(i.y ?? 0)),
+              pw = e.kampf.neben === `Parierwaffe` && P(e, `Parierwaffen I`);
+            if (y && !P(e, `Meisterparade`)) throw new q(`Eine eigene Ansage beim Binden erfordert die SF Meisterparade (WdS S. 67).`);
+            y && ((s.erschw += y), o.z(`eigene Ansage`, mitVorzeichen(-y)));
+            s.mpAT = y + (pw ? s.erschw - y : 0);
+            s.effekt = s.mpAT ? ` – Binden: nächste eigene AT +${s.mpAT} erleichtert, darauf folgende Reaktion des Gegners +${s.mpAT} erschwert` : ` – Binden ohne Ansage: kein Bonus`;
+          })());
         break;
       case 3:
         ((s.erschw = 4),
@@ -1168,15 +1195,17 @@ function hi(e, t, n, r, i, a, o) {
       throw new q(
         `Angesagter Schuss: Optionalregel Fernkampf ist ausgeschaltet.`,
       );
-    let t = c;
-    (t > a.ktTaW && (t = a.ktTaW),
+    let t = c,
+      // 1.133: Meisterschützen bis zum vollen FK-Wert (WdS S. 97)
+      mx = P(e, `Meisterschütze`) ? Math.max(a.ktTaW, a.fkWert ?? 0) : a.ktTaW;
+    (t > mx && (t = mx),
       (s.erschw = t),
       (s.fkTP =
         P(e, `Scharfschütze`) || P(e, `Meisterschütze`)
           ? t
-          : Math.floor(t / 2)),
+          : runden(t / 2)),
       o.z(`Angesagter Schuss, Ansage`, mitVorzeichen(-t)),
-      (s.effekt = ` – TP +${s.fkTP}${s.fkTP < t ? ` (halbe Ansage)` : ``}${t < c ? ` (Ansage auf TaW ${a.ktTaW} begrenzt)` : ``}`));
+      (s.effekt = ` – TP +${s.fkTP}${s.fkTP < t ? ` (halbe Ansage)` : ``}${t < c ? ` (Ansage auf ${P(e, `Meisterschütze`) ? `FK-Wert` : `TaW`} ${mx} begrenzt)` : ``}`));
   } else
     r === 2 &&
       ((s.erschw = Math.round(i.x ?? 0)),
@@ -1271,7 +1300,10 @@ function bi(e, t, n, r, i) {
     n && r.z(`Erschwernis / Erleichterung`, mitVorzeichen(-n)),
     a && r.z(`Kriegskunst (je 2 TaW 1 Punkt)`, mitVorzeichen(a)),
     o && r.z(`Gefahreninstinkt (je 2 Punkte 1 Punkt)`, mitVorzeichen(o)));
-  let s = t.eig.IN - n + a + o,
+  // 1.133: Sonderfertigkeiten erleichtern die Probe (WdS S. 78)
+  let sf = 0;
+  for (let [n, w] of [[`Aufmerksamkeit`, 4], [`Kampfgespür`, 4], [`Blindkampf`, 2]]) P(e, n) && ((sf += w), r.z(`SF ${n}`, mitVorzeichen(w)));
+  let s = t.eig.IN - n + a + o + sf,
     c = Y(20, i);
   (r.z(`= Zielwert`, s), r.z(`Wurf (W20)`, c, `IN`));
   let l = c === 1 || (c !== 20 && c <= s);
@@ -1343,10 +1375,18 @@ function Ci(e, t = Math.random) {
     aenderung: (e) => {
       ((e.kampf.kr = wi()),
         (e.kampf.mpBonus = 0),
+        (e.kampf.mpNurAT = !1),
+        (e.kampf.ansageMalus = 0),
         (e.kampf.wundIgn = [0, 0, 0, 0, 0, 0, 0, 0]),
         r && (e.erschoepfung += r));
     },
   };
+}
+// 1.133: Welche Manöver zählen als Ansage (WdS S. 59)? Misslingen sie, ist die nächste Aktion erschwert.
+var ohneAnsage = [`umgewandelte Abwehraktion`, `umgewandelte Angriffsaktion`, `Passierschlag`, `Schild gegen Fernkampf`, `Parade (Bruchtest)`];
+function ansageMalus(e, y) {
+  if (!y.name || ohneAnsage.includes(y.name) || !(y.erschw > 0)) return 0;
+  return P(e, `Klingentänzer`) ? runden(y.erschw / 2) : y.erschw;
 }
 var wi = () => ({
   nr: 0,
@@ -1535,7 +1575,7 @@ function Fi(e) {
       ungearbeitet: 6,
       unerfahren: 3,
       erprobt: 0,
-      geschult: -3,
+      geschult: 0, // Bonus erst nach dem Halbieren (WdS S. 101)
     }[n.ausb] +
     (n.sattel ? 0 : 6) +
     3 * Math.max(0, n.gegner - 1) +
@@ -1565,6 +1605,7 @@ function Ii(e, t, n) {
         (r = e));
     }
   }
+  e.kampf.reittier.ausb === `geschult` && ((r -= 3), n.z(`geschultes Pferd`, `−3`));
   return r;
 }
 function Li(e, t, n = Math.random) {
@@ -1776,6 +1817,9 @@ export {
   Yr,
   Xr,
   ei,
+  schildEBE,
+  ansageMalus,
+  nebenMods,
   ti,
   ni,
   ri,

@@ -128,7 +128,7 @@ function Da(e, t) {
     e.name.toLowerCase().includes(t.toLowerCase()),
   );
 }
-function Oa(e, t, n, r, i) {
+function Oa(e, t, n, r, i, opt = {}) {
   let a = {
     erschw: 0,
     kostenStufen: 0,
@@ -190,13 +190,25 @@ function Oa(e, t, n, r, i) {
       (a.akt += e),
       a.schritte.push([`Erzwingen (${a.erzwAsP} AsP)`, mitVorzeichen(-e)]));
   }
+  // 1.133: Matrixverständnis – die Modifikationen verlängern die Zauberdauer nicht (WdZ S. 19)
+  let ak = a.akt;
+  a.akt && P(e, `Matrixverständnis`) && ((a.akt = Math.max(0, Math.round(i.erzwingen >= 1 ? i.erzwingen : 0))), ak !== a.akt && a.schritte.push([`Matrixverständnis: keine längere Zauberdauer`, ``]));
+  // 1.133: Eine gewählte Variante zählt gegen die Höchstzahl (WdZ S. 19)
+  let vz = opt.variante && a.anz > 0 ? 1 : 0;
+  vz && a.schritte.push([`gewählte Variante zählt als eine Modifikation`, ``]);
   (a.maxAnz < 1 && (a.anz > 0 || i.erzwingen > 0)
     ? (a.fehler = `Für spontane Modifikationen ist ${n} 13 nötig (derzeit ${t.eig[n]}).`)
-    : a.anz > a.maxAnz
-      ? (a.fehler = `Mehr als ${a.maxAnz} Modifikationen sind mit ${n} ${t.eig[n]} nicht möglich.`)
+    : opt.fremd && !P(e, `Matrixverständnis`)
+      ? (a.fehler = `Zauber in fremder Repräsentation lassen sich nur mit der SF Matrixverständnis modifizieren (WdZ S. 19).`)
+    : a.kostenStufen > 0 && a.erzwAsP > 0
+      ? (a.fehler = `AsP sparen und Erzwingen lassen sich nicht zusammen einsetzen (WdZ S. 21).`)
+    : a.kostenStufen > 5
+      ? (a.fehler = `Höchstens die Hälfte der AsP lässt sich einsparen, also 5 Stufen (WdZ S. 21).`)
+    : a.anz + vz > a.maxAnz
+      ? (a.fehler = `Mehr als ${a.maxAnz} Modifikationen sind mit ${n} ${t.eig[n]} nicht möglich${vz ? ` (die Variante zählt mit)` : ``}.`)
       : a.zfp > r &&
         (a.fehler = `Für Modifikationen dürfen höchstens so viele ZfP eingesetzt werden, wie der ZfW beträgt (${r}).`),
-    s && a.erschw < -r && (a.erschw = -r));
+    a.erschw < -r && (a.erschw = -r));
   for (let e = 0; e < c; e++) a.kostFaktor *= 2 / 3;
   return (
     (a.anz > 0 || a.erzwAsP > 0) &&
@@ -210,7 +222,8 @@ function ka(e, t, n) {
   return (
     n &&
       (n.kostenStufen > 0 &&
-        (i = Math.ceil(i * (1 - n.kostenStufen / 10) - 1e-9)),
+        // 1.133: je Stufe ein Zehntel, mindestens 1 AsP, höchstens die Hälfte (WdZ S. 21)
+        i > 0 && (i = Math.max(1, Math.ceil(i / 2), i - Math.max(n.kostenStufen, runden((i * n.kostenStufen) / 10)))),
       n.kostFaktor > 0 &&
         n.kostFaktor < 1 &&
         (i = Math.ceil(i * n.kostFaktor - 1e-9)),
@@ -232,7 +245,7 @@ function ja(e, t, n = Math.random) {
   let i = 0,
     a = ``;
   P(e, `Kraftlinienmagie II`)
-    ? ((i = Math.floor(r / 2)), (a = ` – Kraftlinienmagie II: −${i} AsP`))
+    ? ((i = runden(r / 2)), (a = ` – Kraftlinienmagie II: −${i} AsP`))
     : P(e, `Kraftlinienmagie I`) &&
       ((i = 1), (a = ` – Kraftlinienmagie I: −1 AsP`));
   let o = t - i;
@@ -287,13 +300,16 @@ function Na(e, t, n = Math.random) {
   let i = P(e, `Kraftlinienmagie I`) || P(e, `Kraftlinienmagie II`),
     a = Y(20, n);
   if (a < (i ? 20 : 19)) return null;
-  let o = Y(20, n),
-    s = a + o + r + Math.floor(t / 10);
+  // 1.133: bei jeder weiteren 19/20 (mit SF nur 20) erneut nachwürfeln (WdZ S. 368)
+  let wl = [a],
+    lw = a;
+  while (lw >= (i ? 20 : 19) && wl.length < 20) ((lw = Y(20, n)), wl.push(lw));
+  let s = wl.reduce((e, t) => e + t, 0) + r + Math.floor(t / 10);
   P(e, `Kraftlinienmagie II`)
     ? (s -= 10)
     : P(e, `Kraftlinienmagie I`) && (s -= 5);
   let c = Ma.find(([e]) => s <= e)[1];
-  return `Kritische Essenz (WdZ S. 368)! ${a}+${o}+${r}+${Math.floor(t / 10)}${i ? ` (SF)` : ``} = ${s}: ${c}`;
+  return `Kritische Essenz (WdZ S. 368)! ${wl.join(`+`)}+${r}+${Math.floor(t / 10)}${i ? ` (SF)` : ``} = ${s}: ${c}`;
 }
 function Pa(e, t) {
   return e.magie.rk.find((e) => e.id === t.rk || e.name === t.rk);
@@ -690,12 +706,12 @@ function eo(e, t) {
       (r.push([`Bedingungen`, mitVorzeichen(t.bedingungen)]),
       (a += t.bedingungen)),
     P(e, `Matrixkontrolle`) &&
-      ((a = Math.floor(a / 2)),
+      ((a = runden(a / 2)),
       r.push([`Matrixkontrolle: halbiert`, String(a)])),
     a < 1 && (a = 1));
   let s = t.gross
-      ? Math.max(2, Math.floor(a / 2))
-      : Math.max(1, Math.floor(a / 4)),
+      ? Math.max(2, runden(a / 2))
+      : Math.max(1, runden(a / 4)),
     c = n * (t.gross ? 40 : 20);
   return (
     r.push(
@@ -703,7 +719,7 @@ function eo(e, t) {
       [`Schritte`, String(s)],
       [
         `Proben je Monat: je 2 auf Magiekunde und ${t.zauber}`,
-        `+` + Math.floor(a / 2),
+        `+` + runden(a / 2),
       ],
       [`AP für den neuen Zauber`, String(c)],
     ),

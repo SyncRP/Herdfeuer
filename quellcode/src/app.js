@@ -3241,7 +3241,7 @@ function Eo() {
       te &&
       (Object.values(T.anzahl).some((e) => e > 0) || T.erzwingen > 0) &&
       Ne
-        ? Oa(t, n, Fe, Ne.zfw + (a ? 2 : 0), T)
+        ? Oa(t, n, Fe, Ne.zfw + (a ? 2 : 0), T, { variante: (zauberVarWahl[A] ?? ``) !== ``, fremd: _fremd > 0 })
         : null,
     Le = ba(t, n, k === `zau`);
   return jsx(Sheet, {
@@ -10153,6 +10153,9 @@ var Rm = document.getElementById(`app`);
     wuerfelFormel,
     spezKosten,
     schadenNehmen: yi,
+    spontanMod: Oa,
+    zauberKosten: ka,
+    lernLimit: (h, art, name) => { const w = berechneWerte(h), p = Po(h, w, art, name); return p.max; },
     erschaffungAbschliessen: oc,
     kampfSituation: ii,
     magiewerk: { BLUTGEISTER, analyseMods, analyseSchritt, geistAufnehmen, geistKontrolle, geistKraft, geistVerlassen, grosseMeditation, stufen },

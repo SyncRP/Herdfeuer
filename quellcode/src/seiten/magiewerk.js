@@ -298,7 +298,7 @@ function geistKraft(e, t, was, n, rnd = Math.random) {
   if (n > 0) {
     let s = talentProbe(e.talente.Selbstbeherrschung ? e : mitTalent(e, `Selbstbeherrschung`, 0), t, `Selbstbeherrschung`, { mod: g.kw, sf: {} }, rnd);
     a.z(`Selbstbeherrschung ${mitVorzeichen(g.kw)}`, s.ok ? `gelungen` : `misslungen: alle AsP fließen in die Probe`);
-    s.ok || ((kosten = t.asp), (b = Math.floor(t.asp / 2)));
+    s.ok || ((kosten = t.asp), (b = runden(t.asp / 2)));
     a.z(`Blutgeist: ${kosten} AsP (je 2: 1 Punkt)`, `${was} +${b}`);
   }
   let r = eigenschaftsProbe(e, t, was, { mod: -b, sf: {} }, rnd);

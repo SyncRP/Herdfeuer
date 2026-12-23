@@ -541,6 +541,8 @@ function Pn() {
       taktik: !1,
     },
     mpBonus: 0,
+    mpNurAT: !1,
+    ansageMalus: 0,
     reittier: {
       name: ``,
       ausb: `erprobt`,
@@ -1179,7 +1181,10 @@ function berechneWerte(e) {
     Se > 0 && Te.push(`GS −${Se}`),
     v > 0 && Te.push(`Überanstrengung ${v} (BE +, KO −)`),
     e.aufrecht > 0 && Te.push(`${e.aufrecht} Zauber aufrechterhalten`));
-  let Ee = c.reduce((e, t) => e + t, 0);
+  let Ee = c.reduce((e, t) => e + t, 0),
+    // 1.133: je Punkt BE GS −1 (WdS S. 139), bei Zwergenwuchs die Hälfte (WdH S. 274); Flink verfällt ab BE 5 (WdH S. 251)
+    gsBE = vnWirkungS(e, `Zwergenwuchs`) ? runden(pe / 2) : pe,
+    gsFlink = pe >= 5 && vnWirkungS(e, `Flink`) ? 1 : 0;
   return (
     Ee > 0 && Te.push(`${Ee} Wunde(n)`),
     e.ap.gesamt - e.ap.ausgegeben < 0 && Te.push(`AP-Konto negativ!`),
@@ -1206,8 +1211,9 @@ function berechneWerte(e) {
       paBasis: D,
       fkBasis: ie,
       ws: ae,
-      gs: Math.max(1, Math.floor((Math.max(1, oe - (g + d + m + h) - Se) * (effektX2(e, `gs`) ? 2 : 1)) / (effektHalb(e, `gs`) ? 2 : 1))),
+      gs: Math.max(1, Math.floor((Math.max(1, oe - (g + d + m + h) - Se - gsBE - gsFlink) * (effektX2(e, `gs`) ? 2 : 1)) / (effektHalb(e, `gs`) ? 2 : 1))),
       gsGrund: oe,
+      gsBE,
       wunden: c.reduce((e, t) => e + t, 0),
       wundenAktiv: c,
       wundMali: { ..._, gs: d + m + h + g },

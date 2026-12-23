@@ -33,6 +33,7 @@ import {
   bruchTest,
   di,
   ei,
+  nebenMods,
   fi,
   ii,
   mi,
@@ -188,7 +189,7 @@ function KampfAktion({ onAktion: e }) {
     istFK = o?.typ === `fk` || (o?.typ === `kt` && _n.get(o.id.slice(3))?.art === `FK`),
     p =
       t.kampf.neben === `Schild`
-        ? ei(t, n)
+        ? ei(t, n, i.find((e) => e.w.id === o?.id)?.w.talent ?? (o?.typ === `kt` ? o.id.slice(3) : void 0))
         : t.kampf.neben === `Parierwaffe` && u !== null
           ? ti(t, u)
           : null,
@@ -307,7 +308,7 @@ function KampfAktion({ onAktion: e }) {
                                     let n = El.schilde.find(
                                       (t) => t.name === e,
                                     );
-                                    n && (t.kampf.nebenWM = n.wmPa);
+                                    n ? ((t.kampf.nebenWM = n.wmPa), (t.kampf.nebenAT = n.wmAt), (t.kampf.nebenINI = n.ini)) : ((t.kampf.nebenAT = 0), (t.kampf.nebenINI = 0));
                                   },
                                   {
                                     art: `Kampf`,
@@ -320,15 +321,7 @@ function KampfAktion({ onAktion: e }) {
                                 class: `small muted`,
                                 style: `margin-top:4px`,
                                 children: [
-                                  `AT-WM der Hauptwaffe `,
-                                  n.wmAt >= 0 ? `+` : ``,
-                                  n.wmAt,
-                                  `, INI `,
-                                  n.ini >= 0 ? `+` : ``,
-                                  n.ini,
-                                  `, BF `,
-                                  n.bf,
-                                  ` – bitte bei Bedarf als Modifikator berücksichtigen.`,
+                                  `BF ${n.bf}. AT- und INI-Modifikator sind bei der Hauptwaffe eingerechnet.`,
                                 ],
                               }),
                           ],
@@ -359,6 +352,17 @@ function KampfAktion({ onAktion: e }) {
                           }),
                         ],
                       }),
+                    t.kampf.neben !== `keine` &&
+                      [[`nebenAT`, `at`, `AT-WM (gilt für die Hauptwaffe)`], [`nebenINI`, `ini`, `INI-Modifikator`]].map(([k, m, l]) =>
+                        jsx(`div`, {
+                          class: `row`,
+                          style: `margin-top:8px`,
+                          children: [
+                            jsx(`span`, { class: `grow small muted`, children: l }),
+                            jsx(Zaehler, { value: nebenMods(t)[m], onChange: (e) => heldAendern((t) => { t.kampf[k] = e; }), min: -9, max: 9 }),
+                          ],
+                        }, k),
+                      ),
                     t.kampf.neben === `Parierwaffe` &&
                       !P(t, `Linkhand`) &&
                       jsx(`div`, {
@@ -699,8 +703,8 @@ function KampfProbe({ anf: e, onClose: t }) {
                           children: jsx(G, {
                             value: p,
                             options: [
-                              [`1`, `Wurfwaffe (+5)`],
-                              [`2`, `Geschoss (+10)`],
+                              [`1`, `Wurfwaffe (+4)`],
+                              [`2`, `Geschoss (+8)`],
                             ],
                             onChange: m,
                           }),
@@ -755,13 +759,22 @@ function KampfProbe({ anf: e, onClose: t }) {
                 e.name,
               ),
             ),
-            O === `AT` &&
+            n.kampf.ansageMalus > 0 &&
+              jsx(`div`, {
+                class: `row`,
+                style: `margin-top:8px`,
+                children: [
+                  jsx(`span`, { class: `grow small`, style: `color:var(--bad)`, children: `Misslungene Ansage: diese Aktion +${n.kampf.ansageMalus} erschwert` }),
+                  jsx(`button`, { class: `btn klein`, onClick: () => heldAendern((e) => { e.kampf.ansageMalus = 0; }, { art: `Kampf`, text: `Orientieren: Erschwernis aus misslungener Ansage aufgehoben` }), children: `Orientiert` }),
+                ],
+              }),
+            (O === `AT` || (O !== `FK` && !n.kampf.mpNurAT)) &&
               n.kampf.mpBonus > 0 &&
               jsx(`div`, {
                 class: `small`,
                 style: `margin-top:8px;color:var(--ok)`,
                 children: [
-                  `Meisterparade-Bonus: AT um `,
+                  n.kampf.mpNurAT ? `Bonus aus dem Binden: AT um ` : `Meisterparade-Bonus: um `,
                   n.kampf.mpBonus,
                   ` erleichtert`,
                 ],
@@ -3381,6 +3394,7 @@ function au() {
       let a = new RechenSchritte(),
         o = Ii(e, n, a),
         s = talentProbe(e, t, `Reiten`, {
+          ohneBE: !0,
           mod: o,
         });
       ((s.schritte = [...a.schritte, ...s.schritte]),
@@ -3394,7 +3408,7 @@ function au() {
     };
   return jsx(ql, {
     titel: `Reiterkampf`,
-    info: `Reiten-Zuschlag +${Fi(e)}`,
+    info: `Reiten-Zuschlag ${mitVorzeichen(Fi(e) - (e.kampf.reittier.ausb === `geschult` ? 3 : 0))}`,
     children: [
       jsx(Xl, {
         l: `Reittier`,

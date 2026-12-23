@@ -277,7 +277,11 @@ function Po(e, t, n, r) {
     ((a = Oo[n]),
       (o = e.zukauf[n]),
       (u = `${ko[n]} zukaufen`),
-      n === `mr` && (s = Math.floor(t.eig.MU / 2)));
+      // 1.133: Höchstwerte für den Zukauf (WdS S. 165, 172)
+      n === `mr` && (s = runden(t.eig.MU / 2)),
+      n === `lep` && (s = runden(t.eig.KO / 2)),
+      n === `aup` && (s = t.eig.KO),
+      n === `asp` && (s = t.eig.CH));
   } else {
     let t = No(e, n, r);
     if (((l = t.v), (d = t.unf), (f = t.beg), n === `tal`)) {
@@ -401,10 +405,10 @@ function Fo(e, t, n, r) {
       return ((i.fehler = `Held ist nicht als magiebegabt markiert.`), i);
     if (e === `kap` && !t.geweiht)
       return ((i.fehler = `Held ist nicht als geweiht markiert.`), i);
-    e === `mr` &&
+    n.max > 0 &&
       r + a > n.max &&
       i.warn.push(
-        `Zugekaufte MR wären höher als der halbe MU-Wert (${n.max}).`,
+        `Zukauf über dem Höchstwert ${n.max} (${{ mr: `halber MU`, lep: `halbe KO`, aup: `KO`, asp: `CH` }[e]}).`,
       );
     for (let e = 1; e <= a; e++) {
       let t = jo(n.spalte, r + e);
@@ -816,10 +820,10 @@ function Jo(e, t, n = Math.random) {
       (r.magie.ort.typ === `in einem Nodix`
         ? (a.z(
             `Nodix (halbe Knotenstärke, WdZ S. 368)`,
-            `+` + Math.floor(o / 2),
+            `+` + runden(o / 2),
           ),
-          (e += Math.floor(o / 2)))
-        : (a.z(`Kraftlinie (Linienstärke, WdZ S. 368)`, `+` + o), (e += o))),
+          (e += runden(o / 2)))
+        : (a.z(`Kraftlinie (halbe Linienstärke, WdZ S. 368)`, `+` + runden(o / 2)), (e += runden(o / 2)))),
       u <= -99
         ? (e = 0)
         : u && (a.z(`Wasser-/Nahrungsmangel`, mitVorzeichen(u)), (e += u)));
@@ -1550,12 +1554,12 @@ function Cs(e, t, n, r, i = Math.random) {
     (s = Math.max(0, s)),
     o.z(`= kTP(A): voll von AuP, halb von LeP`, s),
     J(a, `aup`, -s, !0),
-    J(a, `lep`, -Math.floor(s / 2)),
+    J(a, `lep`, -runden(s / 2)),
     {
       erg: {
         titel: `Kälteschaden`,
         ok: s === 0,
-        text: `Kälte (${Ss[t - 1].replace(/ \(.*/, ``)}): ${s} kTP(A) – AuP −${s}, LeP −${Math.floor(s / 2)}. Regeneration bei Kälte vermindert (WdS S. 146).`,
+        text: `Kälte (${Ss[t - 1].replace(/ \(.*/, ``)}): ${s} kTP(A) – AuP −${s}, LeP −${runden(s / 2)}. Regeneration bei Kälte vermindert (WdS S. 146).`,
         wuerfel: [],
         schritte: o.schritte,
       },
@@ -1578,12 +1582,12 @@ function Ts(e, t, n, r = Math.random) {
       a.z(`Hitzeresistenz (nur bei Khömglut)`, `−2`)),
     a.z(`= TP(A): voll von AuP, die Hälfte als echter Schaden`, s),
     J(i, `aup`, -s, !0),
-    J(i, `lep`, -Math.floor(s / 2)),
+    J(i, `lep`, -runden(s / 2)),
     {
       erg: {
         titel: `Hitzeschaden`,
         ok: s === 0,
-        text: `Hitze (${ws[t - 1].replace(/,.*/, ``)}): ${s} TP(A) – AuP −${s}, LeP −${Math.floor(s / 2)}. Rüstung schützt nicht.`,
+        text: `Hitze (${ws[t - 1].replace(/,.*/, ``)}): ${s} TP(A) – AuP −${s}, LeP −${runden(s / 2)}. Rüstung schützt nicht.`,
         wuerfel: [],
         schritte: a.schritte,
       },
@@ -1615,7 +1619,7 @@ function Es(e, t, n, r = Math.random) {
 
 function Ds(e, t, n, r = Math.random) {
   let i = new RechenSchritte(),
-    a = n ? Math.floor(t.aupMax / 2) : t.aupMax;
+    a = n ? runden(t.aupMax / 2) : t.aupMax;
   if ((i.z(`Luft anhalten`, `${a} KR`), e.talente.Selbstbeherrschung)) {
     let n = talentProbe(
       e,
@@ -1627,10 +1631,10 @@ function Ds(e, t, n, r = Math.random) {
       r,
     );
     n.ok &&
-      ((a += Math.floor((n.punkte ?? 0) / 2)),
+      ((a += runden((n.punkte ?? 0) / 2)),
       i.z(
         `Selbstbeherrschung: TaP*/2 zusätzlich`,
-        `+` + Math.floor((n.punkte ?? 0) / 2),
+        `+` + runden((n.punkte ?? 0) / 2),
       ));
   }
   return (
@@ -1728,7 +1732,7 @@ function Ns(e, t, n = Math.random) {
       f && d <= u - 10
         ? (a.z(`Probe um 10 oder mehr gelungen`, `kein Schaden`), (e = 0))
         : f &&
-          ((e = Math.floor(e / 2)), a.z(`Probe gelungen: halber Schaden`, e)),
+          ((e = runden(e / 2)), a.z(`Probe gelungen: halber Schaden`, e)),
       e > 0 && J(r, `lep`, -e),
       (p = `${c} (Stufe ${s}): KO-Probe ${f ? `gelungen` : `misslungen`} (${d} gegen ${u}) – ${e} SP`));
   }

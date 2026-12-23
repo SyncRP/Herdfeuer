@@ -1516,3 +1516,70 @@ test('1.132: Handwerksberufe – Voraussetzungen, Talentverteilung, Höchstwert 
   assert.deepEqual(r.taw, [8, 4, 4, 2]); assert.equal(r.zwei, 8); assert.deepEqual(r.spez, ['Backen']); assert.equal(r.name, 'Handwerker (Koch)');
   assert.deepEqual(r.gold, ['FF 13 (hat 11)']); assert.equal(r.guss, 'nur für Angroschim'); assert.deepEqual(r.dorf, ['Orientierung', 'Wettervorhersage', 'Wildnisleben', 'Lehren']); assert.deepEqual(r.stadt, ['Etikette', 'Gassenwissen', 'Lehren']); assert.equal(r.anders, null);
 });
+
+// --- 1.133.0: Regelprüfung gegen die Regelwerke, Teil A ---
+test('1.133: Schild – halbe eBE auf die Parade, AT- und INI-Modifikator auf die Hauptwaffe (WdS S. 70), BE senkt die GS (S. 139)', async () => {
+  const r = await page.evaluate((h) => {
+    const H = globalThis.__herdfeuer;
+    h.kampf.talente.Hiebwaffen = { taw: 9, at: 5 };
+    h.kampf.nk = [{ id: 'w', name: 'Axt', talent: 'Hiebwaffen', tp: '1W6+4', tpkk: '12/3', ini: 0, wmAt: 0, wmPa: 0, dk: 'N', bf: 1, gewicht: 100, fuehrung: 'normal' }];
+    h.kampf.waffe = 'w'; h.sf = { Linkhand: {}, 'Schildkampf I': {} };
+    const ohne = H.nahkampfWerteH(h)[0], gs0 = H.berechneWerte(h).gs, pa0 = H.berechneWerte(h).paBasis;
+    h.kampf.neben = 'Schild'; h.kampf.nebenName = 'Reiterschild'; h.kampf.nebenWM = 5;
+    const mit = H.nahkampfWerteH(h)[0];
+    h.be = 5; const w = H.berechneWerte(h);
+    return { dAT: mit.at - ohne.at, dINI: mit.ini - ohne.ini, dPA: mit.pa - ohne.pa, schild: H.schildPA(h) - pa0, gs: gs0 - w.gs };
+  }, await held());
+  assert.deepEqual(r, { dAT: -2, dINI: -2, dPA: 0, schild: 5 + 3 - 1, gs: 5 });
+});
+test('1.133: TP(A) kosten auch halbe LeP, kritischer Hammerschlag nur ×3, laufende INI sinkt durch Wunden', async () => {
+  const r = await page.evaluate((h) => {
+    const H = globalThis.__herdfeuer;
+    let a = structuredClone(h), s = H.schadenNehmen(a, { tp: 7, tpA: true, rsAbziehen: false }, () => 0.5), w0 = H.berechneWerte(a); s.aenderung(a); let w1 = H.berechneWerte(a);
+    let b = structuredClone(h), s2 = H.schadenNehmen(b, { tp: 20, tpA: true, rsAbziehen: false }, () => 0.5);
+    let c = structuredClone(h); c.kampf.kr.ini = 15; const s3 = H.schadenNehmen(c, { tp: 8, tpA: false, zone: 7, rsAbziehen: false }, () => 0.5); s3.aenderung(c);
+    const k = (krit) => H.schadenWurf(h, { talent: 'Hiebwaffen', wuchtTP: 2, fkTP: 0, tpFaktor: 3, kritisch: krit }, { ausdruck: '1W6+4', hammerVerfehlt: true }, () => 0.5).punkte;
+    return { aup: w0.aup - w1.aup, lep: w0.lep - w1.lep, w: s.wunden, w2: s2.wunden, ini: c.kampf.kr.ini, k1: k(false), k2: k(true) };
+  }, await held());
+  assert.deepEqual(r, { aup: 7, lep: 4, w: 0, w2: 1, ini: 13, k1: 30, k2: 30 });
+});
+test('1.133: misslungene Ansage erschwert die nächste Aktion, Klingentänzer halb; Binden erleichtert nur die nächste AT', async () => {
+  const r = await page.evaluate((h) => {
+    const H = globalThis.__herdfeuer;
+    h.kampf.talente.Schwerter = { taw: 12, at: 6 };
+    h.kampf.nk = [{ id: 'w', name: 'Langschwert', talent: 'Schwerter', tp: '1W6+4', tpkk: '11/4', ini: 0, wmAt: 0, wmPa: 0, dk: 'N', bf: 1, gewicht: 80, fuehrung: 'normal' }];
+    h.sf = { Wuchtschlag: {}, Binden: {}, Meisterparade: {} };
+    const hoch = () => 0.9, tief = () => 0.2;
+    const w = (h, art, man, p, rnd) => { const e = H.kampfProbe(h, { art, waffeId: 'w', man, p, mod: 0, sf: {} }, rnd); e.aenderung(h); return e; };
+    const a = structuredClone(h); w(a, 'AT', 2, { x: 5 }, hoch); const m1 = a.kampf.ansageMalus; const t = w(a, 'PA', 0, {}, tief); const m2 = a.kampf.ansageMalus;
+    const b = structuredClone(h); b.sf.Klingentänzer = {}; w(b, 'AT', 2, { x: 5 }, hoch);
+    const c = structuredClone(h); w(c, 'PA', 2, { x: 0, y: 2 }, () => 0.01); const mp = c.kampf.mpBonus, nur = c.kampf.mpNurAT; w(c, 'PA', 0, {}, tief); const nach = c.kampf.mpBonus; w(c, 'AT', 0, {}, tief);
+    return { m1, m2, zeile: t.schritte.some((s) => /misslungene Ansage/.test(s.text)), kt: b.kampf.ansageMalus, mp, nur, nach, leer: c.kampf.mpBonus };
+  }, await held());
+  assert.deepEqual(r, { m1: 5, m2: 0, zeile: true, kt: 3, mp: 2, nur: true, nach: 2, leer: 0 });
+});
+test('1.133: AsP sparen, Varianten, Kraftlinie, Zauberwerkstatt und SF-Preise nach WdZ/WdH', async () => {
+  const r = await page.evaluate((h) => {
+    const H = globalThis.__herdfeuer;
+    for (const k of Object.keys(h.eig)) h.eig[k].start = 14;
+    const w = H.berechneWerte(h), T = (a, e = 0) => ({ anzahl: a, zahl: {}, erzwingen: e });
+    const o = (t, opt) => H.spontanMod(h, w, 'KL', 15, t, opt).fehler;
+    const kost = (k, st) => H.zauberKosten(k, true, { kostenStufen: st, kostFaktor: 1, erzwAsP: 0 });
+    return { k: [kost('10 AsP', 3), kost('4 AsP', 2), kost('3 AsP', 2), kost('20 AsP', 5)], zwei: o(T({ 4: 2 })), var3: /Variante/.test(o(T({ 4: 2 }), { variante: true })), komb: /Erzwingen/.test(o(T({ 3: 1 }, 1))), fremd: /Matrixverständnis/.test(o(T({ 4: 1 }), { fremd: true })) };
+  }, await held());
+  assert.deepEqual(r, { k: [7, 2, 2, 10], zwei: '', var3: true, komb: true, fremd: true });
+});
+test('1.133: Mirakel/Liturgie, Zukauf-Höchstwerte, Astrale Meditation, Ausweichen vor Fernkampf', async () => {
+  const r = await page.evaluate((h) => {
+    const H = globalThis.__herdfeuer;
+    const lim = ['lep', 'aup', 'asp', 'mr'].map((k) => H.lernLimit(h, 'basis', k));
+    h.liturgiekenntnis.taw = 3; h.liturgien = { 'Göttliches Zeichen': true };
+    const l = [2, 0].map(() => { try { return H.liturgieProbe(h, H.berechneWerte(h), 'Wort der Wahrheit', { aufstufen: 0, mod: 0 }, () => 0.5).grad; } catch (e) { return e.message; } })[0];
+    let auf; try { H.liturgieProbe(h, H.berechneWerte(h), 'Wort der Wahrheit', { aufstufen: 1, mod: 0 }, () => 0.5); auf = 'ging'; } catch (e) { auf = /Aufstufen/.test(e.message); }
+    const aw = H.kampfProbe(h, { art: 'AW', aw: { art: 3, fk: 2, nah: true }, p: {}, mod: 0, sf: {} }, () => 0.5).schritte.find((s) => /vor Fernkampf/.test(s.text)).wert;
+    return { lim, l, auf, aw };
+  }, await held());
+  assert.deepEqual(r.lim, [7, 13, 13, 7]);
+  assert.equal(typeof r.l, 'number', String(r.l));
+  assert.equal(r.auf, true); assert.equal(r.aw, '-10');
+});
