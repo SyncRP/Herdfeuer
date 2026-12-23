@@ -89,13 +89,17 @@ function wesenTp(tp) {
 function wesenKurz(w) {
   return [w.lep != null && `LeP ${w.lep}`, w.at?.[0] && `AT ${w.at[0][2]}`, w.pa != null && `PA ${w.pa}`, w.rs != null && `RS ${w.rs}`, w.mr != null && `MR ${w.mr}`].filter(Boolean).join(` · `);
 }
+// 1.123: „6/14“ mit Hinweis „am Boden / in der Luft“ – fliegende Tiere greifen aus der Luft an, also zählt der zweite Wert
+function wesenKampfwert(w, v) {
+  return /in der Luft/.test(w.hinweis ?? ``) && /^\d+\/\d+$/.test(String(v)) ? +String(v).split(`/`)[1] : wesenZahl(v);
+}
 function wesenZuGegner(w) {
   let a = (w.at ?? []).find((x) => wesenTp(x[3])) ?? w.at?.[0];
   return {
     name: w.n,
     lepMax: Math.max(1, wesenZahl(w.lep)),
-    at: a ? wesenZahl(a[2]) : 0,
-    pa: wesenZahl(w.pa),
+    at: a ? wesenKampfwert(w, a[2]) : 0,
+    pa: wesenKampfwert(w, w.pa),
     rs: wesenRs(w.rs),
     // 1.81: KO notfalls aus den Eigenschaften lesen; ohne KO bleibt die WS offen statt 0
     ws: wesenWs(w),
@@ -120,11 +124,11 @@ function begleiterAusWesen(w) {
     aspMax: wesenZahl(w.asp),
     asp: wesenZahl(w.asp),
     ini: w.ini || ``,
-    pa: wesenZahl(w.pa),
+    pa: wesenKampfwert(w, w.pa),
     rs: wesenZahl(w.rs),
     mr: w.mr != null ? String(w.mr) : ``,
     gs: w.gs || ``,
-    at: (w.at ?? []).map((a) => ({ n: a[0], dk: a[1], at: wesenZahl(a[2]), tp: wesenTp(a[3]) || String(a[3]) })),
+    at: (w.at ?? []).map((a) => ({ n: a[0], dk: a[1], at: wesenKampfwert(w, a[2]), tp: wesenTp(a[3]) || String(a[3]) })),
     notiz: [w.kampf, w.eig].filter(Boolean).join(` · `),
     q: w.q || ``,
   };

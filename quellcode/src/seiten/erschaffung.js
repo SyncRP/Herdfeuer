@@ -1231,6 +1231,7 @@ function arsenalTreffer(e) {
   for (let [i, a] of [[`nk`, El.nk], [`fk`, El.fk], [`ruestung`, El.ruestungen]])
     for (let o of a ?? []) {
       let a = n(o.name);
+      if (/\(einhändig\)$/.test(o.name)) continue; // 1.123: einhändige Fassung nur in der Waffenliste
       a.length > 3 && t.includes(` ` + a + ` `) && !r.some((e) => e.name === o.name) && r.push({ art: i, name: o.name, d: o });
     }
   return r;

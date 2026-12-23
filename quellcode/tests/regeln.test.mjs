@@ -1275,6 +1275,24 @@ return { n: Object.keys(H.ODUN).length, x, b1: [b1.sf, b1.rest, b1.einheit], b2:
   assert.deepEqual(Object.values(O).flatMap((o) => [...o.blut.sf, ...o.blut.reihe]).filter((n) => !namen.has(n)), []);
 });
 
+test('1.123: Bestiarium und Arsenal am Buch verglichen', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, w = (n) => H.WESEN.find((x) => x.n === n), g = (n) => H.wesenZuGegner(w(n));
+    return {
+      wal: ['Wal (Grünwal)', 'Wal (Pottwal)', 'Wal (Olportwal)'].map((n) => w(n).lep), utulu: [w('Mensch (Utulu) (erfahren)').lep, w('Mensch (Waldmensch) (erfahren)').lep],
+      adler: [g('Adler (Berg-/Seeadler)').at, g('Adler (Berg-/Seeadler)').pa], assel: g('Pei-Pei-Assel').pa, otter: w('Boronsotter').gw,
+      neu: ['Zwerg (Veteran)', 'Zilit (erfahren)', 'Berglöwe', 'Luchs', 'Schaf', 'Baumdrache (30 Jahre)'].map((n) => g(n).lepMax), doppelt: H.WESEN.length - new Set(H.WESEN.map((x) => x.n)).size,
+    };
+  });
+  assert.deepEqual(r.wal, [700, 500, 300]); assert.deepEqual(r.utulu, [35, 28]); assert.deepEqual(r.adler, [14, 6]);
+  assert.equal(r.assel, 5); assert.equal(r.otter, '11'); assert.deepEqual(r.neu, [45, 27, 42, 19, 20, 30]); assert.equal(r.doppelt, 0);
+  const A = (await import('../src/daten/arsenal.js')).ARSENAL_DATEN, alle = [...A.nk, ...A.fk].map((x) => x.name);
+  assert.equal(new Set(alle).size, alle.length);
+  for (const n of ['Nachtwind', 'Borndorn', 'Speer', 'Knüppel', 'Panzerstecher', 'Wurfspeer im Nahkampf', 'Kettenkugel']) assert.ok(alle.includes(n), n);
+  assert.ok(!A.nk.some((x) => x.wm.includes('++')));
+  for (const x of A.nk) assert.ok(x.wm.includes(`${x.wmAt}`), x.name);
+});
+
 test('1.122: Soldaten und Söldner mit gemeinsamen Grundwerten (WdH S. 113, 116)', async () => {
   const r = await page.evaluate(() => {
     const H = globalThis.__herdfeuer, d = (n) => { const x = H.professionDaten.get(n); return [x.lep, x.aup, x.soMin, x.soMax]; };

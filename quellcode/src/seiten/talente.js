@@ -1340,7 +1340,7 @@ function Pl(e, t, n) {
     (e.dk = t.dk),
     (e.gewicht = kl(t.gewicht)),
     (e.notiz = [
-      `Arsenal S. ${t.seite}`,
+      t.quelleText ?? `Arsenal S. ${t.seite}`,
       t.talente.length > 1 ? `Talente: ${t.talente.join(` oder `)}` : ``,
       t.bem ? Ol(t.bem) : ``,
       t.hinweis ?? ``,
@@ -1360,7 +1360,7 @@ function Fl(e, t, n) {
     (e.gewicht = kl(String(t.gewicht).split(`+`)[0])));
   let r = /\*/.test(t.tp) ? `TP* = Geschoss senkt die Wundschwelle` : ``;
   e.notiz = [
-    `Arsenal S. ${t.seite}`,
+    t.quelleText ?? `Arsenal S. ${t.seite}`,
     t.talente.length > 1 ? `Talente: ${t.talente.join(` oder `)}` : ``,
     `Gewicht ${t.gewicht || `–`}`,
     t.preis && t.preis !== `–` ? `Preis ${t.preis}` : ``,
@@ -1376,7 +1376,7 @@ function Rl(e, t) {
     (e.be = Il(t.gbe)),
     (e.gewicht = kl(t.gewicht) * 40),
     (e.notiz = [
-      `Arsenal S. ${t.seite}`,
+      t.quelleText ?? `Arsenal S. ${t.seite}`,
       `Grundsystem gRS ${t.grs} / gBE ${t.gbe}`,
       t.sterne === 1
         ? `* BE bereits um 1 gesenkt`
