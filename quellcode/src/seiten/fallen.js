@@ -104,9 +104,11 @@ function falleOhneProbe(e, w) {
 }
 function falleEntschaerfen(e, t, w, n = Math.random) {
   let a = new RechenSchritte(),
-    z = [];
-  w.tap ? a.z(`Feste TaP*-Summe statt Aufschlag`, w.tap) : z.push([`Schwierigkeit der Falle`, w.schwer]);
-  w.meister && z.push([`Meisterlicher Fallenbauer`, w.meister]);
+    z = [],
+    // Meisterentscheid: bei schwierigen Fallen zählt die Schwierigkeit auf jede Probe oder nur für die TaP*-Summe
+    nurSumme = !w.tap && falleZiel(w) > 0 && !regelAn(e, `FallenZuschlag`);
+  w.tap ? a.z(`Feste TaP*-Summe statt Aufschlag`, w.tap) : nurSumme ? a.z(`Schwierigkeit ${w.schwer + w.meister}: nur für die TaP*-Summe (Meisterentscheid)`, `±0`) : z.push([`Schwierigkeit der Falle`, w.schwer]);
+  w.meister && !nurSumme && z.push([`Meisterlicher Fallenbauer`, w.meister]);
   z.push(...fallenLicht(e, w.hell).zeilen);
   w.werkzeug && z.push([{ '-7': `Außergewöhnlich gutes Werkzeug`, '-3': `Hochwertiges Werkzeug`, 3: `Unpassendes Werkzeug`, 7: `Fehlendes Werkzeug` }[w.werkzeug], w.werkzeug]);
   w.sonst && z.push([`Sonstiges`, w.sonst]);
@@ -230,6 +232,7 @@ function FallenFenster() {
                 class: `hinweis`,
                 children: [
                   `Zeitaufwändig: ${ziel} TaP* sammeln, eine Probe je Spielrunde.`,
+                  !w.tap && jsx(`div`, { class: `small muted`, children: `Meisterentscheid: ${regelAn(e, `FallenZuschlag`) ? `Jede Probe ist um die Schwierigkeit erschwert.` : `Die Schwierigkeit zählt nur für die Summe.`} (Optionale Regeln)` }),
                   stand && jsx(`div`, { children: [jsx(`b`, { children: `Bisher ${stand.tap} TaP* in ${stand.sr} SR` }), ` `, jsx(`button`, { class: `btn txt`, onClick: () => heldAendern((h) => { delete h.falle; }), children: `Neu beginnen` })] }),
                 ],
               }),

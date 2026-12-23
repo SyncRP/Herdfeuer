@@ -120,7 +120,7 @@ export const SCHIRM = [
   [`Talente`, `Fallen: suchen und entschärfen`, [
     [`Suchen (Sinnenschärfe)`, `+Tarnung (1–15)`], [`Entschärfen (Schlösser Knacken, Feinmechanik)`, `+Schwierigkeit (1–18)`], [`Meisterlicher Fallenbauer`, `bis +7`], [`Dunkelheit`, `16 − Helligkeit`],
     [`Kerze / Fackel / Laterne`, `4–6 / 8–12 / 6–14 Helligkeit`], [`Spezialisierung Fallen`, `−2`], [`Kenntnis der Falle`, `−1 bis −5`], [`Werkzeug`, `−7 / −3 / 0 / +3 / +7 (fehlt)`],
-    [`Ab Schwierigkeit 10`, `doppelte Schwierigkeit an TaP*, 1 Probe je SR`], [`Ohne Probe`, `Schwierigkeit in SR, wenn TaW über 10 und über der Schwierigkeit`], [`Ausgelöst`, `IN-Probe (Überraschung, mit Sinnenschärfe), dann Körperbeherrschung oder Ausweichen + halbe Schwierigkeit`],
+    [`Ab Schwierigkeit 10`, `doppelte Schwierigkeit an TaP*, 1 Probe je SR; Zuschlag je Probe: Meisterentscheid (Optionale Regeln)`], [`Ohne Probe`, `Schwierigkeit in SR, wenn TaW über 10 und über der Schwierigkeit`], [`Ausgelöst`, `IN-Probe (Überraschung, mit Sinnenschärfe), dann Körperbeherrschung oder Ausweichen + halbe Schwierigkeit`],
   ]],
   [`Talente`, `Fallen: Tarnung, Schwierigkeit, Schaden`, FALLEN.map((f) => [f.n, `T ${f.t.join(`–`)} · S ${f.s ? (f.tap ? `${f.tap} TaP*` : f.zfp ? `2 × ZfP*` : f.s[0] === f.s[1] ? f.s[0] : f.s.join(`–`)) : `–`} · ${f.schaden}`])],
 ];

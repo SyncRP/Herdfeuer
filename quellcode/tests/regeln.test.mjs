@@ -1381,3 +1381,18 @@ test('1.125: Klinge mit dem Mantel gegriffen erleichtert ein Entwaffnen, Beschw�
   assert.equal(r.nach, false);
   for (const n of ['Ausrüstung', 'Kammer', 'Besondere Eigenschaften']) assert.ok(r.be.some((s) => s.text === n), n);
 });
+
+test('1.126: Schwierige Fallen – Zuschlag je Probe ist Meisterentscheid', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, h = H.neuerHeld('T'); for (const k of Object.keys(h.eig)) h.eig[k].start = 13;
+    h.talente['Schlösser Knacken'] = { taw: 12 };
+    const w = { schwer: 10, tap: 0, meister: 2, hell: 16, sonst: 0, werkzeug: 3, talent: 'Schlösser Knacken' };
+    const wurf = (x, o = w) => H.fallen.falleEntschaerfen(x, H.berechneWerte(x), o, () => 0.3);
+    const aus = structuredClone(h); H.regelAnwenden(aus, { opt: { FallenZuschlag: false } });
+    return { std: h.opt.FallenZuschlag, an: wurf(h).stand, aus: wurf(aus), leicht: [wurf(h, { ...w, schwer: 5 }).text, wurf(aus, { ...w, schwer: 5 }).text], gruppe: H.OPT_REGELN.some((x) => x.key === 'FallenZuschlag') };
+  });
+  assert.equal(r.std, true); assert.ok(r.gruppe);
+  assert.equal(r.an.tap, 1); assert.equal(r.aus.stand.tap, 9); // 12 − 3 Werkzeug, Ziel 24
+  assert.ok(r.aus.schritte.some((s) => /Meisterentscheid/.test(s.text)) && r.aus.schritte.some((s) => /24/.test(s.wert)));
+  assert.equal(r.leicht[0], r.leicht[1]);
+});

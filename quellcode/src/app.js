@@ -8775,6 +8775,7 @@ var REGEL_GRUPPEN = [
       `Magie, Karma und Lernen`,
       [`ZauberOpt`, `PrimSeg`, `Entrueck`, `Mitbeter`, `KaPTag`, `Lernen`],
     ],
+    [`Fallen`, [`FallenZuschlag`]],
   ],
   regelStandard = (e) => e.an ?? !e.neu;
 
