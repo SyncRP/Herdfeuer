@@ -1,5 +1,6 @@
 // Herdfeuer – Oberfläche: bausteine (seit 1.93.4 aus app.js ausgelagert)
-import { auPJeWunde, falscheHand, zoneMitSchild } from '../kern/manoever.js';
+import { folgeZuschlag, nachteilProbe, patzerAnpassen, repEigenschaften, repProbe, spontanRep, traegtMetall, zauberRep } from '../kern/repraesentation.js';
+import { auPJeWunde, falscheHand, waffenLaenge, zoneMitSchild } from '../kern/manoever.js';
 import { ritualVon } from '../daten/rituale.js';
 import { EFFEKT_KATALOG } from '../daten/effektkatalog.js';
 import { ZAUBER_VARIANTEN } from '../daten/zaubervarianten.js';
@@ -887,6 +888,9 @@ function Zr(e, t, n, r) {
   );
 }
 
+function kleinMalus(e, w) {
+  return vnWirkungS(e, `Kleinwüchsig`) && w.talent !== `Speere` && waffenLaenge(w) > 150;
+}
 function nahkampfWerte(e, t, n = kampftalentWerte(e, t)) {
   let nb = regelAn(e, `WM`) ? nebenMods(e) : { at: 0, ini: 0 };
   return e.kampf.nk.map((r) => {
@@ -910,12 +914,15 @@ function nahkampfWerte(e, t, n = kampftalentWerte(e, t)) {
     let s = n.get(r.talent),
       c = Wr(e, r.name),
       l = Kr(e, r),
+      // 1.135: Kleinwüchsige mit Waffen über 1,5 Schritt (außer Speeren) AT/PA −3, TP −2 (WdH S. 265)
+      klein = kleinMalus(e, r),
       u = (t, n, s, u) =>
         (regelAn(e, `WM`) ? t : 0) +
         +!!r.spez +
         (c ? s : 0) +
         (a ? n[i] : 0) +
-        Math.min(0, o ?? 0) +
+        Math.min(0, o ?? 0) -
+        (klein ? 3 : 0) +
         (l && u ? 1 : 0);
     return {
       w: r,
@@ -932,6 +939,7 @@ function nahkampfWerte(e, t, n = kampftalentWerte(e, t)) {
         (c ? e.kampf.wms.ini : 0) +
         (l && r.pers?.ini ? 1 : 0),
       tpMod: a ? Tn[i] : 0,
+      klein,
       improv: a && r.fuehrung === `improvisiert`,
     };
   });
@@ -1011,6 +1019,7 @@ function gi(e, t, n = Math.random) {
       ) {
         let n = Math.max(0, Sn.indexOf(c.w.fuehrung)),
           r = regelAn(e, `WM`) ? (t === `PA` ? c.w.wmPa : c.w.wmAt) : 0;
+        c.klein && (i.z(`Kleinwüchsig: Waffe über 1,5 Schritt`, `−3`), (a -= 3));
         let nbA = t === `AT` && regelAn(e, `WM`) ? nebenMods(e).at : 0;
         (r && i.z(`Waffenmodifikator (WM)`, mitVorzeichen(r)),
           (a += r),
@@ -1236,6 +1245,8 @@ function gi(e, t, n = Math.random) {
       vnWirkungS(e, `Einäugig`) &&
         (Yr.includes(d) || fkEntfIndex(e) === 0) &&
         (i.z(`Nachteil Einäugig (Wurfwaffe bzw. unter 10 Schritt)`, `−4`), (w += 4)),
+      vnWirkungS(e, `Entfernungssinn`) && (i.z(`Vorteil Entfernungssinn`, `+2`), (w -= 2)),
+      vnWirkungS(e, `Farbenblind`) && (Number(t.schritt) > 0 ? Number(t.schritt) : (fkReichweiten(e, l?.w)?.[Math.max(0, fkEntfIndex(e) - 1)] ?? 0)) > 50 && (i.z(`Nachteil Farbenblind (über 50 Schritt)`, `−4`), (w += 4)),
       l &&
         regelAn(e, `FKOpt`) &&
         (T = t.maxEntf
@@ -1452,6 +1463,7 @@ function vi(e, t, n, r = Math.random) {
     // 1.134: mit der falschen Hand erst ab Beidhändiger Kampf I (WdS S. 72)
     f > 0 && e.kampf.ks.hand === `falsche Hand` && !P(e, `Beidhändiger Kampf I`) && !vnWirkungS(e, `Beidhändig`) && ((f = 0), a.z(`KK-Bonus entfällt mit der falschen Hand (SF Beidhändiger Kampf I fehlt)`, `0`)),
     f && a.z(`KK-Bonus (TP/KK ${o.w.tpkk})`, mitVorzeichen(f)),
+    o.klein && ((f -= 2), a.z(`Kleinwüchsig: Waffe über 1,5 Schritt`, `−2`)),
     o.tpMod &&
       (a.z(`Führung: ${o.w.fuehrung} (BRW S. 156ff.)`, mitVorzeichen(o.tpMod)),
       (f += o.tpMod))),
@@ -2347,7 +2359,8 @@ function talentProbe(e, t, n, r, i = Math.random) {
     effektZeilen(e, `taw:${n}`).forEach(([k, w]) => ((c += w), s.z(`Effekt ${k} (TaW)`, mitVorzeichen(w)))),
     s.z(`Erschwernis (eingegeben)`, mitVorzeichen(r.mod)),
     s.z(`eBE (effektive Behinderung)`, mitVorzeichen(l)));
-  let u = pa(fa(e, `Talentprobe`, n, a.gruppe), r.sf ?? {}, s),
+  let toll = vnWirkungS(e, `Tollpatsch`),
+    u = pa(fa(e, `Talentprobe`, n, a.gruppe), r.sf ?? {}, s),
     d = Zi(e, n);
   d &&
     s.z(
@@ -2364,6 +2377,8 @@ function talentProbe(e, t, n, r, i = Math.random) {
       s,
       i,
     );
+  // 1.135: Tollpatsch – Patzer schon bei zwei Würfen ab 19 (WdH S. 271)
+  toll && m.einsen < 2 && m.zwanziger < 2 && m.wu.filter((e) => e >= 19).length >= 2 && ((m.ok = !1), (m.tap = 0), (m.zwanziger = 2), (m.text = `PATZER! MISSLUNGEN (Tollpatsch: zwei Würfe ab 19)`), s.z(`Tollpatsch: zwei Würfe ab 19`, `Patzer`));
   return {
     titel: `Talentprobe ${n} (${p.join(`/`)})`,
     ok: m.ok,
@@ -2409,16 +2424,17 @@ function va(e, t, n, r, i = Math.random) {
     /\+MR/i.test(a.notiz) &&
       r.mr &&
       // 1.119: Vorteil Unbeschwertes Zaubern – MR bis 7 zählt in schelmischer Repräsentation nicht (WdH S. 257)
-      (e.vn?.[`Unbeschwertes Zaubern`] && r.mr <= 7 && (o.rep || eigeneReps(e)[0]) === `Sch`
-        ? s.z(`MR des Ziels ${r.mr} – Unbeschwertes Zaubern (bis MR 7)`, `±0`)
+      // 1.135: Schelme ohnehin bis MR 3, mit SF Lockeres Zaubern bis 12; bei mehreren Gegnern zählt nur deren Zahl (WdZ S. 329)
+      (zauberRep(e, n).rep === `Sch` && (r.mr <= (P(e, `Lockeres Zaubern`) ? 12 : e.vn?.[`Unbeschwertes Zaubern`] ? 7 : 3) || r.spontan?.schritte?.some((x) => /^Mehrere Gegner/.test(x[0])))
+        ? s.z(`MR des Ziels ${r.mr} – zählt in schelmischer Repräsentation nicht${e.vn?.[`Unbeschwertes Zaubern`] ? ` (Unbeschwertes Zaubern)` : ``}`, `±0`)
         : (s.z(`MR des Ziels`, mitVorzeichen(r.mr)), (l += r.mr))),
     regelAn(e, `ZauberOpt`) &&
       (r.folgeversuche &&
         (s.z(
-          `Folgeversuch Nr. ${r.folgeversuche} (je +3)`,
-          mitVorzeichen(3 * r.folgeversuche),
+          `Folgeversuch Nr. ${r.folgeversuche} (je +${folgeZuschlag(e, n)})`,
+          mitVorzeichen(folgeZuschlag(e, n) * r.folgeversuche),
         ),
-        (l += 3 * r.folgeversuche)),
+        (l += folgeZuschlag(e, n) * r.folgeversuche)),
       r.gesten &&
         t.beEff > 2 &&
         (s.z(`Behinderung (BE−2)`, mitVorzeichen(t.beEff - 2)),
@@ -2433,7 +2449,10 @@ function va(e, t, n, r, i = Math.random) {
     for (let [e, t] of r.spontan.schritte) s.z(e, t);
     l += r.spontan.erschw;
   }
+  for (let [t, w] of repProbe(e, n, r.rep)) (s.z(t, mitVorzeichen(w)), (l += w));
   let vari = zauberVariante(n, r.variante);
+  // Scharlatane: Zuschlag einer Illusionsvariante halbiert (WdZ S. 305)
+  vari && vari.zuschlag > 0 && spontanRep(e, n).halbEinzeln && (vari = { ...vari, zuschlag: runden(vari.zuschlag / 2) });
   if (vari && !vari.rev) {
     if (vari.abZfW && c < vari.abZfW) throw Error(`Die Variante „${vari.name}“ setzt ZfW ${vari.abZfW} voraus (${n}: ZfW ${c}).`);
     s.z(`Variante ${vari.name} (${a.quelle || `LC`})`, vari.zuschlag ? mitVorzeichen(vari.zuschlag) : `±0`);
@@ -2446,8 +2465,10 @@ function va(e, t, n, r, i = Math.random) {
     m && [].concat(a.merkmale ?? []).join(` `).toLowerCase().includes(m.toLowerCase()) && (s.z(`Stabzauber Merkmalsfokus (${m}), WdZ S. 110`, `−1`), (l -= 1));
   }
   let u = pa(fa(e, `Zauberprobe`, n, ``, a.merkmale), r.sf ?? {}, s),
-    d = a.probe.map((e) => (e === `*` ? r.attrEig || `KK` : e)),
-    f = probe3W20(
+    d0 = a.probe.map((e) => (e === `*` ? r.attrEig || `KK` : e)),
+    d = repEigenschaften(e, t, n, d0);
+  for (let [t, w] of nachteilProbe(e, d)) (s.z(t, mitVorzeichen(w)), (l += w));
+  let f = probe3W20(
       d,
       d.map((e) => t.probe[e]),
       c,
@@ -2455,14 +2476,20 @@ function va(e, t, n, r, i = Math.random) {
       s,
       i,
     ),
-    p = `${n}${vari ? ` (${vari.name})` : ``}: ${f.text.replace(`Punkte übrig`, `ZfP*`)}${r.spontan?.text ?? ``}`;
+    zPatzer = patzerAnpassen(e, f, s),
+    eb = f.ok && zauberRep(e, n).rep === `Hex` ? Math.min(3, Math.max(0, r.rep?.einstimmen ?? 0)) : 0,
+    p;
+  d.some((x, k) => x !== d0[k]) && s.z(`Repräsentation: Probe auf ${d.join(`/`)} statt ${d0.join(`/`)}`, ``);
+  // Hexen: Einstimmen gibt je Aktion 1 ZfP* (WdZ S. 308)
+  eb && ((f.tap += eb), s.z(`Eingestimmt (je Aktion 1 Erschöpfung)`, `+${eb} ZfP*`));
+  p = `${n}${vari ? ` (${vari.name})` : ``}: ${f.text.replace(`Punkte übrig`, `ZfP*`)}${eb ? ` + ${eb} durch Einstimmen = ${f.tap} ZfP*` : ``}${r.spontan?.text ?? ``}${f.ok && spontanRep(e, n).halbEinzeln ? ` – scharlatanisch: doppelte Wirkungsdauer` : ``}`;
   // 1.97: Wirkung nach gelungener Probe (ZfP* einsetzen, Schaden/Heilung würfeln)
   let wName = vari?.rev ? `${n} (Reversalis)` : vari && EFFEKT_KATALOG[`${n} | ${vari.name}`] ? `${n} | ${vari.name}` : n,
     wText = wName === n ? a.wirkung : EFFEKT_KATALOG[wName] ? `` : null;
   let wk = f.ok && (wText || EFFEKT_KATALOG[wName]) ? wirkungAuswerten(wText ?? ``, { k: `ZfP*`, p: f.tap, w: c, name: wName, anzahl: r.wuerfelAnzahl }, i) : null;
   wk && ((wk.name = wName), (wk.wd = a.wd), (wk.kosten = EFFEKT_KATALOG[wName]?.heil ? null : kraftfokus(e, kostenAuswerten(a.kosten, wk, i))), wirkungSchritte(wk, s), (p += wirkungKurz(wk)));
   return (
-    f.zwanziger >= 2 &&
+    zPatzer &&
       (p += ` – ZAUBERPATZER: Folgen nach Meisterentscheid (WdZ), Kosten wie bei Misslingen.`),
     {
       wirkung: wk,
@@ -2549,6 +2576,8 @@ function Fa(e, t, n, r, i = Math.random, wahl = {}) {
   let kat = n.katalog ? ritualVon(n.name) : null;
   if (kat?.passiv) throw Error(`${kat.n} wirkt dauerhaft, dafür ist keine Probe nötig.`);
   if (kat?.tal) return liedProbe(e, t, n, kat, r, wahl, i);
+  // 1.135: In Metallrüstung sind keine Rituale möglich (WdZ S. 32)
+  if (traegtMetall(e)) throw Error(`In Metallrüstung sind keine Rituale möglich (WdZ S. 32). Bitte zuerst ablegen.`);
   let a = Pa(e, n);
   if (!a || a.rkw === null)
     throw Error(
@@ -2572,7 +2601,7 @@ function Fa(e, t, n, r, i = Math.random, wahl = {}) {
     bonus = v.punkte ?? 0;
     o.z(`Vorprobe ${vorTal}${kat.mus ? ` (${mitVorzeichen(kat.mus)})` : ``} gelungen (${v.wuerfel.map((x) => x.w).join(`, `)}): TaP* zusätzlich`, mitVorzeichen(bonus));
   }
-  for (let [name, w] of ritualErschwernis(e, wahl)) (o.z(name, mitVorzeichen(w)), (r += w));
+  for (let [name, w] of [...ritualErschwernis(e, wahl), ...nachteilProbe(e, n.probe)]) (o.z(name, mitVorzeichen(w)), (r += w));
   let s = probe3W20(
       n.probe,
       n.probe.map((e) => t.probe[e]),
@@ -2581,9 +2610,10 @@ function Fa(e, t, n, r, i = Math.random, wahl = {}) {
       o,
       i,
     ),
+    rPatzer = patzerAnpassen(e, s, o),
     c = `${n.name}: ${s.text.replace(`Punkte übrig`, `RkP*`)}`;
   return (
-    s.zwanziger >= 2 && (c += ` – PATZER: Folgen nach Meisterentscheid (WdZ).`),
+    rPatzer && (c += ` – PATZER: Folgen nach Meisterentscheid (WdZ).`),
     {
       titel: `Ritual ${n.name} (${n.probe.join(`/`)})`,
       ok: s.ok,
@@ -2660,6 +2690,7 @@ function Ra(e, t, n, r = Math.random) {
 }
 
 function Ja(e, t, n, r, i = Math.random) {
+  if (traegtMetall(e)) throw Error(`In Metallrüstung sind keine Beschwörungen möglich (WdZ S. 32). Bitte zuerst ablegen.`);
   let a = new RechenSchritte();
   (a.z(`Beschwörungsschwierigkeit`, mitVorzeichen(r.bs)),
     r.wn > 0 && a.z(`Wahrer Name Qualität ${r.wn}`, mitVorzeichen(-r.wn)));

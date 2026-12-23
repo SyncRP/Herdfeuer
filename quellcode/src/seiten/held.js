@@ -1,3 +1,4 @@
+import { traegtMetall } from '../kern/repraesentation.js';
 import { berufVon } from '../daten/handwerker.js';
 // Herdfeuer – Oberfläche: held (seit 1.93.4 aus app.js ausgelagert)
 import {
@@ -758,7 +759,9 @@ function Jo(e, t, n = Math.random) {
     f = Y(6, n),
     // 1.125: Schlafräume und Meditationskammern der Akademien (Hallen arkaner Macht S. 14f.)
     schlafk = t.raum === `schlafkunde`,
-    inBonus = schlafk ? 1 : t.raum === `meditation` ? 2 : 0;
+    // Astrale Regeneration I–III +1/+2/+3, Astraler Block −2 (WdH S. 247, 260)
+    arB = s < 0 ? -2 : Math.min(3, s || 0),
+    inBonus = (schlafk ? 1 : t.raum === `meditation` ? 2 : 0) + arB;
   // Die luxuriöse Schlafstätte ersetzt Lagerplatz und einen eingegebenen Schlafplatz-Bonus
   schlafk && ((l = 0), (d = !1), (t = { ...t, umst: Math.min(0, t.umst || 0) }));
   a.z(`LeP: 1W6`, f);
@@ -795,7 +798,8 @@ function Jo(e, t, n = Math.random) {
       _mr && (a.z(`Meisterliche Regeneration: fester Bonus`, `+3`), (e += 3)),
       (p = Y(20, n)),
       wl.push({ w: p, eig: `IN`, lbl: `IN-Probe` }),
-      inBonus && a.z(schlafk ? `Schlafkunde: IN-Probe erleichtert` : `Meditationskammer: IN-Probe erleichtert`, `+${inBonus}`),
+      arB && a.z(arB > 0 ? `Astrale Regeneration: IN-Probe erleichtert (WdH S. 247)` : `Astraler Block: IN-Probe erschwert`, mitVorzeichen(arB)),
+      inBonus - arB && a.z(schlafk ? `Schlafkunde: IN-Probe erleichtert` : `Meditationskammer: IN-Probe erleichtert`, `+${inBonus - arB}`),
       a.z(`IN-Probe (${p} gegen ${i.eig.IN + inBonus})`, p <= i.eig.IN + inBonus ? `+1` : `0`),
       p <= i.eig.IN + inBonus && e++,
       s && (a.z(s > 0 ? `Astrale Regeneration` : `Astrale Regeneration / Astraler Block`, mitVorzeichen(s)), (e += s)));
@@ -832,6 +836,8 @@ function Jo(e, t, n = Math.random) {
       e < 0 && (e = 0),
       d && (e = 0),
       t.krank && e > 1 && (a.z(`Held ist erkrankt: nur 1 AsP`, `1`), (e = 1)),
+      // 1.135: länger als eine Stunde Metallrüstung getragen – keine AsP (WdZ S. 32)
+      t.metall && e > 0 && (a.z(`Metallrüstung getragen: keine AsP-Regeneration (WdZ S. 32)`, `0`), (e = 0)),
       a.z(`= AsP-Regeneration`, e),
       J(r, `asp`, e, !0),
       (h += `, AsP +${e}`));
@@ -3842,6 +3848,7 @@ function ErholungSheet({ open: e, onClose: t, start: _start }) {
     [ee, te] = useState(``),
     [tTyp, setTTyp] = useState(`heil`),
     [krank, setKrank] = useState(!1),
+    [metall, setMetall] = useState(null),
     [raum, setRaum] = useState(``),
     [tQual, setTQual] = useState(`C`),
     [tInv, setTInv] = useState(null),
@@ -3970,6 +3977,12 @@ function ErholungSheet({ open: e, onClose: t, start: _start }) {
               s: `keine LeP, höchstens 1 AsP (WdS S. 160)`,
               children: jsx(SchalterFeld, { checked: krank, onChange: setKrank, label: `Held ist erkrankt` }),
             }),
+            r.magiebegabt &&
+              jsx(Wl, {
+                t: `Metallrüstung getragen (über 1 Stunde)`,
+                s: `keine AsP – so viele Nächte, wie die BE der Metallteile beträgt (WdZ S. 32)`,
+                children: jsx(SchalterFeld, { checked: metall ?? traegtMetall(n), onChange: setMetall, label: `Metallrüstung getragen` }),
+              }),
             jsx(`button`, {
               class: `btn block`,
               style: `margin-top:14px`,
@@ -3980,6 +3993,7 @@ function ErholungSheet({ open: e, onClose: t, start: _start }) {
                     stunden: c,
                     krank,
                     raum,
+                    metall: r.magiebegabt && (metall ?? traegtMetall(n)),
                   });
                   (C(e.erg), fc(e.erg, `Regeneration`, e.h));
                   if (auftrag) {

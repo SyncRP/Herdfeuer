@@ -2,6 +2,7 @@
 import { EFFEKT_KATALOG } from '../daten/effektkatalog.js';
 import { P, Xt, rn, runden, zauberDaten } from './werte.js';
 import { RechenSchritte, Y, mitVorzeichen } from './proben.js';
+import { kostenBasisRep, kostenEndeRep, sperreRep, spontanRep } from './repraesentation.js';
 
 var wa = [
     {
@@ -129,6 +130,8 @@ function Da(e, t) {
   );
 }
 function Oa(e, t, n, r, i, opt = {}) {
+  // 1.135: Regeln der Repräsentation (WdZ S. 19–22, 259ff.)
+  let sr = opt.zauber ? spontanRep(e, opt.zauber) : { halbSumme: !1, halbEinzeln: !1, doppelBonus: 3, reichweite: 5 };
   let a = {
     erschw: 0,
     kostenStufen: 0,
@@ -153,7 +156,9 @@ function Oa(e, t, n, r, i, opt = {}) {
   }
   let o = 0,
     s = !1,
-    c = 0;
+    c = 0,
+    posZfp = 0,
+    sperre = ``;
   for (let e of wa) {
     let t = Math.max(0, i.anzahl[e.id] ?? 0);
     if (!t) continue;
@@ -162,11 +167,19 @@ function Oa(e, t, n, r, i, opt = {}) {
       (a.fehler = `Die Zauberdauer kann nur einmal verdoppelt werden.`);
     let n = e.einmal ? 1 : t;
     for (let t = 0; t < n; t++) {
-      let t = e.erschw;
+      let t = e.erschw,
+        zf = e.zfp;
+      e.id === 4 && ((t = sr.reichweite), (zf = sr.reichweite));
+      e.id === 2 && (t = -sr.doppelBonus);
+      sperreRep(e.id, sr) && (sperre = `${e.name} ist in dieser Repräsentation nicht möglich (WdZ S. 20f.).`);
       (e.id === 14 && (t = 3 + Math.max(2, i.zahl[14] ?? 2)),
-        e.id === 15 && (t = Math.max(2, i.zahl[15] ?? 2)),
+        e.id === 15 && (t = Math.max(2, i.zahl[15] ?? 2) * (sr.schelm ? 2 : 1)),
+        sr.halbEinzeln && zf > 0 && (t -= zf - runden(zf / 2)),
+        // Kristallomanten: ohne passenden Schliff doppelte Zuschläge (WdZ S. 325)
+        opt.ohneSchliff && zf > 0 && (t += zf),
+        e.id !== 2 && (posZfp += opt.ohneSchliff ? 2 * zf : zf),
         (a.erschw += t),
-        (a.zfp += e.zfp),
+        (a.zfp += zf),
         (a.akt += e.akt),
         a.anz++,
         e.id === 1 && o++,
@@ -183,10 +196,15 @@ function Oa(e, t, n, r, i, opt = {}) {
         ]));
     }
   }
+  if (sr.halbSumme && posZfp > 0) {
+    let e = posZfp - runden(posZfp / 2);
+    e && ((a.erschw -= e), a.schritte.push([`gildenmagisch: Zuschläge halbiert (WdZ S. 259)`, mitVorzeichen(-e)]));
+  }
   if (i.erzwingen >= 1) {
     let e = Math.round(i.erzwingen);
+    sr.nichtErzwingen && (sperre = `Erzwingen ist in schelmischer Repräsentation nicht möglich (WdZ S. 21).`);
     ((a.erschw -= e),
-      (a.erzwAsP = 2 ** (e - 1)),
+      (a.erzwAsP = sr.erzwHalb ? Math.max(1, runden(2 ** (e - 1) / 2)) : 2 ** (e - 1)),
       (a.akt += e),
       a.schritte.push([`Erzwingen (${a.erzwAsP} AsP)`, mitVorzeichen(-e)]));
   }
@@ -196,7 +214,9 @@ function Oa(e, t, n, r, i, opt = {}) {
   // 1.133: Eine gewählte Variante zählt gegen die Höchstzahl (WdZ S. 19)
   let vz = opt.variante && a.anz > 0 ? 1 : 0;
   vz && a.schritte.push([`gewählte Variante zählt als eine Modifikation`, ``]);
-  (a.maxAnz < 1 && (a.anz > 0 || i.erzwingen > 0)
+  (sperre
+    ? (a.fehler = sperre)
+    : a.maxAnz < 1 && (a.anz > 0 || i.erzwingen > 0)
     ? (a.fehler = `Für spontane Modifikationen ist ${n} 13 nötig (derzeit ${t.eig[n]}).`)
     : opt.fremd && !P(e, `Matrixverständnis`)
       ? (a.fehler = `Zauber in fremder Repräsentation lassen sich nur mit der SF Matrixverständnis modifizieren (WdZ S. 19).`)
@@ -230,6 +250,12 @@ function ka(e, t, n) {
       (i += n.erzwAsP)),
     t ? i : Math.ceil(i / 2)
   );
+}
+/** 1.135: AsP-Kosten eines Zaubers einschließlich Repräsentation und Kraftkontrolle. */
+function kostenRep(h, name, text, ok, spontan, opt = {}) {
+  let r = /\d+/.exec(String(text)),
+    basis = r ? kostenBasisRep(h, name, Number(r[0])) : 0;
+  return kostenEndeRep(h, name, ka(String(basis), !0, spontan), ok, opt);
 }
 function Aa(e) {
   let t = e.magie.ort;
@@ -968,6 +994,7 @@ function wirkungAuswerten(text, { k = `ZfP*`, p = 0, w = 0, anzahl = null, name 
 }
 
 export {
+  kostenRep,
   katalogEffekt,
   effektText,
   effektFormel,

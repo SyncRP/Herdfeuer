@@ -1618,3 +1618,53 @@ test('1.134: Wunden durch Todesstoß und kritische Treffer, höchstens drei je Z
   }, await held());
   assert.deepEqual(r, { n: 1, krit: 2, krit0: 0, stich: 2, todes: 2, ini: 8 });
 });
+
+// --- 1.135.0: Regelprüfung Teil B, Magie und Vor-/Nachteile ---
+test('1.135: Repräsentationen – Kosten, Metallrüstung und magische Nachteile', async () => {
+  const r = await page.evaluate((h) => {
+    const H = globalThis.__herdfeuer;
+    const mk = (rep, vn = {}, sf = {}) => { const k = structuredClone(h); k.magie.repraesentation = rep; k.magie.rep = rep; k.zauber = { Ignifaxius: { zfw: 10, rep }, Odem: { zfw: 10, rep } }; k.vn = { ...k.vn, Vollzauberer: {}, ...vn }; k.sf = sf; return k; };
+    const n = 'Ignifaxius Flammenstrahl' in Object.fromEntries(H.zauberDaten) ? 'Ignifaxius Flammenstrahl' : [...H.zauberDaten.keys()].find((x) => /^Ignifaxius/i.test(x));
+    const p = H.zauber(n).probe;
+    const wurf = (vn, w) => { const k = mk('Mag', vn); k.zauber = { [n]: { zfw: 10, rep: 'Mag' } }; let i = 0; const o = H.zauberProbe(k, H.berechneWerte(k), n, { mod: 0, sf: {} }, () => ((w[i++ % w.length]) - 0.5) / 20); return { ok: o.ok, pkt: o.punkte, text: o.text, s: o.schritte.map((x) => x.text + ' ' + x.wert).join('|') }; };
+    return { p, normal: wurf({}, [19, 19, 2]), wild: wurf({ 'Wilde Magie': {} }, [19, 19, 2]), fest: wurf({ 'Feste Matrix': {} }, [20, 20, 2]), fest3: wurf({ 'Feste Matrix': {} }, [20, 20, 18]),
+      nt: wurf({ 'Animalische Magie': { stufe: 3 }, 'Festgefügtes Denken': { stufe: 2 }, 'Schwache Ausstrahlung': { stufe: 1 }, 'Zögerlicher Zauberer': { stufe: 4 } }, [5, 5, 5]) };
+  }, await held());
+  assert.doesNotMatch(r.normal.text, /PATZER/); assert.match(r.wild.text, /ZAUBERPATZER/); assert.equal(r.wild.ok, false);
+  assert.match(r.fest.text, /kein Patzer/); assert.doesNotMatch(r.fest.text, /ZAUBERPATZER/); assert.match(r.fest3.text, /ZAUBERPATZER/);
+  for (const [e, n] of [['KL', 'Animalische Magie'], ['IN', 'Festgefügtes Denken'], ['CH', 'Schwache Ausstrahlung'], ['MU', 'Zögerlicher Zauberer']]) assert.equal(r.nt.s.includes(`Nachteil ${n}`), r.p.includes(e), n);
+});
+test('1.135: Vor- und Nachteile – Lahm, Einbeinig, Fettleibig, Tollpatsch, Kleinwüchsig, Balance, Ruf, Astrale Regeneration', async () => {
+  const r = await page.evaluate((h) => {
+    const H = globalThis.__herdfeuer, W = (vn) => { const k = structuredClone(h); k.vn = Object.fromEntries(Object.entries(vn).map(([n, s]) => [n, { stufe: s }])); return k; };
+    const b = (vn) => { const w = H.berechneWerte(W(vn)); return { ge: w.eig.GE, gs: w.gs, aup: w.aupMax, max: w.max.GE }; };
+    h.talente = { ...h.talente, Klettern: { taw: 6 }, Etikette: { taw: 5 } };
+    h.kampf.talente.Speere = { taw: 12, at: 6 }; h.kampf.talente.Stäbe = { taw: 12, at: 6 };
+    const nk = (vn, talent) => { const k = W(vn); k.kampf.nk = [{ id: 'w', name: 'X', talent, tp: '1W6+4', tpkk: '12/4', ini: 0, wmAt: 0, wmPa: 0, dk: 'NS', bf: 1, gewicht: 80, laenge: 200, fuehrung: 'normal' }]; k.kampf.waffe = 'w'; const w = H.nahkampfWerteH(k)[0]; const o = H.kampfProbe(k, { art: 'AT', waffeId: 'w', man: 0, p: {}, mod: 0, sf: {} }, () => 0.3); return [w.at, w.pa, Number(o.schritte.find((s) => s.text === '= Zielwert').wert)]; };
+    const m = (vn, art, n, g) => H.probenMods(W(vn), art, n, g).filter((x) => /^VN/.test(x.name)).map((x) => x.wert);
+    const w19 = () => 18.5 / 20;
+    const t = (vn) => { const k = W(vn); let i = 0; return H.talentProbe(k, H.berechneWerte(k), 'Klettern', { mod: 0, sf: {} }, () => [18.5, 18.5, 1.5][i++ % 3] / 20).text; };
+    const e = (vn) => { const k = W(vn); return H.eigenschaftsProbe(k, H.berechneWerte(k), 'GE', { mod: 0, sf: {} }, w19).text; };
+    return { n: b({}), lahm: b({ Lahm: 0 }), ein: b({ Einbeinig: 0 }), fett: b({ Fettleibig: 0 }), k0: nk({}, 'Stäbe'), k1: nk({ Kleinwüchsig: 0 }, 'Stäbe'), k2: nk({ Kleinwüchsig: 0 }, 'Speere'), s0: nk({}, 'Speere'),
+      bal: m({ Balance: 0 }, 'Talentprobe', 'Klettern', 'Körper'), bal2: m({ Balance: 0 }, 'Eigenschaftsprobe', 'GE'), bal3: m({ 'Herausragende Balance': 0 }, 'Talentprobe', 'Körperbeherrschung', 'Körper'), ruf: m({ 'Guter Ruf': 5 }, 'Talentprobe', 'Etikette', 'Gesellschaft'),
+      t0: t({}), t1: t({ Tollpatsch: 0 }), e0: e({}), e1: e({ Tollpatsch: 0 }) };
+  }, await held());
+  assert.equal(r.lahm.ge, r.n.ge - 2); assert.equal(r.lahm.gs, r.n.gs - 1); assert.equal(r.ein.ge, r.n.ge - 5); assert.ok(r.ein.gs <= r.n.gs - 3);
+  assert.equal(r.fett.max, r.n.max - 4); assert.equal(r.fett.aup < r.n.aup, true);
+  assert.deepEqual(r.k1, r.k0.map((x) => x - 3)); assert.deepEqual(r.k2, r.s0);
+  assert.deepEqual([r.bal, r.bal2, r.bal3, r.ruf], [[], [2], [7], [2]]);
+  assert.doesNotMatch(r.t0, /PATZER/); assert.match(r.t1, /PATZER/); assert.doesNotMatch(r.e0, /PATZER/); assert.match(r.e1, /PATZER|MISSLUNGEN/);
+});
+test('1.135: Metallrüstung erschwert Zauber und sperrt Rituale; Kosten je Repräsentation; neue SF im Katalog', async () => {
+  const r = await page.evaluate((h) => {
+    const H = globalThis.__herdfeuer, k = structuredClone(h), n = [...H.zauberDaten.keys()].find((x) => /^Ignifaxius/i.test(x));
+    k.kampf.ruestung = [{ name: 'Kettenhemd', be: 3, an: true }];
+    const holz = structuredClone(k); holz.kampf.ruestung[0].metall = false;
+    const aff = structuredClone(k); aff.vn['Eisenaffine Aura'] = {};
+    const kost = (rep, ok, sf = {}, opt = {}) => { const x = structuredClone(h); x.magie.reps = [rep]; x.zauber = { [n]: { zfw: 10, rep } }; x.sf = sf; return H.kostenRep(x, n, '12', ok, 0, opt); };
+    return { m: [k, holz, aff].map((x) => H.metallMalus(x).z), ap: ['Kraftkontrolle', 'Zauberroutine', 'Eisenhagel', 'Kontakt zum Großen Geist'].map((a) => H.sfAP(h, a)),
+      mag: kost('Mag', true), sch: kost('Sch', true), elf: kost('Elf', true), magF: kost('Mag', false), hexF: kost('Hex', false), kk: kost('Mag', true, { Kraftkontrolle: {} }, { kraftkontrolle: true }) };
+  }, await held());
+  assert.deepEqual(r.m, [9, 0, 3]); assert.deepEqual(r.ap, [300, 100, 150, 700]);
+  assert.deepEqual([r.mag, r.sch, r.elf, r.magF, r.hexF, r.kk].map(Number), [12, 8, 11, 6, 4, 11]);
+});

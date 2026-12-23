@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: kampf (seit 1.93.4 aus app.js ausgelagert)
+import { istMetall } from '../kern/repraesentation.js';
 import {
   $l,
   El,
@@ -3132,6 +3133,17 @@ function ru() {
                   onChange: (e) =>
                     o((t) => {
                       t.an = e;
+                    }),
+                }),
+              }),
+              jsx(Wl, {
+                t: `Aus Metall`,
+                s: `erschwert Zauber und verhindert AsP-Regeneration (WdZ S. 31)`,
+                children: jsx(SchalterFeld, {
+                  checked: istMetall(a),
+                  onChange: (e) =>
+                    o((t) => {
+                      t.metall = e;
                     }),
                 }),
               }),

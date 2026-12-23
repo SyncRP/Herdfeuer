@@ -1,5 +1,7 @@
 const __APP_VERSION__ = `1.15.1`;
 // Spieldaten (seit 1.94 in src/daten/)
+import { folgeZuschlag, istMetall, kraftkontrolleMoeglich, metallMalus, zauberRep } from './kern/repraesentation.js';
+import { kostenRep } from './kern/magie.js';
 import { ODUN } from './daten/odun.js';
 import { RITUALE, ritualVon, ritualKosten } from './daten/rituale.js';
 import { ZAUBER_VARIANTEN } from './daten/zaubervarianten.js';
@@ -3016,6 +3018,20 @@ var Icon = {
 var attrEigWahl = `KK`;
 // 1.106: gewählte Variante je Zauber (Index, `rev` oder leer)
 var zauberVarWahl = {};
+// 1.135: Angaben, die von Repräsentation und Sonderfertigkeiten abhängen
+function RepOptionen({ held: h, zauber: n, wert: w, setze }) {
+  let r = zauberRep(h, n).rep, z = (k, v) => setze({ ...w, [k]: v }), m = metallMalus(h);
+  return jsx(Fragment, {
+    children: [
+      m.z > 0 && jsx(`div`, { class: `small warn`, style: `margin-top:10px`, children: `Metallrüstung angelegt: Zauber +${m.z} erschwert (WdZ S. 31)` }),
+      r === `Hex` && jsx(Do, { t: `Einstimmen (bis 3 Aktionen)`, s: `je Aktion 1 ZfP* mehr und 1 Erschöpfung`, children: jsx(Zaehler, { value: w.einstimmen, onChange: (v) => z(`einstimmen`, v), min: 0, max: 3 }) }),
+      r === `Ach` && jsx(Do, { t: `Fehlende Kristalle`, s: `je Merkmal ohne Kristall +4 (WdZ S. 325)`, children: jsx(Zaehler, { value: w.kristalle, onChange: (v) => z(`kristalle`, v), min: 0, max: 5 }) }),
+      r === `Ach` && jsx(Do, { t: `Passender Schliff für Modifikationen`, s: `sonst doppelte Zuschläge`, children: jsx(SchalterFeld, { checked: w.schliff, onChange: (v) => z(`schliff`, v) }) }),
+      kraftkontrolleMoeglich(h, n) && jsx(Do, { t: `Kraftkontrolle`, s: `1 AsP weniger, 1 Erschöpfung, 1 Aktion länger`, children: jsx(SchalterFeld, { checked: w.kraftkontrolle, onChange: (v) => z(`kraftkontrolle`, v) }) }),
+      P(h, `Verbotene Pforten`) && jsx(Do, { t: `Verbotene Pforten öffnen`, s: `vorher Selbstbeherrschung +10; Probe +2, fehlende AsP aus LeP, 1W3 LeP, 1 Erschöpfung`, children: jsx(SchalterFeld, { checked: w.pforten, onChange: (v) => z(`pforten`, v) }) }),
+    ],
+  });
+}
 
 
 
@@ -3120,6 +3136,8 @@ function Eo() {
     [h, g] = useState(!1),
     [_, v] = useState(null),
     [y, b] = useState(0),
+    // 1.135: Angaben zur Repräsentation, Kraftkontrolle, Verbotene Pforten
+    [repOpt, setRepOpt] = useState({ kristalle: 0, schliff: !0, einstimmen: 0, kraftkontrolle: !1, pforten: !1 }),
     [x, S] = useState(!1),
     [C, ee] = useState(!1),
     [te, w] = useState(!1),
@@ -3241,7 +3259,7 @@ function Eo() {
       te &&
       (Object.values(T.anzahl).some((e) => e > 0) || T.erzwingen > 0) &&
       Ne
-        ? Oa(t, n, Fe, Ne.zfw + (a ? 2 : 0), T, { variante: (zauberVarWahl[A] ?? ``) !== ``, fremd: _fremd > 0 })
+        ? Oa(t, n, Fe, Ne.zfw + (a ? 2 : 0), T, { variante: (zauberVarWahl[A] ?? ``) !== ``, fremd: _fremd > 0, zauber: A, ohneSchliff: zauberRep(t, A).rep === `Ach` && !repOpt.schliff })
         : null,
     Le = ba(t, n, k === `zau`);
   return jsx(Sheet, {
@@ -3323,7 +3341,7 @@ function Eo() {
                 children: [
                   !!(A && Co[A]) &&
                     jsx(Do, {
-                      t: `Folgeversuch (+${3 * Co[A]})`,
+                      t: `Folgeversuch (+${folgeZuschlag(t, A) * Co[A]})`,
                       s: `nach misslungenem Versuch`,
                       children: jsx(SchalterFeld, {
                         checked: h,
@@ -3482,7 +3500,7 @@ function Eo() {
                             ` `,
                             n.eig[Fe],
                             `: höchstens `,
-                            Oa(t, n, Fe, Ne.zfw, Ta()).maxAnz,
+                            Oa(t, n, Fe, Ne.zfw, Ta(), { zauber: A }).maxAnz,
                             ` Modifikationen, ZfP-Einsatz bis ZfW `,
                             Ne.zfw,
                           ],
@@ -3804,6 +3822,7 @@ function Eo() {
                   ],
                 });
               })(),
+            k === `zau` && A && Ne && jsx(RepOptionen, { held: t, zauber: A, wert: repOpt, setze: setRepOpt }),
             jsx(VerdecktSchalter, {}),
             jsx(`button`, {
               class: `btn block`,
@@ -3819,6 +3838,7 @@ function Eo() {
                     gewandung: p,
                     folgeversuche: h && A ? (Co[A] ?? 0) : 0,
                     spontan: Ie,
+                    rep: repOpt,
                     attrEig: attrEigWahl,
                     variante: k === `zau` && A ? (zauberVarWahl[A] ?? ``) : ``,
                   },
@@ -3850,7 +3870,7 @@ function Eo() {
                   v(i),
                   (letzterWurf.value = i),
                   S(!1),
-                  k === `zau` && b(i.ok && i.wirkung?.kosten?.asp != null ? ka(String(i.wirkung.kosten.asp), !0, Ie) : ka(zauberDaten.get(A).kosten, i.ok, Ie)),
+                  k === `zau` && b(kostenRep(t, A, i.ok && i.wirkung?.kosten?.asp != null ? i.wirkung.kosten.asp : zauberDaten.get(A).kosten, i.ok, Ie, repOpt)),
                   (wirkungKostenNeu.value = null),
                   k === `lit` && b(A ? i.kap : 0),
                   ee((i.einsen ?? 0) === 3 && (k === `tal` || k === `zau`)),
@@ -3938,7 +3958,7 @@ function Eo() {
                       k === `zau` ? `AsP` : `KaP`,
                       ` abziehen`,
                       k === `zau` && !_.ok
-                        ? ` (Vorgabe: halbe Kosten, bitte nach Regelwerk prüfen)`
+                        ? (zauberRep(t, A).rep === `Hex` ? ` (Hexe: ein Drittel der Kosten)` : ` (halbe Kosten)`)
                         : ``,
                       k === `lit` && xe
                         ? xe.ok
@@ -3957,7 +3977,7 @@ function Eo() {
                     style: `margin-top:8px`,
                     children: [
                       jsx(Zaehler, {
-                        value: k === `zau` && _?.ok && wirkungKostenNeu.value?.asp != null && !x ? wirkungKostenNeu.value.asp : y,
+                        value: k === `zau` && _?.ok && wirkungKostenNeu.value?.asp != null && !x ? kostenRep(t, A, wirkungKostenNeu.value.asp, !0, Ie, repOpt) : y,
                         onChange: (v) => ((wirkungKostenNeu.value = null), b(v)),
                         min: 0,
                       }),
@@ -3966,7 +3986,7 @@ function Eo() {
                         disabled: x || y <= 0,
                         onClick: () => {
                           let e = k === `zau` ? `asp` : `kap`,
-                            n = k === `zau` && _?.ok && wirkungKostenNeu.value?.asp != null ? wirkungKostenNeu.value.asp : y,
+                            n = k === `zau` && _?.ok && wirkungKostenNeu.value?.asp != null ? kostenRep(t, A, wirkungKostenNeu.value.asp, !0, Ie, repOpt) : y,
                             r = ``;
                           if (k === `zau` && y > 0) {
                             let e = ja(t, y);
@@ -3997,7 +4017,13 @@ function Eo() {
                           } else
                             (heldAendern(
                               (t) => {
+                                // 1.135: Verbotene Pforten – fehlende AsP aus LeP 1:1, dazu 1W3 LeP und 1 Erschöpfung (WdZ S. 33)
+                                let vp = k === `zau` && repOpt.pforten ? Math.max(0, n - berechneWerte(t).asp) : 0;
                                 J(t, e, -n, !0);
+                                // Schwacher Astralkörper: je angefangene 12 AsP 1W3 AsP zusätzlich (WdH S. 269)
+                                if (k === `zau` && t.vn?.[`Schwacher Astralkörper`]) for (let i = 0; i < Math.ceil(n / 12); i++) J(t, `asp`, -Y(3, Math.random), !0);
+                                k === `zau` && repOpt.pforten && (J(t, `lep`, -(vp + Y(3, Math.random))), (t.erschoepfung = (t.erschoepfung ?? 0) + 1));
+                                k === `zau` && (t.erschoepfung = (t.erschoepfung ?? 0) + (repOpt.kraftkontrolle && kraftkontrolleMoeglich(t, A) ? 1 : 0) + (zauberRep(t, A).rep === `Hex` ? repOpt.einstimmen : 0));
                                 // 1.97.1: LeP- und Erschöpfungskosten der Wirkung (z. B. Ignisphaero) mit abbuchen
                                 let wk = k === `zau` && _?.ok ? _.wirkung?.kosten : null;
                                 wk?.lep && J(t, `lep`, -wk.lep, !0);
@@ -10155,6 +10181,8 @@ var Rm = document.getElementById(`app`);
     schadenNehmen: yi,
     spontanMod: Oa,
     zauberKosten: ka,
+    kostenRep,
+    metallMalus,
     lernLimit: (h, art, name) => { const w = berechneWerte(h), p = Po(h, w, art, name); return p.max; },
     erschaffungAbschliessen: oc,
     kampfSituation: ii,

@@ -1,7 +1,8 @@
 // Herdfeuer – Rechenkern: proben (seit 1.93.3 aus app.js ausgelagert)
-import { EIGENSCHAFTEN, berechneWerte, effektZeilen, eigModListe, sfDaten } from './werte.js';
+import { EIGENSCHAFTEN, berechneWerte, effektZeilen, eigModListe, sfDaten, talentDaten, vnEigMalus } from './werte.js';
 
-var la = (e) => EIGENSCHAFTEN.includes(e),
+var talGruppe = (n) => talentDaten.get(n)?.gruppe ?? ``,
+  la = (e) => EIGENSCHAFTEN.includes(e),
   // 1.94: jeder W20/W6 geht an die Statistik (wuerfelHorcher)
   Y = (e, t = Math.random) => {
     let w = 1 + Math.floor(t() * e);
@@ -72,6 +73,18 @@ function fa(e, t, n, r = ``, i = ``) {
   // 1.101: Vor- und Nachteile, die in passenden Proben abgefragt werden (WdH)
   for (let [vn, x] of Object.entries(e.vn ?? {})) {
     let w = x?.stufe ?? 0, z = x?.ziel ? ` (${x.ziel})` : ``, tal = /^talentprobe$/i.test(t), zau = /^zauberprobe$/i.test(t);
+    // 1.135: weitere Vor- und Nachteile mit festen Zuschlägen (WdH S. 248–274)
+    if (/^(Herausragende )?Balance$/.test(vn)) {
+      let b = vn === `Balance` ? [3, 2] : [7, 5];
+      tal && [`Körperbeherrschung`, `Tanzen`, `Athletik`, `Akrobatik`].includes(n) && a.push({ name: `VN Balance`, wert: b[0], abfrage: `fragen`, label: vn, text: `Gleichgewicht halten, Drehen in der Luft, schwankender Untergrund: Probe um ${b[0]} erleichtert (WdH S. 248).` });
+      /^eigenschaftsprobe$/i.test(t) && n === `GE` && a.push({ name: `VN Balance`, wert: b[1], abfrage: `fragen`, label: vn, text: `Gleichgewicht: GE-Probe um ${b[1]} erleichtert (WdH S. 248).` });
+    }
+    vn === `Lahm` && tal && talGruppe(n) === `Körper` && a.push({ name: `VN Lahm`, wert: -3, abfrage: `fragen`, label: `Lahm`, text: `Beinarbeit nötig: Probe um 3 erschwert (WdH S. 266).` });
+    [`Einarmig`, `Einhändig`].includes(vn) && tal && a.push({ name: `VN ${vn}`, wert: vn === `Einarmig` ? -10 : -5, abfrage: `fragen`, label: vn, text: `Die Handlung erfordert beide Hände (WdH S. 261f.).` });
+    [`Einarmig`, `Einhändig`].includes(vn) && /^eigenschaftsprobe$/i.test(t) && a.push({ name: `VN ${vn}`, wert: vn === `Einarmig` ? -5 : -3, abfrage: `fragen`, label: vn, text: `Die Handlung erfordert beide Hände (WdH S. 261f.).` });
+    vn === `Richtungssinn` && tal && n === `Orientierung` && a.push({ name: `VN Richtungssinn`, wert: 5, abfrage: `fragen`, label: `Richtungssinn`, text: `Orientierung im heimischen Geländetyp um 5 erleichtert (WdH S. 256).` });
+    vn === `Schwanzlos` && /^eigenschaftsprobe$/i.test(t) && n === `GE` && a.push({ name: `VN Schwanzlos`, wert: -1, abfrage: ``, label: vn, text: `GE-Proben um 1 erschwert (WdH S. 269).` });
+    [`Guter Ruf`, `Schlechter Ruf`].includes(vn) && w && tal && talGruppe(n) === `Gesellschaft` && a.push({ name: `VN ${vn}`, wert: (vn === `Guter Ruf` ? 1 : -1) * Math.floor(w / 2), abfrage: `fragen`, label: vn, text: `Der Ruf ist dem Gegenüber bekannt: je 2 Punkte 1 Punkt (WdH S. 252, 269).` });
     vn === `Weltfremd` && w && /^(eigenschafts|talent)probe$/i.test(t) && a.push({ name: `VN Weltfremd`, wert: -w, abfrage: `fragen`, label: `Weltfremd${z}`, text: `Die Probe berührt diesen Bereich: erschwert um ${w} (WdH S. 273).` });
     vn === `Sensibler Geruchssinn` && w && tal && n === `Selbstbeherrschung` && a.push({ name: `VN Geruchssinn`, wert: -w, abfrage: `fragen`, label: `Sensibler Geruchssinn`, text: `Gegen Gestank: erschwert um ${w} (WdH S. 270).` });
     vn === `Herausragender Sinn` && tal && n === `Sinnenschärfe` && a.push({ name: `VN Sinn`, wert: 5 * Math.max(1, w), abfrage: `fragen`, label: `Herausragender Sinn${z}`, text: `Probe mit diesem Sinn: erleichtert um ${5 * Math.max(1, w)} (WdH S. 253).` });
@@ -100,10 +113,10 @@ function pa(e, t, n) {
   }
   return r;
 }
-function wuerfle3W20(e, t, n, r, i = ``) {
+function wuerfle3W20(e, t, n, r, i = ``, toll = !1) {
   let a = Y(20, n);
   if (
-    (t.z(`= Zielwert`, e), t.z(`Wurf (W20)`, a, i), !r && (a === 1 || a === 20))
+    (t.z(`= Zielwert`, e), t.z(`Wurf (W20)`, a, i), toll && a === 19 && ((a = 20), t.z(`Nachteil Tollpatsch: 19 zählt wie 20 (WdH S. 271)`, `20`)), !r && (a === 1 || a === 20))
   )
     return {
       ok: a === 1,
@@ -162,7 +175,8 @@ function eigenschaftsProbe(e, t, n, r, i = Math.random) {
     o = t.probe[n] ?? t.eig[n],
     _t = e.eig[n]?.temp ?? 0,
     _ef = effektZeilen(e, n);
-  a.z(`Eigenschaftswert ${n}`, t.eig[n] - _t - _ef.reduce((s, [, w]) => s + w, 0));
+  a.z(`Eigenschaftswert ${n}`, t.eig[n] - _t - _ef.reduce((s, [, w]) => s + w, 0) + vnEigMalus(e, n));
+  vnEigMalus(e, n) && a.z(e.vn?.Einbeinig ? `Nachteil Einbeinig` : `Nachteil Lahm`, mitVorzeichen(-vnEigMalus(e, n)));
   _t && a.z(`vorübergehende Änderung ${n}`, mitVorzeichen(_t));
   for (let [name, w] of _ef) a.z(`Effekt ${name}`, mitVorzeichen(w));
   for (let [t, r] of eigModListe(e, n)) a.z(t, mitVorzeichen(r));
@@ -170,7 +184,7 @@ function eigenschaftsProbe(e, t, n, r, i = Math.random) {
   a.z(`Erschwernis (eingegeben)`, mitVorzeichen(r.mod));
   let s = pa(fa(e, `Eigenschaftsprobe`, n), r.sf ?? {}, a),
     c = sfBoni(e, t, `EIG`, a),
-    l = wuerfle3W20(o - r.mod + s - c, a, i, !1, n);
+    l = wuerfle3W20(o - r.mod + s - c, a, i, !1, n, !!e.vn?.Tollpatsch);
   return {
     titel: `Eigenschaftsprobe ${n}`,
     ok: l.ok,

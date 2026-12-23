@@ -325,13 +325,14 @@ function li(e, t, n, r, i) {
   let a = Y(20, r),
     o = [a];
   (n.z(`= Zielwert`, t), n.z(`Wurf (W20)`, a));
-  let s = regelAn(e, `Glueck`);
+  let s = regelAn(e, `Glueck`),
+    toll = !i && vnWirkungS(e, `Tollpatsch`);
   if (
     (s &&
-      i &&
+      (i || toll) &&
       a === 19 &&
       (n.z(
-        `improvisierte Waffe: Patzergefahr schon bei 19 (BRW S. 156)`,
+        toll ? `Nachteil Tollpatsch: Patzergefahr schon bei 19 (WdH S. 271)` : `improvisierte Waffe: Patzergefahr schon bei 19 (WdS S. 115)`,
         `wie 20`,
       ),
       (a = 20)),

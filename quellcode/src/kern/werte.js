@@ -986,6 +986,10 @@ function eigModListe(e, t) {
   }
   return n;
 }
+// 1.135: Lahm und Einbeinig senken die Gewandtheit samt Kampfwerten (WdH S. 261, 266)
+function vnEigMalus(e, r) {
+  return r !== `GE` ? 0 : vnWirkungS(e, `Einbeinig`) ? 5 : vnWirkungS(e, `Lahm`) ? 2 : 0;
+}
 function berechneWerte(e) {
   let t = rassenDaten.get(e.rasse),
     n = hn.get(e.kultur),
@@ -995,8 +999,9 @@ function berechneWerte(e) {
     o = {};
   for (let r of EIGENSCHAFTEN)
     ((i[r] = e.eig[r].start + (t?.eig[r] ?? 0) + (n?.eig[r] ?? 0)),
-      (a[r] = i[r] + e.eig[r].gest + e.eig[r].temp + effektSumme(e, r)),
-      (o[r] = runden(i[r] * 1.5)));
+      (a[r] = i[r] + e.eig[r].gest + e.eig[r].temp + effektSumme(e, r) - vnEigMalus(e, r)),
+      // 1.135: Fettleibig senkt das Maximum von GE und FF um 4 (WdH S. 263)
+      (o[r] = runden(i[r] * 1.5) - ([`GE`, `FF`].includes(r) && vnWirkungS(e, `Fettleibig`) ? 4 : 0)));
   let s = regelAn(e, `Selbstbeh`) ? (e.kampf.wundIgn ?? []) : [],
     c = regelAn(e, `Wunden`) && !effektFlag(e, `keineWundMali`)
       ? e.wunden.map((e, t) => Math.max(0, e - (s[t] ?? 0)))
@@ -1042,8 +1047,8 @@ function berechneWerte(e) {
       (regelAn(e, `LePPerm`) ? e.kampf.lepPerm : 0) -
       e.verw.alter.lep,
     ee =
-      runden((aE.MU + aE.KO + aE.GE) / 2) +
-      S(`aup`) +
+      // 1.135: Fettleibig halbiert die Ausdauer (WdH S. 263)
+      (vnWirkungS(e, `Fettleibig`) ? runden((runden((aE.MU + aE.KO + aE.GE) / 2) + S(`aup`)) / 2) : runden((aE.MU + aE.KO + aE.GE) / 2) + S(`aup`)) +
       vnWirkung(e, `AuP`) +
       e.zukauf.aup +
       e.mods.aup -
@@ -1184,7 +1189,7 @@ function berechneWerte(e) {
     e.aufrecht > 0 && Te.push(`${e.aufrecht} Zauber aufrechterhalten`));
   let Ee = c.reduce((e, t) => e + t, 0),
     // 1.133: je Punkt BE GS −1 (WdS S. 139), bei Zwergenwuchs die Hälfte (WdH S. 274); Flink verfällt ab BE 5 (WdH S. 251)
-    gsBE = vnWirkungS(e, `Zwergenwuchs`) ? runden(pe / 2) : pe,
+    gsBE = (vnWirkungS(e, `Zwergenwuchs`) ? runden(pe / 2) : pe) + (vnWirkungS(e, `Einbeinig`) ? 3 : vnWirkungS(e, `Lahm`) ? 1 : 0),
     gsFlink = pe >= 5 && vnWirkungS(e, `Flink`) ? 1 : 0;
   return (
     Ee > 0 && Te.push(`${Ee} Wunde(n)`),
@@ -1816,6 +1821,7 @@ export {
   P,
   vnWirkungS,
   vnWirkung,
+  vnEigMalus,
   runden,
   awBoni,
   rrL,
