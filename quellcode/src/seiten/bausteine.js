@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: bausteine (seit 1.93.4 aus app.js ausgelagert)
+import { auPJeWunde, falscheHand, zoneMitSchild } from '../kern/manoever.js';
 import { ritualVon } from '../daten/rituale.js';
 import { EFFEKT_KATALOG } from '../daten/effektkatalog.js';
 import { ZAUBER_VARIANTEN } from '../daten/zaubervarianten.js';
@@ -970,7 +971,8 @@ function gi(e, t, n = Math.random) {
       `Wunden und Schmerzen: noch ${e.kampf.kr.amBoden} KR am Boden – keine Aktion möglich (WdS S. 82).`,
     );
   let p = t.neben ?? e.kampf.neben,
-    m = !!c?.improv,
+    // 1.134: SF Improvisierte Waffen – keine Einschränkung der Manöver, kein Patzer bei 19 (WdS S. 74)
+    m = !!c?.improv && !P(e, `Improvisierte Waffen`),
     h,
     g,
     _ = (t, n) => {
@@ -1124,6 +1126,20 @@ function gi(e, t, n = Math.random) {
         aenderung: () => {},
       };
   }
+  // 1.134: Tod von Links und Schildattacke würfeln auf eigene Werte
+  if (u === `AT` && t.man === 21) {
+    let w = a.get(`Dolche`) ?? a.get(`Raufen`),
+      hm = falscheHand(e),
+      am = nebenMods(e).eigenAT ?? 0;
+    if (!w) throw new q(`Tod von Links: Kampftalent Dolche ist nicht aktiviert.`);
+    ((h = w.at + am - hm), i.z(`Tod von Links: AT ${w.name}`, w.at), am && i.z(`AT-WM ${e.kampf.nebenName || `Parierwaffe`}`, mitVorzeichen(am)), hm && i.z(`falsche Hand`, mitVorzeichen(-hm)), i.z(`= AT Parierwaffe`, h));
+  } else if (u === `AT` && t.man === 24) {
+    let w = a.get(`Raufen`),
+      am = nebenMods(e).at,
+      m3 = P(e, `Schildkampf II`) || P(e, `Knaufschlag`) || P(e, `Schmutzige Tricks`) ? 0 : 3;
+    if (!w) throw new q(`Schildattacke: Kampftalent Raufen ist nicht aktiviert.`);
+    ((h = w.at + am - m3), i.z(`Schildattacke: AT Raufen`, w.at), am && i.z(`AT-WM des Schildes`, mitVorzeichen(am)), m3 && i.z(`Schildattacke (ohne Schildkampf II, Knaufschlag, Schmutzige Tricks)`, `−3`), i.z(`= AT Schild`, h));
+  }
   let y = {
       erschw: 0,
       effekt: ``,
@@ -1160,6 +1176,9 @@ function gi(e, t, n = Math.random) {
           `Gezieltes Ausweichen erfordert die Sonderfertigkeit Ausweichen I (WdS S. 67).`,
         );
       ((b = !0), (y.name = `Gezieltes Ausweichen`));
+      let c = Math.max(0, Math.round(n.x ?? 0));
+      if (c > h) throw new q(`Die Ansage darf nicht höher sein als der Ausweichen-Wert (${h}).`);
+      c && ((y.erschw = c), (y.mp = c), i.z(`Ansage (wirkt wie eine Meisterparade)`, mitVorzeichen(-c)), (y.effekt = ` – nächste Angriffs- oder Abwehraktion +${c} erleichtert`));
     }
   } else
     ((y = hi(
@@ -1170,6 +1189,9 @@ function gi(e, t, n = Math.random) {
       t.p,
       {
         improv: m,
+        talent: u === `FK` ? `` : d,
+        taw: f?.taw ?? null,
+        wert: h,
         waffe: c?.w ?? null,
         ktTaW: f?.taw ?? 0,
         fkWert: u === `FK` ? h : 0,
@@ -1323,8 +1345,9 @@ function gi(e, t, n = Math.random) {
       c && c.w.gewicht > r.eig.KK * 10 && (ce++, e.push(`schwere Waffe`)),
       ce && (se = ` – AuP −${ce} (${e.join(`, `)})`));
   }
-  let amN = D.ok ? 0 : ansageMalus(e, y);
-  let le = `${g}: ${D.text}${ie}${D.ok || !y.name ? y.effekt : ` – ${y.name} misslungen`}${amN ? `: nächste Aktion +${amN} erschwert` : ``}${se}${ne ? ` – Reiten-Probe gelungen` : ``}`,
+  let amN = D.ok ? 0 : ansageMalus(e, y),
+    awI = u !== `AW` ? 0 : (t.aw?.art ?? 1) === 2 ? (D.ok ? 0 : 2) : (t.aw?.art ?? 1) === 1 ? 4 : 0;
+  let le = `${g}: ${D.text}${ie}${D.ok || !y.name ? y.effekt : ` – ${y.name} misslungen`}${amN ? `: nächste Aktion +${amN} erschwert` : ``}${awI ? ` – INI −${awI}${awI === 4 ? `, danach Aktion Position nötig` : ``}` : ``}${se}${ne ? ` – Reiten-Probe gelungen` : ``}`,
     ue = regelAn(e, `Abwarten`) && e.kampf.kr.abwarten;
   (ue &&
     (le +=
@@ -1342,7 +1365,9 @@ function gi(e, t, n = Math.random) {
         u !== `FK` && e.kampf.kr.akt++,
         ce && (J(e, `aup`, -ce), (e.kampf.kr.aup += ce)),
         te && ((e.kampf.mpBonus = 0), (e.kampf.mpNurAT = !1)),
-        u === `PA` && D.ok && (y.mp || y.mpAT) && ((e.kampf.mpBonus = y.mp || y.mpAT), (e.kampf.mpNurAT = !y.mp)),
+        // 1.134: Ausweichen kostet Initiative (WdS S. 67)
+        awI && e.kampf.kr.ini != null && (e.kampf.kr.ini -= awI),
+        (u === `PA` || u === `AW`) && D.ok && (y.mp || y.mpAT) && ((e.kampf.mpBonus = y.mp || y.mpAT), (e.kampf.mpNurAT = !y.mp)),
         (e.kampf.ansageMalus = D.ok ? 0 : ansageMalus(e, y)),
         u === `FK` && l && munitionVorrat(l.w) !== null)
       ) {
@@ -1353,7 +1378,7 @@ function gi(e, t, n = Math.random) {
   let O = {
     titel: g,
     ok: D.ok,
-    treffer: D.ok && (u === `AT` || u === `FK`),
+    treffer: D.ok && !y.ohneSchaden && (u === `AT` || u === `FK` || !!y.treffer),
     text: le,
     wuerfel: D.wu.map((e) => ({
       w: e,
@@ -1371,13 +1396,15 @@ function gi(e, t, n = Math.random) {
   return (
     O.treffer &&
       (O.schaden = {
-        waffeId: c?.w.id ?? l?.w.id ?? null,
-        talent: d,
-        tp: c?.w.tp || l?.w.tp || ([`Raufen`, `Ringen`].includes(d), `1W6`),
+        waffeId: [21, 24].includes(u === `AT` ? t.man : 0) ? null : (c?.w.id ?? l?.w.id ?? null),
+        talent: u === `AT` && t.man === 21 ? `Dolche` : u === `AT` && t.man === 24 ? `Raufen` : d,
+        zone: y.zone,
+        tp: (u === `AT` && [21, 24].includes(t.man) && `1W6+1`) || c?.w.tp || l?.w.tp || ([`Raufen`, `Ringen`].includes(d), `1W6`),
         kritisch: ae,
         wuchtTP: y.wuchtTP,
         tpFaktor: y.tpFaktor,
-        tpA: y.tpA || [`raufen`, `ringen`].includes(d.toLowerCase()) || !!geschossRegel(l?.w)?.tpA,
+        kkBonus: u === `AT` && t.man === 21 ? (P(e, `Beidhändiger Kampf I`) ? [12, 4] : null) : u === `AT` && t.man === 24 ? [13, 3] : null,
+        tpA: y.tpA || (![21].includes(t.man) && [`raufen`, `ringen`].includes(d.toLowerCase())) || !!geschossRegel(l?.w)?.tpA,
         fkTP: y.fkTP,
         entfTP: T,
       }),
@@ -1416,8 +1443,14 @@ function vi(e, t, n, r = Math.random) {
     n.hammerVerfehlt &&
     (a.z(`Hammerschlag: TP und Ansage verdreifacht`, `×3`), (u *= 3), (d *= 3));
   let f = 0;
+  if (t.kkBonus && regelAn(e, `TPKK`)) {
+    let k = Math.trunc((i.eig.KK - t.kkBonus[0]) / t.kkBonus[1]);
+    k && ((f += k), a.z(`KK-Bonus (TP/KK ${t.kkBonus.join(`/`)})`, mitVorzeichen(k)));
+  }
   (o &&
     ((f = o.tpkk ?? 0),
+    // 1.134: mit der falschen Hand erst ab Beidhändiger Kampf I (WdS S. 72)
+    f > 0 && e.kampf.ks.hand === `falsche Hand` && !P(e, `Beidhändiger Kampf I`) && !vnWirkungS(e, `Beidhändig`) && ((f = 0), a.z(`KK-Bonus entfällt mit der falschen Hand (SF Beidhändiger Kampf I fehlt)`, `0`)),
     f && a.z(`KK-Bonus (TP/KK ${o.w.tpkk})`, mitVorzeichen(f)),
     o.tpMod &&
       (a.z(`Führung: ${o.w.fuehrung} (BRW S. 156ff.)`, mitVorzeichen(o.tpMod)),
@@ -1480,6 +1513,7 @@ function wundINI(e, vorher, extra) {
   return [`Initiative sinkt um ${d} auf ${ini - d}`];
 }
 function yi(e, t, n = Math.random) {
+  let held0 = e;
   let r = berechneWerte(e),
     i = new RechenSchritte();
   if (t.tpA) {
@@ -1524,7 +1558,7 @@ function yi(e, t, n = Math.random) {
   if (regelAn(e, `Zonen`)) {
     if (t.zone === null) {
       let e = Y(20, n);
-      ((a = xn(e)), i.z(`Trefferzone gewürfelt (W20 = ${e})`, ZONEN[a]));
+      ((a = xn(e)), (a = zoneMitSchild(e, a, held0)), i.z(`Trefferzone gewürfelt (W20 = ${e})`, ZONEN[a]));
     } else a = t.zone;
   }
   let o = Ln(e.kampf, a);
@@ -1538,31 +1572,36 @@ function yi(e, t, n = Math.random) {
   i.z(`= Schadenspunkte (SP)`, s);
   let c = 0;
   if (regelAn(e, `Wunden`)) {
-    let e = r.eig.KO,
-      t = r.ws,
-      n = t - runden(e / 2),
-      a = e + n,
-      o = runden(1.5 * e) + n,
+    // 1.134: Kritischer Treffer (+1 Wunde über der Schwelle), Gezielter Stich (Schwelle −2, +1), Todesstoß (Schwelle −2, +2) (WdS S. 62, 65, 84)
+    let KO = r.eig.KO,
+      art = t.art ?? ``,
+      ws = r.ws - (art === `stich` || art === `todes` ? 2 : 0),
+      d = ws - runden(KO / 2),
+      w2 = KO + d,
+      w3 = runden(1.5 * KO) + d,
       l = (e) => String(e).replace(`.`, `,`);
-    (i.z(
-      `Wundschwellen (1 / 2 / 3 Wunden bei SP über)`,
-      `${l(t)} / ${l(a)} / ${l(o)}`,
-    ),
-      (c = s > o ? 3 : s > a ? 2 : +(s > t)),
-      i.z(c ? `= Wunden` : `Keine Wunde (SP nicht über WS)`, c || ``));
+    i.z(`Wundschwellen (1 / 2 / 3 Wunden bei SP über)`, `${l(ws)} / ${l(w2)} / ${l(w3)}`);
+    c = s > w3 ? 3 : s > w2 ? 2 : +(s > ws);
+    let ex = art === `krit` ? +(c > 0) : art === `stich` ? 1 : art === `todes` ? 2 : 0;
+    ex && ((c += ex), i.z({ krit: `Kritischer Treffer: zusätzliche Wunde`, stich: `Gezielter Stich: zusätzliche Wunde`, todes: `Todesstoß: zwei zusätzliche Wunden` }[art], `+${ex}`));
+    regelAn(e, `Zonen`) && e.wunden[a] + c > 3 && ((c = Math.max(0, 3 - e.wunden[a])), i.z(`höchstens drei Wunden je Zone (WdS S. 108)`, c));
+    i.z(c ? `= Wunden` : `Keine Wunde (SP nicht über WS)`, c || ``);
   }
-  let l = [],
+  let e0 = e,
+    l = [],
     u = e.wunden[a];
   for (let e = 1; e <= c; e++) {
     let t = u + e,
       r = {
-        aup: Y(6, n),
+        // AuP-Verlust gehört zur Expertenregel Ausdauer im Kampf (WdS S. 83)
+        aup: auPJeWunde(e0) ? Y(6, n) : 0,
         lep: 0,
         hinweis: ``,
       };
     if (
-      (i.z(`Wunde ${t} (${ZONEN[a]}): AuP −1W6`, mitVorzeichen(-r.aup)), t <= 2)
+      (i.z(`Wunde ${t} (${ZONEN[a]})${r.aup ? `: AuP −1W6` : ``}`, r.aup ? mitVorzeichen(-r.aup) : ``), !0)
     ) {
+      // 1.134: Zusatzschaden und INI-Verlust gelten für jede Wunde, auch die dritte (WdS S. 107f.)
       if (a === 0) {
         let e = Y(6, n) + Y(6, n);
         ((r.hinweis = `INI sofort −${e} (2W6)`),
@@ -1572,11 +1611,12 @@ function yi(e, t, n = Math.random) {
         (a === 1 || a === 2) &&
           ((r.lep = Y(6, n)),
           i.z(`Wundfolge ${ZONEN[a]}: +1W6 SP`, mitVorzeichen(-r.lep)));
-    } else
+    }
+    if (t > 2)
       a === 0
-        ? ((r.lep = Y(6, n) + Y(6, n)),
+        ? ((r.lep += Y(6, n) + Y(6, n)),
           i.z(`3. Kopfwunde: +2W6 SP`, mitVorzeichen(-r.lep)),
-          (r.hinweis = `3. Kopfwunde: bewusstlos, Blutverlust`))
+          (r.hinweis = `INI sofort −${r.ini} (2W6); 3. Kopfwunde: bewusstlos, Blutverlust`))
         : a === 1 || a === 2
           ? (r.hinweis = `3. Wunde ${ZONEN[a]}: bewusstlos, Blutverlust`)
           : a === 3 || a === 4
@@ -1873,6 +1913,8 @@ function Ni(e, t, n = Math.random) {
   // 1.127: Blutgeist verstärkt Raufen bzw. Ringen (WdZ S. 172)
   let bg = e.magie?.blutgeist, bgn = bg && bg.kampfTal === t.tal ? (t.art === `AT` ? bg.at : bg.pa) || 0 : 0;
   bgn && (i.z(`Blutgeist ${bg.tier}`, mitVorzeichen(bgn)), (s -= bgn));
+  let am = e.kampf.ansageMalus || 0;
+  am && (i.z(`misslungene Ansage davor (WdS S. 59)`, mitVorzeichen(-am)), (s += am));
   t.mod && i.z(`Erschwernis (eingegeben)`, mitVorzeichen(-t.mod));
   let d = ai(e, t.art, i),
     f = 0;
@@ -1902,6 +1944,7 @@ function Ni(e, t, n = Math.random) {
       schritte: i.schritte,
       aenderung: (e) => {
         e.kampf.kr.akt++;
+        e.kampf.ansageMalus = p.ok ? 0 : u ? ansageMalus(e, { name: l.name, erschw: u + l.erschw }) : 0;
         bgn && e.magie.blutgeist?.einmal && Object.assign(e.magie.blutgeist, { at: 0, pa: 0, einmal: !1 });
       },
     }

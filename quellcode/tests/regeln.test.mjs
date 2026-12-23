@@ -1583,3 +1583,38 @@ test('1.133: Mirakel/Liturgie, Zukauf-Höchstwerte, Astrale Meditation, Ausweich
   assert.equal(typeof r.l, 'number', String(r.l));
   assert.equal(r.auf, true); assert.equal(r.aw, '-10');
 });
+
+// --- 1.134.0: Regelprüfung Teil B, Kampf ---
+test('1.134: Manöver – Klingensturm, Klingenwand, Umreißen, Gezielter Schlag, Tod von Links, Schildattacke, Sperren und Ansage-Grenze', async () => {
+  const r = await page.evaluate((h) => {
+    const H = globalThis.__herdfeuer;
+    const W = (name, talent, x = {}) => ({ id: 'w', name, talent, tp: '1W6+4', tpkk: '12/4', ini: 0, wmAt: 0, wmPa: 0, dk: 'N', bf: 1, gewicht: 80, fuehrung: 'normal', ...x });
+    for (const t of ['Schwerter', 'Speere', 'Dolche', 'Hiebwaffen', 'Stäbe', 'Raufen']) h.kampf.talente[t] = { taw: 12, at: 6 };
+    const mk = (w, sf, x = {}) => { const k = structuredClone(h); k.kampf.nk = [w]; k.kampf.waffe = 'w'; k.sf = Object.fromEntries(sf.map((s) => [s, {}])); Object.assign(k.kampf, x); return k; };
+    const wurf = (k, art, man, p = {}, rnd = () => 0.3) => { try { return H.kampfProbe(k, { art, waffeId: 'w', man, p, mod: 0, sf: {} }, rnd); } catch (e) { return { fehler: e.message }; } };
+    const ziel = (o) => o.fehler ?? Number(o.schritte.find((s) => s.text === '= Zielwert')?.wert);
+    const s = W('Langschwert', 'Schwerter'), at = H.nahkampfWerteH(mk(s, []))[0].at, pa = H.nahkampfWerteH(mk(s, []))[0].pa;
+    const ks = mk(s, ['Klingensturm']), sp = mk(W('Speer', 'Speere'), ['Umreißen', 'Finte']);
+    const pw = mk(s, ['Tod von Links', 'Linkhand', 'Finte'], { neben: 'Parierwaffe', nebenName: 'Linkhand', nebenWM: 1, nebenAT: -2 });
+    const sch = mk(s, ['Schildkampf I', 'Linkhand', 'Finte'], { neben: 'Schild', nebenName: 'Holzschild', nebenWM: 3 });
+    const tdl = wurf(pw, 'AT', 21);
+    return { at, pa, ks: ziel(wurf(ks, 'AT', 19)), kw: ziel(wurf(mk(s, ['Klingenwand']), 'PA', 10)), um: ziel(wurf(sp, 'AT', 22)), umTreffer: wurf(sp, 'AT', 22, {}, () => 0.01).treffer,
+      gz: ziel(wurf(mk(s, ['Finte']), 'AT', 23, { zo: 0 })), gz2: ziel(wurf(mk(s, []), 'AT', 23, { zo: 5 })), tdl: ziel(tdl), haupt: H.nahkampfWerteH(pw)[0].at,
+      sa: ziel(wurf(sch, 'AT', 24)), fs: ziel(wurf(sch, 'AT', 1, { x: 3 })), sperr: ziel(wurf(mk(s, ['Umreißen']), 'AT', 22)), zuviel: ziel(wurf(mk(s, ['Wuchtschlag']), 'AT', 2, { x: 13 })),
+      stab: ziel(wurf(mk(W('Kampfstab', 'Stäbe', { laenge: 150 }), []), 'AT', 18)), lang: ziel(wurf(mk(W('Langaxt', 'Stäbe', { laenge: 210 }), []), 'AT', 18)) };
+  }, await held());
+  const h2 = (x) => Math.floor(x / 2 + 0.5) + 2;
+  assert.equal(r.ks, h2(r.at)); assert.equal(r.kw, h2(r.pa)); assert.equal(r.um, r.at - 8); assert.equal(r.umTreffer, false);
+  assert.equal(r.gz, r.at - 6); assert.equal(r.gz2, r.at - 6); assert.equal(r.tdl, r.at - 2 - 6); assert.equal(r.haupt, r.at, 'Parierwaffe ändert die AT der Hauptwaffe nicht');
+  assert.equal(r.sa, r.at - 1 - 3); assert.equal(r.fs, r.at - 1 - 3 - 2);
+  assert.match(r.sperr, /nicht mit Schwerter/); assert.match(r.zuviel, /darf nicht höher/); assert.equal(r.stab, r.at); assert.match(r.lang, /zwei Schritt/);
+});
+test('1.134: Wunden durch Todesstoß und kritische Treffer, höchstens drei je Zone; Ausweichen kostet INI; Zat und Biss', async () => {
+  const r = await page.evaluate((h) => {
+    const H = globalThis.__herdfeuer; h.opt = { ...(h.opt ?? {}) };
+    const w = (art, tp) => H.schadenNehmen(structuredClone(h), { tp, tpA: false, zone: 7, rsAbziehen: false, art }, () => 0.5).wunden;
+    const k = structuredClone(h); k.kampf.kr.ini = 12; H.kampfProbe(k, { art: 'AW', aw: { art: 1 }, p: {}, mod: 0, sf: {} }, () => 0.5).aenderung(k);
+    return { n: w('', 8), krit: w('krit', 8), krit0: w('krit', 5), stich: w('stich', 6), todes: w('todes', 2), ini: k.kampf.kr.ini };
+  }, await held());
+  assert.deepEqual(r, { n: 1, krit: 2, krit0: 0, stich: 2, todes: 2, ini: 8 });
+});

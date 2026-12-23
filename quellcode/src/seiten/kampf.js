@@ -321,7 +321,7 @@ function KampfAktion({ onAktion: e }) {
                                 class: `small muted`,
                                 style: `margin-top:4px`,
                                 children: [
-                                  `BF ${n.bf}. AT- und INI-Modifikator sind bei der Hauptwaffe eingerechnet.`,
+                                  t.kampf.neben === `Schild` ? `BF ${n.bf}. AT- und INI-Modifikator sind bei der Hauptwaffe eingerechnet.` : `BF ${n.bf}. Der INI-Modifikator ist eingerechnet, die AT der Hauptwaffe bleibt gleich.`,
                                 ],
                               }),
                           ],
@@ -353,7 +353,7 @@ function KampfAktion({ onAktion: e }) {
                         ],
                       }),
                     t.kampf.neben !== `keine` &&
-                      [[`nebenAT`, `at`, `AT-WM (gilt für die Hauptwaffe)`], [`nebenINI`, `ini`, `INI-Modifikator`]].map(([k, m, l]) =>
+                      [[`nebenAT`, `eigenAT`, t.kampf.neben === `Schild` ? `AT-WM (gilt für die Hauptwaffe)` : `AT-WM (nur Tod von Links)`], [`nebenINI`, `ini`, `INI-Modifikator`]].map(([k, m, l]) =>
                         jsx(`div`, {
                           class: `row`,
                           style: `margin-top:8px`,
@@ -482,12 +482,12 @@ function KampfAktion({ onAktion: e }) {
   });
 }
 
-function Vl({ art: e, wert: t, onChange: n }) {
+function Vl({ art: e, wert: t, onChange: n, waffe, talent }) {
   let r = aktHeld.value;
   return jsx(`div`, {
     class: `chips`,
     children: (e === `AT` ? di : e === `PA` ? fi : pi).map((i) => {
-      let a = mi(r, e, i);
+      let a = mi(r, e, i, waffe, talent, heldWerte.value.beEff);
       return jsx(
         `button`,
         {
@@ -651,6 +651,8 @@ function KampfProbe({ anf: e, onClose: t }) {
                     children: `Manöver`,
                   }),
                   jsx(Vl, {
+                    waffe: ce,
+                    talent: ue,
                     art: pe,
                     wert: a,
                     onChange: (e) => {
@@ -694,6 +696,12 @@ function KampfProbe({ anf: e, onClose: t }) {
                       class: `small muted`,
                       style: `margin-top:6px`,
                       children: `Gezieltes Ausweichen (SF Ausweichen I): verbraucht eine Abwehraktion, DK-Zuschläge doppelt.`,
+                    }),
+                  d === `2` &&
+                    jsx(Wl, {
+                      t: `Ansage`,
+                      s: `gelingt es, ist die nächste Aktion um so viel leichter`,
+                      children: jsx(Zaehler, { value: s.x ?? 0, onChange: (e) => c({ ...s, x: e }), min: 0 }),
                     }),
                   d === `3` &&
                     jsx(Fragment, {
@@ -813,6 +821,7 @@ function KampfProbe({ anf: e, onClose: t }) {
                     art: Number(d),
                     fk: Number(p),
                     nah: h,
+                    x: s.x ?? 0,
                   },
                   hinterhaltFK: _,
                 };
@@ -1337,6 +1346,8 @@ function Kl() {
     [d, f] = useState(null),
     [p, m] = useState([]),
     [h, g] = useState(!1),
+    // 1.134: besondere Treffer verursachen zusätzliche Wunden
+    [trArt, setTrArt] = useState(``),
     _ = regelAn(e, `Zonen`);
   return jsx(Fragment, {
     children: [
@@ -1443,6 +1454,19 @@ function Kl() {
                       ],
                     }),
                   !a &&
+                    regelAn(e, `Wunden`) &&
+                    jsx(Fragment, {
+                      children: [
+                        jsx(`label`, { class: `fl`, children: `Art des Treffers` }),
+                        jsx(`div`, {
+                          class: `chips`,
+                          children: [[``, `normal`], [`krit`, `Kritisch (+1 Wunde)`], [`stich`, `Gezielter Stich (WS −2, +1)`], [`todes`, `Todesstoß (WS −2, +2)`]].map(([k, l]) =>
+                            jsx(`button`, { class: `chip` + (trArt === k ? ` on` : ``), onClick: () => { setTrArt(k); u(k !== `stich` && k !== `todes`); }, children: l }, k),
+                          ),
+                        }),
+                      ],
+                    }),
+                  !a &&
                     regelAn(e, `Selbstbeh`) &&
                     regelAn(e, `Wunden`) &&
                     jsx(Wl, {
@@ -1462,6 +1486,7 @@ function Kl() {
                           tpA: a,
                           zone: _ ? s : 7,
                           rsAbziehen: l,
+                          art: trArt,
                           ignorieren: h,
                         }),
                         n = [];

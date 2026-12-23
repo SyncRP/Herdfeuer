@@ -2,6 +2,7 @@
 import { Mn, P, _n, berechneWerte, jn, kn, regelAn, sfDaten, vnWirkungS, effektiveBE, runden } from './werte.js';
 import { RechenSchritte, Y, mitVorzeichen } from './proben.js';
 import { ARSENAL_DATEN } from '../daten/arsenal.js';
+import { ZONEN_WAHL, ZONEN_ZUSCHLAG, aufspalten, falscheHand, grosserSchild, manoeverSperre, umwandelnFrei, zonenAbwehr } from './manoever.js';
 
 var Wr = (e, t) =>
     P(e, `Waffenmeister`) &&
@@ -73,7 +74,9 @@ function nebenMods(e) {
   let k = e.kampf;
   if (!k.neben || k.neben === `keine`) return { at: 0, ini: 0 };
   let n = ARSENAL_DATEN.schilde.find((n) => n.name === k.nebenName);
-  return { at: k.nebenAT ?? n?.wmAt ?? 0, ini: k.nebenINI ?? n?.ini ?? 0 };
+  let at = k.nebenAT ?? n?.wmAt ?? 0;
+  // Parierwaffe: Ihr AT-Modifikator gilt nur für Angriffe mit ihr selbst
+  return { at: k.neben === `Schild` ? at : 0, eigenAT: at, ini: k.nebenINI ?? n?.ini ?? 0 };
 }
 function ei(e, t, tal) {
   return (
@@ -98,13 +101,7 @@ function ti(e, t) {
 }
 var ni = (e, t) => Math.max(0, e.indexOf(t));
 function ri(e) {
-  return e.kampf.ks.hand === `falsche Hand`
-    ? P(e, `Beidhändiger Kampf I`)
-      ? 3
-      : P(e, `Linkhand`)
-        ? 6
-        : 9
-    : 0;
+  return e.kampf.ks.hand === `falsche Hand` ? falscheHand(e) : 0;
 }
 function sichtNK(e, t, notiz) {
   let i = ni(kn.sicht, t.sicht),
@@ -516,6 +513,8 @@ var di = [
           l: `Ansage`,
           def: 0,
         },
+        { k: `zo`, l: `bestimmte Zone (halber Zuschlag)`, def: -1, opts: [[-1, `egal`], ...ZONEN_WAHL] },
+        { k: `zr`, l: `RS der Zone (nur bei Zone)`, def: 0 },
       ],
       hinweis: `+4 + halber RS + Schild-WM + Ansage`,
     },
@@ -633,6 +632,8 @@ var di = [
           l: `Ansage`,
           def: 0,
         },
+        { k: `zo`, l: `bestimmte Zone (halber Zuschlag)`, def: -1, opts: [[-1, `egal`], ...ZONEN_WAHL] },
+        { k: `zr`, l: `RS der Zone (nur bei Zone)`, def: 0 },
       ],
       hinweis: `+8 + halber RS + Schild-WM + Ansage`,
     },
@@ -695,6 +696,54 @@ var di = [
       name: `Umgewandelte Abwehraktion`,
       params: [],
       hinweis: `zweite Attacke bei INI−8, +4 (Optionalregel)`,
+    },
+    {
+      id: 19,
+      name: `Klingensturm`,
+      sf: `Klingensturm`,
+      params: [
+        { k: `n`, l: `Gegner (3 nur Klingentänzer)`, def: 2, opts: [[2, `2`], [3, `3`]] },
+        { k: `v`, l: `AT-Anteil frei wählen (nur Kampfgespür, 0 = gleich verteilt)`, def: 0 },
+      ],
+      hinweis: `AT aufspalten: je Gegner halber Wert +2, kein weiteres Manöver`,
+    },
+    {
+      id: 20,
+      name: `Festnageln`,
+      sf: `Festnageln`,
+      params: [{ k: `x`, l: `Ansage`, def: 0 }],
+      hinweis: `+4 + Ansage; verbraucht auch die Abwehraktion`,
+    },
+    {
+      id: 21,
+      name: `Tod von Links`,
+      sf: `Tod von Links`,
+      params: [{ k: `x`, l: `Ansage (als Finte)`, def: 0 }],
+      hinweis: `Zusatzangriff mit der Parierwaffe bei INI−8 (TaW Dolche)`,
+    },
+    {
+      id: 22,
+      name: `Umreißen`,
+      sf: `Umreißen`,
+      params: [{ k: `x`, l: `Ansage (als Finte)`, def: 0 }],
+      hinweis: `+8 + Ansage; kein Schaden, Gegner kann stürzen`,
+    },
+    {
+      id: 23,
+      name: `Gezielter Schlag`,
+      params: [
+        { k: `zo`, l: `Trefferzone`, def: 0, opts: ZONEN_WAHL },
+        { k: `x`, l: `dazu Finte, Ansage`, def: 0 },
+        { k: `y`, l: `dazu Wuchtschlag, Ansage`, def: 0 },
+      ],
+      hinweis: `+2 + Zone; ohne SF Finte Zonenzuschlag doppelt`,
+    },
+    {
+      id: 24,
+      name: `Schildattacke`,
+      sf: `Schildkampf I`,
+      params: [{ k: `x`, l: `Ansage (Wuchtschlag)`, def: 0 }],
+      hinweis: `Raufen-AT +3 und AT-WM des Schildes; 1W6+1 TP(A)`,
     },
     {
       id: 12,
@@ -815,6 +864,36 @@ var di = [
       ],
     },
     {
+      id: 10,
+      name: `Klingenwand`,
+      sf: `Klingenwand`,
+      params: [
+        { k: `n`, l: `Gegner (3 nur Klingentänzer)`, def: 2, opts: [[2, `2`], [3, `3`]] },
+        { k: `v`, l: `PA-Anteil frei wählen (nur Kampfgespür, 0 = gleich verteilt)`, def: 0 },
+      ],
+      hinweis: `PA aufspalten: je Gegner halber Wert +2, Überzahl-Abzug entfällt`,
+    },
+    {
+      id: 11,
+      name: `Windmühle`,
+      sf: `Windmühle`,
+      params: [{ k: `x`, l: `gesamte Erschwernis des Angreifers`, def: 8 }],
+      hinweis: `+ Erschwernis des Angriffs, mindestens +8; nur gegen Wuchtschlag, Sturmangriff, Hammerschlag, Befreiungsschlag`,
+    },
+    {
+      id: 12,
+      name: `Formation`,
+      sf: `Formation`,
+      params: [{ k: `x`, l: `Ansage (SF Meisterparade)`, def: 0 }],
+      hinweis: `auch für den Nachbarn parieren; verbraucht die Abwehraktion`,
+    },
+    {
+      id: 13,
+      name: `zweite Schild-/Parierwaffenparade`,
+      params: [],
+      hinweis: `zusätzliche Parade in der KR, zu Beginn ansagen; kein Manöver`,
+    },
+    {
       id: 7,
       name: `Anderes Manöver`,
       params: [
@@ -856,7 +935,9 @@ var di = [
       ],
     },
   ];
-function mi(e, t, n) {
+function mi(e, t, n, w, tal, be = 0) {
+  let sp = n.id ? manoeverSperre(e, t, n.id, w, tal, be) : ``;
+  if (sp && t !== `FK`) return sp;
   return n.sf && !P(e, n.sf)
     ? `SF ${n.sf} fehlt`
     : (t === `AT` && n.id === 18 && !regelAn(e, `Umwandeln`)) ||
@@ -883,27 +964,13 @@ function hi(e, t, n, r, i, a, o) {
     c = Math.max(0, Math.round(i.x ?? 0)),
     l = (t, n) => (P(e, n) ? t : Math.floor((t + 1) / 2)),
     u = (t) => (P(e, t) ? ` (SF)` : ` (ohne SF)`),
+    tl = a.talent || (a.waffe?.talent ?? ``),
     d = () => {
-      if (a.improv)
-        throw new q(
-          `Mit improvisierten Waffen ist kein Umwandeln von Aktionen möglich (BRW S. 144).`,
-        );
-      let e = a.waffe?.talent ?? ``;
-      if (
-        [
-          `Kettenwaffen`,
-          `Zweihand-Hiebwaffen`,
-          `Zweihandschwerter/-säbel`,
-          `Zweihandflegel`,
-        ].includes(e)
-      )
-        throw new q(
-          `Mit ${e} ist kein Umwandeln von Aktionen möglich (BRW S. 144).`,
-        );
+      if (a.improv) throw new q(`Mit improvisierten Waffen ist kein Umwandeln von Aktionen möglich (WdS S. 81).`);
     };
   if (n === `AT`) {
     let f = di.find((e) => e.id === r),
-      p = mi(e, n, f);
+      p = mi(e, n, f, a.waffe, a.talent, t.beEff);
     if (p) throw new q(`${f.name} ist nicht verfügbar: ${p}.`);
     if (a.improv && r !== 0 && r !== 2)
       throw new q(
@@ -928,6 +995,7 @@ function hi(e, t, n, r, i, a, o) {
           ((s.erschw = c),
           o.z(`Finte${u(`Finte`)}, Ansage`, mitVorzeichen(-c)),
           e.kampf.ks.mantelFinte && o.z(`Mantel vorschnellen lassen`, `wie Finte`),
+          grosserSchild(e) && ((s.erschw += 2), (s.ohne = 2), o.z(`Finte mit Schild (WdS S. 62)`, `−2`)),
           (s.effekt = ` – Finte${e.kampf.ks.mantelFinte ? ` mit dem Mantel` : ``}: gegnerische PA +${l(c, `Finte`)}`),
           (s.name = `Finte`),
           r === 3)
@@ -957,10 +1025,17 @@ function hi(e, t, n, r, i, a, o) {
           t = r === 4 ? 4 : 8,
           n = i.rs ?? 0,
           a = i.sw ?? 0;
-        ((s.erschw = t + Math.floor(n / 2 + 0.5) + a + c),
+        let zo = i.zo ?? -1,
+          zz = zo >= 0 ? runden((ZONEN_ZUSCHLAG[zo] ?? 0) / 2) + runden((i.zr ?? 0) / 2) : 0,
+          sm = grosserSchild(e) ? 2 : 0;
+        // Als Ansage zählt nur die Grunderschwernis plus freiwillige Ansage (WdS S. 62)
+        s.ansage = t + c;
+        zz && ((s.zone = zo), o.z(`auf bestimmte Zone (halber Zuschlag, halber Zonen-RS)`, mitVorzeichen(-zz)));
+        sm && o.z(`mit Schild (WdS S. 70)`, `−2`);
+        ((s.erschw = t + (zz ? 0 : Math.floor(n / 2 + 0.5)) + zz + sm + a + c),
           (s.name = e),
           o.z(`${e}: Grunderschwernis`, mitVorzeichen(-t)),
-          o.z(
+          zz || o.z(
             `halber RS des Gegners (${n})`,
             mitVorzeichen(-Math.floor(n / 2 + 0.5)),
           ),
@@ -1014,6 +1089,7 @@ function hi(e, t, n, r, i, a, o) {
           (s.tpA = !0),
           (s.name = `Stumpfer Schlag`),
           o.z(`Stumpfer Schlag`, mitVorzeichen(-s.erschw)),
+          P(e, `Betäubungsschlag`) && (o.z(`SF Betäubungsschlag: halbe Erschwernis (WdS S. 64)`, mitVorzeichen(s.erschw / 2)), (s.erschw /= 2)),
           (s.effekt = ` – Stumpfer Schlag: Schaden als TP(A)`));
         break;
       case 10: {
@@ -1032,6 +1108,7 @@ function hi(e, t, n, r, i, a, o) {
           (s.schwierig = !0),
           (s.name = `Ausfall`),
           o.z(`Ausfall: erste Attacke`, `−4`),
+          grosserSchild(e) && ((s.erschw += 2), (s.ohne = 2), o.z(`Ausfall mit Schild (WdS S. 60)`, `−2`)),
           (s.effekt = ` – Ausfall eingeleitet (Gegner kann nur noch abwehren)`));
         break;
       case 14: {
@@ -1079,10 +1156,73 @@ function hi(e, t, n, r, i, a, o) {
       }
       case 18:
         (d(),
-          (s.erschw = 4),
+          (s.erschw = umwandelnFrei(e, tl) ? 0 : 4),
           (s.name = `umgewandelte Abwehraktion`),
-          o.z(`Umgewandelte Abwehraktion (zweite Attacke, BRW S. 144)`, `−4`),
+          o.z(`Umgewandelte Abwehraktion (zweite Attacke, WdS S. 81)`, mitVorzeichen(-s.erschw)),
           (s.effekt = ` – umgewandelte Aktion (zu Beginn der KR angesagt; Ausführung bei INI−8, in dieser KR keine Parade mehr)`));
+        break;
+      case 19: {
+        let n = Number(i.n ?? 2);
+        if (n === 3 && !P(e, `Klingentänzer`)) throw new q(`Auf drei Gegner aufspalten kann nur ein Klingentänzer (WdS S. 63).`);
+        let v = Math.max(0, Math.round(i.v ?? 0));
+        if (v && !P(e, `Kampfgespür`)) throw new q(`Die AT frei aufteilen kann nur, wer Kampfgespür beherrscht (WdS S. 63).`);
+        let w = aufspalten(a.wert, n, v, !0);
+        s.erschw = a.wert - w;
+        s.name = `Klingensturm`;
+        o.z(`Klingensturm: AT ${a.wert} auf ${n} Gegner`, mitVorzeichen(-s.erschw));
+        s.effekt = v ? ` – Klingensturm: dieser Angriff mit AT ${w}, für den zweiten Gegner bleiben ${a.wert + 4 - w}` : ` – Klingensturm: jeden Angriff einzeln mit AT ${w} würfeln`;
+        break;
+      }
+      case 20:
+        s.erschw = 4 + c;
+        s.schwierig = !0;
+        s.name = `Festnageln`;
+        o.z(`Festnageln: Grunderschwernis`, `−4`);
+        c && o.z(`Ansage`, mitVorzeichen(-c));
+        s.effekt = ` – Festnageln (Abwehraktion aufgegeben): normaler Schaden, dann vergleichende GE-Probe (steckt die Waffe?) und KK-Probe (Gegner zu Boden); Punktevorrat ${2 * c} für die eigenen Proben`;
+        break;
+      case 21:
+        s.erschw = c;
+        s.name = `Tod von Links`;
+        c && o.z(`Finte${u(`Finte`)}, Ansage`, mitVorzeichen(-c));
+        s.effekt = ` – Tod von Links (Zusatzangriff bei INI−8)${c ? `: gegnerische PA +${l(c, `Finte`)}` : ``}`;
+        break;
+      case 22:
+        s.erschw = 8 + c;
+        s.schwierig = !0;
+        s.name = `Umreißen`;
+        s.ohneSchaden = !0;
+        o.z(`Umreißen: Grunderschwernis`, `−8`);
+        c && o.z(`Ansage`, mitVorzeichen(-c));
+        s.effekt = ` – Umreißen: Gegner wehrt mit Gezieltem Ausweichen, Waffenparade +${8 + l(c, `Finte`)} oder Beinarbeit ab; sonst GE-Probe + erwürfelte TP (Standfest −2, Balance −4, Herausragende Balance −8), misslungen: am Boden, INI −2W6. Kein Schaden`;
+        break;
+      case 23: {
+        let zo = Number(i.zo ?? 0),
+          y = Math.max(0, Math.round(i.y ?? 0)),
+          dop = !P(e, `Finte`) || [`Peitsche`, `Zweihand-Hiebwaffen`].includes(tl) ? 2 : 1,
+          z = ZONEN_ZUSCHLAG[zo] * dop,
+          sm = c && grosserSchild(e) ? 2 : 0;
+        s.erschw = 2 + z + c + y + sm;
+        s.ohne = sm;
+        s.wuchtTP = l(y, `Wuchtschlag`);
+        s.zone = zo;
+        s.schwierig = !0;
+        s.name = `Gezielter Schlag`;
+        o.z(`Gezielter Schlag: Grunderschwernis`, `−2`);
+        o.z(`Zone${dop > 1 ? ` (doppelt: SF Finte fehlt oder Waffe nicht fintefähig)` : ``}`, mitVorzeichen(-z));
+        c && o.z(`Finte${u(`Finte`)}, Ansage`, mitVorzeichen(-c));
+        sm && o.z(`Finte mit Schild (WdS S. 62)`, `−2`);
+        y && o.z(`Wuchtschlag${u(`Wuchtschlag`)}, Ansage`, mitVorzeichen(-y));
+        s.effekt = ` – Gezielter Schlag: ${ZONEN_WAHL.find((e) => e[0] === zo)[1].replace(/ \+.*/, ``)}${zonenAbwehr(zo)}${c ? `, Finte: PA +${l(c, `Finte`)}` : ``}${s.wuchtTP ? `, TP +${s.wuchtTP}` : ``}`;
+        break;
+      }
+      case 24:
+        s.erschw = c;
+        s.wuchtTP = l(c, `Wuchtschlag`);
+        s.tpA = !0;
+        s.name = `Schildattacke`;
+        c && o.z(`Wuchtschlag${u(`Wuchtschlag`)}, Ansage`, mitVorzeichen(-c));
+        s.effekt = ` – Schildattacke: 1W6+1 TP(A), nicht mit Dolchen, Fecht- und Kettenwaffen parierbar`;
         break;
       case 12:
         ((s.erschw = Math.round(i.x ?? 0)),
@@ -1091,8 +1231,9 @@ function hi(e, t, n, r, i, a, o) {
           (s.effekt = ` – Manöver`));
     }
   } else if (n === `PA`) {
-    let t = fi.find((e) => e.id === r),
-      l = mi(e, n, t);
+    let beE = t.beEff;
+    t = fi.find((e) => e.id === r);
+    let l = mi(e, n, t, a.waffe, a.talent, beE);
     if (l) throw new q(`${t.name} ist nicht verfügbar: ${l}.`);
     if (a.improv && r !== 0 && r !== 6)
       throw new q(
@@ -1154,9 +1295,7 @@ function hi(e, t, n, r, i, a, o) {
         break;
       case 8: {
         d();
-        let t =
-            a.waffe?.talent === `Stäbe` &&
-            (e.kampf.talente.Stäbe?.taw ?? 0) >= 10,
+        let t = umwandelnFrei(e, tl),
           n =
             P(e, `Defensiver Kampfstil`) || e.kampf.neben === `Schild` || t
               ? 0
@@ -1170,6 +1309,41 @@ function hi(e, t, n, r, i, a, o) {
           (s.effekt = ` – umgewandelte Aktion (zu Beginn der KR angesagt; in dieser KR keine Attacke mehr)`));
         break;
       }
+      case 10: {
+        let n = Number(i.n ?? 2);
+        if (n === 3 && !P(e, `Klingentänzer`)) throw new q(`Auf drei Gegner aufspalten kann nur ein Klingentänzer (WdS S. 69).`);
+        let v = Math.max(0, Math.round(i.v ?? 0));
+        if (v && !P(e, `Kampfgespür`)) throw new q(`Die PA frei aufteilen kann nur, wer Kampfgespür beherrscht (WdS S. 69).`);
+        let w = aufspalten(a.wert, n, v, !0),
+          uz = regelAn(e, `Ueberzahl`) ? Math.min(2, Math.max(0, -(e.kampf.ks.ueberzahl ?? 0))) : 0;
+        s.erschw = a.wert - w - uz;
+        s.name = `Klingenwand`;
+        o.z(`Klingenwand: PA ${a.wert} auf ${n} Gegner`, mitVorzeichen(-(a.wert - w)));
+        uz && o.z(`Überzahl-Abzug entfällt`, mitVorzeichen(uz));
+        s.effekt = v ? ` – Klingenwand: diese Parade mit PA ${w}, für den zweiten Gegner bleiben ${a.wert + 4 - w}` : ` – Klingenwand: jede Parade einzeln mit PA ${w} würfeln`;
+        break;
+      }
+      case 11:
+        s.erschw = Math.max(8, c);
+        s.schwierig = !0;
+        s.name = `Windmühle`;
+        s.treffer = !0;
+        s.wuchtTP = s.erschw;
+        o.z(`Windmühle: Erschwernis des Angreifers, mindestens 8`, mitVorzeichen(-s.erschw));
+        s.effekt = ` – Windmühle: gilt zugleich als Wuchtschlag +${s.erschw} gegen den Angreifer; dessen Parade ist um seine eigene Ansage erschwert`;
+        break;
+      case 12:
+        if (c && !P(e, `Meisterparade`)) throw new q(`Eine Ansage in der Formation erfordert die SF Meisterparade (WdS S. 68).`);
+        s.erschw = c;
+        s.mp = c;
+        s.name = `Formation`;
+        c && o.z(`Formation, Ansage`, mitVorzeichen(-c));
+        s.effekt = ` – Formation: gilt auch für den Kämpfer links oder rechts${c ? `; +${c} nutzbar für die Formation` : ``}`;
+        break;
+      case 13:
+        s.name = `zweite ${e.kampf.neben === `Schild` ? `Schildparade` : `Parierwaffenparade`}`;
+        s.effekt = ` – zusätzliche Abwehraktion dieser KR`;
+        break;
       case 9:
         ((s.erschw = ((i.art ?? 2) === 1 ? 4 : 8) + ((i.nah ?? 0) ? 2 : 0)),
           (s.name = `Schild gegen Fernkampf`),
@@ -1211,6 +1385,21 @@ function hi(e, t, n, r, i, a, o) {
       ((s.erschw = Math.round(i.x ?? 0)),
       o.z(`Manöver`, mitVorzeichen(-s.erschw)),
       (s.effekt = ` – Manöver`));
+  // 1.134: Entwaffnen – leichter mit Stab bzw. mit Bock, Hakendolch, Linkhand, Drachenklaue (WdS S. 61, 68)
+  if (s.name === `Entwaffnen`) {
+    let b =
+      n === `AT`
+        ? tl === `Kettenstäbe` || /zweililien/i.test(a.waffe?.name ?? ``) ? 4 : tl === `Stäbe` && /stab/i.test(a.waffe?.name ?? ``) ? 2 : 0
+        : e.kampf.neben === `Parierwaffe` && P(e, `Parierwaffen I`) && /^(bock|hakendolch|linkhand|drachenklaue)/i.test(e.kampf.nebenName ?? ``) ? 2 : 0;
+    b && ((s.erschw -= b), (s.ohne = -b), o.z(n === `AT` ? `Entwaffnen mit ${a.waffe.name}` : `Entwaffnen mit ${e.kampf.nebenName}`, `+${b}`));
+    P(e, `Meisterliches Entwaffnen`) && (s.effekt = s.effekt.replace(`KK-Probe +8`, `KK-Probe +10`));
+  }
+  // 1.134: gesamte Ansage höchstens TaW und höchstens AT-/PA-Wert (WdS S. 59)
+  if (n !== `FK` && a.taw != null && s.name && !ohneAnsage.includes(s.name) && ![`Klingensturm`, `Klingenwand`, `Manöver`].includes(s.name) && !/^zweite /.test(s.name)) {
+    let an = s.ansage ?? s.erschw - (s.ohne ?? 0),
+      mx = Math.min(a.taw, a.wert);
+    if (an > mx) throw new q(`${s.name}: Die gesamte Ansage (${an}) darf nicht höher sein als der TaW (${a.taw}) und der ${n}-Wert (${a.wert}) (WdS S. 59).`);
+  }
   if (s.name && s.erschw > 0 && a.waffe && Wr(e, a.waffe.name))
     for (let t of e.kampf.wms.man.replace(/,/g, `;`).split(`;`)) {
       let [n, r] = t.split(`:`);
@@ -1385,8 +1574,9 @@ function Ci(e, t = Math.random) {
 // 1.133: Welche Manöver zählen als Ansage (WdS S. 59)? Misslingen sie, ist die nächste Aktion erschwert.
 var ohneAnsage = [`umgewandelte Abwehraktion`, `umgewandelte Angriffsaktion`, `Passierschlag`, `Schild gegen Fernkampf`, `Parade (Bruchtest)`];
 function ansageMalus(e, y) {
-  if (!y.name || ohneAnsage.includes(y.name) || !(y.erschw > 0)) return 0;
-  return P(e, `Klingentänzer`) ? runden(y.erschw / 2) : y.erschw;
+  if (!y.name || ohneAnsage.includes(y.name) || /^Klingen/.test(y.name) || !(y.erschw > 0)) return 0;
+  let a = y.ansage ?? y.erschw - Math.max(0, y.ohne ?? 0);
+  return P(e, `Klingentänzer`) ? runden(a / 2) : a;
 }
 var wi = () => ({
   nr: 0,
@@ -1544,10 +1734,22 @@ function Pi(e, t, n, r, i = Math.random) {
     let e = Y(6, i);
     ((c += e), wu.push({ w: e, s: 6 }), o.z(`Hruruzat: Tritte 2W6`, `+` + e));
   }
-  if (a.eig.KK > 10 && regelAn(e, `TPKK`)) {
-    let e = Math.floor((a.eig.KK - 10) / 3);
-    e > 0 && ((c += e), o.z(`TP/KK 10/3 (KK ${a.eig.KK})`, mitVorzeichen(e)));
+  // 1.134: Zat – bei Pasch im Trittschaden weiterwürfeln (WdS S. 90)
+  for (let k = 0; k < 20 && P(e, `Hruruzat`) && /tritt/i.test(n) && wu.length >= 2 && wu.at(-1).w === wu.at(-2).w; k++) {
+    let x = Y(6, i),
+      y = Y(6, i);
+    ((c += x + y), wu.push({ w: x, s: 6 }, { w: y, s: 6 }), o.z(`Zat (Pasch): zusätzlich 2W6`, `+${x + y}`));
   }
+  // Biss von Orks und Goblins: echte TP, TP/KK 13/5 (WdS S. 87)
+  let ra = (e.rasse ?? ``).toLowerCase(),
+    bissEcht = n === `Biss` && (ra.includes(`ork`) || ra.includes(`goblin`));
+  bissEcht && ra.includes(`ork`) && !/\+1/.test(t) && ((c += 1), o.z(`Biss (Ork): 1W6+1`, `+1`));
+  if (regelAn(e, `TPKK`)) {
+    let [k0, ks] = bissEcht ? [13, 5] : [10, 3],
+      e = Math.trunc((a.eig.KK - k0) / ks);
+    e && ((c += e), o.z(`TP/KK ${k0}/${ks} (KK ${a.eig.KK})`, mitVorzeichen(e)));
+  }
+  c = Math.max(0, c);
   let u = Ai.find((e) => e.name === n);
   return (
     r > 0 &&
@@ -1555,7 +1757,7 @@ function Pi(e, t, n, r, i = Math.random) {
       (u.text.includes(`erhöht die TP`) || u.name === `Knaufschlag`) &&
       ((c += r), o.z(`Ansage`, mitVorzeichen(r))),
     o.z(
-      `= TP(A) (minus RS des Gegners, voll von AU, halb von LE; Wundschwelle +2)`,
+      bissEcht ? `= TP (echte Trefferpunkte)` : `= TP(A) (minus RS des Gegners, voll von AU, halb von LE; Wundschwelle +2)`,
       c,
     ),
     {
@@ -1637,7 +1839,9 @@ var Ri = [
   [`Fußkämpfer: Rumpf`, 6],
   [`Fußkämpfer: Arm/Kopf`, 8],
   [`Fußkämpfer: Bein`, 10],
-  [`großes Ziel`, 0],
+  [`großes Ziel`, 2],
+  [`sehr großes Ziel`, 0],
+  [`kleines Ziel`, 6],
   [`Turnier`, 0],
 ];
 

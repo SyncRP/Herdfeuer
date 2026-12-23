@@ -1048,7 +1048,8 @@ function berechneWerte(e) {
       e.zukauf.aup +
       e.mods.aup -
       e.verw.alter.aup +
-      effektSumme(e, `aup`),
+      effektSumme(e, `aup`) -
+      2 * v, // 1.134: je Punkt Überanstrengung (WdS S. 139)
     te = b
       ? P(e, `Gefäß der Sterne`)
         ? runden((aE.MU + aE.IN + aE.CH + aE.CH) / 2)
