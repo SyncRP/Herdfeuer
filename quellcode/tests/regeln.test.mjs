@@ -1668,3 +1668,55 @@ test('1.135: Metallrüstung erschwert Zauber und sperrt Rituale; Kosten je Repr�
   assert.deepEqual(r.m, [9, 0, 3]); assert.deepEqual(r.ap, [300, 100, 150, 700]);
   assert.deepEqual([r.mag, r.sch, r.elf, r.magF, r.hexF, r.kk].map(Number), [12, 8, 11, 6, 4, 11]);
 });
+
+// --- 1.136.0: Blutmagie, Armwunden, restliche Vor-/Nachteile und SF ---
+test('1.136: Blutmagie – Probe, AsP aus Blut, Bezahlung und Zuschläge; Borbaradianer', async () => {
+  const r = await page.evaluate((h) => {
+    const H = globalThis.__herdfeuer, k = structuredClone(h), n = [...H.zauberDaten.keys()].find((x) => /^Ignifaxius/i.test(x));
+    k.sf = { Blutmagie: {} }; k.magie.rk = [{ id: 'r', name: 'Ritualkenntnis', spalte: 'E', rkw: 10 }]; k.talente.Selbstbeherrschung = { taw: 10 };
+    const w = (x, q, lep, v = 0.2) => { const o = H.blutRitual(x, H.berechneWerte(x), { quelle: q, lep }, () => v); const y = structuredClone(x); o.aenderung(y); return [o.erg.ok, o.asp, o.sp, y.magie.blutAsP ?? 0]; };
+    const ohne = structuredClone(k); ohne.magie.rk = [];
+    const p = structuredClone(k); p.magie.blutAsP = 7; const rest = [H.blutZahlen(p, 10), p.magie.blutAsP];
+    const bor = structuredClone(k); bor.magie.reps = ['Bor']; bor.zauber = { [n]: { zfw: 10, rep: 'Bor' } }; const mag = structuredClone(bor); mag.magie.reps = ['Mag']; mag.zauber[n].rep = 'Mag';
+    let fehler = ''; try { H.blutRitual(h, H.berechneWerte(h), { quelle: 'eigen', lep: 5 }); } catch (e) { fehler = e.message; }
+    return { eigen: w(k, 'eigen', 5), tier: w(k, 'tier', 40), don: w(k, 'donarium', 40), dolch: w(k, 'dolch', 40), fehl: w(k, 'eigen', 5, 0.99), ohne: w(ohne, 'tier', 40), rest, fehler, erl: [H.blutErlaubt(bor, n), H.blutErlaubt(mag, n), H.blutErlaubt(mag, 'Invocatio minor'), H.blutErlaubt(mag, 'Beschwörung vereiteln')],
+      kost: [H.kostenRep(bor, n, '12', true, null, { blut: true }), H.kostenRep(bor, n, '60', true, null, { blut: true }), H.kostenRep(bor, n, '12', true, null, { blut: true, blutBesch: true })].map(Number) };
+  }, await held());
+  assert.deepEqual(r.eigen, [true, 5, 7, 5]); assert.deepEqual(r.tier, [true, 4, 0, 4]); assert.equal(r.don[1], 8); assert.equal(r.dolch[1], 20);
+  assert.deepEqual(r.fehl, [false, 0, 0, 0]); assert.equal(r.ohne[0], true); assert.deepEqual(r.rest, [3, 0]); assert.match(r.fehler, /Blutmagie fehlt/);
+  assert.deepEqual(r.erl, [true, false, true, false]); assert.deepEqual(r.kost, [14, 63, 12]);
+});
+test('1.136: Armwunden, Aussehen, Verwöhnt, Sucht, Zauberhaar, Körpergebundene Kraft, Artefaktgebunden, Zielschwierigkeiten', async () => {
+  const r = await page.evaluate((h) => {
+    const H = globalThis.__herdfeuer, W = (vn, x = {}) => { const k = structuredClone(h); k.vn = Object.fromEntries(Object.entries(vn).map(([n, s]) => [n, { stufe: s }])); return Object.assign(k, x); };
+    h.opt = { ...h.opt }; h.talente = { ...h.talente, 'Schlösser Knacken': { taw: 5 }, Klettern: { taw: 5 }, Etikette: { taw: 5 } };
+    const a = W({}); a.wunden = [0, 0, 0, 2, 0, 0, 0, 0];
+    const t = (k, n, sf, v = 0.6) => H.talentProbe(k, H.berechneWerte(k), n, { mod: 0, sf }, () => v);
+    const arm = 'Armwunde Schwertarm', sch = (o) => o.schritte.map((s) => `${s.text} ${s.wert}`).join('|');
+    const eig = (sf) => Number(H.eigenschaftsProbe(a, H.berechneWerte(a), 'FF', { mod: 0, sf }, () => 0.5).schritte.find((s) => s.text === '= Zielwert').wert);
+    const m = (vn, art, n) => H.probenMods(W(vn), art, n, '').filter((x) => /^VN/.test(x.name)).map((x) => x.wert);
+    const nacht = (vn, o, v) => { const e = H.nachtruhe(W(vn), { umst: 0, stunden: 8, ...o }, () => v).erg; return Number(e.schritte.find((s) => s.text === '= LeP-Regeneration').wert); };
+    const asp = (vn, kurz) => { const k = W({ Vollzauberer: 0, ...vn }); k.magie.haarKurz = kurz; return H.berechneWerte(k).aspMax; };
+    const z = [...H.zauberDaten.keys()].find((x) => /^Ignifaxius/i.test(x)), zp = (vn, zfw, o) => { const k = W({ Vollzauberer: 0, ...vn }); k.zauber = { [z]: { zfw, rep: 'Mag' } }; k.magie.reps = ['Mag']; try { return sch(H.zauberProbe(k, H.berechneWerte(k), z, { mod: 0, sf: {}, ...o }, () => 0.3)); } catch (e) { return e.message; } };
+    return { frage: H.probenMods(a, 'Talentprobe', 'Schlösser Knacken', 'Handwerk').some((x) => x.name === arm), keine: H.probenMods(a, 'Talentprobe', 'Etikette', 'Gesellschaft').some((x) => x.name === arm),
+      p0: t(a, 'Schlösser Knacken', {}).punkte, p1: sch(t(a, 'Schlösser Knacken', { [arm]: true })), e: [eig({}), eig({ [arm]: true })],
+      aus: [m({ Unansehnlich: 0 }, 'Talentprobe', 'Etikette'), m({ 'Herausragendes Aussehen': 0 }, 'Talentprobe', 'Etikette'), m({ Sucht: 6 }, 'Talentprobe', 'Klettern'), m({ 'Glück im Spiel': 0 }, 'Eigenschaftsprobe', 'IN')],
+      n: [nacht({}, {}, 0.6), nacht({ Verwöhnt: 6 }, { ohneBett: true }, 0.6), nacht({ Verwöhnt: 6 }, {}, 0.6), nacht({ Sucht: 6 }, { entzug: true }, 0.6)],
+      asp: [asp({}), asp({ Zauberhaar: 0 }), asp({ Zauberhaar: 0 }, true), asp({ 'Körpergebundene Kraft': 0 }), asp({ 'Körpergebundene Kraft': 0 }, true)],
+      art: [zp({ Artefaktgebunden: 0 }, 5, { sf: { 'VN Artefaktgebunden': true } }), zp({ Artefaktgebunden: 0 }, 9, { sf: { 'VN Artefaktgebunden': true } })], ziel: zp({ Zielschwierigkeiten: 0, Farbenblind: 0 }, 9, { rep: { zielStufe: 3, zielMod: 2 } }) };
+  }, await held());
+  assert.equal(r.frage, true); assert.equal(r.keine, false); assert.match(r.p1, /Wunde Schwertarm: FF und KK -4/); assert.equal(r.e[1], r.e[0] - 4);
+  assert.deepEqual(r.aus, [[-2], [3], [-2], [7]]);
+  assert.equal(r.n[1], r.n[0] - 2, 'KO-Probe misslingt: Bonus weg und −1'); assert.equal(r.n[2], r.n[0]); assert.equal(r.n[3], 0);
+  assert.equal(r.asp[1], r.asp[0] + 7); assert.equal(r.asp[2], r.asp[0]); assert.equal(r.asp[3], r.asp[0]); assert.equal(r.asp[4], r.asp[0] - Math.round(r.asp[0] / 5));
+  assert.match(r.art[0], /Unter ZfW 7/); assert.match(r.art[1], /Traditionsartefakt \+7/); assert.match(r.ziel, /bis 7 Schritt \+6/); assert.match(r.ziel, /Farbenblind beim Zielen \+4/);
+});
+test('1.136: Eisenhagel, Geschützmeister, Wesen der Meister-SF', async () => {
+  const r = await page.evaluate((h) => {
+    const H = globalThis.__herdfeuer;
+    const mk = (talent, sf, fkm = {}) => { const k = structuredClone(h); k.sf = Object.fromEntries(sf.map((s) => [s, {}])); k.kampf.talente[talent] = { taw: 12 }; k.kampf.fk = [{ id: 'f', name: 'X', talent, tp: '1W6', reichweiten: '2/4/8/12/20', tpEntf: '0/0/0/0/0', ladezeit: '20', gewicht: 1 }]; k.kampf.fkWaffe = 'f'; Object.assign(k.kampf.fkm, fkm); return k; };
+    const z = (k) => { try { const o = H.kampfProbe(k, { art: 'FK', waffeId: 'f', man: 0, p: {}, mod: 0, sf: {} }, () => 0.3); return Number(o.schritte.find((s) => s.text === '= Zielwert')?.wert); } catch (e) { return e.message; } };
+    return { h: [z(mk('Wurfmesser', [])), z(mk('Wurfmesser', ['Eisenhagel'], { hagel: 2 })), z(mk('Wurfmesser', ['Eisenhagel'], { hagel: 1 }))], g: [z(mk('Belagerungswaffen', [])), z(mk('Belagerungswaffen', ['Geschützmeister']))], l: H.fkLadezeit(mk('Belagerungswaffen', ['Geschützmeister']), { name: 'X', talent: 'Belagerungswaffen', ladezeit: '20' }).n };
+  }, await held());
+  assert.equal(typeof r.h[0], 'number', String(r.h[0])); assert.equal(r.h[1], r.h[0] - 4); assert.equal(r.h[2], r.h[0]); assert.equal(r.g[1], r.g[0] + 2); assert.equal(r.l, 15);
+});

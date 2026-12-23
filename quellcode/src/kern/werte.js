@@ -1065,12 +1065,16 @@ function berechneWerte(e) {
         (t?.asp ?? 0) +
         (r?.asp ?? 0) +
         vnWirkung(e, `AsP`) +
+        // 1.136: Zauberhaar +7 AsP, solange das Haar lang ist (WdH S. 259)
+        (vnWirkungS(e, `Zauberhaar`) && !e.magie.haarKurz ? 7 : 0) +
         e.zukauf.asp +
         e.mods.asp +
         // 1.127: Zugewinn aus der Großen Meditation
         (e.magie.grosseMed ?? 0) -
         e.magie.aspPerm
       : 0,
+    // 1.136: Körpergebundene Kraft – mit kurzem Haar nur vier Fünftel (WdH S. 265)
+    aspVoll = w,
     T = x
       ? (r?.kap ?? 0) +
         e.zukauf.kap +
@@ -1107,6 +1111,7 @@ function berechneWerte(e) {
     if (t === `Rüstungsgewöhnung I` && !e.kampf.ruestung.some((r) => r.an && r.id === e.kampf.rg1Id)) continue;
     n && n.typ === `BE (Wert)` && (se = Math.max(se, Number(n.wert) || 0));
   }
+  vnWirkungS(e, `Körpergebundene Kraft`) && e.magie.haarKurz && (w = aspVoll - runden(aspVoll / 5));
   let ce = ruestungWerte(e.kampf).be,
     le = e.kampf,
     ue =
@@ -1125,7 +1130,8 @@ function berechneWerte(e) {
           10,
       ) / 10,
     de = a.KK,
-    fe = regelAn(e, `Last`) ? Yn(O, de) : 0,
+    // 1.136: Verwöhnte sind schon ab KK−2 Stein zusätzlich behindert (WdH S. 273)
+    fe = regelAn(e, `Last`) ? Yn(O + (O > de - 2 && e.vn?.[`Verwöhnt`]?.stufe ? 2 : 0), de) : 0,
     pe = Math.max(0, ce - se) + e.be + fe + v + effektSumme(e, `be`),
     me = 0;
   for (let t of Object.keys(e.sf)) {

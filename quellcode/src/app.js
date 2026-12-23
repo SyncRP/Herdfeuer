@@ -1,6 +1,7 @@
 const __APP_VERSION__ = `1.15.1`;
 // Spieldaten (seit 1.94 in src/daten/)
-import { folgeZuschlag, istMetall, kraftkontrolleMoeglich, metallMalus, zauberRep } from './kern/repraesentation.js';
+import { blutErlaubt, blutRitual, blutVorrat, blutZahlen, istBeschwoerung } from './kern/blutmagie.js';
+import { ZIEL_STUFEN, folgeZuschlag, istMetall, kraftkontrolleMoeglich, metallMalus, zauberRep } from './kern/repraesentation.js';
 import { kostenRep } from './kern/magie.js';
 import { ODUN } from './daten/odun.js';
 import { RITUALE, ritualVon, ritualKosten } from './daten/rituale.js';
@@ -3029,6 +3030,14 @@ function RepOptionen({ held: h, zauber: n, wert: w, setze }) {
       r === `Ach` && jsx(Do, { t: `Passender Schliff für Modifikationen`, s: `sonst doppelte Zuschläge`, children: jsx(SchalterFeld, { checked: w.schliff, onChange: (v) => z(`schliff`, v) }) }),
       kraftkontrolleMoeglich(h, n) && jsx(Do, { t: `Kraftkontrolle`, s: `1 AsP weniger, 1 Erschöpfung, 1 Aktion länger`, children: jsx(SchalterFeld, { checked: w.kraftkontrolle, onChange: (v) => z(`kraftkontrolle`, v) }) }),
       P(h, `Verbotene Pforten`) && jsx(Do, { t: `Verbotene Pforten öffnen`, s: `vorher Selbstbeherrschung +10; Probe +2, fehlende AsP aus LeP, 1W3 LeP, 1 Erschöpfung`, children: jsx(SchalterFeld, { checked: w.pforten, onChange: (v) => z(`pforten`, v) }) }),
+      // 1.136: Borbaradianer zahlen mit eigenen LeP, Blutmagie aus dem Vorrat, Zielschwierigkeiten
+      r === `Bor` && zauberRep(h, n).eigen && jsx(Do, { t: `Mit Lebensenergie bezahlen`, s: `borbaradianisch: 1 LeP statt 2 AsP (WdZ S. 259)`, children: jsx(SchalterFeld, { checked: w.lepZahlen, onChange: (v) => z(`lepZahlen`, v) }) }),
+      blutVorrat(h) > 0 && blutErlaubt(h, n) && jsx(Do, { t: `Mit Blutmagie bezahlen`, s: `${blutVorrat(h)} AsP aus Blut vorhanden${istBeschwoerung(n) ? `; Kontrollprobe danach erschwert` : `; Probe +2, Kosten +5 % (mindestens 2)`}`, children: jsx(SchalterFeld, { checked: w.blut, onChange: (v) => setze({ ...w, blut: v, blutBesch: istBeschwoerung(n) }) }) }),
+      vnWirkungS(h, `Zielschwierigkeiten`) && jsx(Fragment, { children: [
+        jsx(`label`, { class: `fl`, children: `Entfernung zum Ziel (Zielschwierigkeiten)` }),
+        jsx(`select`, { class: `f`, 'aria-label': `Entfernung zum Ziel`, value: String(w.zielStufe), onChange: (x) => z(`zielStufe`, Number(x.target.value)), children: ZIEL_STUFEN.map((t, i) => jsx(`option`, { value: String(i), children: i ? `${t} (+${2 * i})` : t }, i)) }),
+        w.zielStufe > 0 && jsx(Do, { t: `Größe, Bewegung, Sicht, Deckung`, s: `Summe wie beim Fernkampf`, children: jsx(Zaehler, { value: w.zielMod, onChange: (v) => z(`zielMod`, v), min: -10, max: 30 }) }),
+      ] }),
     ],
   });
 }
@@ -3137,7 +3146,7 @@ function Eo() {
     [_, v] = useState(null),
     [y, b] = useState(0),
     // 1.135: Angaben zur Repräsentation, Kraftkontrolle, Verbotene Pforten
-    [repOpt, setRepOpt] = useState({ kristalle: 0, schliff: !0, einstimmen: 0, kraftkontrolle: !1, pforten: !1 }),
+    [repOpt, setRepOpt] = useState({ kristalle: 0, schliff: !0, einstimmen: 0, kraftkontrolle: !1, pforten: !1, lepZahlen: !1, blut: !1, blutBesch: !1, zielStufe: 0, zielMod: 0 }),
     [x, S] = useState(!1),
     [C, ee] = useState(!1),
     [te, w] = useState(!1),
@@ -4018,10 +4027,15 @@ function Eo() {
                             (heldAendern(
                               (t) => {
                                 // 1.135: Verbotene Pforten – fehlende AsP aus LeP 1:1, dazu 1W3 LeP und 1 Erschöpfung (WdZ S. 33)
+                                // 1.136: Bezahlung mit LeP (Borbaradianer, je 2 AsP 1 LeP) oder aus dem Blutvorrat
+                                let ganz = n;
+                                k === `zau` && repOpt.blut && (n = blutZahlen(t, n));
+                                k === `zau` && repOpt.lepZahlen && n > 0 && (J(t, `lep`, -runden(n / 2)), (n = 0));
                                 let vp = k === `zau` && repOpt.pforten ? Math.max(0, n - berechneWerte(t).asp) : 0;
-                                J(t, e, -n, !0);
+                                n > 0 && J(t, e, -n, !0);
                                 // Schwacher Astralkörper: je angefangene 12 AsP 1W3 AsP zusätzlich (WdH S. 269)
                                 if (k === `zau` && t.vn?.[`Schwacher Astralkörper`]) for (let i = 0; i < Math.ceil(n / 12); i++) J(t, `asp`, -Y(3, Math.random), !0);
+                                n = ganz;
                                 k === `zau` && repOpt.pforten && (J(t, `lep`, -(vp + Y(3, Math.random))), (t.erschoepfung = (t.erschoepfung ?? 0) + 1));
                                 k === `zau` && (t.erschoepfung = (t.erschoepfung ?? 0) + (repOpt.kraftkontrolle && kraftkontrolleMoeglich(t, A) ? 1 : 0) + (zauberRep(t, A).rep === `Hex` ? repOpt.einstimmen : 0));
                                 // 1.97.1: LeP- und Erschöpfungskosten der Wirkung (z. B. Ignisphaero) mit abbuchen
@@ -4031,7 +4045,7 @@ function Eo() {
                               },
                               {
                                 art: e === `asp` ? `AsP` : `KaP`,
-                                text: `${Te}: −${n} ${e === `asp` ? `AsP` : `KaP`}${k === `zau` && _?.ok && _.wirkung?.kosten?.lep ? `, −${_.wirkung.kosten.lep} LeP` : ``}${k === `zau` && _?.ok && _.wirkung?.kosten?.ersch ? `, +${_.wirkung.kosten.ersch} Erschöpfung` : ``}${r ? ` · ` + r : ``}`,
+                                text: `${Te}: −${n} ${e === `asp` ? `AsP` : `KaP`}${k === `zau` && repOpt.blut ? ` (soweit möglich aus Blut)` : ``}${k === `zau` && repOpt.lepZahlen ? ` (als LeP: Hälfte)` : ``}${k === `zau` && _?.ok && _.wirkung?.kosten?.lep ? `, −${_.wirkung.kosten.lep} LeP` : ``}${k === `zau` && _?.ok && _.wirkung?.kosten?.ersch ? `, +${_.wirkung.kosten.ersch} Erschöpfung` : ``}${r ? ` · ` + r : ``}`,
                               },
                             ),
                               ae(r),
@@ -10182,6 +10196,9 @@ var Rm = document.getElementById(`app`);
     spontanMod: Oa,
     zauberKosten: ka,
     kostenRep,
+    blutRitual,
+    blutZahlen,
+    blutErlaubt,
     metallMalus,
     lernLimit: (h, art, name) => { const w = berechneWerte(h), p = Po(h, w, art, name); return p.max; },
     erschaffungAbschliessen: oc,

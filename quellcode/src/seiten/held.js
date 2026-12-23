@@ -761,20 +761,23 @@ function Jo(e, t, n = Math.random) {
     schlafk = t.raum === `schlafkunde`,
     // Astrale Regeneration I–III +1/+2/+3, Astraler Block −2 (WdH S. 247, 260)
     arB = s < 0 ? -2 : Math.min(3, s || 0),
-    inBonus = (schlafk ? 1 : t.raum === `meditation` ? 2 : 0) + arB;
+    // 1.136: Verwöhnt ohne Bett unter einem Dach (WdH S. 273), Sucht auf Entzug (WdH S. 271)
+    verw = t.ohneBett ? Number(e.vn?.[`Verwöhnt`]?.stufe) || 0 : 0,
+    entz = t.entzug ? Math.max(1, Math.round((Number(e.vn?.Sucht?.stufe) || 0) / 3)) : 0,
+    inBonus = -verw + (schlafk ? 1 : t.raum === `meditation` ? 2 : 0) + arB;
   // Die luxuriöse Schlafstätte ersetzt Lagerplatz und einen eingegebenen Schlafplatz-Bonus
   schlafk && ((l = 0), (d = !1), (t = { ...t, umst: Math.min(0, t.umst || 0) }));
   a.z(`LeP: 1W6`, f);
   // 1.64: alle gewürfelten Würfel anzeigen (LeP-W6, KO-W20, AsP-W6, IN-W20)
   let wl = [{ w: f, s: 6, lbl: `LeP 1W6` }];
   let p = Y(20, n),
-    m = i.eig.KO + o - (c ? 2 : 0);
+    m = i.eig.KO + o - (c ? 2 : 0) - verw;
   wl.push({ w: p, eig: `KO`, lbl: `KO-Probe` });
   (a.z(
-    `KO-Probe (${p} gegen ${m}${o || c ? `, mit Vor-/Nachteil` : ``})`,
+    `KO-Probe (${p} gegen ${m}${o || c || verw ? `, mit Vor-/Nachteil` : ``})`,
     p <= m ? `+1` : `0`,
   ),
-    p <= m && f++,
+    p <= m ? f++ : verw && (a.z(`Verwöhnt, ohne Bett: Probe misslungen`, `−1`), f--),
     o && (a.z(`Schnelle Heilung`, mitVorzeichen(o)), (f += o)),
     c && (a.z(`Schlechte Regeneration`, `−1`), f--),
     t.umst && (a.z(`Umstände`, mitVorzeichen(t.umst)), (f += t.umst)),
@@ -786,6 +789,7 @@ function Jo(e, t, n = Math.random) {
     f < 0 && (f = 0),
     d && (a.z(`Lagerplatz-Patzer: keine Regeneration`, `0`), (f = 0)),
     t.krank && (a.z(`Held ist erkrankt: keine LeP-Regeneration (WdS S. 160)`, `0`), (f = 0)),
+    entz && (a.z(`Auf Entzug: keine Regeneration (WdH S. 271)`, `0`), (f = 0), (r.erschoepfung = (r.erschoepfung ?? 0) + entz), a.z(`Auf Entzug: Erschöpfung`, `+${entz}`)),
     a.z(`= LeP-Regeneration`, f),
     J(r, `lep`, f, !0));
   let h = `LeP +${f}`;
@@ -799,9 +803,10 @@ function Jo(e, t, n = Math.random) {
       (p = Y(20, n)),
       wl.push({ w: p, eig: `IN`, lbl: `IN-Probe` }),
       arB && a.z(arB > 0 ? `Astrale Regeneration: IN-Probe erleichtert (WdH S. 247)` : `Astraler Block: IN-Probe erschwert`, mitVorzeichen(arB)),
-      inBonus - arB && a.z(schlafk ? `Schlafkunde: IN-Probe erleichtert` : `Meditationskammer: IN-Probe erleichtert`, `+${inBonus - arB}`),
+      verw && a.z(`Verwöhnt, ohne Bett: IN-Probe erschwert`, mitVorzeichen(-verw)),
+      inBonus - arB + verw && a.z(schlafk ? `Schlafkunde: IN-Probe erleichtert` : `Meditationskammer: IN-Probe erleichtert`, `+${inBonus - arB + verw}`),
       a.z(`IN-Probe (${p} gegen ${i.eig.IN + inBonus})`, p <= i.eig.IN + inBonus ? `+1` : `0`),
-      p <= i.eig.IN + inBonus && e++,
+      p <= i.eig.IN + inBonus ? e++ : verw && (a.z(`Verwöhnt: Probe misslungen`, `−1`), e--),
       s && (a.z(s > 0 ? `Astrale Regeneration` : `Astrale Regeneration / Astraler Block`, mitVorzeichen(s)), (e += s)));
     let _best = null;
     for (let t of Object.keys(r.sf)) {
@@ -838,6 +843,7 @@ function Jo(e, t, n = Math.random) {
       t.krank && e > 1 && (a.z(`Held ist erkrankt: nur 1 AsP`, `1`), (e = 1)),
       // 1.135: länger als eine Stunde Metallrüstung getragen – keine AsP (WdZ S. 32)
       t.metall && e > 0 && (a.z(`Metallrüstung getragen: keine AsP-Regeneration (WdZ S. 32)`, `0`), (e = 0)),
+      entz && e > 0 && (a.z(`Auf Entzug: keine Regeneration`, `0`), (e = 0)),
       a.z(`= AsP-Regeneration`, e),
       J(r, `asp`, e, !0),
       (h += `, AsP +${e}`));
@@ -3849,6 +3855,8 @@ function ErholungSheet({ open: e, onClose: t, start: _start }) {
     [tTyp, setTTyp] = useState(`heil`),
     [krank, setKrank] = useState(!1),
     [metall, setMetall] = useState(null),
+    [ohneBett, setOhneBett] = useState(!1),
+    [entzug, setEntzug] = useState(!1),
     [raum, setRaum] = useState(``),
     [tQual, setTQual] = useState(`C`),
     [tInv, setTInv] = useState(null),
@@ -3977,6 +3985,18 @@ function ErholungSheet({ open: e, onClose: t, start: _start }) {
               s: `keine LeP, höchstens 1 AsP (WdS S. 160)`,
               children: jsx(SchalterFeld, { checked: krank, onChange: setKrank, label: `Held ist erkrankt` }),
             }),
+            !!n.vn?.[`Verwöhnt`]?.stufe &&
+              jsx(Wl, {
+                t: `Kein Bett unter einem Dach`,
+                s: `Verwöhnt: KO- und IN-Probe +${n.vn[`Verwöhnt`].stufe}, bei Misslingen 1 Punkt weniger (WdH S. 273)`,
+                children: jsx(SchalterFeld, { checked: ohneBett, onChange: setOhneBett, label: `Kein Bett unter einem Dach` }),
+              }),
+            !!n.vn?.Sucht &&
+              jsx(Wl, {
+                t: `Auf Entzug`,
+                s: `Sucht: keine Regeneration, dazu Erschöpfung (WdH S. 271)`,
+                children: jsx(SchalterFeld, { checked: entzug, onChange: setEntzug, label: `Auf Entzug` }),
+              }),
             r.magiebegabt &&
               jsx(Wl, {
                 t: `Metallrüstung getragen (über 1 Stunde)`,
@@ -3992,6 +4012,8 @@ function ErholungSheet({ open: e, onClose: t, start: _start }) {
                     umst: o,
                     stunden: c,
                     krank,
+                    ohneBett,
+                    entzug,
                     raum,
                     metall: r.magiebegabt && (metall ?? traegtMetall(n)),
                   });

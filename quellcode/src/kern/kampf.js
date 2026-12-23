@@ -1979,6 +1979,7 @@ function fkLadezeit(h, w) {
     posten = [],
     halb = !!(n && w && Wr(h, w.name) && h.kampf.wms.ladezeit && /Armbrust/.test(w.talent ?? ``));
   halb && ((n = Math.ceil(n / 2)), posten.push([`Waffenmeister: halbiert (WdS S. 190)`, n]));
+  n && w?.talent === `Belagerungswaffen` && P(h, `Geschützmeister`) && ((n = Math.ceil((n * 3) / 4)), posten.push([`SF Geschützmeister: drei Viertel, aufgerundet (WdH S. 279)`, n]));
   let art = /Armbrust/.test(w?.talent ?? ``) ? `Armbrust` : /Bogen/.test(w?.talent ?? ``) ? `Bogen` : null,
     sf = art && [`Schnellladen (${art})`, `Schnellladen`].find((k) => h.sf?.[k]);
   if (n && sf) {

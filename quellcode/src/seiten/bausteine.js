@@ -113,7 +113,7 @@ import {
   katalogEffekt, effektFormel,
   effektText,
 } from '../kern/magie.js';
-import {
+import { armWerte,
   RechenSchritte,
   Y,
   fa,
@@ -1245,6 +1245,9 @@ function gi(e, t, n = Math.random) {
       vnWirkungS(e, `Einäugig`) &&
         (Yr.includes(d) || fkEntfIndex(e) === 0) &&
         (i.z(`Nachteil Einäugig (Wurfwaffe bzw. unter 10 Schritt)`, `−4`), (w += 4)),
+      // 1.136: Eisenhagel und Geschützmeister (WdH S. 279)
+      P(e, `Eisenhagel`) && t.hagel > 1 && Yr.includes(d) && ((T0) => (i.z(`Eisenhagel: ${T0} Geschosse (doppelte Zahl), TP einzeln würfeln`, mitVorzeichen(-2 * T0)), (w += 2 * T0), t.hagelZiele > 1 && (i.z(`Eisenhagel: ${t.hagelZiele} Ziele (je weiteres +5)`, mitVorzeichen(-5 * (t.hagelZiele - 1))), (w += 5 * (t.hagelZiele - 1)))))(Math.min(5, t.hagel)),
+      P(e, `Geschützmeister`) && d === `Belagerungswaffen` && (i.z(`SF Geschützmeister`, `+2`), (w -= 2)),
       vnWirkungS(e, `Entfernungssinn`) && (i.z(`Vorteil Entfernungssinn`, `+2`), (w -= 2)),
       vnWirkungS(e, `Farbenblind`) && (Number(t.schritt) > 0 ? Number(t.schritt) : (fkReichweiten(e, l?.w)?.[Math.max(0, fkEntfIndex(e) - 1)] ?? 0)) > 50 && (i.z(`Nachteil Farbenblind (über 50 Schritt)`, `−4`), (w += 4)),
       l &&
@@ -2369,9 +2372,11 @@ function talentProbe(e, t, n, r, i = Math.random) {
     );
   let f = r.mod + l - u + sfBoni(e, t, `TAL`, s) + d,
     p = a.probe,
+    // 1.136: verletzte Arme; Schwanzlose mit GE −1 bei Körpertalenten
+    pw = armWerte(e, p, p.map((e) => t.probe[e]), r.sf, s),
     m = probe3W20(
       p,
-      p.map((e) => t.probe[e]),
+      vnWirkungS(e, `Schwanzlos`) && a.gruppe === `Körper` && p.includes(`GE`) ? (s.z(`Nachteil Schwanzlos: GE`, `−1`), pw.map((w, i) => (p[i] === `GE` ? w - 1 : w))) : pw,
       c,
       f,
       s,
@@ -2450,6 +2455,11 @@ function va(e, t, n, r, i = Math.random) {
     l += r.spontan.erschw;
   }
   for (let [t, w] of repProbe(e, n, r.rep)) (s.z(t, mitVorzeichen(w)), (l += w));
+  // 1.136: ohne Artefakt bzw. Thesis nur ab ZfW 7 und ohne Spontane Modifikationen
+  for (let k of [`Artefaktgebunden`, `Thesisgebunden`]) if (e.vn?.[k] && r.sf?.[`VN ${k}`]) {
+    if (c < 7) throw Error(`${k}: Unter ZfW 7 misslingt der Zauber ohne ${k === `Artefaktgebunden` ? `das Artefakt` : `die Thesis`} automatisch (WdH S. 260, 271).`);
+    if (r.spontan) throw Error(`${k}: Ohne ${k === `Artefaktgebunden` ? `das Artefakt` : `die Thesis`} sind keine weiteren Spontanen Modifikationen möglich (WdH S. 260, 271).`);
+  }
   let vari = zauberVariante(n, r.variante);
   // Scharlatane: Zuschlag einer Illusionsvariante halbiert (WdZ S. 305)
   vari && vari.zuschlag > 0 && spontanRep(e, n).halbEinzeln && (vari = { ...vari, zuschlag: runden(vari.zuschlag / 2) });
@@ -2542,6 +2552,8 @@ function ya(e, t, n, r, i = Math.random) {
 // 1.119: Vor-/Nachteile, die Ritualproben erschweren (WdH S. 266, 269); w = Auswahl im Ritualfenster
 function ritualErschwernis(h, w = {}) {
   let erg = [], madas = h.vn?.[`Madas Fluch`];
+  // 1.136: mit Blutmagie bezahlte Rituale (WdZ S. 34)
+  w.blut && erg.push([`Blutmagie (WdZ S. 34)`, 2]);
   // 1.127: Bindungsrituale in den Kammern zu Kuslik (Hallen arkaner Macht)
   w.kuslik && erg.push([`Halle der Metamorphosen zu Kuslik`, -3]);
   madas && w.vollmond && erg.push([`Madas Fluch (Vollmond ±3 Tage)`, Math.max(1, madas.stufe || 1)]);
@@ -2694,11 +2706,14 @@ function Ja(e, t, n, r, i = Math.random) {
   let a = new RechenSchritte();
   (a.z(`Beschwörungsschwierigkeit`, mitVorzeichen(r.bs)),
     r.wn > 0 && a.z(`Wahrer Name Qualität ${r.wn}`, mitVorzeichen(-r.wn)));
+  let meister = /^Chimaeroform/i.test(n) && P(e, `Chimärenmeister`) ? `Chimärenmeister` : /^(Stein|Staub) wandle/i.test(n) && P(e, `Golembauer`) ? `Golembauer` : null;
   let o = r.ausr + r.faeh + r.zeit + r.ort + r.gesch + r.mat + r.eig + r.sonst,
     s = r.bs - r.wn + o;
   (r.typ === 2 &&
     P(e, `Elementarist`) &&
     (a.z(`SF Elementarist (EG S. 142)`, `−3`), (s -= 3)),
+    // 1.136: Chimärenmeister und Golembauer (WdZ S. 195, 197)
+    meister && (a.z(`SF ${meister}`, `−3`), (s -= 3)),
     // 1.125: jeder Posten einzeln benannt
     [[`Ausrüstung`, r.ausr], [`Fähigkeiten des Beschwörers`, r.faeh], [`Zeit / Sternkonstellation`, r.zeit], [r.raum || `Ort`, r.ort], [`Geschenke / Donarien`, r.gesch], [`Qualität der Materialien`, r.mat], [`Besondere Eigenschaften`, r.eig], [`Sonstiges`, r.sonst]].forEach(([k, v]) => v && a.z(k, mitVorzeichen(v))));
   let c = Aa(e);

@@ -1,5 +1,5 @@
 // Herdfeuer – Rechenkern: proben (seit 1.93.3 aus app.js ausgelagert)
-import { EIGENSCHAFTEN, berechneWerte, effektZeilen, eigModListe, sfDaten, talentDaten, vnEigMalus } from './werte.js';
+import { EIGENSCHAFTEN, berechneWerte, effektZeilen, eigModListe, sfDaten, P, effektFlag, regelAn, talentDaten, vnEigMalus } from './werte.js';
 
 var talGruppe = (n) => talentDaten.get(n)?.gruppe ?? ``,
   la = (e) => EIGENSCHAFTEN.includes(e),
@@ -83,6 +83,17 @@ function fa(e, t, n, r = ``, i = ``) {
     [`Einarmig`, `Einhändig`].includes(vn) && tal && a.push({ name: `VN ${vn}`, wert: vn === `Einarmig` ? -10 : -5, abfrage: `fragen`, label: vn, text: `Die Handlung erfordert beide Hände (WdH S. 261f.).` });
     [`Einarmig`, `Einhändig`].includes(vn) && /^eigenschaftsprobe$/i.test(t) && a.push({ name: `VN ${vn}`, wert: vn === `Einarmig` ? -5 : -3, abfrage: `fragen`, label: vn, text: `Die Handlung erfordert beide Hände (WdH S. 261f.).` });
     vn === `Richtungssinn` && tal && n === `Orientierung` && a.push({ name: `VN Richtungssinn`, wert: 5, abfrage: `fragen`, label: `Richtungssinn`, text: `Orientierung im heimischen Geländetyp um 5 erleichtert (WdH S. 256).` });
+    // 1.136: Aussehen, Ruf der Aura, magische Nachteile
+    let aus = { 'Gut Aussehend': [1, 1], 'Herausragendes Aussehen': [3, 2], Unansehnlich: [-2, 0], 'Widerwärtiges Aussehen': [-5, 0] }[vn];
+    aus && tal && (talGruppe(n) === `Gesellschaft` || talentDaten.get(n)?.probe?.includes(`CH`)) && a.push({ name: `VN ${vn}`, wert: aus[0], abfrage: `fragen`, label: vn, text: `Das Aussehen spielt eine Rolle: Probe ${aus[0] > 0 ? `um ${aus[0]} erleichtert` : `um ${-aus[0]} erschwert`} (WdH S. 252–274).` });
+    aus?.[1] && zau && /^(Bannbaladin|Satuarias Herrlichkeit|Seidenzunge)/.test(n) && a.push({ name: `VN ${vn}`, wert: aus[1], abfrage: `fragen`, label: vn, text: `Wenn die Gelegenheit passt (Meisterentscheid): um ${aus[1]} erleichtert (WdH S. 252f.).` });
+    vn === `Albino` && tal && n === `Überreden` && a.push({ name: `VN Albino`, wert: 3, abfrage: `fragen`, label: `Einschüchtern (Albino)`, text: `Personen einschüchtern: um 3 erleichtert (WdH S. 260).` });
+    vn === `Glück im Spiel` && /^eigenschaftsprobe$/i.test(t) && n === `IN` && a.push({ name: `VN Glück im Spiel`, wert: 7, abfrage: `fragen`, label: vn, text: `IN-Probe beim Glücksspiel um 7 erleichtert (WdH S. 251).` });
+    vn === `Herausragender Sechster Sinn` && ((tal && n === `Magiegespür`) || (zau && /^(Odem Arcanum|Analys|Oculus Astralis)/.test(n)) || (/^liturgieprobe$/i.test(t) && /^(Sicht auf Madas Welt|Blick der Weberin)/.test(n))) && a.push({ name: `VN Sechster Sinn`, wert: 3, abfrage: ``, label: vn, text: `Magie erkennen um 3 erleichtert (WdH S. 252).` });
+    vn === `Verhüllte Aura` && zau && /^Schleier/.test(n) && a.push({ name: `VN Verhüllte Aura`, wert: 3, abfrage: ``, label: vn, text: `SCHLEIER um 3 erleichtert (WdH S. 257).` });
+    vn === `Artefaktgebunden` && zau && a.push({ name: `VN Artefaktgebunden`, wert: -7, abfrage: `fragen`, label: `Ohne Kontakt zum Traditionsartefakt`, text: `+7, Zauberdauer +3 Aktionen, keine Spontanen Modifikationen; unter ZfW 7 misslingt der Zauber (WdH S. 260).` });
+    vn === `Thesisgebunden` && zau && (!x?.ziel || x.ziel.toLowerCase().includes(n.split(` `)[0].toLowerCase())) && a.push({ name: `VN Thesisgebunden`, wert: -7, abfrage: `fragen`, label: `Thesisgebunden: ohne Thesis vor Augen`, text: `+7, Zauberdauer +3 Aktionen, keine Spontanen Modifikationen; unter ZfW 7 misslingt der Zauber (WdH S. 271).` });
+    vn === `Sucht` && w && tal && a.push({ name: `VN Sucht`, wert: -Math.max(1, Math.round(w / 3)), abfrage: `fragen`, label: `Auf Entzug${z}`, text: `Nach (15 − Stufe) Tagen ohne die Droge: ein Drittel der Stufe Erschwernis (WdH S. 271).` });
     vn === `Schwanzlos` && /^eigenschaftsprobe$/i.test(t) && n === `GE` && a.push({ name: `VN Schwanzlos`, wert: -1, abfrage: ``, label: vn, text: `GE-Proben um 1 erschwert (WdH S. 269).` });
     [`Guter Ruf`, `Schlechter Ruf`].includes(vn) && w && tal && talGruppe(n) === `Gesellschaft` && a.push({ name: `VN ${vn}`, wert: (vn === `Guter Ruf` ? 1 : -1) * Math.floor(w / 2), abfrage: `fragen`, label: vn, text: `Der Ruf ist dem Gegenüber bekannt: je 2 Punkte 1 Punkt (WdH S. 252, 269).` });
     vn === `Weltfremd` && w && /^(eigenschafts|talent)probe$/i.test(t) && a.push({ name: `VN Weltfremd`, wert: -w, abfrage: `fragen`, label: `Weltfremd${z}`, text: `Die Probe berührt diesen Bereich: erschwert um ${w} (WdH S. 273).` });
@@ -100,7 +111,24 @@ function fa(e, t, n, r = ``, i = ``) {
       da(String(e.ziel ?? ``), n, r, i) &&
       a.push(e);
   }
+  /^talentprobe$/i.test(t) && a.push(...armFragen(e, talentDaten.get(n)?.probe ?? []));
+  /^eigenschaftsprobe$/i.test(t) && a.push(...armFragen(e, [n]));
+  P(e, `Signaturkenntnis`) && /^zauberprobe$/i.test(t) && /^(Odem Arcanum|Analys|Oculus Astralis)/.test(n) && a.push({ name: `Signaturkenntnis`, wert: 2, abfrage: `fragen`, label: `Signatur erkennen`, text: `SF Signaturkenntnis: um 2 erleichtert (WdH S. 290).` });
   return a;
+}
+// 1.136: Wunden an den Armen senken FF und KK um 2 je Wunde, wenn der Arm benutzt wird (WdS S. 108); Schwanzlos GE −1 bei Körpertalenten (WdH S. 269)
+const ARME = [[3, `Schwertarm`], [4, `Schildarm`]];
+function armFragen(e, eig) {
+  if (!regelAn(e, `Wunden`) || effektFlag(e, `keineWundMali`) || !eig.some((k) => k === `FF` || k === `KK`)) return [];
+  return ARME.filter(([i]) => e.wunden?.[i] > 0).map(([i, n]) => ({ name: `Armwunde ${n}`, wert: 0, abfrage: `fragen`, label: `Verletzten ${n} benutzen`, text: e.wunden[i] >= 3 ? `Dritte Wunde: Der Arm ist handlungsunfähig (WdS S. 108).` : `FF und KK −${2 * e.wunden[i]} (WdS S. 108).` }));
+}
+function armWerte(e, eig, werte, sf, s) {
+  let m = 0;
+  for (let q of armFragen(e, eig)) if (sf?.[q.name]) {
+    let n = 2 * e.wunden[ARME.find((x) => q.name.endsWith(x[1]))[0]];
+    (m += n), s.z(`Wunde ${q.name.slice(9)}: FF und KK`, mitVorzeichen(-n));
+  }
+  return m ? werte.map((w, i) => (eig[i] === `FF` || eig[i] === `KK` ? w - m : w)) : werte;
 }
 function pa(e, t, n) {
   let r = 0;
@@ -184,7 +212,7 @@ function eigenschaftsProbe(e, t, n, r, i = Math.random) {
   a.z(`Erschwernis (eingegeben)`, mitVorzeichen(r.mod));
   let s = pa(fa(e, `Eigenschaftsprobe`, n), r.sf ?? {}, a),
     c = sfBoni(e, t, `EIG`, a),
-    l = wuerfle3W20(o - r.mod + s - c, a, i, !1, n, !!e.vn?.Tollpatsch);
+    l = wuerfle3W20(armWerte(e, [n], [o], r.sf, a)[0] - r.mod + s - c, a, i, !1, n, !!e.vn?.Tollpatsch);
   return {
     titel: `Eigenschaftsprobe ${n}`,
     ok: l.ok,
@@ -255,6 +283,8 @@ function fremdRep(e, z) {
 }
 
 export {
+  armWerte,
+  talGruppe,
   wuerfelHorcher,
   la,
   Y,

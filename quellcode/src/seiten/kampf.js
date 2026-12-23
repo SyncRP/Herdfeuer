@@ -1744,6 +1744,15 @@ function Yl({ blatt } = {}) {
         jsx(`span`, { class: `grow`, children: [jsx(`b`, { children: `Entfernung in Schritt` }), jsx(`span`, { class: `small muted`, style: `display:block`, children: fkReichweiten(e) ? `${fkAktuelleWaffe(e)?.name}: ${fkReichweiten(e).join(` / `)} Schritt${Number(t.schritt) > 0 ? ` → ${jn.entf[fkEntfIndex(e)]}` : ` · 0 = Stufe von Hand wählen`}` : `Für die gewählte Fernwaffe sind keine Reichweiten eingetragen.` })] }),
         jsx(Zaehler, { value: Number(t.schritt) || 0, min: 0, max: 999, onChange: (v) => heldAendern((n) => { n.kampf.fkm.schritt = v; }) }),
       ] }),
+      // 1.136: Eisenhagel – mehrere Wurfgeschosse zugleich
+      P(e, `Eisenhagel`) && jsx(`div`, { class: `row`, style: `gap:8px;align-items:center;margin:0 0 6px`, children: [
+        jsx(`span`, { class: `grow`, children: [jsx(`b`, { children: `Eisenhagel: Geschosse` }), jsx(`span`, { class: `small muted`, style: `display:block`, children: `nur Wurfwaffen, FK um die doppelte Zahl erschwert` })] }),
+        jsx(Zaehler, { value: Number(t.hagel) || 1, min: 1, max: 5, onChange: (v) => heldAendern((n) => { n.kampf.fkm.hagel = v; }) }),
+      ] }),
+      P(e, `Eisenhagel`) && t.hagel > 1 && jsx(`div`, { class: `row`, style: `gap:8px;align-items:center;margin:0 0 6px`, children: [
+        jsx(`span`, { class: `grow`, children: jsx(`b`, { children: `Eisenhagel: Ziele` }) }),
+        jsx(Zaehler, { value: Number(t.hagelZiele) || 1, min: 1, max: 5, onChange: (v) => heldAendern((n) => { n.kampf.fkm.hagelZiele = v; }) }),
+      ] }),
       Object.keys(jn).map((e) =>
         jsx(
           `div`,

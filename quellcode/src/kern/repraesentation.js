@@ -30,12 +30,20 @@ export function spontanRep(e, name) {
 }
 export const sperreRep = (id, s) => (id === 2 && s.nichtVerdoppeln) || (id === 3 && s.nichtSparen);
 
+export const ZIEL_STUFEN = [`kein Zielen nötig`, `bis 1 Schritt`, `bis 3 Schritt`, `bis 7 Schritt`, `bis 21 Schritt`, `bis 49 Schritt`, `Horizont`];
 /** Zuschläge der Repräsentation auf die Zauberprobe: [[Text, Erschwernis], …]. */
 export function repProbe(e, name, opt = {}) {
   let r = zauberRep(e, name),
     z = [];
   if (r.rep === `Ach` && opt.kristalle > 0) z.push([`${opt.kristalle} fehlende(r) Kristall(e) (je +4, WdZ S. 325)`, 4 * opt.kristalle]);
   opt.pforten && z.push([`Verbotene Pforten geöffnet (WdZ S. 33)`, 2]);
+  opt.blut && !opt.blutBesch && z.push([`Blutmagie (WdZ S. 34)`, 2]);
+  // 1.136: Zielschwierigkeiten – je Entfernungsstufe +2, dazu Größe, Sicht und Deckung; Farbenblinde +4 (WdH S. 263, 274)
+  if (vnWirkungS(e, `Zielschwierigkeiten`) && opt.zielStufe > 0) {
+    z.push([`Nachteil Zielschwierigkeiten: ${ZIEL_STUFEN[opt.zielStufe]}`, 2 * opt.zielStufe]);
+    opt.zielMod && z.push([`Größe, Bewegung, Sicht und Deckung des Ziels`, opt.zielMod]);
+    vnWirkungS(e, `Farbenblind`) && z.push([`Nachteil Farbenblind beim Zielen`, 4]);
+  }
   let m = metallMalus(e);
   m.z && z.push([`Metallrüstung: ${m.faktor}× BE ${String(m.be).replace(`.`, `,`)} (WdZ S. 31)`, m.z]);
   return z;

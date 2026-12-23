@@ -255,7 +255,8 @@ function ka(e, t, n) {
 function kostenRep(h, name, text, ok, spontan, opt = {}) {
   let r = /\d+/.exec(String(text)),
     basis = r ? kostenBasisRep(h, name, Number(r[0])) : 0;
-  return kostenEndeRep(h, name, ka(String(basis), !0, spontan), ok, opt);
+  let voll = ka(String(basis), !0, spontan);
+  return kostenEndeRep(h, name, voll, ok, opt) + (opt.blut && !opt.blutBesch ? Math.max(voll > 0 ? 2 : 0, runden(voll * 0.05)) : 0);
 }
 function Aa(e) {
   let t = e.magie.ort;
@@ -559,6 +560,9 @@ function Xa(e, t, n, r, i, a = Math.random) {
     i.gesin && s.z(`Gesinnung des Befehls`, mitVorzeichen(-i.gesin)),
     i.dauer && s.z(`Dauer`, mitVorzeichen(-i.dauer)),
     i.verst && s.z(`Verständnis`, mitVorzeichen(-i.verst)));
+  // 1.136: treuere Geschöpfe (WdZ S. 193, 195)
+  let lo = r.typ === 4 && !i.gefolgschaft ? (/^Chimaeroform/i.test(n) && P(e, `Chimärenmeister`) ? [`Chimärenmeister`, 3] : /^(Skelettarius|Totes handle)/i.test(n) && P(e, `Nekromant`) ? [`Nekromant`, 2] : null) : null;
+  lo && (s.z(`SF ${lo[0]}: Loyalität`, `+${lo[1]}`), (l += lo[1]));
   let p = Math.min(3, i.bez);
   (p && s.z(`AsP-Bezahlung`, `+` + p),
     l && s.z(`ZfP* aus der Anrufung`, `+` + l),

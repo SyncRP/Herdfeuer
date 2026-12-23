@@ -3,7 +3,8 @@ import { EFFEKT_KATALOG } from '../daten/effektkatalog.js';
 import { ZAUBER_DATEN } from '../daten/zauber.js';
 import { RITUALE, ritualVon, ritualKosten, ritualWerte, ritualKenntnis } from '../daten/rituale.js';
 import { ODUN, blutSF } from '../daten/odun.js';
-import { Blutgeist, GrosseMeditation, MagieAnalyse, istBesessener } from './magiewerk.js';
+import { blutAufschlag, blutVorrat, blutZahlen } from '../kern/blutmagie.js';
+import { Blutgeist, BlutmagieBlatt, GrosseMeditation, MagieAnalyse, istBesessener } from './magiewerk.js';
 import { STABZAUBER, stabzauberVon, komplexitaetZuschlag } from '../daten/stabzauber.js';
 import { _i } from '../kern/kampf.js';
 import { Fn, effektZeilen } from '../kern/werte.js';
@@ -3356,7 +3357,8 @@ function fl({ r: e, onClose: t }) {
                           onClick: () => {
                             (heldAendern(
                               (e) => {
-                                J(e, `asp`, -u, !0);
+                                let rest = vnWahl.blut ? blutZahlen(e, u) : u;
+                                rest > 0 && J(e, `asp`, -rest, !0);
                               },
                               {
                                 art: `AsP`,
@@ -3402,6 +3404,15 @@ function fl({ r: e, onClose: t }) {
                 stabzauberVon(e.name) && jsx(StabzauberKarte, { r: e, mod: i }),
                 !stabzauberVon(e.name) && ritualVon(e.name) && !e.katalog && jsx(RitualUebernehmen, { r: e }),
                 !stabzauberVon(e.name) && ritualVon(e.name) && e.katalog && jsx(RitualKarte, { r: e, mod: i, wahl: vnWahl, setWahl: setVnWahl }),
+                blutVorrat(n) > 0 &&
+                  jsx(`label`, {
+                    class: `row`,
+                    style: `margin-top:12px`,
+                    children: [
+                      jsx(`input`, { type: `checkbox`, checked: !!vnWahl.blut, onChange: (ev) => setVnWahl({ ...vnWahl, blut: ev.target.checked }) }),
+                      jsx(`span`, { class: `grow`, children: `Mit Blutmagie bezahlen (${blutVorrat(n)} AsP vorhanden): +2, Kosten +5 %` }),
+                    ],
+                  }),
                 bindungsritual(e.name) &&
                   jsx(`label`, {
                     class: `row`,
@@ -3457,6 +3468,7 @@ function fl({ r: e, onClose: t }) {
                             kw = ritualKosten(e.kosten, kat?.g ? (vnWahl.grad ?? 0) : 0),
                             keule = kat?.g ? Math.min(3, (n.magie.rituale ?? []).filter((x) => /^Zauber der Keule/i.test(x.name ?? ``)).length) : 0,
                             o = keule && kw.asp > 0 ? Math.max(1, kw.asp - keule) : kw.asp * (kat?.t === `Hexenfluch` ? (vnWahl.fluch ?? 1) : kat?.n === `Haut des Odûn` ? Math.max(1, vnWahl.teile?.length ?? 0) : 1);
+                          if (vnWahl.blut && o > 0) (t.schritte = [...t.schritte, { text: `Blutmagie: Mehrkosten (WdZ S. 34)`, wert: `+${blutAufschlag(o)} AsP` }]), (o += blutAufschlag(o));
                           keule && (t.schritte = [...t.schritte, { text: `Zauber der Keule (WdZ S. 168)`, wert: `−${keule} AsP` }]);
                           // volle Kosten auch bei Misslingen: Ringrituale (WdZ S. 128), Tänze (S. 142), Trommelzauber (S. 173); misslungene Tanzen-Probe kostet nichts
                           kw.text && (t.schritte = [...t.schritte, { text: `Kosten ${kw.text}`, wert: `${o} AsP` }]);
@@ -4573,6 +4585,7 @@ function _l() {
           ...[
             P(e, `Große Meditation`) && [`gmed`, `Große Meditation`, `AsP dauerhaft erhöhen${e.magie.grosseMed ? ` · bisher +${e.magie.grosseMed}` : ``}`],
             (e.zauber[`Analys Arcanstruktur`] || e.zauber[`Oculus Astralis`]) && [`ana`, `Magieanalyse`, e.magie.analyse && !e.magie.analyse.ende ? `läuft: ${e.magie.analyse.zfp} Punkte` : `Artefakt, Zauber oder Elixier untersuchen`],
+            P(e, `Blutmagie`) && [`blutm`, `Blutmagie`, blutVorrat(e) ? `${blutVorrat(e)} AsP aus Blut vorhanden` : `Lebensenergie in AsP umwandeln`],
             istBesessener(e) && [`blutg`, `Blutgeist`, e.magie.blutgeist ? e.magie.blutgeist.tier : `Tiergeist aufnehmen und beherrschen`],
           ].filter(Boolean).map(([k, n, s]) =>
             jsx(`button`, {
@@ -4627,6 +4640,15 @@ function _l() {
       jsx(`div`, {
         class: `card`,
         children: [
+          (e.vn?.Zauberhaar || e.vn?.[`Körpergebundene Kraft`]) &&
+            jsx(`label`, {
+              class: `row`,
+              style: `margin-bottom:12px`,
+              children: [
+                jsx(`input`, { type: `checkbox`, checked: !!e.magie.haarKurz, onChange: (ev) => heldAendern((h) => { h.magie.haarKurz = ev.target.checked; }) }),
+                jsx(`span`, { class: `grow`, children: [`Haar kürzer als 50 cm`, jsx(`span`, { class: `small muted`, style: `display:block`, children: e.vn?.Zauberhaar ? `Zauberhaar: sonst +7 AsP (WdH S. 259)` : `Körpergebundene Kraft: nur vier Fünftel der AsP (WdH S. 265)` })] }),
+              ],
+            }),
           jsx(`h2`, {
             children: `Permanente AsP`,
           }),
@@ -4660,6 +4682,7 @@ function _l() {
       }),
       i === `gmed` && jsx(GrosseMeditation, { open: !0, onClose: () => a(``) }),
       i === `ana` && jsx(MagieAnalyse, { open: !0, onClose: () => a(``) }),
+      i === `blutm` && jsx(BlutmagieBlatt, { open: !0, onClose: () => a(``) }),
       i === `blutg` && jsx(Blutgeist, { open: !0, onClose: () => a(``) }),
       jsx(hl, {
         open: i === `besch`,

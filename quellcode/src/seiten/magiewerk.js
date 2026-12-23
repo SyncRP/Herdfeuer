@@ -4,6 +4,7 @@ import { BLUTGEISTER } from '../daten/blutgeist.js';
 import { RechenSchritte, Y, eigeneReps, eigenschaftsProbe, leitEig, mitVorzeichen } from '../kern/proben.js';
 import { P, runden } from '../kern/werte.js';
 import { J } from '../kern/kampf.js';
+import { BLUTQUELLEN, blutRitual, blutVorrat, blutZahlen, hatOpferdolch } from '../kern/blutmagie.js';
 import { G, InfoI, Sheet, WurfErgebnis, kraftfokus, probe3W20, talentProbe, va } from './bausteine.js';
 import { Zeile, mitTalent, nurProbe, summe } from './fallen.js';
 import { Q } from './held.js';
@@ -304,6 +305,29 @@ function geistKraft(e, t, was, n, rnd = Math.random) {
   let r = eigenschaftsProbe(e, t, was, { mod: -b, sf: {} }, rnd);
   return { erg: anhaengen(`${was}-Probe mit Blutgeist`, a, r, `${r.text}${kosten ? ` · −${kosten} AsP` : ``}`), kosten };
 }
+// ---------- 1.136: Blutmagie (WdZ S. 33f.) ----------
+function BlutmagieBlatt({ onClose }) {
+  let e = aktHeld.value, t = heldWerte.value, [quelle, setQuelle] = useState(`eigen`), [lep, setLep] = useState(5), [n, setN] = useState(0), [erg, setErg] = useState(null), [msg, setMsg] = useState(``), b = blutVorrat(e),
+    rk = (e.magie?.rk ?? []).some((r) => r.rkw !== null && r.rkw !== undefined);
+  return jsx(Sheet, { open: !0, onClose, children: [
+    jsx(`h3`, { children: [`Blutmagie`, jsx(InfoI, { text: `Nur für Rituale, Beschwörungen und borbaradianische Zauber (WdZ S. 33f.). Beim Ritual oder Zauber dann „Mit Blutmagie bezahlen“ einschalten.` })] }),
+    jsx(`label`, { class: `fl`, children: `Quelle` }),
+    jsx(`select`, { class: `f`, 'aria-label': `Quelle`, value: quelle, onChange: (x) => setQuelle(x.target.value), children: Object.entries(BLUTQUELLEN).filter(([k]) => k !== `dolch` || hatOpferdolch(e)).map(([k, v]) => jsx(`option`, { value: k, children: v.name }, k)) }),
+    jsx(Q, { l: quelle === `eigen` ? `Eigene LeP (dazu 1W6 SP)` : `Lebensenergie des Opfers`, v: lep, set: setLep, min: 1, max: 200 }),
+    jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `Ergibt ${runden(lep * BLUTQUELLEN[quelle].anteil)} AsP. Probe: ${rk ? `MU/MU/KK mit Ritualkenntnis${quelle === `eigen` ? `, erschwert um ${lep}` : ``}` : `Selbstbeherrschung +7`}.` }),
+    erg && jsx(WurfErgebnis, { e: erg }),
+    msg && jsx(`div`, { class: `hinweis`, children: msg }),
+    jsx(`button`, { class: `btn block`, style: `margin-top:12px`, onClick: () => { setMsg(``); try { let r = blutRitual(e, t, { quelle, lep }); (setErg(r.erg), (letzterWurf.value = r.erg), heldAendern((h) => r.aenderung(h), { art: `Ritual`, text: r.erg.text })); } catch (x) { setMsg(x.message); } }, children: `Blutmagie würfeln` }),
+    b > 0 && jsx(Fragment, { children: [
+      jsx(`h2`, { class: `sec`, children: `${b} AsP aus Blut` }),
+      jsx(Q, { l: `Von Hand verbrauchen`, v: Math.min(n, b), set: setN, min: 0, max: b }),
+      jsx(`div`, { class: `row`, style: `margin-top:8px`, children: [
+        jsx(`button`, { class: `btn ton grow`, disabled: !n, onClick: () => (heldAendern((h) => { blutZahlen(h, Math.min(n, b)); }, { art: `AsP`, text: `Blutmagie: ${Math.min(n, b)} AsP verbraucht` }), setN(0)), children: `Verbrauchen` }),
+        jsx(`button`, { class: `btn txt`, onClick: () => heldAendern((h) => { h.magie.blutAsP = 0; }, { art: `AsP`, text: `Blutmagie: Rest verfallen` }), children: `Rest verfällt` }),
+      ] }),
+    ] }),
+  ] });
+}
 function Blutgeist({ open, onClose }) {
   let e = aktHeld.value, t = heldWerte.value, b = e?.magie?.blutgeist ?? null,
     [tier, setTier] = useState(`Stier`), [blut, setBlut] = useState(!1), [was, setWas] = useState(``), [n, setN] = useState(1), [kampf, setKampf] = useState({ at: 0, pa: 0, dauer: `kampf` }),
@@ -355,4 +379,4 @@ function Blutgeist({ open, onClose }) {
     !b && e.magie?.blutLetzter && klein(`Im Blutrausch verhält sich der Held wie das zuletzt aufgenommene Tier: ${e.magie.blutLetzter}.`),
   ] });
 }
-export { Blutgeist, GrosseMeditation, MagieAnalyse, analyseMods, analyseSchritt, geistAufnehmen, geistKontrolle, geistKraft, geistVerlassen, grosseMeditation, istBesessener, stufen };
+export { BlutmagieBlatt, Blutgeist, GrosseMeditation, MagieAnalyse, analyseMods, analyseSchritt, geistAufnehmen, geistKontrolle, geistKraft, geistVerlassen, grosseMeditation, istBesessener, stufen };
