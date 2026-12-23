@@ -99,6 +99,9 @@ import {
   natRSAusVN,
   dschinnAnwenden,
   effekteNachfuehren,
+  berufVoraussetzung,
+  handwerkAnwenden,
+  handwerkWahl,
 } from './kern/werte.js';
 import {
   Ai,
@@ -285,6 +288,8 @@ import {
   Gs,
   zs,
   Qs,
+  Zs,
+  rc,
 } from './seiten/held.js';
 import {
   AvatarMitStatus,
@@ -405,6 +410,7 @@ import {
 import {
   mindestwerteSetzen,
 } from './seiten/erschaffung.js';
+import { HANDWERK_BERUFE } from './daten/handwerker.js';
 import { BLUTGEISTER } from './daten/blutgeist.js';
 import { analyseMods, analyseSchritt, geistAufnehmen, geistKontrolle, geistKraft, geistVerlassen, grosseMeditation, stufen } from './seiten/magiewerk.js';
 import { falleEntschaerfen, falleForamen, falleOhneProbe, falleReaktion, falleSuchen, fallenLicht } from './seiten/fallen.js';
@@ -10151,6 +10157,7 @@ var Rm = document.getElementById(`app`);
     kampfSituation: ii,
     magiewerk: { BLUTGEISTER, analyseMods, analyseSchritt, geistAufnehmen, geistKontrolle, geistKraft, geistVerlassen, grosseMeditation, stufen },
     mantelWerfen,
+    handwerk: { talente: talentDaten, HANDWERK_BERUFE, berufVoraussetzung, handwerkAnwenden, handwerkWahl, paketBuchen: rc, pruefeVoraussetzung: Zs, professionMitZweiter },
     statQuellen,
     istIkosaeder,
     zauberDa: (n) => zauberDaten.has(n),

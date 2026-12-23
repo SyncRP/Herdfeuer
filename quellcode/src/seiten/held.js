@@ -1,3 +1,4 @@
+import { berufVon } from '../daten/handwerker.js';
 // Herdfeuer – Oberfläche: held (seit 1.93.4 aus app.js ausgelagert)
 import {
   $s,
@@ -113,6 +114,8 @@ import {
   zauberDaten,
   sfAP,
   professionGP,
+  berufVoraussetzung,
+  handwerkWahl,
 } from '../kern/werte.js';
 import {
   G,
@@ -1957,7 +1960,8 @@ function Xs(e) {
 }
 
 function Zs(e, t) {
-  let n = professionDaten.get(e.profession)?.voraussetzung ?? ``,
+  // die Werte des Handwerksberufs stehen vorn und gehen vor (WdH S. 150)
+  let n = [berufVoraussetzung(e), professionDaten.get(e.profession)?.voraussetzung ?? ``].filter(Boolean).join(`, `),
     r = [];
   for (let e of EIGENSCHAFTEN) {
     let i = n.indexOf(e + ` `);
@@ -1970,6 +1974,7 @@ function Zs(e, t) {
     );
     a > 0 && t.startwert[e] < a && r.push(`${e} ${a} (hat ${t.startwert[e]})`);
   }
+  berufVon(handwerkWahl(e)?.beruf)?.z && !/zwerg/i.test(e.rasse ?? ``) && r.push(`nur für Angroschim`);
   return {
     text: n,
     fehl: r,
@@ -2289,6 +2294,11 @@ function rc(e) {
         (a = !0));
     }
     a ? ((e.gebucht = !0), n++) : r.push(`${e.name} (${e.art})`);
+  }
+  // 1.132: Haupttalent des Handwerkers durch Pakete höchstens auf 8 (WdH S. 150)
+  for (let e of t.ers.pakete) {
+    let x = e.max && e.gebucht ? t.talente[e.name] : null, zuviel = x ? (x.pk ?? 0) - e.max : 0;
+    zuviel > 0 && ((x.taw -= zuviel), (x.pk = e.max));
   }
   return {
     h: t,

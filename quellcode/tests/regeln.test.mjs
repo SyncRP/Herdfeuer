@@ -1488,3 +1488,31 @@ test('1.131: Lied der Lieder, Melodie der Kunstfertigkeit, Sturm der Wüste und 
   assert.deepEqual(r.mel, [{ 'taw:Holzbearbeitung': 4 }, { 'taw:Holzbearbeitung': 2 }]); assert.deepEqual(r.fehl, { 't:Holzbearbeitung': -5 });
   assert.deepEqual(r.probe, [8, true]); assert.equal(r.lanze, 3); assert.deepEqual(r.sf, ['Reiterkampf']); assert.deepEqual(r.aup, [6, 10, 1]); assert.equal(r.deckel, 0);
 });
+
+test('1.132: Handwerksberufe – Voraussetzungen, Talentverteilung, Höchstwert 8 und Spezialisierung', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, K = H.handwerk, t = {}, h = H.neuerHeld('T');
+    t.n = K.HANDWERK_BERUFE.length; t.fremd = K.HANDWERK_BERUFE.filter((b) => !K.talente.has(b.h)).map((b) => b.n);
+    for (const k of Object.keys(h.eig)) h.eig[k].start = 11;
+    h.profession = 'Handwerker';
+    const z = (name, wert) => ({ id: name, quelle: 'Profession', art: 'Talent', name, wert, gebucht: false, alt: [] });
+    h.ers.pakete = [z('Haupttalent des Berufs (Handwerkstalent)', 7), z('ein erstes Hilfstalent (Handwerk oder Wissen)', 4), z('ein zweites Hilfstalent (Handwerk oder Wissen)', 4), z('ein drittes Hilfstalent', 2), { ...z('Kochen', 3), quelle: 'Kultur' }];
+    t.ohne = K.pruefeVoraussetzung(h, H.berechneWerte(h)).fehl;
+    h.ers.handwerk = { beruf: 'Koch', h: ['Kochen'], v4: ['Fleischer', 'Hauswirtschaft'], v2: ['Schätzen'], spez: 'Backen' };
+    K.handwerkAnwenden(h); t.zeilen = h.ers.pakete.map((p) => p.name);
+    h.ers.handwerk = { ...h.ers.handwerk, v4: ['', 'Hauswirtschaft'] }; K.handwerkAnwenden(h); t.leer = h.ers.pakete[1].name;
+    h.ers.handwerk = { ...h.ers.handwerk, v4: ['Fleischer', 'Hauswirtschaft'] }; K.handwerkAnwenden(h);
+    const b = K.paketBuchen(h).h; t.taw = ['Kochen', 'Fleischer', 'Hauswirtschaft', 'Schätzen'].map((n) => b.talente[n]?.taw);
+    t.zwei = K.paketBuchen(b).h.talente.Kochen.taw;
+    t.spez = H.herkunftVorgaben(h).spez.filter((s) => s.talent === 'Kochen').map((s) => s.n); t.name = K.professionMitZweiter(h);
+    const f = (beruf, rasse) => { const x = structuredClone(h); x.ers.handwerk = { beruf }; if (rasse) x.rasse = rasse; return K.pruefeVoraussetzung(x, H.berechneWerte(x)).fehl; };
+    t.gold = f('Goldschmied / Feinschmied / Graveur'); t.guss = f('Gussmaurer').at(-1);
+    const d = structuredClone(h); d.ers.pakete = [z('Etikette', 1), z('Gassenwissen', 1), z('Lehren', 2)]; d.ers.handwerk = { dorf: true }; K.handwerkAnwenden(d); t.dorf = d.ers.pakete.map((p) => p.name); d.ers.handwerk = { dorf: false }; K.handwerkAnwenden(d); t.stadt = d.ers.pakete.map((p) => p.name);
+    const a = structuredClone(h); a.profession = 'Söldner'; t.anders = K.handwerkWahl(a);
+    return t;
+  });
+  assert.equal(r.n, 30); assert.deepEqual(r.fremd, []); assert.deepEqual(r.ohne, []);
+  assert.deepEqual(r.zeilen, ['Kochen', 'Fleischer', 'Hauswirtschaft', 'Schätzen', 'Kochen']); assert.match(r.leer, /erstes Hilfstalent/);
+  assert.deepEqual(r.taw, [8, 4, 4, 2]); assert.equal(r.zwei, 8); assert.deepEqual(r.spez, ['Backen']); assert.equal(r.name, 'Handwerker (Koch)');
+  assert.deepEqual(r.gold, ['FF 13 (hat 11)']); assert.equal(r.guss, 'nur für Angroschim'); assert.deepEqual(r.dorf, ['Orientierung', 'Wettervorhersage', 'Wildnisleben', 'Lehren']); assert.deepEqual(r.stadt, ['Etikette', 'Gassenwissen', 'Lehren']); assert.equal(r.anders, null);
+});

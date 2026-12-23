@@ -1,3 +1,5 @@
+import { HANDWERK_BERUFE, berufVon } from '../daten/handwerker.js';
+import { SPEZ_WDS } from '../daten/talente.js';
 // Herdfeuer – Oberfläche: erschaffung (seit 1.93.4 aus app.js ausgelagert)
 import {
   $l,
@@ -68,6 +70,9 @@ import {
   vnDaten,
   PROFESSION_VORGABEN,
   professionGP,
+  berufVoraussetzung,
+  handwerkAnwenden,
+  handwerkWahl,
 } from '../kern/werte.js';
 import {
   FarbLegende,
@@ -130,7 +135,7 @@ import {
 // 1.95: Eigenschaften mindestens auf die Voraussetzungen der Profession heben (Start-Wert ohne Rasse/Kultur, höchstens Maximum)
 function mindestwerteSetzen(h) {
   let b = PROFESSION_VORGABEN[h.profession]?.basis,
-    v = [professionDaten.get(h.profession)?.voraussetzung ?? ``, b ? (professionDaten.get(b)?.voraussetzung ?? ``) : ``].join(`, `),
+    v = [berufVoraussetzung(h), professionDaten.get(h.profession)?.voraussetzung ?? ``, b ? (professionDaten.get(b)?.voraussetzung ?? ``) : ``].join(`, `),
     mx = Us(h.ers.startGP);
   for (let e of EIGENSCHAFTEN) {
     let i = v.indexOf(e + ` `);
@@ -218,6 +223,54 @@ function FreieWahl({ f }) {
   });
 }
 
+// 1.132: Handwerker – Beruf, Haupttalent und Hilfstalente (WdH S. 150)
+function HandwerkWahl() {
+  let h = aktHeld.value,
+    w = handwerkWahl(h),
+    b = berufVon(w.beruf),
+    fest = (h.ers.pakete ?? []).some((p) => p.platz && p.gebucht),
+    setze = (patch, mindest) =>
+      heldAendern((t) => {
+        t.ers.handwerk = { ...(t.ers.handwerk ?? {}), ...patch };
+        mindest && mindestwerteSetzen(t);
+        handwerkAnwenden(t);
+        rkpAnwenden(t);
+      }, mindest ? { art: `Erschaffung`, text: `Handwerksberuf ${patch.beruf}` } : void 0),
+    alle = [...w.h, ...w.v4, ...w.v2].filter(Boolean),
+    gruppen = (weit) => [`Handwerk`, `Wissen`, ...(weit ? [`Körper`, `Gesellschaft`, `Natur`] : [])].map((g) => [g, TALENT_DATEN.filter((t) => t.gruppe === g).map((t) => t.name).sort((x, y) => x.localeCompare(y, `de`))]),
+    wahl = (k, i, label, gr) => {
+      let v = w[k][i] ?? ``;
+      return jsx(`select`, {
+        class: `f`, value: v, disabled: fest, 'aria-label': label,
+        onChange: (e) => { let l = [...w[k]]; l[i] = e.target.value; setze({ [k]: l, ...(k === `h` && i === 0 ? { spez: `` } : {}) }); },
+        children: [jsx(`option`, { value: ``, children: `– ${label} –` }), ...gr.map(([g, l]) => jsx(`optgroup`, { label: g, children: l.map((n) => jsx(`option`, { value: n, disabled: n !== v && alle.includes(n), children: n }, n)) }, g))],
+      }, k + i);
+    },
+    reihe = (k, n, titel, label, gr) => [jsx(`label`, { class: `fl`, children: titel }), jsx(`div`, { class: `frei-auswahl`, children: Array.from({ length: n }, (_, i) => wahl(k, i, n > 1 ? `${i + 1}. ${label}` : label, gr)) })],
+    offen = w.art.haupt + w.art.vier + w.art.zwei - alle.length,
+    spez = SPEZ_WDS[w.h[0]]?.l ?? [];
+  return jsx(`div`, {
+    class: `vorgaben`,
+    children: [
+      jsx(`div`, { class: `vorgaben-kopf`, children: [`Handwerksberuf`, jsx(InfoI, { text: `Wege der Helden S. 150. Die Berufsliste ist nur eine Auswahl; für einen anderen Beruf lass das Feld leer und wähle die Talente selbst. Beruf, Voraussetzungen und Verteilung der Punkte stehen im Buch. Welche Talente zum Beruf gehören, steht dort nicht: Das Haupttalent ist ein Vorschlag, die Hilfstalente wählst du mit deinem Meister.` })] }),
+      jsx(`select`, {
+        class: `f`, value: w.beruf ?? ``, disabled: fest, 'aria-label': `Handwerksberuf`,
+        onChange: (e) => { let x = berufVon(e.target.value), l = [...w.h], ohne = (k) => w[k].map((n) => (n === x?.h ? `` : n)); l[0] = x?.h ?? ``; l[1] === x?.h && (l[1] = ``); setze({ beruf: e.target.value, h: l, v4: ohne(`v4`), v2: ohne(`v2`), spez: `` }, !0); },
+        children: [jsx(`option`, { value: ``, children: `– Beruf wählen –` }), ...HANDWERK_BERUFE.map((x) => jsx(`option`, { value: x.n, children: `${x.n}${x.v ? ` (${x.v}${x.z ? `; nur Angroschim` : ``})` : ``}` }, x.n))],
+      }),
+      b?.u && jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: `Für diesen Beruf gibt es kein gleichnamiges Talent. ${b.h} ist nur ein Vorschlag.` }),
+      h.profession === `Handwerker` && jsx(`div`, { class: `chips`, style: `margin-top:8px`, children: [[!1, `Städtisch`], [!0, `Dörflich`]].map(([d, n]) => jsx(`button`, { class: `chip` + (!!w.dorf === d ? ` on` : ``), 'aria-pressed': !!w.dorf === d, disabled: fest, onClick: () => setze({ dorf: d }), children: n }, n)) }),
+      w.dorf && jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: `Orientierung, Wettervorhersage und Wildnisleben je +1 statt Etikette und Gassenwissen. Speere oder Zweihandflegel statt Infanteriewaffen wählst du im Schritt „Pakete“.` }),
+      ...reihe(`h`, w.art.haupt, `Haupttalent +${w.art.hauptWert} (höchstens TaW 8)`, `Haupttalent`, gruppen(!1).slice(0, 1)),
+      ...reihe(`v4`, w.art.vier, `Verwandte Talente je +4`, `Hilfstalent`, gruppen(!1)),
+      ...reihe(`v2`, w.art.zwei, `Weitere Hilfstalente je +2`, `Hilfstalent`, gruppen(!0)),
+      w.h[0] && jsx(`label`, { class: `fl`, children: `Talentspezialisierung in ${w.h[0]}` }),
+      w.h[0] && spez.length > 0 && jsx(`div`, { class: `chips`, children: spez.map((n) => jsx(`button`, { class: `chip` + (w.spez === n ? ` on` : ``), onClick: () => setze({ spez: n }), children: n }, n)) }),
+      w.h[0] && jsx(`input`, { class: `f`, style: `margin-top:6px`, placeholder: spez.length ? `oder eigene eintragen` : `Spezialisierung eintragen`, value: w.spez ?? ``, 'aria-label': `Spezialisierung im Haupttalent`, onChange: (e) => setze({ spez: e.target.value.trim() }) }),
+      jsx(`div`, { class: `small`, style: `margin-top:8px`, children: fest ? `Das Paket ist gebucht, die Talente stehen fest.` : offen > 0 ? `Noch ${offen} ${offen === 1 ? `Talent` : `Talente`} wählen. Gebucht wird im Schritt „Pakete“.` : `Alles gewählt. Gebucht wird im Schritt „Pakete“.` }),
+    ],
+  });
+}
 // 1.95: Körpergröße und Gewicht nach Rasse (WdH): Bereich anzeigen, würfeln, Abweichung melden
 function groesseFormel(f) {
   let m = String(f ?? ``).match(/^(\d+)((?:\+\d+W\d+)+)$/);
@@ -578,6 +631,7 @@ function hu({ art: e }) {
           }, { art: `Erschaffung`, text: `Profession ${e}: Mindestwerte und Vorgaben eingestellt` }),
       }),
       t.profession && jsx(VorgabenKarte, { quelle: `Profession` }),
+      handwerkWahl(t) && jsx(HandwerkWahl, {}),
       a &&
         jsx(`div`, {
           class: `card`,
@@ -872,6 +926,7 @@ function wdhZeilenUebernehmen(e, t) {
   for (let [e, r, i, a] of t.z)
     n.push({ id: Kn(), quelle: `Profession`, art: e, name: r, wert: i, gebucht: !1, ...(a ? { alt: a } : {}) });
   ((e.ers.pakete = n), (e.ers.wdhProf = e.profession));
+  handwerkAnwenden(e);
 }
 
 function WdhPaketKarte() {
@@ -1021,6 +1076,8 @@ function vu() {
           (heldAendern(
             (e) => {
               Object.assign(e, t.h);
+              // die Spezialisierung im Haupttalent braucht das gebuchte Talent
+              handwerkWahl(e) && rkpAnwenden(e);
             },
             {
               art: `Erschaffung`,

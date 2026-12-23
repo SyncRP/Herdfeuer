@@ -2,6 +2,7 @@ import { ritualVon, ritualWerte, ritualKenntnis } from '../daten/rituale.js';
 import { STABZAUBER } from '../daten/stabzauber.js';
 import { KULTUR_VORGABEN, RASSE_VORGABEN } from '../daten/vorgaben.js';
 import { PROFESSION_VORGABEN } from '../daten/professionsvorgaben.js';
+import { berufVon, handwerkArt } from '../daten/handwerker.js';
 import { PROF_TAL, PROF_TAL_BASIS } from '../daten/professionstalente.js';
 // Herdfeuer – Rechenkern: werte (seit 1.93.3 aus app.js ausgelagert)
 import { TALENT_DATEN } from '../daten/talente.js';
@@ -1437,6 +1438,39 @@ function natRSAusVN(h) {
   return Math.min(3, h?.vn?.[`Natürlicher Rüstungsschutz`]?.stufe ?? 0);
 }
 
+// 1.132: Handwerksberuf (WdH S. 150) – zusätzliche Voraussetzungen und Talentplätze des Pakets
+function handwerkWahl(h) {
+  let art = handwerkArt(h?.profession);
+  if (!art) return null;
+  let w = h.ers?.handwerk ?? {}, l = (k, n) => (w[k] ?? []).slice(0, n);
+  return { ...w, art, h: l(`h`, art.haupt), v4: l(`v4`, art.vier), v2: l(`v2`, art.zwei) };
+}
+function berufVoraussetzung(h) {
+  let w = handwerkWahl(h);
+  return w ? (berufVon(w.beruf)?.v ?? ``) : ``;
+}
+/** Setzt die gewählten Talente in die noch nicht gebuchten Paketzeilen der Profession ein. */
+function handwerkAnwenden(h) {
+  let w = handwerkWahl(h), z = { h: 0, v4: 0, v2: 0 };
+  if (!w) return;
+  // dörfliche Handwerker: Orientierung, Wettervorhersage, Wildnisleben statt Etikette und Gassenwissen
+  if (h.profession === `Handwerker`) {
+    let stadt = [`Etikette`, `Gassenwissen`], dorf = [`Orientierung`, `Wettervorhersage`, `Wildnisleben`], [alt, neu] = w.dorf ? [stadt, dorf] : [dorf, stadt],
+      l = h.ers.pakete ?? [], ist = (p) => p.quelle === `Profession` && p.art === `Talent` && p.wert === 1 && !p.gebucht && !p.platz && alt.includes(p.name), i = l.findIndex(ist);
+    i >= 0 && l.filter(ist).length === alt.length && (h.ers.pakete = [...l.slice(0, i), ...neu.map((name, k) => ({ id: `${l[i].id}-${k}`, quelle: `Profession`, art: `Talent`, name, wert: 1, gebucht: !1 })), ...l.slice(i).filter((p) => !ist(p))]);
+  }
+  for (let p of h.ers.pakete ?? []) {
+    if (p.quelle !== `Profession` || p.art !== `Talent`) continue;
+    if (!p.platz && /Haupttalent|Hilfstalent/.test(p.name)) {
+      let k = /Haupttalent/.test(p.name) ? `h` : p.wert === 4 ? `v4` : `v2`;
+      p.platz = [k, z[k]]; p.platzText = p.name;
+      k === `h` && (p.max = 8);
+    }
+    if (!p.platz) continue;
+    z[p.platz[0]] = p.platz[1] + 1;
+    p.gebucht || (p.name = w[p.platz[0]]?.[p.platz[1]] || p.platzText);
+  }
+}
 var liturgieNamen = new Set(LITURGIE_DATEN.map((x) => x.name));
 function herkunftVorgaben(h) {
   let erg = { vn: [], wahl: [], frei: [], sonst: [], sfVerb: [], sf: [], lkw: null, spez: [], rituale: [], hz: [], lit: [], groesse: null, gewicht: null },
@@ -1497,6 +1531,9 @@ function herkunftVorgaben(h) {
     });
     quelle === `Rasse` && ((erg.groesse = d.groesse ?? null), (erg.gewicht = d.gewicht ?? null));
   }
+  // 1.132: Talentspezialisierung im Haupttalent des Handwerksberufs
+  let hw = handwerkWahl(h);
+  hw?.h[0] && hw.spez && ((erg.sonst = erg.sonst.filter((x) => x.t !== `Talentspezialisierung im Haupttalent`)), erg.spez.push({ talent: hw.h[0], n: String(hw.spez).trim(), quelle: `Profession` }));
   return erg;
 }
 // übernimmt die Vorgaben in den Helden: fest (ausRKP), ohne GP; höhere Werte Schlechter Eigenschaften bleiben erhalten
@@ -1595,7 +1632,7 @@ function rkpAnwenden(h) {
   h.ers.rkpFuer = rkpSchluessel(h);
 }
 function rkpSchluessel(h) {
-  return `${h.rasse}|${h.kultur}|${h.profession}|${JSON.stringify(h.ers?.rkpWahl ?? {})}|${JSON.stringify(h.ers?.rkpFrei ?? {})}`;
+  return `${h.rasse}|${h.kultur}|${h.profession}|${JSON.stringify(h.ers?.rkpWahl ?? {})}|${JSON.stringify(h.ers?.rkpFrei ?? {})}${handwerkArt(h.profession) ? `|${JSON.stringify(h.ers?.handwerk ?? {})}` : ``}`;
 }
 // 1.96: Vorgaben einer Profession; bei Varianten zusammen mit der Grundprofession (ohne, was die Variante ersetzt)
 function professionVorgaben(name, tiefe = 0) {
@@ -1657,7 +1694,8 @@ function prof2Werte(h) {
   return { gp: basis + plus, ap: (basis + plus) * 50, akt: 8 };
 }
 var prof2Text = (h) => (h?.prof2?.art ? [h.prof2.art === `veteran` ? `Veteran` : h.prof2.name, h.prof2.art === `frei` ? `Hausregel` : PROF2_ARTEN[h.prof2.art]].filter(Boolean).join(` · `) : ``),
-  professionMitZweiter = (h) => (h?.prof2?.art ? `${h.profession}${h.prof2.art === `veteran` ? ` (Veteran)` : h.prof2.name ? ` / ${h.prof2.name}` : ``}` : h?.profession);
+  profMitBeruf = (h) => (handwerkWahl(h)?.beruf ? `${h.profession} (${h.ers.handwerk.beruf})` : h?.profession),
+  professionMitZweiter = (h) => (h?.prof2?.art ? `${profMitBeruf(h)}${h.prof2.art === `veteran` ? ` (Veteran)` : h.prof2.name ? ` / ${h.prof2.name}` : ``}` : profMitBeruf(h));
 var Ks = (e, h) => (e.startwert.KL + e.startwert.IN) * 20 + prof2Werte(h).ap,
   qs = (e, t) => Ks(t, e) - e.ap.ausgegeben - Vs(e).ap,
   Js = (e, t) => (e.ers.fertig ? t.apFrei : qs(e, t));
@@ -1670,6 +1708,9 @@ export {
   effekteNachfuehren,
   professionTalente,
   professionTalenteAnwenden,
+  handwerkWahl,
+  handwerkAnwenden,
+  berufVoraussetzung,
   dschinnAnwenden,
   RITUAL_NAMEN,
   sonstZuordnen,
