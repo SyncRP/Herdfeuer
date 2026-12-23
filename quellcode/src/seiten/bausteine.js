@@ -1434,6 +1434,7 @@ function vi(e, t, n, r = Math.random) {
       wuerfel: [
         {
           w: m,
+          s: 0,
         },
       ],
       schritte: a.schritte,
@@ -1459,6 +1460,7 @@ function yi(e, t, n = Math.random) {
       wuerfel: [
         {
           w: a,
+          s: 0,
         },
       ],
       schritte: i.schritte,
@@ -1587,6 +1589,7 @@ function yi(e, t, n = Math.random) {
     wuerfel: [
       {
         w: s,
+        s: 0,
       },
     ],
     schritte: i.schritte,
@@ -1705,14 +1708,17 @@ function initiativeWurf(e, t, n = Math.random) {
         ? [
             {
               w: d,
+              s: 6,
             },
             {
               w: f,
+              s: 6,
             },
           ]
         : [
             {
               w: d,
+              s: 6,
             },
           ],
       schritte: i.schritte,
@@ -3668,8 +3674,21 @@ function wurfVibrieren(e) {
   } catch {}
 }
 
+// 1.129: W20 im Umriss eines Ikosaeders; W6 und Summen (z. B. Schaden) bleiben eckig
+// s: Seitenzahl, 0 = Summe; ältere Einträge im Verlauf haben kein s, dann entscheiden Beschriftung und Titel
+function istIkosaeder(x, erg) {
+  if (x?.s !== void 0) return x.s === 20;
+  if (x?.eig) return !0;
+  return !/W6/.test(x?.lbl ?? ``) && !/^(Schaden|Ausdauerschaden|Waffenloser Schaden|Initiative|Verschnauf|Sturz$)/.test(erg?.titel ?? ``) && x?.w >= 1 && x.w <= 20;
+}
+function W20Umriss() {
+  return jsx(`svg`, { class: `w20-umriss`, viewBox: `0 0 100 104`, "aria-hidden": `true`, children: [
+    jsx(`polygon`, { class: `rand`, points: `50,3 94,27 94,77 50,101 6,77 6,27` }),
+    jsx(`path`, { class: `kante`, d: `M50 18 84 76H16ZM50 3V18M6 27 50 18 94 27 84 76 94 77M84 76 50 101 16 76 6 77M16 76 6 27` }),
+  ] });
+}
 function WurfErgebnis({ e, kompakt: t = !1 }) {
-  let [n, r] = useState(!t),
+  let erg = e, [n, r] = useState(!t),
     _a = wurfArt(e);
   useEffect(() => {
     t || wurfVibrieren(e);
@@ -3688,12 +3707,12 @@ function WurfErgebnis({ e, kompakt: t = !1 }) {
           jsx(
             `div`,
             {
-              class: `w20`,
+              class: `w20` + (istIkosaeder(e, erg) ? ` w-ikosa` : ``),
               style: {
                 "--c": e.eig ? EIG_FARBEN[e.eig] : void 0,
               },
               title: e.lbl ?? e.eig,
-              children: e.lbl ? [e.w, jsx(`small`, { class: `w-lbl`, children: e.lbl })] : e.w,
+              children: [istIkosaeder(e, erg) && jsx(W20Umriss, {}), jsx(`span`, { class: `w-zahl`, children: e.w }), e.lbl && jsx(`small`, { class: `w-lbl`, children: e.lbl })],
             },
             t,
           ),
@@ -4065,4 +4084,5 @@ export {
   wurfArt,
   wurfVibrieren,
   WurfErgebnis,
+  istIkosaeder,
 };

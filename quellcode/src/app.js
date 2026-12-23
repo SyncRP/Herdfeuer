@@ -266,6 +266,7 @@ import {
   Ja,
   Ra,
   to,
+  istIkosaeder,
 } from './seiten/bausteine.js';
 import {
   Do,
@@ -7718,6 +7719,7 @@ var hf = computed(() => {
 
 
 var vf = ``,
+  statWarten = 0,
   yf;
 
 function partyEigenenHeldSenden() {
@@ -7725,6 +7727,12 @@ function partyEigenenHeldSenden() {
   if (!e || e.rolle !== `spieler` || !e.heldId) return;
   let t = alleHelden.value.find((t) => t.id === e.heldId);
   if (!t) return;
+  // erst die Partydaten abwarten (höchstens 5 s), sonst überschreibt dieses Gerät die Zählung der anderen
+  if (!partyDaten.value && statWarten < 5) {
+    (statWarten++, clearTimeout(yf), (yf = setTimeout(partyEigenenHeldSenden, 1000)));
+    return;
+  }
+  statWarten = 0;
   let n = { ...partyStatus(t, berechneWerte(t)), stat: wuerfelStatKurz() },
     r = JSON.stringify({
       ...n,
@@ -7736,6 +7744,7 @@ function partyEigenenHeldSenden() {
       .then((t) =>
         partyServer.value.setzen(e.code, `mitglieder/${e.heldId}`, {
           ...n,
+          stats: { ...(partyDaten.value?.mitglieder?.[e.heldId]?.stats ?? {}), [GERAET_ID]: n.stat },
           uid: t,
           v: __APP_VERSION__,
         }),
@@ -7748,7 +7757,7 @@ function partyEigenenHeldSenden() {
           }));
       }));
 }
-// 1.94: Glücksstatistik – zählt jeden W20/W6 dieses Geräts (gesamt und je Kalendertag)
+// 1.94: Statistik – zählt jeden W20/W6 dieses Geräts (gesamt und je Kalendertag)
 var wirkungKostenNeu = signal(null);
 var WSTAT_KEY = `dsa41.wuerfelstat`,
   wuerfelStat = signal((() => { try { return JSON.parse(localStorage.getItem(WSTAT_KEY) || `null`) ?? { g: { w20: Array(20).fill(0), w6: Array(6).fill(0) }, tage: {} }; } catch { return { g: { w20: Array(20).fill(0), w6: Array(6).fill(0) }, tage: {} }; } })()),
@@ -7770,13 +7779,39 @@ function wuerfelStatSichern() {
   wuerfelStat.value = { ...s };
   try { localStorage.setItem(WSTAT_KEY, JSON.stringify(s)); } catch {}
   let p = partySitzung.value;
-  p && (p.rolle === `meister` ? partyServer.value?.setzen?.(p.code, `info/stat`, wuerfelStatKurz())?.catch?.(() => {}) : partyEigenenHeldSenden());
+  p && (p.rolle === `meister` ? (partyServer.value?.setzen?.(p.code, `info/stat`, wuerfelStatKurz())?.catch?.(() => {}), partyServer.value?.setzen?.(p.code, `info/stats/${GERAET_ID}`, wuerfelStatKurz())?.catch?.(() => {})) : partyEigenenHeldSenden());
 }
 // kompakt für die Party: Zählungen als Text, „heute“ nur für den heutigen Tag
 function wuerfelStatKurz() {
   let s = wuerfelStat.value, t = s.tage[heuteText()];
   return { d: heuteText(), g20: s.g.w20.join(`,`), g6: s.g.w6.join(`,`), h20: (t?.w20 ?? Array(20).fill(0)).join(`,`), h6: (t?.w6 ?? Array(6).fill(0)).join(`,`) };
 }
+// 1.129: jedes Gerät zählt für sich; die Kennung hält die Zählungen mehrerer Geräte desselben Helden auseinander
+var GERAET_ID = (() => {
+  try {
+    let g = localStorage.getItem(`dsa41.geraet`);
+    /^g[a-z0-9]{6,}$/.test(g ?? ``) || ((g = `g` + (Math.random().toString(36).slice(2) + `000000`).slice(0, 8)), localStorage.setItem(`dsa41.geraet`, g));
+    return g;
+  } catch { return `g0000000`; }
+})();
+/** Zählungen je Person: [{ name, geraete: { Kennung: Zählung } }]. Das eigene Gerät zählt immer mit dem aktuellen Stand, nicht mit der Serverkopie. */
+function statQuellen(pd, sitzung, lokal, gid) {
+  if (!pd) return [{ name: `Dieses Gerät`, geraete: { [gid]: lokal } }];
+  let person = (name, x, eigen) => {
+    let g = x?.stats && Object.keys(x.stats).length ? { ...x.stats } : x?.stat ? { alt: x.stat } : {};
+    // Stand ohne Gerätekennung (vor 1.129) stammt beim eigenen Eintrag von diesem Gerät
+    // ohne einen einzigen Wurf erscheint die Person nicht
+    eigen && (delete g.alt, /[1-9]/.test(`${lokal.g20}${lokal.g6}`) && (g[gid] = lokal));
+    g[gid] && (g[gid] = lokal);
+    return { name, geraete: g };
+  };
+  return [
+    person(`Meister`, pd.info, sitzung?.rolle === `meister`),
+    ...Object.entries(pd.mitglieder ?? {}).map(([id, m]) => person(m?.held || m?.name || `Held`, m, sitzung?.rolle === `spieler` && sitzung.heldId === id)),
+  ].filter((q) => Object.keys(q.geraete).length);
+}
+// vor dem Schließen sichern, damit die letzten Würfe nicht verloren gehen
+globalThis.addEventListener?.(`pagehide`, () => { try { localStorage.setItem(WSTAT_KEY, JSON.stringify(wuerfelStat.value)); } catch {} });
 wuerfelHorcher.f = wuerfelZaehlen;
 var xf = !1;
 function Sf() {
@@ -10116,6 +10151,8 @@ var Rm = document.getElementById(`app`);
     kampfSituation: ii,
     magiewerk: { BLUTGEISTER, analyseMods, analyseSchritt, geistAufnehmen, geistKontrolle, geistKraft, geistVerlassen, grosseMeditation, stufen },
     mantelWerfen,
+    statQuellen,
+    istIkosaeder,
     zauberDa: (n) => zauberDaten.has(n),
     werkstatt: to,
     fallen: { falleForamen, falleSuchen, falleEntschaerfen, falleOhneProbe, falleReaktion, fallenLicht },
@@ -10171,6 +10208,8 @@ export {
   heuteText,
   wuerfelStat,
   wuerfelStatKurz,
+  statQuellen,
+  GERAET_ID,
   ERSCHAFFUNG_KURZ,
   eigGPMax,
   nachteilGPMax,

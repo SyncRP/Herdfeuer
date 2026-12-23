@@ -756,7 +756,7 @@ function Jo(e, t, n = Math.random) {
   schlafk && ((l = 0), (d = !1), (t = { ...t, umst: Math.min(0, t.umst || 0) }));
   a.z(`LeP: 1W6`, f);
   // 1.64: alle gewürfelten Würfel anzeigen (LeP-W6, KO-W20, AsP-W6, IN-W20)
-  let wl = [{ w: f, lbl: `LeP 1W6` }];
+  let wl = [{ w: f, s: 6, lbl: `LeP 1W6` }];
   let p = Y(20, n),
     m = i.eig.KO + o - (c ? 2 : 0);
   wl.push({ w: p, eig: `KO`, lbl: `KO-Probe` });
@@ -783,7 +783,7 @@ function Jo(e, t, n = Math.random) {
     let _mr = P(r, `Meisterliche Regeneration`),
       _le = leitEig(r),
       e = _mr ? runden(i.eig[_le] / 3) : Y(6, n);
-    (_mr || wl.push({ w: e, lbl: `AsP 1W6` }),
+    (_mr || wl.push({ w: e, s: 6, lbl: `AsP 1W6` }),
       a.z(_mr ? `AsP: Meisterliche Regeneration (${_le}/3)` : `AsP: 1W6`, e),
       _mr && (a.z(`Meisterliche Regeneration: fester Bonus`, `+3`), (e += 3)),
       (p = Y(20, n)),
@@ -878,6 +878,7 @@ function Yo(e, t = Math.random) {
         text: `Verschnaufpause: AuP +${o}`,
         wuerfel: a.map((e) => ({
           w: e,
+          s: 6,
         })),
         schritte: i.schritte,
       },
@@ -3662,7 +3663,7 @@ function trankTrinken(e, t, n = Math.random) {
       titel: t.name ?? (a ? `${a.n} (${t.qual})` : `Trank`),
       ok: t.qual !== `M`,
       text: `${t.name ?? (a ? `${a.n} (${t.qual})` : `Trank`)}: ${p}`,
-      wuerfel: f.map((e) => ({ w: e })),
+      wuerfel: f.map((e) => ({ w: e, s: 6 })),
       schritte: i.schritte,
     },
     h: r,

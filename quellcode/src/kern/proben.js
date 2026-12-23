@@ -2,7 +2,7 @@
 import { EIGENSCHAFTEN, berechneWerte, effektZeilen, eigModListe, sfDaten } from './werte.js';
 
 var la = (e) => EIGENSCHAFTEN.includes(e),
-  // 1.94: jeder W20/W6 geht an die Glücksstatistik (wuerfelHorcher)
+  // 1.94: jeder W20/W6 geht an die Statistik (wuerfelHorcher)
   Y = (e, t = Math.random) => {
     let w = 1 + Math.floor(t() * e);
     (e === 20 || e === 6) && wuerfelHorcher.f?.(e, w);

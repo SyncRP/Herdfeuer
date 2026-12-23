@@ -1521,6 +1521,7 @@ function Pi(e, t, n, r, i = Math.random) {
       wuerfel: [
         {
           w: c,
+          s: 0,
         },
       ],
       schritte: o.schritte,

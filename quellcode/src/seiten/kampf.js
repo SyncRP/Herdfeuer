@@ -3504,6 +3504,7 @@ function au() {
                 wuerfel: [
                   {
                     w: e,
+                    s: 0,
                   },
                 ],
                 schritte: [],

@@ -210,6 +210,24 @@ test('Regeln: Meister schaltet den Zuschlag bei schwierigen Fallen ab, Spieler �
   await warteBis(async () => (await heldLokal()).opt.FallenZuschlag === false, 'Regel beim Spieler');
 });
 
+test('Statistik: zweites Gerät desselben Helden bleibt erhalten, „Heute“ zeigt das Diagramm', async () => {
+  const d = new Date(), heute = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const zwei = { d: heute, g20: '0,0,7', g6: '0', h20: '0,0,7', h6: '0' }, pfad = `mitglieder/${S.heldId}`;
+  await admin('PUT', `parties/${code}/${pfad}/stats/gzweites1`, zwei);
+  await new Promise((r) => setTimeout(r, 800));
+  await S.page.getByText('Kampf', { exact: true }).locator('visible=true').last().click();
+  await S.page.getByText(/Initiative würfeln|INI neu würfeln/).first().click();
+  await warteBis(async () => Object.keys((await party(`${pfad}/stats`)) ?? {}).length === 2, 'beide Geräte in stats');
+  assert.equal((await party(`${pfad}/stats/gzweites1`)).h20, '0,0,7');
+  // veralteter Stand auf dem Server: das eigene Gerät zählt trotzdem
+  await admin('PUT', `parties/${code}/${pfad}/stat`, { ...zwei, d: '2020-01-01' });
+  await S.page.getByText('Spieltisch', { exact: true }).locator('visible=true').first().click();
+  await S.page.locator('.tisch-reiter button', { hasText: 'Würfe' }).click();
+  await S.page.locator('summary', { hasText: 'Statistik' }).click();
+  await S.page.locator('.glueck-diagramm').first().waitFor({ timeout: 10000 });
+  await S.foto('9-statistik');
+});
+
 test('Keine Fehler auf beiden Geräten', () => {
   assert.deepEqual([...M.fehler, ...S.fehler], []);
 });

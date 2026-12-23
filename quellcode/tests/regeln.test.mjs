@@ -1441,3 +1441,20 @@ test('1.127: Große Meditation, Magieanalyse, Blutgeist, Foramen und Mantelwurf'
   assert.deepEqual(r.fehlt, []); assert.equal(r.zahl, 15);
   assert.deepEqual(r.fo, [true, 4, '+5']); assert.match(r.keinSF, /nicht verfügbar/); assert.match(r.mw.text, /verliert \d AuP oder/);
 });
+
+test('1.129: Statistik je Gerät und Würfelform', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, st = (n) => ({ d: 'x', g20: '1', g6: '0', h20: String(n) }), lokal = st('neu');
+    const pd = { info: { stat: st('alt') }, mitglieder: { a: { held: 'A', stats: { gpc: st('pc'), gich: st('veraltet') } }, b: { held: 'B', stat: st('b') } } };
+    const q = (s) => H.statQuellen(pd, s, lokal, 'gich');
+    const h = H.neuerHeld('T'), form = (e) => e.wuerfel.map((x) => H.istIkosaeder(x, e));
+    return {
+      sp: q({ rolle: 'spieler', heldId: 'a' }), me: q({ rolle: 'meister' })[0], ohne: H.statQuellen(null, null, lokal, 'gich'),
+      ini: form(H.initiativeWurf(h, {}, () => 0.5)), nacht: form(H.nachtruhe(h, { umst: 0, stunden: 8 }, () => 0.5).erg), ff: form(H.eigenschaftsProbe(h, H.berechneWerte(h), 'FF', { mod: 0, sf: {} }, () => 0.5)),
+      alt: [H.istIkosaeder({ w: 5 }, { titel: 'Schaden Bogen' }), H.istIkosaeder({ w: 18 }, { titel: 'Fernkampf Bogen' })],
+    };
+  });
+  assert.equal(r.sp[1].geraete.gich.h20, 'neu'); assert.equal(r.sp[1].geraete.gpc.h20, 'pc'); assert.equal(r.sp[0].geraete.alt.h20, 'alt'); assert.equal(r.sp[2].geraete.alt.h20, 'b');
+  assert.deepEqual(Object.keys(r.me.geraete), ['gich']); assert.equal(r.me.geraete.gich.h20, 'neu'); assert.equal(r.ohne.length, 1);
+  assert.deepEqual(r.ini, [false]); assert.deepEqual(r.nacht.slice(0, 2), [false, true]); assert.deepEqual(r.ff, [true]); assert.deepEqual(r.alt, [false, true]);
+});

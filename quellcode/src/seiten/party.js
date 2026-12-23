@@ -94,6 +94,8 @@ import {
   zeitKurz,
   heuteText,
   wuerfelStatKurz,
+  statQuellen,
+  GERAET_ID,
 } from '../app.js';
 import {
   WESEN,
@@ -2210,7 +2212,7 @@ function WuerfeKarte() {
       jsx(`details`, {
           class: `wurf-statistik`,
           children: [
-            jsx(`summary`, { children: `Glücksstatistik` }),
+            jsx(`summary`, { children: `Statistik` }),
             jsx(GlueckStatistik, {}),
             jsx(`div`, { class: `small muted`, style: `margin:12px 0 4px;font-weight:600`, children: `Letzte geteilte Würfe` }),
             jsx(`div`, {
@@ -4181,7 +4183,7 @@ function Uf(e, t, n, r) {
   };
 }
 
-// 1.94: Glücksstatistik – alle W20/W6 je Person und Party, heute (Kalendertag) oder gesamt, mit Gauß-Erwartung
+// 1.94: Statistik – alle W20/W6 je Person und Party, heute (Kalendertag) oder gesamt, mit Gauß-Erwartung
 function statZahlen(txt, n) {
   let a = String(txt ?? ``).split(`,`).map(Number);
   return Array.from({ length: n }, (_, i) => a[i] || 0);
@@ -4192,15 +4194,14 @@ function GlueckStatistik() {
     [wuerfel, setWuerfel] = useState(20),
     [wer, setWer] = useState(``),
     heute = heuteText(),
-    quellen = [];
-  if (pd) {
-    pd.info?.stat && quellen.push([`Meister`, pd.info.stat]);
-    for (let m of Object.values(pd.mitglieder ?? {})) m?.stat && quellen.push([m.held || m.name || `Held`, m.stat]);
-  } else quellen.push([`Dieses Gerät`, wuerfelStatKurz()]);
-  let zahlen = (st) => (zeit === `h` && st.d !== heute ? Array(wuerfel).fill(0) : statZahlen(st[(zeit === `h` ? `h` : `g`) + wuerfel], wuerfel)),
-    zeilen = quellen.map(([n, st]) => [n, zahlen(st)]),
-    summe = (l) => l.reduce((a, b) => a.map((x, i) => x + b[i]), Array(wuerfel).fill(0)),
-    party = summe(zeilen.map(([, z]) => z)),
+    quellen = statQuellen(pd, partySitzung.value, wuerfelStatKurz(), GERAET_ID),
+    leer = () => Array(wuerfel).fill(0),
+    zahlen = (st) => (zeit === `h` && st.d !== heute ? leer() : statZahlen(st[(zeit === `h` ? `h` : `g`) + wuerfel], wuerfel)),
+    summe = (l) => l.reduce((a, b) => a.map((x, i) => x + b[i]), leer()),
+    zeilen = quellen.map((q) => [q.name, summe(Object.values(q.geraete).map(zahlen))]),
+    // ein Gerät zählt für die Party nur einmal, auch wenn es zu mehreren Personen gehört
+    einmal = Object.values(Object.fromEntries(quellen.flatMap((q, k) => Object.entries(q.geraete).map(([g, st]) => [g === `alt` ? `alt${k}` : g, st])))),
+    party = summe(einmal.map(zahlen)),
     gezeigt = wer ? (zeilen.find(([n]) => n === wer)?.[1] ?? party) : party,
     N = gezeigt.reduce((a, b) => a + b, 0),
     kenn = (z) => {
