@@ -184,7 +184,6 @@ import {
   sfBoni,
   xa,
   wuerfelHorcher,
-  wuerfelPuffer,
 } from './kern/proben.js';
 import {
   $a,
@@ -8953,12 +8952,6 @@ var wurfVerlauf = signal(pm()),
 effektAusfuehren(() => {
   let e = letzterWurf.value,
     t = aktHeld.peek();
-  // 1.111: die Würfel dieses Wurfs (W20/W6 der letzten 2 s) für den Würfelteller merken
-  if (e && !e.w3d) {
-    let jetzt = Date.now();
-    e.w3d = wuerfelPuffer.filter((x) => jetzt - x.t < 2000).map(({ s, w }) => ({ s, w }));
-    wuerfelPuffer.length = 0;
-  }
   if (!e || e === _m || !t) return;
   _m = e;
   let n = [
@@ -9042,22 +9035,11 @@ function modusSetzen(m) {
   window.scrollTo(0, 0);
 }
 // 1.44: Kamin-Hintergrund (Video, bei „Bewegung reduzieren“ als Standbild)
-// 1.111: animierter 3D-Würfelwurf (abschaltbar; bei „Bewegung reduzieren“ ohne Animation)
-var wuerfel3dAn = signal(
-    (() => {
-      try {
-        return localStorage.getItem(`dsa41.wuerfel3d`) !== `aus`;
-      } catch {
-        return !0;
-      }
-    })(),
-  ),
-  wuerfel3dSetzen = (v) => {
-    wuerfel3dAn.value = v;
-    try {
-      localStorage.setItem(`dsa41.wuerfel3d`, v ? `an` : `aus`);
-    } catch {}
-  };
+// 1.128: Reste der entfernten 3D-Würfel (1.111) aufräumen
+try {
+  localStorage.removeItem(`dsa41.wuerfel3d`);
+  localStorage.removeItem(`dsa41.zusehen`);
+} catch {}
 var hintergrundAn = signal(
     (() => {
       try {
@@ -9863,7 +9845,6 @@ function DarstellungKarte() {
       jsx(`b`, { children: [`Farbschema`, jsx(InfoI, { text: `Dunkel schont die Augen am abendlichen Spieltisch. „System“ folgt der Einstellung des Geräts. Gilt für alle Helden auf diesem Gerät.` })] }),
       jsx(G, { value: farbModus.value, options: [[`hell`, `Hell`], [`dunkel`, `Dunkel`], [`system`, `System`]], onChange: (e) => farbschemaSetzen(e) }),
       jsx(Wl, { t: `Kamin im Hintergrund`, s: `Flackerndes Kaminfeuer hinter den Karten`, children: jsx(SchalterFeld, { checked: hintergrundAn.value, onChange: hintergrundSetzen, label: `Kamin im Hintergrund` }) }),
-      jsx(Wl, { t: `Würfel animieren`, s: `3D-Würfel fallen auf den Würfelteller (aus bei „Bewegung reduzieren“)`, children: jsx(SchalterFeld, { checked: wuerfel3dAn.value, onChange: wuerfel3dSetzen, label: `Würfel animieren` }) }),
     ],
   });
 }
@@ -10185,7 +10166,6 @@ export { o as t };
 // Für die Seiten-Module (src/seiten/) freigegeben
 export {
   signal,
-  wuerfel3dAn,
   aktiverReiter,
   wirkungKostenNeu,
   heuteText,
