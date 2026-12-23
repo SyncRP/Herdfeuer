@@ -580,7 +580,7 @@ test('1.96: Vorgaben der Professionen (WdH) und Varianten als Zuschlag', async (
   assert.deepEqual(r.sf, ['Ausweichen I', 'Linkhand', 'Reiterkampf', 'Rüstungsgewöhnung I', 'Schildkampf I']);
   assert.equal(r.bez, 'frei');
   assert.equal(r.gpA, r.gpG + 4, 'Akrobat = Gaukler + 4 GP');
-  assert.ok(r.akrobat.includes('Ausweichen I') && r.akrobat.includes('Ausweichen II') && r.akrobat.includes('Aufmerksamkeit'), 'Variante übernimmt SF der Grundprofession');
+  assert.ok(r.akrobat.includes('Ausweichen I') && !r.akrobat.includes('Ausweichen II') && !r.akrobat.includes('Aufmerksamkeit'), 'Variante übernimmt SF der Grundprofession; Ausweichen II und Aufmerksamkeit sind laut WdH S. 137 nur verbilligt');
   assert.equal(r.sfAP, 100, 'Finte verbilligt bei Amazonen');
   assert.equal(r.gpKonto, 0, 'feste SF kosten keine GP');
 });
@@ -1146,4 +1146,31 @@ test('1.117: Geweihte – KaP, MR, Liturgiekenntnis, Start-Liturgien und Wechsel
   assert.equal(w('Bannstrahler (geweiht)', 'Kusliker Zeichen'), 8);
   assert.equal(w('Geweihte der Travia (Badilakanerin)', 'Überzeugen'), 2);
   assert.equal(w('Geweihter des Swafnir (Hirte der Walwütigen)', 'Schwimmen'), 3);
+});
+
+test('1.118: Weltliche Professionen vom Buch – Werte, Vorgaben und Pakete', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const pak = JSON.parse(await readFile(new URL('../public/daten/wdh-pakete-1.json', import.meta.url), 'utf8'));
+  let r = await page.evaluate((pk) => {
+    let H = globalThis.__herdfeuer, D = (n) => H.professionDaten.get(n);
+    let wert = (p, n) => pk[p].z.filter((x) => x[1] === n).reduce((s, x) => s + x[2], 0);
+    let namen = [...new Set([...H.professionDaten.values()].map((x) => x.name))];
+    return {
+      gp: ['Knappe', 'Knappe des traditionellen Ritters', 'Fallensteller', 'Akrobat', 'Handwerker', 'Bastler', 'Zureiter', 'Medicus', 'Grabräuber'].map((n) => H.professionGP(n)),
+      lep: ["Fähnrich der Fußkämpfer (Festum)", 'Schachtfeger', 'Pilzzüchter', 'Lastenträger'].map((n) => [D(n).lep, D(n).aup]),
+      so: ['Geheimagent', 'Falkner', 'Medicus', 'Freischärler'].map((n) => [D(n).soMin, D(n).soMax]),
+      alias: [D('Festum')?.name, D('Walfänger')?.name, D('Zahlenmystiker (Handwerker)')?.name],
+      taw: [wert('Zureiter', 'Reiten'), wert('Schachtfeger', 'Bergbau'), wert('Medicus', 'Anatomie'), wert('Kutscher', 'Fahrzeuge Lenken'), wert('Erzieher der Achaz', 'Reiten'), wert('Hausdiener', 'Hauswirtschaft'), wert('Skalde', 'Singen')],
+      ohne: namen.filter((n) => !pk[n] || !/am Buch/.test(pk[n].q)),
+      mz: H.herkunftVorgaben({ ...H.neuerHeld('M'), rasse: 'Tulamide', kultur: 'Novadi', profession: 'Mawdli' }),
+    };
+  }, pak);
+  assert.deepEqual(r.gp, [11, 12, 9, 6, 1, 0, 8, 4, 1]);
+  assert.deepEqual(r.lep, [[1, 3], [1, 3], [1, 0], [0, 2]]);
+  assert.deepEqual(r.so, [[4, null], [5, 10], [7, 12], [1, null]]);
+  assert.deepEqual(r.alias, ['Fähnrich der Fußkämpfer (Festum)', 'Walfänger oder Haijäger', 'Handwerker']);
+  assert.deepEqual(r.taw, [7, 5, 5, 6, 0, 7, 7]);
+  assert.deepEqual(r.ohne.length, 4, r.ohne.join());
+  assert.match(JSON.stringify(r.mz), /Akademische Ausbildung \(Gelehrter\)/);
+  assert.match(JSON.stringify(r.mz), /Ungläubige/);
 });
