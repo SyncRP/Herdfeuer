@@ -999,3 +999,16 @@ test('1.112: Ewige Flamme – Zusatzschaden 1W3 separat, Schuppenhaut-Begleiter 
   assert.equal(r.beg.lep, 15);
   assert.equal(r.beg.rs, 'p/2');
 });
+
+test('1.113.3: Talentpakete – Varianten enthalten die Grundwerte, geprüfte Pakete ohne negative Werte', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const d = JSON.parse(await readFile(new URL('../public/daten/wdh-pakete-1.json', import.meta.url), 'utf8'));
+  const w = (p, t) => d[p].z.filter((r) => r[1] === t).reduce((a, r) => a + r[2], 0);
+  for (const p of ['Adersin', 'Fedorino', 'Schwertgesellin nach Uinin', 'Khunchomer Säbelfechter', 'Rashduler Säbelfechter']) assert.equal(w(p, 'Rechnen'), 2, p);
+  assert.equal(w('Fedorino', 'Etikette'), 5);
+  assert.equal(w('Krieger aus Hylailos', 'Reiten'), 1);
+  assert.equal(w('Rashduler Säbelfechter', 'Dolche'), 6);
+  assert.equal(w('Rashduler Säbelfechter', 'Säbel'), 4);
+  assert.equal(w('Leichte Reiterei', 'Schleichen'), 2);
+  for (const [p, v] of Object.entries(d)) if (/geprüft/.test(v.q)) assert.ok(v.z.every((r) => r[2] > 0), p);
+});
