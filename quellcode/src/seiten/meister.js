@@ -1,5 +1,6 @@
 // Herdfeuer – Oberfläche: meister (seit 1.93.4 aus app.js ausgelagert)
 import { effektText } from '../kern/magie.js';
+import { KampfStartWache } from './gegnerkampf.js';
 import {
   AV_MONATE,
   AV_WOCHE,
@@ -675,6 +676,7 @@ function MeisterApp() {
   return jsx(Fragment, {
     children: [
       jsx(SitzungsBeobachter, {}),
+      jsx(KampfStartWache, {}),
       jsx(`header`, {
         class: `topbar`,
         children: [
@@ -1542,7 +1544,9 @@ function WesenWahl({ arten, onWahl, nur }) {
     [offen, setOffen] = useState(null),
     q = such.trim().toLowerCase(),
     liste = WESEN.filter((w) => erlaubt.includes(w.k) && (!nur || nur(w)) && (!art || w.k === art) && (!q || w.n.toLowerCase().includes(q))),
-    gezeigt = liste.slice(0, 80);
+    // 1.142: zuerst Namen, die mit der Eingabe beginnen, dann Wortanfänge, dann der Rest
+    rang = (n) => (n.startsWith(q) ? 0 : n.split(/[^\p{L}\d]+/u).some((x) => x.startsWith(q)) ? 1 : 2),
+    gezeigt = (q ? [...liste].sort((a, b) => rang(a.n.toLowerCase()) - rang(b.n.toLowerCase())) : liste).slice(0, 80);
   return jsx(`div`, {
     class: `wesen-wahl`,
     children: [

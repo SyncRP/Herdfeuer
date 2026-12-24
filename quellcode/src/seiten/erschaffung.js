@@ -424,6 +424,69 @@ function mu() {
   });
 }
 
+// 1.142: Haar- und Augenfarbe stehen bei „Persönliches“
+function HaarAugen() {
+  let t = aktHeld.value;
+  return (
+        t.rasse &&
+          Rs.haar[t.rasse] &&
+          jsx(Fragment, {
+            children: [
+              jsx(`label`, {
+                class: `fl`,
+                children: `Haarfarbe`,
+              }),
+              jsx(`div`, {
+                class: `chips`,
+                children: Rs.haar[t.rasse].map((e) =>
+                  jsx(
+                    `button`,
+                    {
+                      class: `chip` + (t.haar === e ? ` on` : ``),
+                      onClick: () =>
+                        heldAendern((t) => {
+                          t.haar = e;
+                        }),
+                      children: e,
+                    },
+                    e,
+                  ),
+                ),
+              }),
+              jsx(`label`, {
+                class: `fl`,
+                children: `Augenfarbe`,
+              }),
+              jsx(`div`, {
+                class: `chips`,
+                children: (Rs.augen[t.rasse] ?? []).map((e) =>
+                  jsx(
+                    `button`,
+                    {
+                      class: `chip` + (t.augen === e ? ` on` : ``),
+                      onClick: () =>
+                        heldAendern((t) => {
+                          t.augen = e;
+                        }),
+                      children: e,
+                    },
+                    e,
+                  ),
+                ),
+              }),
+              Rs.farbtab[t.rasse] &&
+                jsx(`details`, {
+                  class: `ers-hilfe small muted`,
+                  children: [
+                    jsx(`summary`, { children: `Würfeltabelle für Haar- und Augenfarbe (W20)` }),
+                    jsx(`div`, { children: [Rs.farbtab[t.rasse], ` (Wege der Helden S. 24ff.)`] }),
+                  ],
+                }),
+            ],
+          })
+  );
+}
+
 function hu({ art: e }) {
   let t = aktHeld.value,
     n = heldWerte.value,
@@ -481,62 +544,6 @@ function hu({ art: e }) {
                   class: `small`,
                   style: `margin-top:6px`,
                   children: [r.vn, r.hinweis].filter(Boolean).join(` `),
-                }),
-            ],
-          }),
-        t.rasse &&
-          Rs.haar[t.rasse] &&
-          jsx(Fragment, {
-            children: [
-              jsx(`label`, {
-                class: `fl`,
-                children: `Haarfarbe`,
-              }),
-              jsx(`div`, {
-                class: `chips`,
-                children: Rs.haar[t.rasse].map((e) =>
-                  jsx(
-                    `button`,
-                    {
-                      class: `chip` + (t.haar === e ? ` on` : ``),
-                      onClick: () =>
-                        heldAendern((t) => {
-                          t.haar = e;
-                        }),
-                      children: e,
-                    },
-                    e,
-                  ),
-                ),
-              }),
-              jsx(`label`, {
-                class: `fl`,
-                children: `Augenfarbe`,
-              }),
-              jsx(`div`, {
-                class: `chips`,
-                children: (Rs.augen[t.rasse] ?? []).map((e) =>
-                  jsx(
-                    `button`,
-                    {
-                      class: `chip` + (t.augen === e ? ` on` : ``),
-                      onClick: () =>
-                        heldAendern((t) => {
-                          t.augen = e;
-                        }),
-                      children: e,
-                    },
-                    e,
-                  ),
-                ),
-              }),
-              Rs.farbtab[t.rasse] &&
-                jsx(`details`, {
-                  class: `ers-hilfe small muted`,
-                  children: [
-                    jsx(`summary`, { children: `Würfeltabelle für Haar- und Augenfarbe (W20)` }),
-                    jsx(`div`, { children: [Rs.farbtab[t.rasse], ` (Wege der Helden S. 24ff.)`] }),
-                  ],
                 }),
             ],
           }),
@@ -1342,7 +1349,7 @@ function StartWaffen({ text: e }) {
   });
 }
 
-function bu({ fertig: e }) {
+function bu({ fertig: e, start }) {
   let t = aktHeld.value,
     n = heldWerte.value,
     r = Qs(t, n),
@@ -1361,6 +1368,8 @@ function bu({ fertig: e }) {
       ),
         e());
     };
+  // 1.142: „Abschließen“ steht in der unteren Leiste
+  start.current = () => (o ? a(!0) : s());
   return jsx(Fragment, {
     children: [
       jsx(`div`, {
@@ -1410,11 +1419,6 @@ function bu({ fertig: e }) {
           Ks(n, t),
           `) gelten als erhalten, übrige Talent-AP bleiben als freie AP stehen, und beim Steigern gelten die normalen Regeln.`,
         ],
-      }),
-      jsx(`button`, {
-        class: `btn block`,
-        onClick: () => (o ? a(!0) : s()),
-        children: `Abschließen`,
       }),
       jsx(Sheet, {
         open: i,
@@ -1597,6 +1601,7 @@ function ErschaffungSeite({ fertig: e }) {
     n = heldWerte.value,
     [r, i] = useState(``),
     [a, o] = useState(!1),
+    abschluss = useRef(null),
     s = ERSCHAFFUNG_SCHRITTE.filter((e) => cc(n, e)),
     c = wu(t.ers.schritt),
     l = s.includes(c) ? c : s[0],
@@ -1745,9 +1750,7 @@ function ErschaffungSeite({ fertig: e }) {
                   l: `Titel`,
                   k: `titel`,
                 }),
-                jsx(ErsHilfe, {
-                  children: `Haar- und Augenfarbe folgen bei der Rasse, der Sozialstatus bei der Profession.`,
-                }),
+                jsx(HaarAugen, {}),
               ],
             }),
           (l === 2 || l === 3) &&
@@ -1906,6 +1909,7 @@ function ErschaffungSeite({ fertig: e }) {
           l === 15 &&
             jsx(bu, {
               fertig: e,
+              start: abschluss,
             }),
           r &&
             jsx(`div`, {
@@ -1944,6 +1948,7 @@ function ErschaffungSeite({ fertig: e }) {
                 },
                 children: `Zurück`,
               }),
+              l === 15 && jsx(`button`, { class: `btn grow`, onClick: () => abschluss.current?.(), children: `Abschließen` }),
               l !== 15 &&
                 jsx(`button`, {
                   class: `btn grow`,

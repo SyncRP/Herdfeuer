@@ -222,6 +222,8 @@ test('Statistik: zweites Gerät desselben Helden bleibt erhalten, „Heute“ ze
   await admin('PUT', `parties/${code}/${pfad}/stats/gzweites1`, zwei);
   await new Promise((r) => setTimeout(r, 800));
   await S.page.getByText('Kampf', { exact: true }).locator('visible=true').last().click();
+  // seit 1.142 startet der Meister den Kampf
+  await admin('PUT', `parties/${code}/kampf`, { aktiv: true, kr: 1, dran: 'ini', lage: { t: 5, v: 5 } });
   await S.page.getByText(/Initiative würfeln|INI neu würfeln/).first().click();
   await warteBis(async () => Object.keys((await party(`${pfad}/stats`)) ?? {}).length === 2, 'beide Geräte in stats');
   assert.equal((await party(`${pfad}/stats/gzweites1`)).h20, '0,0,7');

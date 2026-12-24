@@ -1843,3 +1843,44 @@ test('1.141 Kampfrunde vom Meister: Held zieht nach, Spieler startet keine neue 
   // neu dabei: nur Zahl; sonst je Runde ein Schritt samt Effekten; ohne INI nichts
   assert.deepEqual(r.runde, [[4, 5], [3, 4], [4, 5], [1, 5], [0, 5]]);
 });
+
+test('1.142 Gegner: Angriffe, Schaden, Abwehr, Zauber und Kampfbedingungen', async () => {
+  const r = await page.evaluate(() => {
+    const H = __herdfeuer, folge = (...w) => { let i = 0; return () => (w[i++] - 0.5) / 20; };
+    const bk = H.WESEN.find((w) => w.n === 'Borkenbär'), g = { ...H.wesenZuGegner(bk), lep: 45, wunden: 1 };
+    const an = H.gegnerAngriffe(g), alt = H.gegnerAngriffe({ name: 'Borkenbär 2', at: 9, tp: '1W6+3' });
+    const at = (w, o) => { const x = H.gegnerAttacke(g, an[0], o, folge(...w)); return [x.ok, x.krit, x.gluck, x.patzer]; };
+    const w6 = (n) => () => (n - 0.5) / 6;
+    const h = H.neuerHeld();
+    H.lageUebernehmen(h, { t: 1, v: 1, helden: { [h.id]: 'Hinterhalt' }, gegner: true, sicht: 'Dunkelheit', wasser: 'trocken', ueberzahl: 2 }, true).aenderung(h);
+    const lage = [h.kampf.ks.sicht, h.kampf.ks.ueberr, h.kampf.ks.ueberzahl, h.kampf.fkm.sicht, h.kampf.kr.ueberr, h.kampf.kr.ueberrPA];
+    H.lageLoesen(h);
+    return {
+      an: an.map((a) => [a.n, a.at, a.tp]), alt: alt.map((a) => a.at),
+      // AT 11, 1 Wunde −2 = 9
+      at: [at([9]), at([10]), at([10], { ueberrascht: true }), at([1, 9]), at([1, 10]), at([20, 5]), at([20, 15]), at([8], { ansage: 'Finte', x: 2 })],
+      sch: [H.gegnerSchaden('1W6+3', {}, w6(4)).tp, H.gegnerSchaden('1W6+3', { krit: true, plus: 2 }, w6(4)).tp],
+      // PA 8: halb 4, Wunde −2
+      pa: [H.gegnerAbwehr(g, {}, folge(6)).ok, H.gegnerAbwehr(g, {}, folge(7)).ok, H.gegnerAbwehr(g, { halb: true }, folge(3)).ok],
+      tp: ['1W6 (+Gift)', '1W3 (A)', '1W6 SP', '1W6−1'].map((x) => { const t = H.tpZerlegen(x); return [t.tp, t.tpA, t.sp, t.zusatz]; }),
+      zau: H.gegnerZauber({ name: 'Erbe der Gräber' }).map((z) => [z.n, z.zfw, !!z.kat]),
+      eig: H.gegnerEigenschaften({ name: 'Erbe der Gräber' }).KL, faeh: H.gegnerFaehigkeiten(g).kampf,
+      lage, danach: [h.kampf.ks.sicht, h.kampf.ks.ueberr, h.kampf.fkm.sicht, h.kampf.lage],
+      fehlt: H.iniFehlt({ a: { ini: 5, kampfT: 1 }, b: { ini: 5, kampfT: 2 }, c: { ini: null }, d: {} }, { lage: { t: 2, helden: { d: 'nicht' } } }),
+    };
+  });
+  assert.deepEqual(r.an, [['Tatze', 11, '1W6+3'], ['Biss', 12, '2W6+2']]);
+  assert.deepEqual(r.alt, [9, 12]);
+  const [ja, nein] = [[true, false, false, false], [false, false, false, false]];
+  assert.deepEqual(r.at, [ja, nein, ja, [true, true, true, false], [true, false, true, false], nein, [false, false, false, true], nein]);
+  assert.deepEqual(r.sch, [7, 16]);
+  assert.deepEqual(r.pa, [true, false, false]);
+  assert.deepEqual(r.tp, [['1W6', false, false, '1W6 (+Gift)'], ['1W3', true, false, ''], ['1W6', false, true, ''], ['1W6-1', false, false, '']]);
+  assert.deepEqual(r.zau.slice(0, 3), [['Armatrutz', 10, true], ['Blitz dich', 12, true], ['Dupplicatus', 7, true]]);
+  assert.equal(r.zau.at(-1)[0], 'Invocatio minor');
+  assert.equal(r.eig, 15);
+  assert.deepEqual(r.faeh, ['Doppelangriff']);
+  assert.deepEqual(r.lage, ['Dunkelheit', 'überrumpelt / von hinten', 2, 'Finsternis (+8)', 'Hinterhalt', 1]);
+  assert.deepEqual(r.danach.slice(0, 3), ['klar', 'nein', 'klar']);
+  assert.deepEqual(r.fehlt, ['a', 'c']);
+});

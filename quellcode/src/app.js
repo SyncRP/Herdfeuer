@@ -25,6 +25,8 @@ import { ARSENAL_DATEN } from './daten/arsenal.js';
 import { SCHIRM } from './daten/meisterschirm.js';
 import { WESEN } from './daten/bestiarium.js';
 // Rechenkern (seit 1.93.3 in src/kern/)
+import * as gegnerKern from './kern/gegner.js';
+import { AngriffPost, iniFehlt } from './seiten/gegnerkampf.js';
 import {
   $t,
   An,
@@ -142,6 +144,8 @@ import {
   mi,
   neueKampfrunde,
   rundeFolgen,
+  lageUebernehmen,
+  lageLoesen,
   ni,
   oi,
   pi,
@@ -321,6 +325,7 @@ import {
 import {
   KampfSeite,
   KampfrundenAbgleich,
+  KampfRuf,
   Wl,
   mantelWerfen,
 } from './seiten/kampf.js';
@@ -8655,7 +8660,7 @@ var wp = [
     ],
     [
       `Kampf`,
-      `Oben beginnst du den Kampf mit der Initiative. In einer Party startet der Meister jede neue Kampfrunde, dein Held zählt automatisch mit; ohne Party gibt es dafür einen Knopf. Darunter Waffe wählen und Attacke, Parade oder Ausweichen würfeln – angeboten werden nur Manöver, die dein Held beherrscht. „Treffer erhalten …“ zieht Schaden ab und trägt Wunden ein. Ganz unten bearbeitest du Kampftalente, Waffen und Rüstung – Waffen, Rüstungen, Schilde und Parierwaffen wählst du direkt aus dem Aventurischen Arsenal, die Werte werden eingetragen.`,
+      `In einer Party startet der Meister den Kampf, legt die Bedingungen fest und zählt die Kampfrunden; du würfelst dann nur deine Initiative. Greift dich ein Gegner an, erscheint oben eine Meldung mit Parade und Ausweichen. Ohne Party beginnst du den Kampf hier selbst. Darunter Waffe wählen und Attacke, Parade oder Ausweichen würfeln – angeboten werden nur Manöver, die dein Held beherrscht. „Treffer erhalten …“ zieht Schaden ab und trägt Wunden ein. Ganz unten bearbeitest du Kampftalente, Waffen und Rüstung – Waffen, Rüstungen, Schilde und Parierwaffen wählst du direkt aus dem Aventurischen Arsenal, die Werte werden eingetragen.`,
     ],
     [
       `Talente`,
@@ -8687,7 +8692,7 @@ var wp = [
     ],
     [
       `Als Meister`,
-      `Unten stehen Kampf, Karte, Gruppe und Aktionen (Proben, Schaden, Belohnung, Nachtruhe, Bilder, Klänge, NSC). „Mehr“ öffnet Kalender, Protokoll, Meisterschirm und Würfe sowie „Party & Regeln“ – dort legst du die optionalen Regeln der Runde fest. Am Laptop zeigt die App zwei Bereiche nebeneinander: Über jeder Spalte wählst du den Inhalt, den Balken dazwischen ziehst du mit der Maus; ein Doppelklick darauf überlässt die Aufteilung wieder der App.`,
+      `Unten stehen Kampf, Karte, Gruppe und Aktionen (Proben, Schaden, Belohnung, Nachtruhe, Bilder, Klänge, NSC). „Mehr“ öffnet Kalender, Protokoll, Meisterschirm und Würfe sowie „Party & Regeln“ – dort legst du die optionalen Regeln der Runde fest. Im Kampf legst du zuerst die Gegner an, dann startest du mit den Bedingungen. „Aktion“ bei einem Gegner würfelt Angriff, Abwehr und Zauber: Der Spieler wehrt auf seinem Gerät ab, danach würfelst du den Schaden und schickst ihn. Am Laptop zeigt die App zwei Bereiche nebeneinander: Über jeder Spalte wählst du den Inhalt, den Balken dazwischen ziehst du mit der Maus; ein Doppelklick darauf überlässt die Aufteilung wieder der App.`,
     ],
   ],
   Tp = [
@@ -9474,6 +9479,8 @@ function HauptApp() {
           }),
           jsx(BildBubble, {}),
           jsx(MeisterPost, {}),
+          jsx(AngriffPost, {}),
+          jsx(KampfRuf, {}),
           jsx(ZugBanner, {}),
           jsx(StartWahl, {}),
           !n.ers.fertig &&
@@ -10153,6 +10160,11 @@ var Rm = document.getElementById(`app`);
     // 1.141: Kampfrunde vom Meister, Spalten am Laptop
     rundeFolgen,
     spaltenAnteil,
+    // 1.142: Gegner und Kampfbedingungen
+    ...gegnerKern,
+    lageUebernehmen,
+    lageLoesen,
+    iniFehlt,
     // 1.84: für die Online-Tests (tests/online) – Held ändern wie über die Oberfläche
     heldAendern,
     // 1.98: Waffenmeister

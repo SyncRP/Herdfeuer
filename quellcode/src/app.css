@@ -2613,3 +2613,50 @@ body:has(.m-spalten) .topbar { max-width: none; padding-inline: max(24px, calc(5
 .m-spalten:not(.eine) .m-spalte div:not(.hex-voll) > .hex-buehne .hex-svg { height: max(280px, calc(var(--sp) - 250px)); }
 /* 1.141: Schrittleiste der Erschaffung nicht mit dem Aktionsknopf .akt vermischen */
 .ers-schritte li.akt { display: block; padding: 0; min-height: 0; background: none; border: 0; }
+
+/* 1.142: Notizen und Rechenweg durchscheinend */
+.wurf-pille { background: color-mix(in srgb, var(--surface) 38%, transparent); border-color: color-mix(in srgb, var(--text) 35%, transparent); box-shadow: none; }
+.wurf-pille svg.i { filter: drop-shadow(0 0 1.5px var(--surface)) drop-shadow(0 0 1.5px var(--surface)); }
+.wurf-pille:hover, .wurf-pille:focus-visible, .wurf-pille:active { background: var(--surface); }
+.spalten-knopf { width: 44px; height: 44px; }
+.spalten-knopf svg.i { width: 26px; height: 26px; }
+/* 1.142: Kampf des Meisters */
+.zugfolge li.gegner { flex-wrap: wrap; }
+.zugfolge li.gegner .grow .muted { color: var(--muted); font-weight: 400; }
+.gegner-knoepfe { display: flex; gap: 8px; align-items: center; }
+.zugfolge .gegner-knoepfe { flex-basis: 100%; padding-left: 34px; }
+.gegner-knoepfe .btn.ton { min-height: 42px; padding: 6px 18px; }
+.lage-info { align-items: center; margin-bottom: 4px; }
+.lage-zeile { align-items: center; gap: 10px; margin-top: 6px; }
+.lage-zeile select { width: 150px; flex: none; }
+.lage-paar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.offener-angriff { margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: var(--surface2); border-left: 4px solid var(--warn); }
+.offener-angriff.ok { border-left-color: var(--ok); }
+.offener-angriff.bad { border-left-color: var(--bad); }
+.angriff-wahl { margin-top: 10px; }
+.angriff-wahl .chip { display: grid; text-align: left; gap: 1px; }
+.faehigkeiten { list-style: none; margin: 0; padding: 0; }
+.faehigkeiten li { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); }
+.faehigkeiten li:first-child { border-top: 0; }
+.angriff-post { position: sticky; top: calc(env(safe-area-inset-top) + 62px); z-index: 19; margin: 0 0 10px; padding: 12px; border-radius: 14px; border: 2px solid var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--surface)); }
+.angriff-knoepfe { gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.angriff-knoepfe .btn { flex: 1 1 auto; }
+/* 1.142: Karte zuerst, Auswahl darunter als wischbare Zeile */
+.hex-karte { display: flex; flex-direction: column; }
+.hex-karte > * { order: 3; }
+.hex-karte > .row:first-child, .hex-karte > .hex-modi, .hex-karte > .hex-zug { order: 1; }
+.hex-karte > .hex-zug { align-self: flex-start; }
+.hex-karte > .hex-buehne { order: 2; flex: none; }
+.hex-karte .hex-modi { flex-wrap: nowrap; overflow-x: auto; }
+.hex-karte .hex-modi > * { flex: none; }
+.hex-karte .hex-palette { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 6px; margin-top: 10px; }
+.hex-karte .hex-palette > * { flex: none; }
+.hex-karte .hex-palette-titel { flex-basis: auto; margin: 0 4px 0 10px; }
+.kw-gruppen { flex-wrap: nowrap; }
+/* 1.142: Kopf der Erschaffung in zwei schmalen Zeilen */
+.ers-kopf { padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
+.ers-kopf .ers-schritte { flex-basis: calc(100% + 28px); margin-bottom: 6px; }
+.ers-kopf .ers-titel { flex: 1 1 100%; margin: 0; font-size: var(--fs-titel); }
+.ers-kopf .ers-bilanz { flex: 1 1 100%; margin-top: 6px; gap: 6px; }
+.ers-kopf .ers-bilanz > * { flex-direction: row; display: flex; justify-content: center; align-items: baseline; gap: 6px; padding: 5px 6px; min-height: 34px; }
+@media (max-width: 999px) { .hex-karte:not(.hex-voll) .hex-svg { height: 39vh; } }

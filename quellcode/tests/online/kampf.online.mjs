@@ -22,22 +22,6 @@ after(async () => {
   await app?.beenden();
 });
 
-test('Spieler würfelt Initiative, der Wert landet beim Server', async () => {
-  const p = S.page;
-  await p.getByText('Kampf', { exact: true }).last().click();
-  await p.evaluate(() => (Math.random = () => 0.999)); // 1W6 = 6
-  await p.getByRole('button', { name: 'Kampf beginnen – Initiative würfeln' }).click();
-  const ini = await warteBis(async () => {
-    const m = await admin('GET', `parties/${code}/mitglieder/${heldId}`);
-    return typeof m?.ini === 'number' && m.ini;
-  }, 'INI des Helden beim Server');
-  // Lokal und auf dem Server derselbe Wert
-  const lokal = await p.evaluate(() => JSON.parse(localStorage.getItem('dsa41.helden.v1'))[0]);
-  assert.match(JSON.stringify(lokal), new RegExp(`"ini":${ini}\\b`));
-  S.ini = ini;
-  await S.foto('1-ini');
-});
-
 test('Meister legt einen Wolf aus dem Bestiarium an', async () => {
   const p = M.page;
   await reiter(M, 'Kampf');
@@ -60,6 +44,39 @@ test('Meister legt einen Wolf aus dem Bestiarium an', async () => {
   await M.foto('2-wolf');
 });
 
+test('Nur der Meister startet den Kampf und legt die Bedingungen fest', async () => {
+  const p = S.page, mp = M.page;
+  await p.getByText('Kampf', { exact: true }).last().click();
+  await p.getByText('Den Kampf startet der Meister am Spieltisch.').first().waitFor();
+  assert.equal(await p.getByRole('button', { name: /Initiative würfeln/ }).count(), 0, 'kein eigener Kampfbeginn');
+  await mp.getByRole('button', { name: 'Kampf starten', exact: true }).click();
+  const blatt = mp.locator('.sheet', { hasText: 'Die Helden sind' });
+  await blatt.getByLabel('Sicht').selectOption('Mondlicht');
+  await blatt.getByLabel('Lage von Alrik Testmann').selectOption('Überraschung');
+  await M.foto('2b-start');
+  await blatt.getByRole('button', { name: 'Kampf starten', exact: true }).click();
+  await warteBis(async () => (await kampf())?.dran === 'ini', 'Initiative-Phase');
+  const ruf = p.locator('.zug-banner', { hasText: 'Der Kampf beginnt' });
+  await ruf.getByText('Du bist überrascht.').waitFor();
+  const held = () => p.evaluate(() => JSON.parse(localStorage.getItem('dsa41.helden.v1'))[0].kampf);
+  await warteBis(async () => (await held()).ks.sicht === 'Mondlicht' && (await held()).kr.ueberr === 'Überraschung', 'Bedingungen beim Helden');
+  // Bedingungen lassen sich ändern: doch nicht überrascht
+  await mp.getByRole('button', { name: 'Bedingungen', exact: true }).click();
+  await mp.locator('.sheet').getByLabel('Lage von Alrik Testmann').selectOption('');
+  await mp.locator('.sheet').getByRole('button', { name: 'Bedingungen übernehmen' }).click();
+  await warteBis(async () => (await held()).kr.ueberr === '', 'nicht mehr überrascht');
+  await S.foto('1-ruf');
+  await p.evaluate(() => (Math.random = () => 0.999)); // 1W6 = 6
+  await ruf.getByRole('button', { name: 'Initiative' }).click();
+  S.ini = await warteBis(async () => {
+    const x = await admin('GET', `parties/${code}/mitglieder/${heldId}`);
+    return typeof x?.ini === 'number' && x.ini;
+  }, 'INI des Helden beim Server');
+  assert.equal((await held()).kr.ini, S.ini);
+  // Sobald alle gewürfelt haben, beginnt Kampfrunde 1 von selbst
+  await warteBis(async () => !['ini', undefined].includes((await kampf())?.dran), 'Kampfrunde 1 beginnt');
+});
+
 test('Zugfolge nach INI, Spieler sieht dieselbe Reihenfolge', async () => {
   const k = await kampf();
   const m = await admin('GET', `parties/${code}/mitglieder`);
@@ -73,9 +90,8 @@ test('Zugfolge nach INI, Spieler sieht dieselbe Reihenfolge', async () => {
   assert.deepEqual(await liste(M), erwartet);
 });
 
-test('Kampf starten, Züge weitergeben, neue Kampfrunde', async () => {
+test('Züge weitergeben, neue Kampfrunde', async () => {
   const mp = M.page, sp = S.page;
-  await mp.getByRole('button', { name: 'Kampf starten', exact: true }).click();
   let k = await warteBis(async () => (await kampf())?.aktiv && kampf(), 'Kampf aktiv');
   assert.equal(k.kr, 1);
   if (k.dran === gegnerId) {
@@ -101,7 +117,7 @@ test('Kampf starten, Züge weitergeben, neue Kampfrunde', async () => {
   k = await warteBis(async () => (await kampf())?.kr === 2 && kampf(), 'KR 2');
   await warteBis(async () => (await nr()) === 2, 'KR 2 beim Helden');
   await sp.getByText('Kampf', { exact: true }).last().click();
-  await sp.getByText('Die nächste Kampfrunde startet der Meister.').waitFor();
+  await sp.getByText('Runden und Kampfende gibt der Meister vor.').waitFor();
   assert.equal(await sp.getByRole('button', { name: 'Nächste Kampfrunde' }).count(), 0);
   await S.foto('3b-kampfseite');
   await reiter(S, 'Kampf');
@@ -112,13 +128,40 @@ test('Kampf starten, Züge weitergeben, neue Kampfrunde', async () => {
   if (k.dran !== heldId) assert.equal(await sp.locator('.zug-banner').count(), 0);
 });
 
+test('Der Wolf greift an: Abwehr beim Spieler, Schaden vom Meister', async () => {
+  const mp = M.page, sp = S.page;
+  await mp.evaluate(() => (Math.random = () => 0.2)); // W20 = 5: Attacke gelingt, W6 = 2
+  await mp.locator('.zugfolge li.gegner', { hasText: 'Wolf' }).getByRole('button', { name: 'Aktion' }).click();
+  const blatt = mp.locator('.sheet', { hasText: 'Fähigkeiten' });
+  await M.foto('5a-angriff');
+  await blatt.getByRole('button', { name: /gegen Alrik Testmann würfeln$/ }).click();
+  const post = sp.locator('.angriff-post');
+  await post.getByText(/Wolf greift dich an/).waitFor();
+  await S.foto('5b-angriff');
+  await post.getByRole('button', { name: 'Ausweichen' }).click();
+  await sp.evaluate(() => (Math.random = () => 0.9)); // W20 = 19: misslingt
+  await sp.locator('.sheet').getByRole('button', { name: 'Würfeln', exact: true }).click();
+  const akt = () => admin('GET', `parties/${code}/aktionen/${heldId}`).then((x) => Object.values(x ?? {})[0]);
+  await warteBis(async () => (await akt())?.abwehr?.ok === false, 'Abwehr misslungen beim Server');
+  await blatt.getByText(/Nicht abgewehrt/).waitFor();
+  await M.foto('5c-abwehr');
+  await blatt.getByRole('button', { name: 'Schaden würfeln' }).click();
+  const sch = await warteBis(async () => (await akt())?.art === 'schaden' && akt(), 'Schaden beim Spieler');
+  assert.ok(sch.tp > 0 && sch.rs === true, JSON.stringify(sch));
+  assert.match(sch.text, /^Wolf: /);
+  await mp.keyboard.press('Escape');
+  await sp.locator('.sheet').getByRole('button', { name: 'Fertig', exact: true }).click();
+  await sp.locator('.meister-post').getByRole('button', { name: 'Übernehmen' }).click();
+  await warteBis(async () => !(await akt()), 'Angriff erledigt');
+});
+
 test('Treffer am Wolf: SP, Wunde und INI-Abzug wie nach Regel', async () => {
   const mp = M.page;
   const w = M.wolf;
   // genau eine Wunde nach der Wundregel des Wesens (1.89: Tiere über KO, ZBA S. 10)
   const grenze = w.wr === 'tier' ? w.ko : w.wr === 'drittel' ? Math.floor(w.lepMax / 3) : w.ws;
   const tp = (w.rs || 0) + grenze + 1;
-  const zeile = mp.locator('.gegner-zeile', { hasText: 'Wolf' });
+  const zeile = mp.locator('.zugfolge li.gegner', { hasText: 'Wolf' });
   await zeile.getByRole('button', { name: 'Treffer', exact: true }).click();
   const sheet = mp.locator('.sheet', { hasText: 'Treffer: Wolf' });
   for (let i = 0; i < tp; i++) await sheet.getByRole('button', { name: 'mehr', exact: true }).first().click();
@@ -135,7 +178,7 @@ test('Treffer am Wolf: SP, Wunde und INI-Abzug wie nach Regel', async () => {
   assert.equal(w.wr, 'tier', 'Wolf ist ein Tier (ZBA)');
   // Spieler sieht die um 2 gesenkte INI des Wolfs
   await S.page.locator('.zugfolge li', { hasText: 'Wolf' }).getByText(`INI ${w.ini - 2}`).waitFor();
-  await mp.locator('.gegner-zeile', { hasText: 'Wolf' }).getByText(/AT/).first().waitFor();
+  await mp.locator('.zugfolge li.gegner', { hasText: 'Wolf' }).getByText(/AT/).first().waitFor();
   await M.foto('4-treffer');
   await S.foto('4-treffer');
 });

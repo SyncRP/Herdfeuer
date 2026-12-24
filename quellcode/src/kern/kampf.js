@@ -1503,6 +1503,30 @@ function bi(e, t, n, r, i) {
     text: `IN-Probe ${l ? `gelungen` : `misslungen`} (Wurf ${c} gegen ${s})`,
   };
 }
+// 1.142: Bedingungen, die der Meister beim Kampfbeginn für alle festlegt
+const FK_SICHT = { klar: `klar`, Mondlicht: `Mondlicht (+4)`, Sternenlicht: `Sternenlicht (+6)`, Dunkelheit: `Finsternis (+8)` };
+function lageFelder(h, l) {
+  let k = h.kampf;
+  Object.assign(k.ks, { sicht: l?.sicht ?? `klar`, wasser: l?.wasser ?? `trocken`, ueberzahl: l?.ueberzahl ?? 0, ueberr: l?.gegner ? kn.ueberr[1] : kn.ueberr[0] });
+  Object.assign(k.fkm, { sicht: FK_SICHT[l?.sicht] ?? `klar`, wasser: l?.wasser === `unter Wasser` ? `unter Wasser (+3)` : `an Land` });
+}
+function lageUebernehmen(e, l, neu) {
+  let u = l.helden?.[e.id],
+    ueberr = u === `Überraschung` || u === `Hinterhalt` ? u : ``;
+  return {
+    aenderung: (h) => {
+      neu && ((h.kampf.kr = wi()), (h.kampf.mpBonus = 0), (h.kampf.ansageMalus = 0));
+      lageFelder(h, l);
+      let vorher = h.kampf.lage?.u ?? ``;
+      (neu || vorher !== ueberr) && ((h.kampf.kr.ueberr = ueberr), (h.kampf.kr.ueberrN = 0), (h.kampf.kr.ueberrPA = +(ueberr === `Hinterhalt`)));
+      h.kampf.lage = { t: l.t, v: l.v, u: ueberr };
+    },
+  };
+}
+/** Nach dem Kampf gelten wieder normale Bedingungen. */
+function lageLoesen(h) {
+  h.kampf.lage && (lageFelder(h, null), delete h.kampf.lage);
+}
 /** 1.141: Kampfrunde des Helden der Runde des Meisters angleichen; null = nichts zu tun. */
 function rundeFolgen(e, soll, t = Math.random) {
   let r = e.kampf.kr;
@@ -2064,6 +2088,8 @@ export {
   bi,
   neueKampfrunde,
   rundeFolgen,
+  lageUebernehmen,
+  lageLoesen,
   Ci,
   wi,
   Di,

@@ -43,6 +43,8 @@ import {
   ii,
   mi,
   neueKampfrunde,
+  lageLoesen,
+  lageUebernehmen,
   rundeFolgen,
   pi,
   q,
@@ -571,11 +573,13 @@ function Hl({ def: e, p: t, setP: n }) {
 function KampfProbe({ anf: e, onClose: t }) {
   let n = aktHeld.value;
   heldWerte.value;
-  let [r, i] = useState(0),
+  // 1.142: „angriff“ = Abwehr gegen den Angriff eines Gegners (Finte, halber Wert, Fernkampf)
+  let ag = e?.angriff,
+    [r, i] = useState(ag?.mod ?? 0),
     [a, o] = useState(0),
     [s, c] = useState({}),
     [l, u] = useState({}),
-    [d, f] = useState(`1`),
+    [d, f] = useState(ag?.fern ? `3` : `1`),
     [p, m] = useState(`2`),
     [h, g] = useState(!1),
     [_, v] = useState(!1),
@@ -633,6 +637,7 @@ function KampfProbe({ anf: e, onClose: t }) {
       jsx(`h3`, {
         children: fe,
       }),
+      ag && jsx(`div`, { class: `small muted`, children: [`Gegen ${ag.von}`, ag.halb && `glückliche Attacke: halber Abwehrwert`, ag.mod > 0 && `Finte +${ag.mod} eingetragen`].filter(Boolean).join(` · `) }),
       !y && jsx(`div`, { class: `seiten-reiter`, children: jsx(G, { value: reiter, options: [[`wurf`, `Wurf`], [`mods`, O === `FK` ? `Fernkampf-Mods` : `Nahkampf-Mods`]], onChange: setReiter }) }),
       reiter === `mods` && !y
         ? jsx(O === `FK` ? Yl : Jl, { blatt: !0, zurFinte: O === `AT` && de && ce ? () => { o(1); c({ x: 2 }); setReiter(`wurf`); } : null })
@@ -833,9 +838,11 @@ function KampfProbe({ anf: e, onClose: t }) {
                     x: s.x ?? 0,
                   },
                   hinterhaltFK: _,
+                  halb: !!ag?.halb,
                 };
                 try {
                   let t = gi(n, e);
+                  ag?.fertig?.(t, O);
                   (b(t),
                     (letzterWurf.value = t),
                     ee(t.schaden?.tp ?? ``),
@@ -1008,10 +1015,34 @@ function meisterKampf(h) {
   let s = partySitzung.value;
   return s && s.rolle !== `meister` && s.heldId === h?.id ? (partyDaten.value?.kampf ?? {}) : null;
 }
+const LAGE_TEXT = { Überraschung: `Du bist überrascht.`, Hinterhalt: `Ihr geratet in einen Hinterhalt.` };
+/** 1.142: Initiative nur, wenn der Meister den Kampf gestartet hat (ohne Party immer). */
+function iniGesperrt(h) {
+  let k = meisterKampf(h);
+  if (!k || k.aktiv) return !1;
+  return (zeigeMeldung(`Den Kampf startet der Meister am Spieltisch.`, !1), !0);
+}
+function iniWuerfeln(h) {
+  if (iniGesperrt(h)) return null;
+  let w = gefuehrteWaffe(h),
+    t = initiativeWurf(h, w?.typ === `nk` ? w.id : null);
+  (heldAendern(t.aenderung, { art: `Initiative`, text: t.text }), (letzterWurf.value = t));
+  return t;
+}
 function KampfrundenAbgleich() {
   let h = aktHeld.value,
     k = h && meisterKampf(h),
-    soll = k?.aktiv ? k.kr || 1 : 0;
+    geladen = !!partyDaten.value?.info,
+    lage = k?.aktiv ? k.lage : null,
+    soll = k?.aktiv && k.dran !== `ini` ? k.kr || 1 : 0,
+    laeuft = h && (h.kampf?.kr?.ini != null || h.kampf?.kr?.nr > 0 || !!h.kampf?.lage);
+  // Bedingungen des Meisters übernehmen; ein neuer Kampf beginnt mit leerer Initiative
+  useEffect(() => {
+    if (!h || !lage || (h.kampf.lage?.t === lage.t && h.kampf.lage?.v === lage.v)) return;
+    let neu = h.kampf.lage?.t !== lage.t;
+    heldAendern(lageUebernehmen(h, lage, neu).aenderung, { art: `Kampf`, text: neu ? `Der Meister beginnt den Kampf` : `Der Meister ändert die Bedingungen` });
+    zeigeMeldung(neu ? `Der Kampf beginnt!` : `Der Meister hat die Kampfbedingungen geändert.`, !1);
+  }, [lage?.t, lage?.v, h?.id]);
   useEffect(() => {
     let r = soll && h ? rundeFolgen(h, soll) : null;
     if (!r) return;
@@ -1019,7 +1050,24 @@ function KampfrundenAbgleich() {
     // ohne „Rückgängig“: die Runde gibt der Meister vor
     zeigeMeldung(r.text, !1);
   }, [soll, h?.id, h?.kampf?.kr?.nr, h?.kampf?.kr?.ini === null]);
+  // Der Meister beendet den Kampf für alle
+  useEffect(() => {
+    if (!k || !geladen || k.aktiv || !laeuft) return;
+    let e = Ci(h);
+    heldAendern((x) => (e.aenderung(x), lageLoesen(x)), { art: `Kampf`, text: e.text });
+    zeigeMeldung(e.text, !1);
+  }, [!!k, geladen, k?.aktiv, laeuft, h?.id]);
   return null;
+}
+/** Ruft auf jeder Seite zur Initiative, sobald der Meister den Kampf startet. */
+function KampfRuf() {
+  let h = aktHeld.value,
+    k = h && meisterKampf(h);
+  if (!k?.aktiv || !k.lage || h.kampf.kr.ini !== null || k.lage.helden?.[h.id] === `nicht`) return null;
+  return jsx(`div`, { class: `zug-banner`, role: `status`, children: [
+    jsx(`div`, { class: `grow`, children: [jsx(`b`, { children: `Der Kampf beginnt` }), jsx(`div`, { class: `small`, children: LAGE_TEXT[k.lage.helden?.[h.id]] ?? `Würfle deine Initiative.` })] }),
+    jsx(`button`, { class: `btn`, onClick: () => iniWuerfeln(h), children: `Initiative` }),
+  ] });
 }
 
 function Gl() {
@@ -1030,15 +1078,10 @@ function Gl() {
     mk = meisterKampf(e),
     laeuft = t.ini !== null || (t.nr || 0) > 0,
     [mehrAuf, setMehrAuf] = useState(!1),
-    mehr = laeuft && (mehrAuf || t.abwarten || !!t.ueberr),
+    mehr = laeuft && (mehrAuf || t.abwarten || (!mk && !!t.ueberr)),
     a = () => {
-      let t = initiativeWurf(e, i?.typ === `nk` ? i.id : null);
-      (heldAendern(t.aenderung, {
-        art: `Initiative`,
-        text: t.text,
-      }),
-        r(t),
-        (letzterWurf.value = t));
+      let t = iniWuerfeln(e);
+      t && r(t);
     },
     o = () => {
       let t = neueKampfrunde(e);
@@ -1121,7 +1164,12 @@ function Gl() {
         children: `Kampfrunde`,
       }),
       !(t.ini !== null || (t.nr || 0) > 0) &&
-        jsx(`button`, { class: `btn block`, onClick: a, children: `Kampf beginnen – Initiative würfeln` }),
+        (mk && !mk.aktiv
+          ? jsx(`div`, { class: `small muted`, children: `Den Kampf startet der Meister am Spieltisch. Dann würfelst du hier deine Initiative.` })
+          : jsx(Fragment, { children: [
+              mk && LAGE_TEXT[mk.lage?.helden?.[e.id]] && jsx(`div`, { class: `hinweis`, style: `margin:0 0 10px`, children: LAGE_TEXT[mk.lage.helden[e.id]] }),
+              jsx(`button`, { class: `btn block`, onClick: a, children: mk ? `Initiative würfeln` : `Kampf beginnen – Initiative würfeln` }),
+            ] })),
       (t.ini !== null || (t.nr || 0) > 0) &&
       jsx(`div`, {
         class: `row`,
@@ -1156,7 +1204,7 @@ function Gl() {
         jsx(`div`, {
           class: `small muted`,
           style: `margin-top:10px`,
-          children: mk.aktiv ? `Die nächste Kampfrunde startet der Meister.` : `Die Kampfrunden zählt der Meister, sobald er den Kampf am Spieltisch startet.`,
+          children: mk.dran === `ini` ? `Warte, bis alle ihre Initiative gewürfelt haben.` : `Runden und Kampfende gibt der Meister vor.`,
         }),
       laeuft && !mk && jsx(`button`, { class: `btn block`, style: `margin-top:12px`, onClick: o, children: `Nächste Kampfrunde` }),
       laeuft &&
@@ -1169,7 +1217,7 @@ function Gl() {
             onClick: s,
             children: `Atem holen`,
           }),
-          jsx(`button`, {
+          !mk && jsx(`button`, {
             class: `btn ton`,
             onClick: c,
             children: `Kampf beenden`,
@@ -1182,7 +1230,7 @@ function Gl() {
           style: `margin-top:4px`,
           "aria-expanded": mehr,
           onClick: () => setMehrAuf(!mehrAuf),
-          children: mehr ? `Weniger` : `Initiative, Überraschung und mehr`,
+          children: mehr ? `Weniger` : mk ? `Initiative und mehr` : `Initiative, Überraschung und mehr`,
         }),
       mehr &&
       jsx(`div`, {
@@ -1353,7 +1401,7 @@ function Gl() {
           }),
         ],
       }),
-      (mehr || !laeuft) && regelAn(e, `Ueberr`) &&
+      !mk && (mehr || !laeuft) && regelAn(e, `Ueberr`) &&
         jsx(`div`, {
           style: `margin-top:12px`,
           children: jsx(G, {
@@ -4013,7 +4061,10 @@ function pu() {
 }
 
 export {
+  KampfRuf,
   KampfrundenAbgleich,
+  iniGesperrt,
+  meisterKampf,
   mantelWerfen,
   gefuehrteWaffe,
   KampfAktion,

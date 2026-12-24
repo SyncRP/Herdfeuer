@@ -136,6 +136,7 @@ import {
   InfoI,
   VNWahl,
 } from './bausteine.js';
+import { GegnerAktion, KampfStart, OffeneAngriffe, iniFehlt, lageText } from './gegnerkampf.js';
 import {
   BilderMeister,
 } from './bilder.js';
@@ -218,6 +219,9 @@ function partyStatus(e, t) {
     wundenZonen: regelAn(e, `Wunden`) ? [...e.wunden] : [],
     zonen: regelAn(e, `Zonen`),
     ini: typeof e.kampf?.kr?.ini === `number` ? e.kampf.kr.ini : null,
+    // 1.142: zu welchem Kampf die Initiative gehört; MR für Zauber von Gegnern
+    kampfT: e.kampf?.lage?.t ?? null,
+    mr: t.mr ?? null,
     klasse: heldKlasse(e, t),
     ...((e.begleiter ?? []).some((b) => !b.versteckt) ? { begleiter: e.begleiter.filter((b) => !b.versteckt).map((b) => ({ id: b.id, n: b.name, art: b.art, lep: b.lep, lepMax: b.lepMax, at: b.at?.[0]?.at ?? null, pa: b.pa ?? null, rs: b.rs ?? null })) } : {}),
     ...(e.verw?.partyWerte ? { details: heldDetails(e) } : {}),
@@ -2317,7 +2321,10 @@ function gegnerTreffer(g, tp, rsAbziehen = !0, fern = !1) {
 function kampfReihe(mitglieder, kampf) {
   let r = [];
   for (let [id, m] of Object.entries(mitglieder ?? {}))
-    typeof m?.ini == `number` && r.push({ id, art: `held`, name: m.held, ini: m.ini, m });
+    typeof m?.ini == `number` &&
+      // alte Initiative eines früheren Kampfs zählt nicht
+      !(kampf?.aktiv && kampf.lage && ((m.kampfT !== void 0 && m.kampfT !== kampf.lage.t) || kampf.lage.helden?.[id] === `nicht`)) &&
+      r.push({ id, art: `held`, name: m.held, ini: m.ini, m });
   for (let [id, g] of Object.entries(kampf?.gegner ?? {}))
     g && typeof g.ini == `number` && !g.aus && r.push({ id, art: `gegner`, name: g.name, ini: gegnerEffektiv(g).ini, g });
   return r.sort((a, b) => b.ini - a.ini || (a.art === b.art ? 0 : a.art === `held` ? -1 : 1) || a.name.localeCompare(b.name));
@@ -2340,6 +2347,7 @@ async function kampfSetzen(pfad, wert) {
 function zugNaechster(mit, k, spieler = !1) {
   let reihe = kampfReihe(mit, k);
   if (!reihe.length) return null;
+  if (k?.dran === `ini`) return { dran: reihe[0].id, kr: k.kr || 1 };
   if (k?.dran === `ende`) return { dran: reihe[0].id, kr: (k.kr || 1) + 1 };
   if (spieler && reihe.at(-1).id === k?.dran) return { dran: `ende` };
   let i = reihe.findIndex((e) => e.id === k?.dran);
@@ -2382,14 +2390,34 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
     k = partyDaten.value?.kampf ?? null,
     reihe = kampfReihe(mit, k),
     [neu, setNeu] = useState(null),
-    [treffer, setTreffer] = useState(null);
+    [treffer, setTreffer] = useState(null),
+    [aktion, setAktion] = useState(null),
+    [start, setStart] = useState(!1);
   if (!meister && !k?.aktiv && !reihe.length) return null;
   let ende = !!k?.aktiv && k.dran === `ende`,
-    dranIdx = ende ? -1 : Math.max(0, reihe.findIndex((e) => e.id === k?.dran)),
+    // 1.142: nach dem Start würfeln zuerst alle ihre Initiative
+    iniPhase = !!k?.aktiv && k.dran === `ini`,
+    fehlt = iniPhase ? iniFehlt(mit, k) : [],
+    dranIdx = ende || iniPhase ? -1 : Math.max(0, reihe.findIndex((e) => e.id === k?.dran)),
     letzter = ende || dranIdx === reihe.length - 1,
     neueRunde = () => partyServer.value.ergaenzen(s.code, `kampf`, { dran: reihe[0].id, kr: (k.kr || 1) + 1 }).catch(mm()),
     weiter = () => zugBeenden().catch(mm()),
-    gegner = Object.entries(k?.gegner ?? {}).filter(([, g]) => g);
+    gegner = Object.entries(k?.gegner ?? {}).filter(([, g]) => g),
+    ausserhalb = gegner.filter(([id]) => !reihe.some((e) => e.id === id)),
+    lt = k?.aktiv ? lageText(k.lage) : ``,
+    knoepfe = (id, g) =>
+      jsx(`div`, {
+        class: `gegner-knoepfe`,
+        children: [
+          !g.aus && jsx(`button`, { class: `btn ton`, onClick: () => setAktion(id), children: `Aktion` }),
+          jsx(`button`, { class: `btn ton`, onClick: () => setTreffer({ id, g, tp: 0, rs: !0 }), children: `Treffer` }),
+          jsx(`button`, { class: `btn txt`, "aria-label": `${g.name} bearbeiten`, onClick: () => setNeu({ id, ...g }), children: `✎` }),
+        ],
+      }),
+    werte = (g) => {
+      let f = gegnerEffektiv(g);
+      return `LeP ${g.lep ?? g.lepMax}/${g.lepMax} · AT ${f.at ?? `–`} · PA ${f.pa ?? `–`} · RS ${g.rs ?? 0}${f.wunden ? ` · ${f.wunden === 1 ? `1 Wunde` : `${f.wunden} Wunden`}` : ``}${f.kampfunfaehig ? ` · kampfunfähig` : ``}`;
+    };
   return jsx(`div`, {
     class: `card`,
     children: [
@@ -2402,19 +2430,22 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
             jsx(`button`, {
               // 1.81: „Kampf starten“ ist die Hauptaktion (gelb gefüllt)
               class: k?.aktiv ? `btn ton` : `btn`,
-              onClick: () =>
-                kampfSetzen(`kampf`, k?.aktiv ? { ...k, aktiv: !1 } : { ...(k ?? {}), aktiv: !0, kr: 1, dran: reihe[0]?.id ?? null }).catch(mm()),
+              onClick: () => (k?.aktiv ? kampfSetzen(`kampf`, { ...k, aktiv: !1, lage: null }).catch(mm()) : setStart(!0)),
               children: k?.aktiv ? `Kampf beenden` : `Kampf starten`,
             }),
         ],
       }),
-      jsx(`div`, {
+      !k?.aktiv && jsx(`div`, {
         class: `small muted`,
         style: `margin:2px 0 8px`,
-        children: meister
-          ? `Helden erscheinen, sobald sie ihre Initiative gewürfelt haben. Gegner legst du unten an.`
-          : `Nach Initiative, höchste zuerst. Wer noch nicht gewürfelt hat, fehlt hier.`,
+        children: meister ? `Lege zuerst die Gegner an. Beim Start bestimmst du die Bedingungen, dann würfeln alle Spieler ihre Initiative.` : `Sobald der Meister den Kampf startet, würfelst du deine Initiative.`,
       }),
+      k?.aktiv && (lt || meister) && jsx(`div`, { class: `row lage-info`, children: [jsx(`span`, { class: `small muted grow`, children: lt || `Normale Bedingungen` }), meister && jsx(`button`, { class: `btn txt`, onClick: () => setStart(!0), children: `Bedingungen` })] }),
+      iniPhase && jsx(`div`, { class: `hinweis`, role: `status`, children: [
+        fehlt.length ? `Initiative fehlt noch: ${fehlt.map((id) => mit[id]?.held || `?`).join(`, `)}` : `Alle haben gewürfelt.`,
+        meister && reihe.length > 0 && jsx(`button`, { class: `btn ton block`, style: `margin-top:8px`, onClick: () => partyServer.value.ergaenzen(s.code, `kampf`, { dran: reihe[0].id }).catch(mm()), children: `Ohne Warten beginnen` }),
+      ] }),
+      meister && jsx(OffeneAngriffe, { mit }),
       reihe.length > 0 &&
         jsx(`ol`, {
           class: `zugfolge`,
@@ -2428,82 +2459,53 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
                   e.art === `held`
                     ? jsx(Avatar, { bild: e.m.bild || portraitPfad(e.m.klasse, e.m.geschlecht), name: e.name, groesse: 32 })
                     : jsx(`span`, { class: `gegner-punkt`, children: `☠` }),
-                  jsx(`span`, {
-                    class: `grow`,
-                    children: [
-                      e.name,
-                      meister && e.art === `gegner` &&
-                        jsx(`span`, { class: `small muted`, children: ` · LeP ${e.g.lep ?? e.g.lepMax}/${e.g.lepMax}${e.g.wunden ? ` · ${e.g.wunden} W. (AT/PA −${2 * e.g.wunden})` : ``}${gegnerEffektiv(e.g).kampfunfaehig ? ` · kampfunfähig` : ``}` }),
-                    ],
-                  }),
+                  jsx(`span`, { class: `grow`, children: [e.name, meister && e.art === `gegner` && jsx(`span`, { class: `small muted`, style: `display:block`, children: werte(e.g) })] }),
                   jsx(`b`, { children: [`INI `, e.ini] }),
+                  // 1.142: Aktionen des Gegners direkt in der Reihenfolge
+                  meister && e.art === `gegner` && knoepfe(e.id, e.g),
                 ],
               },
               e.art + e.id,
             ),
           ),
         }),
-      meister && k?.aktiv && reihe.length > 0 &&
+      meister && k?.aktiv && !iniPhase && reihe.length > 0 &&
         jsx(`div`, { class: `runden-knoepfe`, children: [
           !letzter && jsx(`button`, { class: `btn grow`, onClick: weiter, children: reihe[dranIdx]?.art === `gegner` ? `Zug von ${reihe[dranIdx].name} beenden ›` : `Zug beenden (${reihe[dranIdx]?.name ?? `–`}) ›` }),
           jsx(`button`, { class: letzter ? `btn grow` : `btn ton`, onClick: neueRunde, children: letzter ? `Nächste Kampfrunde (KR ${(k.kr || 1) + 1}) ›` : `Nächste KR` }),
         ] }),
       !meister && ende && jsx(`div`, { class: `small muted`, role: `status`, style: `margin-top:8px`, children: `Alle waren dran – der Meister startet die nächste Kampfrunde.` }),
+      meister && ausserhalb.length > 0 && jsx(Fragment, { children: [
+        jsx(`div`, { class: `hud-unter`, style: `margin-top:14px`, children: `Außer Gefecht oder ohne Initiative` }),
+        ausserhalb.map(([id, g]) => jsx(`div`, { class: `gegner-zeile` + (g.aus ? ` aus` : ``), children: [jsx(`div`, { class: `grow`, children: [jsx(`b`, { children: g.name }), jsx(`div`, { class: `small muted`, children: werte(g) })] }), knoepfe(id, g)] }, id)),
+      ] }),
       meister &&
-        jsx(Fragment, {
+        jsx(`div`, {
+          class: `row`,
+          style: `gap:8px;margin-top:12px`,
           children: [
-            jsx(`div`, { class: `hud-unter`, style: `margin-top:14px`, children: `Gegner & NSC` }),
-            gegner.length === 0 && jsx(`div`, { class: `small muted`, children: `Noch keine Gegner – leg unten einen an oder wähle einen aus dem Bestiarium.` }),
-            gegner.map(([id, g]) =>
-              jsx(
-                `div`,
-                {
-                  class: `gegner-zeile` + (g.aus ? ` aus` : ``),
-                  children: [
-                    jsx(`div`, {
-                      class: `grow`,
-                      children: [
-                        jsx(`b`, { children: g.name }),
-                        jsx(`div`, {
-                          class: `small muted`,
-                          children: (() => {
-                            let f = gegnerEffektiv(g),
-                              mitW = (basis, eff) => (basis == null || basis === `` ? `–` : f.wunden ? `${eff} (${basis})` : basis);
-                            return `LeP ${g.lep ?? g.lepMax}/${g.lepMax} · AT ${mitW(g.at, f.at)} PA ${mitW(g.pa, f.pa)} · RS ${g.rs ?? 0} · ${wundregelText(g)} · INI ${typeof g.ini == `number` ? mitW(g.ini, f.ini) : `–`}${g.tp ? ` · TP ${g.tp}` : ``}${f.wunden ? ` · ${f.wunden} Wunde(n): AT/PA/INI −${2 * f.wunden}, GS −${f.wunden}` : ``}${g.aus ? ` · außer Gefecht` : f.kampfunfaehig ? ` · kampfunfähig (≤ 5 LeP)` : ``}`;
-                          })(),
-                        }),
-                        g.notiz && jsx(`div`, { class: `small`, children: g.notiz }),
-                      ],
-                    }),
-                    jsx(`button`, { class: `btn ton`, onClick: () => setTreffer({ id, g, tp: 0, rs: !0 }), children: `Treffer` }),
-                    jsx(`button`, { class: `btn txt`, onClick: () => setNeu({ id, ...g }), children: `✎` }),
-                  ],
-                },
-                id,
-              ),
-            ),
-            jsx(`div`, {
-              class: `row`,
-              style: `gap:8px;margin-top:8px`,
-              children: [
-                jsx(`button`, {
-                  class: `btn ton grow`,
-                  onClick: () => setNeu({ id: null, name: ``, lepMax: 30, at: 12, pa: 8, rs: 1, ws: 6, iniBasis: 10, iniWurf: `1W6`, ini: null, tp: `1W6+4`, notiz: ``, anzahl: 1 }),
-                  children: `+ Gegner / NSC`,
-                }),
-                gegner.length > 0 &&
-                  jsx(`button`, {
-                    class: `btn ton`,
-                    onClick: async () => {
-                      for (let [id, g] of gegner) g && !g.aus && (await kampfSetzen(`kampf/gegner/${id}`, { ...g, ini: gegnerIniWurf(g) }));
-                      zeigeMeldung(`INI für alle Gegner gewürfelt`, !1, `ok`);
-                    },
-                    children: `INI würfeln`,
-                  }),
-              ],
+            jsx(`button`, {
+              class: `btn ton grow`,
+              onClick: () => setNeu({ id: null, name: ``, lepMax: 30, at: 12, pa: 8, rs: 1, ws: 6, iniBasis: 10, iniWurf: `1W6`, ini: null, tp: `1W6+4`, notiz: ``, anzahl: 1 }),
+              children: `+ Gegner / NSC`,
             }),
+            gegner.length > 0 &&
+              jsx(`button`, {
+                class: `btn ton`,
+                onClick: async () => {
+                  for (let [id, g] of gegner) g && !g.aus && (await kampfSetzen(`kampf/gegner/${id}`, { ...g, ini: gegnerIniWurf(g) }));
+                  zeigeMeldung(`INI für alle Gegner gewürfelt`, !1, `ok`);
+                },
+                children: `INI würfeln`,
+              }),
           ],
         }),
+      jsx(Sheet, { open: start, onClose: () => setStart(!1), children: start && jsx(KampfStart, { mit, k, fertig: () => setStart(!1) }) }),
+      jsx(Sheet, {
+        open: !!(aktion && k?.gegner?.[aktion]),
+        onClose: () => setAktion(null),
+        children: aktion && k?.gegner?.[aktion] && jsx(GegnerAktion, { id: aktion, g: k.gegner[aktion], mit, k, onTreffer: () => { let g = k.gegner[aktion]; (setTreffer({ id: aktion, g, tp: 0, rs: !0 }), setAktion(null)); } }, aktion),
+      }),
       jsx(Sheet, {
         open: !!neu,
         onClose: () => setNeu(null),
@@ -2829,16 +2831,16 @@ function MeisterKarte({ mitglieder: mit }) {
   });
 }
 
-function SchadenSenden({ an, mit, fertig, empf }) {
-  let [art, setArt] = useState(`schaden`),
+function SchadenSenden({ an, mit, fertig, empf, vor = {} }) {
+  let [art, setArt] = useState(vor.art === `zustand` ? `zustand` : `schaden`),
     [tp, setTp] = useState(0),
     [tpA, setTpA] = useState(!1),
     [rs, setRs] = useState(!0),
     [zone, setZone] = useState(-1),
-    [name, setName] = useState(``),
+    [name, setName] = useState(vor.name ?? ``),
     [zart, setZart] = useState(`Sonstiges`),
     [wirk, setWirk] = useState(``),
-    [text, setText] = useState(``);
+    [text, setText] = useState(vor.text ?? ``);
   return jsx(Fragment, {
     children: [
       jsx(`h3`, { children: `Schaden / Zustand senden` }),
@@ -2964,7 +2966,8 @@ function MeisterPost() {
     d = partyDaten.value,
     h = aktHeld.value;
   if (!s || s.rolle === `meister` || !s.heldId || !d) return null;
-  let akt = Object.entries(d.aktionen?.[s.heldId] ?? {}).filter(([, a]) => a),
+  // Angriffe von Gegnern zeigt AngriffPost
+  let akt = Object.entries(d.aktionen?.[s.heldId] ?? {}).filter(([, a]) => a && a.art !== `angriff`),
     anf = Object.entries(d.anfragen ?? {}).filter(([, a]) => a && (!a.an || a.an.includes(s.heldId)) && !a.antworten?.[s.heldId]);
   if (!akt.length && !anf.length) return null;
   let richtig = h?.id === s.heldId,
@@ -3011,7 +3014,7 @@ function MeisterPost() {
                         { art: `Tracker`, text: `Vom Meister: alles aufgefüllt${a.wunden ? `, Wunden entfernt` : ``}` },
                       );
                     else if (a.art === `schaden`) {
-                      let t = yi(h, { tp: a.tp, tpA: !!a.tpA, zone: a.zone >= 0 ? a.zone : regelAn(h, `Zonen`) ? null : 7, rsAbziehen: !!a.rs, ignorieren: !1 }),
+                      let t = yi(h, { tp: a.tp, tpA: !!a.tpA, zone: a.zone >= 0 ? a.zone : regelAn(h, `Zonen`) ? null : 7, rsAbziehen: !!a.rs, art: a.trArt ?? ``, ignorieren: !1 }),
                         n = [];
                       (heldAendern((e) => { n = t.aenderung(e); }, { art: `Schaden`, text: `Vom Meister: ${t.text}` }), (letzterWurf.value = t));
                     } else
@@ -3426,7 +3429,13 @@ function MeisterSpalten({ tabs, tab, d, code, mitglieder, eigeneId }) {
       class: `m-spalten-kopf`,
       children: [
         zwei && typeof sp.breite == `number` && jsx(`button`, { class: `btn txt`, onClick: () => merke({ breite: null }), children: `Breite automatisch` }),
-        jsx(`button`, { class: `btn txt`, onClick: () => merke({ zwei: !zwei }), children: zwei ? `Nur eine Spalte` : `Zwei Spalten` }),
+        jsx(`button`, {
+          class: `icon-btn spalten-knopf`,
+          title: zwei ? `Nur eine Spalte zeigen` : `Zwei Spalten zeigen`,
+          "aria-label": zwei ? `Nur eine Spalte zeigen` : `Zwei Spalten zeigen`,
+          onClick: () => merke({ zwei: !zwei }),
+          children: jsx(`svg`, { class: `i`, viewBox: `0 0 24 24`, "aria-hidden": `true`, children: [jsx(`rect`, { x: 3, y: 4, width: 18, height: 16, rx: 2.5 }), !zwei && jsx(`path`, { d: `M12 4v16` })] }),
+        }),
       ],
     }),
     jsx(`div`, {

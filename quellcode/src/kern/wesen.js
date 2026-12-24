@@ -83,7 +83,7 @@ function wesenZahl(v) {
   return m ? +m[0] : 0;
 }
 function wesenTp(tp) {
-  let m = String(tp ?? ``).replace(/\s/g, ``).match(/^(\d*W\d+(?:[+-]\d+)?|\d+)/i);
+  let m = String(tp ?? ``).replace(/\s/g, ``).replace(/−/g, `-`).match(/^(\d*W\d+(?:[+-]\d+)?|\d+)/i);
   return m ? m[1] : ``;
 }
 function wesenKurz(w) {
@@ -97,6 +97,9 @@ function wesenZuGegner(w) {
   let a = (w.at ?? []).find((x) => wesenTp(x[3])) ?? w.at?.[0];
   return {
     name: w.n,
+    // 1.142: Verweis ins Bestiarium für alle Angriffe, Fähigkeiten und Zauber
+    wesen: w.n,
+    ...(wesenZahl(w.asp) ? { asp: wesenZahl(w.asp) } : {}),
     lepMax: Math.max(1, wesenZahl(w.lep)),
     at: a ? wesenKampfwert(w, a[2]) : 0,
     pa: wesenKampfwert(w, w.pa),
@@ -172,6 +175,7 @@ export {
   gegnerIniWurf,
   wesenZahl,
   wesenTp,
+  wesenKampfwert,
   wesenKurz,
   wesenZuGegner,
   begleiterAusWesen,

@@ -1305,6 +1305,9 @@ function gi(e, t, n = Math.random) {
       `Hohe Initiative (INI ${e.kampf.kr.ini}): Abwehr erleichtert`,
       mitVorzeichen(E),
     );
+  // 1.142: glückliche Attacke eines Gegners – Abwehr nur mit halbem Wert (WdS S. 84)
+  let halb = t.halb && (u === `PA` || u === `AW`) ? Math.max(0, h - runden(h / 2)) : 0;
+  halb && i.z(`Glückliche Attacke des Gegners: halber Abwehrwert`, mitVorzeichen(-halb));
   let D;
   u === `FK` && t.mod + y.erschw + w > h
     ? (i.z(
@@ -1320,7 +1323,7 @@ function gi(e, t, n = Math.random) {
       }))
     : ((D = li(
         e,
-        h - t.mod - y.erschw - w - C - S + ee + te - re + E,
+        h - halb - t.mod - y.erschw - w - C - S + ee + te - re + E,
         i,
         n,
         m,

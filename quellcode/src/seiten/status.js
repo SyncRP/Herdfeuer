@@ -143,6 +143,7 @@ import {
 import {
   KampfProbe,
   gefuehrteWaffe,
+  iniGesperrt,
 } from './kampf.js';
 import {
   Hp,
@@ -1091,6 +1092,7 @@ function HudWerte() {
         `INI`,
         typeof s.ini == `number` ? s.ini : a ? a.ini : t.iniEff,
         () => {
+          if (iniGesperrt(e)) return;
           let t = initiativeWurf(e, f?.typ === `nk` ? f.id : null);
           (heldAendern(t.aenderung, {
             art: `Initiative`,
@@ -1427,6 +1429,7 @@ function KampfwerteKarte() {
   let [_ir, _sir] = useState(null),
     _kr = e.kampf.kr,
     _iniW = () => {
+      if (iniGesperrt(e)) return;
       let t = gefuehrteWaffe(e),
         n = initiativeWurf(e, t?.typ === `nk` ? t.id : null);
       (heldAendern(n.aenderung, {
