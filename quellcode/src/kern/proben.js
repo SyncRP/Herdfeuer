@@ -1,4 +1,5 @@
 // Herdfeuer – Rechenkern: proben (seit 1.93.3 aus app.js ausgelagert)
+import { VN_PROBEN } from '../daten/vnproben.js';
 import { EIGENSCHAFTEN, berechneWerte, effektZeilen, eigModListe, sfDaten, vnDaten, P, effektFlag, regelAn, talentDaten, vnEigMalus } from './werte.js';
 
 var talGruppe = (n) => talentDaten.get(n)?.gruppe ?? ``,
@@ -82,7 +83,6 @@ function fa(e, t, n, r = ``, i = ``) {
     vn === `Lahm` && tal && talGruppe(n) === `Körper` && a.push({ name: `VN Lahm`, wert: -3, abfrage: `fragen`, label: `Lahm`, text: `Beinarbeit nötig: Probe um 3 erschwert (WdH S. 266).` });
     [`Einarmig`, `Einhändig`].includes(vn) && tal && a.push({ name: `VN ${vn}`, wert: vn === `Einarmig` ? -10 : -5, abfrage: `fragen`, label: vn, text: `Die Handlung erfordert beide Hände (WdH S. 261f.).` });
     [`Einarmig`, `Einhändig`].includes(vn) && /^eigenschaftsprobe$/i.test(t) && a.push({ name: `VN ${vn}`, wert: vn === `Einarmig` ? -5 : -3, abfrage: `fragen`, label: vn, text: `Die Handlung erfordert beide Hände (WdH S. 261f.).` });
-    vn === `Richtungssinn` && tal && n === `Orientierung` && a.push({ name: `VN Richtungssinn`, wert: 5, abfrage: `fragen`, label: `Richtungssinn`, text: `Orientierung im heimischen Geländetyp um 5 erleichtert (WdH S. 256).` });
     // 1.136: Aussehen, Ruf der Aura, magische Nachteile
     let aus = { 'Gut Aussehend': [1, 1], 'Herausragendes Aussehen': [3, 2], Unansehnlich: [-2, 0], 'Widerwärtiges Aussehen': [-5, 0] }[vn];
     aus && tal && (talGruppe(n) === `Gesellschaft` || talentDaten.get(n)?.probe?.includes(`CH`)) && a.push({ name: `VN ${vn}`, wert: aus[0], abfrage: `fragen`, label: vn, text: `Das Aussehen spielt eine Rolle: Probe ${aus[0] > 0 ? `um ${aus[0]} erleichtert` : `um ${-aus[0]} erschwert`} (WdH S. 252–274).` });
@@ -97,7 +97,6 @@ function fa(e, t, n, r = ``, i = ``) {
     vn === `Schwanzlos` && /^eigenschaftsprobe$/i.test(t) && n === `GE` && a.push({ name: `VN Schwanzlos`, wert: -1, abfrage: ``, label: vn, text: `GE-Proben um 1 erschwert (WdH S. 269).` });
     [`Guter Ruf`, `Schlechter Ruf`].includes(vn) && w && tal && talGruppe(n) === `Gesellschaft` && a.push({ name: `VN ${vn}`, wert: (vn === `Guter Ruf` ? 1 : -1) * Math.floor(w / 2), abfrage: `fragen`, label: vn, text: `Der Ruf ist dem Gegenüber bekannt: je 2 Punkte 1 Punkt (WdH S. 252, 269).` });
     vn === `Weltfremd` && w && /^(eigenschafts|talent)probe$/i.test(t) && a.push({ name: `VN Weltfremd`, wert: -w, abfrage: `fragen`, label: `Weltfremd${z}`, text: `Die Probe berührt diesen Bereich: erschwert um ${w} (WdH S. 273).` });
-    vn === `Sensibler Geruchssinn` && w && tal && n === `Selbstbeherrschung` && a.push({ name: `VN Geruchssinn`, wert: -w, abfrage: `fragen`, label: `Sensibler Geruchssinn`, text: `Gegen Gestank: erschwert um ${w} (WdH S. 270).` });
     vn === `Herausragender Sinn` && tal && n === `Sinnenschärfe` && a.push({ name: `VN Sinn`, wert: 5 * Math.max(1, w), abfrage: `fragen`, label: `Herausragender Sinn${z}`, text: `Probe mit diesem Sinn: erleichtert um ${5 * Math.max(1, w)} (WdH S. 253).` });
     vn === `Eingeschränkter Sinn` && tal && n === `Sinnenschärfe` && a.push({ name: `VN Sinn eingeschränkt`, wert: -5, abfrage: `fragen`, label: `Eingeschränkter Sinn${z}`, text: `Probe mit diesem Sinn: erschwert um 5 (WdH S. 262).` });
     vn === `Fluch der Finsternis` && w && zau && a.push({ name: `VN Fluch der Finsternis`, wert: -w, abfrage: `fragen`, label: `Bei Tag (Fluch der Finsternis)`, text: `Zauber bei Tag: erschwert um ${w} (WdH S. 263).` });
@@ -111,9 +110,8 @@ function fa(e, t, n, r = ``, i = ``) {
       da(String(e.ziel ?? ``), n, r, i) &&
       a.push(e);
   }
-  // 1.138: Schlechte Eigenschaft wirkt (WdH S. 268) – eine Auswahl für alle
-  let schl = schlechteWahl(e, t);
-  schl.length && a.push({ name: SCHLECHT, wert: 0, abfrage: `fragen`, label: `Nachteil`, text: `Wenn sie in dieser Lage zutrifft (WdH S. 268)`, wahl: schl });
+  // 1.139: alle übrigen Vor- und Nachteile aus der Tabelle, Schlechte Eigenschaften (WdH S. 268)
+  a.push(...vnTabelle(e, t, n), ...schlechteWahl(e, t));
   /^talentprobe$/i.test(t) && a.push(...armFragen(e, talentDaten.get(n)?.probe ?? []));
   /^eigenschaftsprobe$/i.test(t) && a.push(...armFragen(e, [n]));
   P(e, `Signaturkenntnis`) && /^zauberprobe$/i.test(t) && /^(Odem Arcanum|Analys|Oculus Astralis)/.test(n) && a.push({ name: `Signaturkenntnis`, wert: 2, abfrage: `fragen`, label: `Signatur erkennen`, text: `SF Signaturkenntnis: um 2 erleichtert (WdH S. 290).` });
@@ -133,29 +131,54 @@ function armWerte(e, eig, werte, sf, s) {
   }
   return m ? werte.map((w, i) => (eig[i] === `FF` || eig[i] === `KK` ? w - m : w)) : werte;
 }
-const SCHLECHT = `Schlechte Eigenschaft`;
 /** Talentproben um den Wert, Eigenschaftsproben um den halben Wert erschwert; Weltfremd hat eine eigene Abfrage. */
 function schlechteWahl(e, t) {
   let tal = /^talentprobe$/i.test(t);
   if (!tal && !/^eigenschaftsprobe$/i.test(t)) return [];
   return Object.entries(e.vn ?? {})
     .filter(([n, x]) => vnDaten.get(n)?.typ === `S` && n !== `Weltfremd` && Number(x?.stufe) > 0)
-    .map(([n, x]) => ({ name: n, label: `${n}${x.ziel ? ` (${x.ziel})` : ``} ${x.stufe}`, wert: -(tal ? Number(x.stufe) : Math.round(Number(x.stufe) / 2)) }))
-    .sort((p, q) => p.label.localeCompare(q.label, `de`));
+    .map(([n, x]) => ({ name: `VN ${n}`, vn: n, label: `${n}${x.ziel ? ` (${x.ziel})` : ``} ${x.stufe}`, abfrage: `fragen`, text: `trifft in dieser Lage zu (WdH S. 268)`, wert: -(tal ? Number(x.stufe) : Math.round(Number(x.stufe) / 2)) }));
+}
+function vnTabelle(e, t, n) {
+  let art = { talentprobe: `T`, eigenschaftsprobe: `E`, zauberprobe: `Z` }[t.toLowerCase()];
+  if (!art) return [];
+  let d = art === `T` ? talentDaten.get(n) : null, l = [], tal = art === `T`;
+  VN_PROBEN.forEach(([vn, arten, passt, wert, text, zu], i) => {
+    let x = e.vn?.[vn];
+    if (!x || !arten.includes(art) || !passt(n, d?.gruppe ?? ``, d?.probe ?? [], String(x.ziel ?? ``))) return;
+    l.push({ name: `VN ${vn} #${i}`, vn, wert, je: zu?.je, max: zu?.max, abfrage: `fragen`, label: `${vn}${x.ziel ? ` (${x.ziel})` : ``}${zu?.kurz ? `: ${zu.kurz}` : ``}`, text: text.replace(`(S.`, `(WdH S.`) });
+  });
+  // Magiegespür: ODEM und OCULUS um ein Fünftel des TaW leichter (WdH S. 255)
+  let mg = art === `Z` && /^(Odem Arcanum|Oculus Astralis)/.test(n) ? Math.round((e.talente?.[`Magiegespür`]?.taw ?? 0) / 5) : 0;
+  mg > 0 && l.push({ name: `VN Magiegespür`, vn: `Magiegespür`, wert: mg, abfrage: ``, label: `Magiegespür`, text: `` });
+  let sa = art === `Z` && /^Schleier/.test(n) ? Number(e.vn?.[`Schwache Ausstrahlung`]?.stufe) || 0 : 0;
+  sa > 0 && l.push({ name: `VN Schwache Ausstrahlung`, vn: `Schwache Ausstrahlung`, wert: sa, abfrage: ``, label: `Schwache Ausstrahlung`, text: `` });
+  // Meisterhandwerk: je AsP TaW +2 für diese Probe, höchstens doppelter TaW (WdH S. 255)
+  let mh = tal && e.vn?.Meisterhandwerk, taw = Number(e.talente?.[n]?.taw) || 0;
+  mh && taw > 0 && String(mh.ziel ?? ``).toLowerCase().includes(n.toLowerCase()) && l.push({ name: MEISTERHAND, vn: `Meisterhandwerk`, wert: `?`, eigen: !0, max: Math.min(Math.ceil(taw / 2), berechneWerte(e).asp), abfrage: `fragen`, label: `Meisterhandwerk`, text: `AsP einsetzen: je AsP TaW +2 (WdH S. 255)` });
+  return l;
+}
+const MEISTERHAND = `VN Meisterhandwerk`;
+/** Vor- und Nachteile einer Probe: erst Vorteile (erleichtern), dann Nachteile. */
+function vnTeilen(liste) {
+  let vn = liste.filter((x) => x.name.startsWith(`VN `) && x.abfrage === `fragen`), gut = (x) => (String(x.wert).trim() === `?` ? (x.je ?? 1) > 0 : x.wert > 0), abc = (p, q) => p.label.localeCompare(q.label, `de`);
+  return { rest: liste.filter((x) => !vn.includes(x)), vorteile: vn.filter(gut).sort(abc), nachteile: vn.filter((x) => !gut(x)).sort(abc) };
+}
+/** Name im Rechenweg: „Vorteil Wohlklang“, „Nachteil Höhenangst 5“, „SF …“ */
+function postenName(i) {
+  if (!i.name.startsWith(`VN `)) return i.label ?? `SF ` + i.name;
+  let vn = i.vn ?? i.name.slice(3), typ = vnDaten.get(vn)?.typ ?? (Number(i.wert) > 0 ? `V` : `N`);
+  return `${typ === `V` ? `Vorteil` : `Nachteil`} ${i.label ?? vn}`;
 }
 function pa(e, t, n) {
   let r = 0;
   for (let i of e) {
     let e = t[i.name];
-    if (i.wahl) {
-      let w = i.wahl.find((x) => x.name === e);
-      w && ((r += w.wert), n.z(`Nachteil ${w.label}`, mitVorzeichen(-w.wert)));
-      continue;
-    }
+    if (i.eigen) continue;
     if (!(i.abfrage !== `fragen` || (e !== void 0 && e !== !1))) continue;
     let a =
-      String(i.wert).trim() === `?` ? Number(e) || 0 : Number(i.wert) || 0;
-    a && ((r += a), n.z(i.label ?? `SF ` + i.name, mitVorzeichen(-a)));
+      String(i.wert).trim() === `?` ? Math.min(i.max ?? 99, Number(e) || 0) * (i.je ?? 1) : Number(i.wert) || 0;
+    a && ((r += a), n.z(postenName(i), mitVorzeichen(-a)));
   }
   return r;
 }
@@ -301,6 +324,9 @@ function fremdRep(e, z) {
 }
 
 export {
+  MEISTERHAND,
+  postenName,
+  vnTeilen,
   armWerte,
   talGruppe,
   wuerfelHorcher,

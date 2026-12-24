@@ -57,6 +57,7 @@ test('Spieler tritt mit seinem Helden bei, der Meister sieht ihn live', async ()
     Object.assign(l[0], { name: 'Alrik Testmann', rasse: 'Mittelländer', kultur: 'Mittelreich', profession: 'Standard-Krieger' });
     l[0].ers = { ...(l[0].ers ?? {}), fertig: true };
     l[0].talente = { ...(l[0].talente ?? {}), Sinnenschärfe: { taw: 5 } };
+    l[0].vn = { ...l[0].vn, Jähzorn: { stufe: 7 } };
     localStorage.setItem('dsa41.helden.v1', JSON.stringify(l));
   });
   await p.reload();
@@ -123,6 +124,10 @@ test('Probe anfordern: Spieler würfelt, Meister sieht das Ergebnis', async () =
   await sheet.getByRole('button', { name: 'Anfordern', exact: true }).click();
   const post = S.page.locator('.meister-post');
   await post.getByText('Probe: MU').waitFor();
+  // 1.139: Vor- und Nachteile stehen auch bei Proben des Meisters zur Wahl
+  await post.locator('.chip', { hasText: 'Jähzorn 7 (+4)' }).click();
+  await post.locator('.chip[aria-pressed="true"]', { hasText: 'Jähzorn 7' }).waitFor();
+  await S.foto('5-probe-nachteil');
   await S.page.evaluate(() => (Math.random = () => 0)); // erzwingt eine 1
   await post.getByRole('button', { name: 'Würfeln' }).click();
   await warteBis(async () => Object.values((await party('anfragen')) ?? {})[0]?.antworten?.[S.heldId], 'Antwort auf dem Server');

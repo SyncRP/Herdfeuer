@@ -100,7 +100,7 @@ import {
 import {
   WESEN,
 } from '../daten/bestiarium.js';
-import {
+import { vnTeilen,
   eigenschaftsProbe,
   fa,
   mitVorzeichen,
@@ -134,7 +134,7 @@ import {
   wurfArt,
   yi,
   InfoI,
-  SchlechteWahl,
+  VNWahl,
 } from './bausteine.js';
 import {
   BilderMeister,
@@ -2911,7 +2911,8 @@ function anfrageSfListe(h, a) {
       : a.art === `Zauber`
         ? fa(h, `Zauberprobe`, a.name, ``, zauberDaten.get(a.name)?.merkmale ?? ``)
         : fa(h, `Talentprobe`, a.name, talentDaten.get(a.name)?.gruppe ?? ``);
-  return l.filter((x) => x.abfrage === `fragen`);
+  // Meisterhandwerk kostet AsP und geht nur im eigenen Probenfenster
+  return l.filter((x) => x.abfrage === `fragen` && !x.eigen);
 }
 
 function anfrageWuerfeln(h, a, rnd = Math.random, spez = !1, sf = {}) {
@@ -3010,6 +3011,7 @@ function MeisterPost() {
           `div`,
           {
             class: `post-zeile`,
+            style: `flex-wrap:wrap`,
             children: [
               jsx(`div`, { class: `grow`, children: `Probe: ${a.name}${a.mod ? ` ${mitVorzeichen(a.mod)}` : ``}` }),
               richtig &&
@@ -3020,8 +3022,7 @@ function MeisterPost() {
                   children: [jsx(`input`, { type: `checkbox`, checked: !!spezAn[id], onChange: (e) => setSpezAn({ ...spezAn, [id]: e.target.checked }) }), `Spez. ${anfrageSpez(h, a)} (+2)`],
                 }),
               ...(richtig
-                ? anfrageSfListe(h, a).map((x) =>
-                    x.wahl ? jsx(SchlechteWahl, { q: x, value: sfAn[id]?.[x.name], onChange: (v) => setSfAn({ ...sfAn, [id]: { ...sfAn[id], [x.name]: v } }) }, x.name) :
+                ? vnTeilen(anfrageSfListe(h, a)).rest.map((x) =>
                     String(x.wert).trim() === `?`
                       ? jsx(`label`, {
                           class: `small`,
@@ -3035,6 +3036,7 @@ function MeisterPost() {
                         }, x.name),
                   )
                 : []),
+              richtig && jsx(`div`, { style: `flex-basis:100%`, children: jsx(VNWahl, { liste: anfrageSfListe(h, a), sf: sfAn[id] ?? {}, setze: (v) => setSfAn({ ...sfAn, [id]: v }) }) }),
               jsx(`button`, {
                 class: `btn`,
                 disabled: !richtig,

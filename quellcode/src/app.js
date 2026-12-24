@@ -1,5 +1,6 @@
 const __APP_VERSION__ = `1.15.1`;
 // Spieldaten (seit 1.94 in src/daten/)
+import { VN_PROBEN } from './daten/vnproben.js';
 import { ZauberHalten, ZauberUnterbrechen } from './seiten/zauberhilfe.js';
 import { beschwoerungZahlen, bindbar, bundsaenger, dienstKosten, druidenrache, nachtBindung, ottaBeginnen, racheZurueck, skelettKosten } from './kern/beschwoerung.js';
 import { blutErlaubt, blutRitual, blutVorrat, blutZahlen, istBeschwoerung } from './kern/blutmagie.js';
@@ -175,6 +176,8 @@ import {
   qi,
 } from './kern/liturgie.js';
 import {
+  MEISTERHAND,
+  vnTeilen,
   Ca,
   RechenSchritte,
   Sa,
@@ -275,7 +278,7 @@ import {
   Ra,
   to,
   istIkosaeder,
-  SchlechteWahl,
+  VNWahl,
 } from './seiten/bausteine.js';
 import {
   Do,
@@ -3405,8 +3408,8 @@ function Eo() {
                   e.name,
                 ),
               ),
-            Me.map((e) =>
-              e.wahl ? jsx(SchlechteWahl, { q: e, value: s[e.name], onChange: (t) => c({ ...s, [e.name]: t }) }, e.name) :
+            jsx(VNWahl, { liste: Me, sf: s, setze: c }),
+            vnTeilen(Me).rest.map((e) =>
               jsx(
                 Do,
                 {
@@ -3895,7 +3898,7 @@ function Eo() {
                   (wirkungKostenNeu.value = null),
                   k === `lit` && b(A ? i.kap : 0),
                   ee((i.einsen ?? 0) === 3 && (k === `tal` || k === `zau`)),
-                  heldAendern(() => {}, {
+                  heldAendern((h) => { k === `tal` && s[MEISTERHAND] > 0 && J(h, `asp`, -Math.min(Me.find((x) => x.name === MEISTERHAND)?.max ?? 0, s[MEISTERHAND]), !0); }, {
                     art:
                       k === `eig`
                         ? `Eigenschaft`
@@ -10229,6 +10232,8 @@ var Rm = document.getElementById(`app`);
     fallen: { falleForamen, falleSuchen, falleEntschaerfen, falleOhneProbe, falleReaktion, fallenLicht },
     meditation: Ra,
     beschwoerung: Ja,
+    vnProben: VN_PROBEN,
+    vnDaten,
     kontrolle: Xa,
     schaden: schadenWurfI,
     regelAn,

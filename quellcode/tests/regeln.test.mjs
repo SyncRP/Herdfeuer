@@ -1773,18 +1773,37 @@ test('1.137: Spießgespann, MR-Malus als Effekt', async () => {
   assert.equal(r.mr, 3);
 });
 
-// --- 1.138.0 ---
-test('1.138: Schlechte Eigenschaft wirkt – eine Auswahl für alle (WdH S. 268)', async () => {
+// --- 1.139.0 ---
+test('1.139: Vorteile und Nachteile in Proben – Schlechte Eigenschaften, mehrere zugleich, Rechenweg', async () => {
   const r = await page.evaluate((h) => {
-    const H = globalThis.__herdfeuer, k = structuredClone(h), N = 'Schlechte Eigenschaft';
-    k.vn = { Jähzorn: { stufe: 7 }, Höhenangst: { stufe: 5 }, Vorurteile: { stufe: 6, ziel: 'Orks' }, Weltfremd: { stufe: 4 }, Neugier: { stufe: 0 }, Eisern: { stufe: 0 } };
-    k.talente = { ...k.talente, Klettern: { taw: 15 } };
-    const w = H.berechneWerte(k), q = (x, a, n) => H.probenMods(x, a, n, '').find((y) => y.name === N)?.wahl?.map((y) => [y.label, y.wert]) ?? null;
-    const t = (sf) => { const o = H.talentProbe(k, w, 'Klettern', { mod: 0, sf }, () => 0.05); return [o.punkte, o.schritte.some((s) => /^Nachteil /.test(s.text))]; };
+    const H = globalThis.__herdfeuer, k = structuredClone(h);
+    k.vn = { Jähzorn: { stufe: 7 }, Höhenangst: { stufe: 5 }, Vorurteile: { stufe: 6, ziel: 'Orks' }, Weltfremd: { stufe: 4 }, Neugier: { stufe: 0 }, Eisern: { stufe: 0 }, 'Innerer Kompass': { stufe: 0 } };
+    k.talente = { ...k.talente, Klettern: { taw: 15 }, Orientierung: { taw: 9 } };
+    const w = H.berechneWerte(k), q = (a, n) => H.probenMods(k, a, n, '').filter((y) => /^VN/.test(y.name) && y.name !== 'VN Weltfremd').map((y) => [y.label, y.wert]);
+    const t = (n, sf) => { const o = H.talentProbe(k, w, n, { mod: 0, sf }, () => 0.05); return [o.punkte, o.schritte.filter((s) => /^(Vorteil|Nachteil) /.test(s.text)).map((s) => s.text + ' ' + s.wert)]; };
+    const komp = H.probenMods(k, 'Talentprobe', 'Orientierung', '').filter((x) => x.vn === 'Innerer Kompass').map((x) => x.name);
     const e = (sf) => Number(H.eigenschaftsProbe(k, w, 'MU', { mod: 0, sf }, () => 0.5).schritte.find((s) => s.text === '= Zielwert').wert);
-    return { tal: q(k, 'Talentprobe', 'Klettern'), eig: q(k, 'Eigenschaftsprobe', 'MU'), zau: q(k, 'Zauberprobe', 'Odem Arcanum'), ohne: q({ ...k, vn: {} }, 'Talentprobe', 'Klettern'), t: [t({}), t({ [N]: 'Höhenangst' }), t({ [N]: 'Vorurteile' }), t({ [N]: false })], e: [e({}), e({ [N]: 'Jähzorn' })] };
+    return { tal: q('Talentprobe', 'Klettern'), eig: q('Eigenschaftsprobe', 'MU'), zau: q('Zauberprobe', 'Odem Arcanum'), a: t('Klettern', {}), b: t('Klettern', { 'VN Höhenangst': true, 'VN Vorurteile': true }), c: t('Klettern', { 'VN Höhenangst': false }), o: t('Orientierung', { 'VN Höhenangst': true, [komp[0]]: true }), n: komp.length, e: [e({}), e({ 'VN Jähzorn': true })] };
   }, await held());
-  assert.deepEqual(r.tal, [['Höhenangst 5', -5], ['Jähzorn 7', -7], ['Vorurteile (Orks) 6', -6]]);
-  assert.deepEqual(r.eig.map((x) => x[1]), [-3, -4, -3]); assert.equal(r.zau, null); assert.equal(r.ohne, null);
-  assert.deepEqual(r.t, [[15, false], [10, true], [9, true], [15, false]]); assert.equal(r.e[1], r.e[0] - 4);
+  assert.deepEqual(r.tal, [['Jähzorn 7', -7], ['Höhenangst 5', -5], ['Vorurteile (Orks) 6', -6]]);
+  assert.deepEqual(r.eig.map((x) => x[1]), [-4, -3, -3]); assert.deepEqual(r.zau, []);
+  assert.deepEqual([r.a, r.b, r.c].map((x) => x[0]), [15, 4, 15]); assert.deepEqual(r.b[1], ['Nachteil Höhenangst 5 +5', 'Nachteil Vorurteile (Orks) 6 +6']);
+  assert.equal(r.n, 2); assert.equal(r.o[1].length, 2); assert.match(r.o[1].join(), /Vorteil Innerer Kompass (-|−)7/); assert.equal(r.e[1], r.e[0] - 4);
+});
+test('1.139: jeder Vorteil und Nachteil der Tabelle erscheint in passenden Proben (WdH S. 246–274)', async () => {
+  const r = await page.evaluate((h) => {
+    const H = globalThis.__herdfeuer, g = (vn, art, n, ziel) => { const k = structuredClone(h); k.vn = { [vn]: { stufe: 0, ...(ziel ? { ziel } : {}) } }; k.talente.Magiegespür = { taw: 0 }; return H.probenMods(k, art, n, '').filter((x) => x.vn === vn).map((x) => x.wert); };
+    const T = 'Talentprobe', E = 'Eigenschaftsprobe', Z = 'Zauberprobe';
+    const alleDa = H.vnProben.map(([vn]) => vn).filter((vn) => !H.vnDaten.has(vn));
+    const k = structuredClone(h); k.vn = { Vollzauberer: { stufe: 0 }, Meisterhandwerk: { stufe: 0, ziel: 'Klettern, Kochen' } }; k.talente.Klettern = { taw: 7 }; k.energie.asp = 3;
+    const mh = (n) => H.talentProbe(k, H.berechneWerte(k), 'Klettern', { mod: 0, sf: { 'VN Meisterhandwerk': n } }, () => 0.05).punkte;
+    const m = structuredClone(h); m.vn = {}; m.talente.Magiegespür = { taw: 11 };
+    return { alleDa, w: [g('Wohlklang', T, 'Singen'), g('Wohlklang', T, 'Etikette'), g('Wohlklang', T, 'Klettern'), g('Tierfreund', T, 'Reiten'), g('Tierfreund', Z, 'Sanftmut'), g('Eidetisches Gedächtnis', E, 'KL'), g('Eidetisches Gedächtnis', E, 'MU'), g('Resistenz gegen Krankheiten', E, 'KO'), g('Immunität gegen Gift (alle Gifte)', E, 'KO'), g('Eigeboren', T, 'Betören'), g('Richtungssinn', T, 'Wildnisleben'), g('Entfernungssinn', E, 'IN')],
+      n: [g('Lichtscheu', T, 'Klettern'), g('Lichtscheu', E, 'MU'), g('Lichtscheu', Z, 'Odem Arcanum'), g('Übler Geruch', T, 'Etikette'), g('Raubtiergeruch', T, 'Reiten'), g('Sprachfehler', T, 'Überreden'), g('Impulsiv', E, 'IN'), g('Unansehnlich', E, 'CH')],
+      s: [g('Kräfteschub', E, 'KK'), g('Kräfteschub', E, 'MU'), g('Talentschub', T, 'Klettern', 'Klettern'), g('Talentschub', T, 'Kochen', 'Klettern')], mh: [mh(0), mh(1), mh(9)], max: H.probenMods(k, T, 'Klettern', '').find((x) => x.eigen)?.max, mg: H.probenMods(m, Z, 'Odem Arcanum', '').find((x) => x.name === 'VN Magiegespür')?.wert };
+  }, await held());
+  assert.deepEqual(r.alleDa, [], 'alle Namen stehen im Katalog');
+  assert.deepEqual(r.w, [[5], [2], [], [3, 2], [3], [7], [], [7], [15], [3], [5], [3]]);
+  assert.deepEqual(r.n, [[-3], [-1], [-3], [-2], [-5], [-3], [-5], [-2]]);
+  assert.deepEqual(r.s, [['?'], [], ['?'], []]); assert.deepEqual(r.mh, [7, 9, 13]); assert.equal(r.max, 3); assert.equal(r.mg, 2);
 });

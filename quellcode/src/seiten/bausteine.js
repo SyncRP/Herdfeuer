@@ -113,7 +113,7 @@ import {
   katalogEffekt, effektFormel,
   effektText,
 } from '../kern/magie.js';
-import { armWerte,
+import { MEISTERHAND, postenName, vnTeilen, armWerte,
   RechenSchritte,
   Y,
   fa,
@@ -1433,13 +1433,20 @@ function gi(e, t, n = Math.random) {
   );
 }
 
-// 1.138: Auswahl „Schlechte Eigenschaft wirkt“ im Probenfenster und bei Proben des Meisters
-function SchlechteWahl({ q, value, onChange }) {
-  return jsx(`div`, { style: `margin-top:12px`, children: [
-    jsx(`div`, { children: q.label }),
-    jsx(`div`, { class: `small muted`, children: q.text }),
-    jsx(`select`, { class: `f`, style: `margin-top:6px`, 'aria-label': q.label, value: value || ``, onChange: (x) => onChange(x.target.value || !1), children: [jsx(`option`, { value: ``, children: `keine` }), ...q.wahl.map((w) => jsx(`option`, { value: w.name, children: `${w.label}: Probe +${-w.wert}` }, w.name))] }),
+// 1.139: Vor- und Nachteile zum Antippen, im Probenfenster und bei Proben des Meisters
+function VNWahl({ liste, sf, setze }) {
+  let { vorteile, nachteile } = vnTeilen(liste), um = (q) => (q.wert > 0 ? `−${q.wert}` : `+${-q.wert}`);
+  if (!vorteile.length && !nachteile.length) return null;
+  let gruppe = (titel, l) => l.length > 0 && jsx(`div`, { style: `margin-top:12px`, role: `group`, 'aria-label': titel, children: [
+    jsx(`label`, { class: `fl`, children: titel }),
+    jsx(`div`, { class: `chips`, children: l.filter((q) => q.wert !== `?`).map((q) => jsx(`button`, { type: `button`, class: `chip` + (sf[q.name] ? ` on` : ``), 'aria-pressed': !!sf[q.name], onClick: () => setze({ ...sf, [q.name]: !sf[q.name] }), children: `${q.label} (${um(q)})` }, q.name)) }),
+    l.filter((q) => q.wert !== `?` && sf[q.name] && q.text).map((q) => jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: `${q.label}: ${q.text}` }, q.name)),
+    l.filter((q) => q.wert === `?`).map((q) => jsx(`div`, { class: `row`, style: `margin-top:8px`, children: [
+      jsx(`div`, { class: `grow`, children: [jsx(`div`, { children: q.label }), jsx(`div`, { class: `small muted`, children: q.text })] }),
+      jsx(Zaehler, { value: Number(sf[q.name]) || 0, onChange: (v) => setze({ ...sf, [q.name]: v }), min: 0, max: q.max }),
+    ] }, q.name)),
   ] });
+  return jsx(Fragment, { children: [gruppe(`Vorteil`, vorteile), gruppe(`Nachteil`, nachteile)] });
 }
 /** Überlange Spieße für zwei: Pike, Drachentöter */
 function gespannWaffe(w) {
@@ -2066,7 +2073,7 @@ function ta(e, t, n, r, i = Math.random) {
     if (t.abfrage === `fragen` && (e === void 0 || e === !1)) continue;
     let n =
       String(t.wert).trim() === `?` ? Number(e) || 0 : Number(t.wert) || 0;
-    n && ((x += n), f.z(`SF ` + t.name, mitVorzeichen(-n)));
+    n && ((x += n), f.z(postenName(t), mitVorzeichen(-n)));
   }
   let S =
       p + m + h + g - _ + 3 * (y - 1) - b + r.mod - x + sfBoni(e, t, `TAL`, f),
@@ -2368,12 +2375,16 @@ function talentProbe(e, t, n, r, i = Math.random) {
     o = e.talente[n],
     s = new RechenSchritte(),
     c = o.taw,
+    // 1.139: Meisterhandwerk (WdH S. 255)
+    mhF = r.sf?.[MEISTERHAND] > 0 ? fa(e, `Talentprobe`, n, a.gruppe).find((x) => x.name === MEISTERHAND) : null,
+    mh = mhF ? Math.min(mhF.max, Number(r.sf[MEISTERHAND])) : 0,
     // 1.133: ohneBE – die Behinderung steckt schon in den Zuschlägen (Reiten im Kampf)
     l = r.ohneBE ? 0 : effektiveBE(a.be, t.beEff);
   (s.z(`Talentwert (TaW)`, c),
     r.spez &&
       o.spez &&
       ((c += 2), s.z(`Talentspezialisierung ${o.spez} (TaW)`, `+2`)),
+    mh && ((c += Math.min(2 * mh, o.taw)), s.z(`Vorteil Meisterhandwerk (${mh} AsP): TaW`, `+${Math.min(2 * mh, o.taw)}`)),
     // 1.131: Effekte, die den Talentwert heben (z. B. Lied der Lieder)
     effektZeilen(e, `taw:${n}`).forEach(([k, w]) => ((c += w), s.z(`Effekt ${k} (TaW)`, mitVorzeichen(w)))),
     s.z(`Erschwernis (eingegeben)`, mitVorzeichen(r.mod)),
@@ -4213,7 +4224,7 @@ function WirkungBlock({ w }) {
 }
 
 export {
-  SchlechteWahl,
+  VNWahl,
   gespannWaffe,
   KatalogWirkung,
   zauberVariante,
