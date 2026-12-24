@@ -3886,8 +3886,9 @@ function WuerfelBild({ x, w20 }) {
         zahl(50, 52),
       ] });
 }
-function WurfErgebnis({ e, kompakt: t = !1 }) {
-  let erg = e, [n, r] = useState(!t),
+// 1.141: Rechenweg zuerst zugeklappt; „offen“ nur dort, wo er ausdrücklich verlangt wurde
+function WurfErgebnis({ e, kompakt: t = !1, offen = !1 }) {
+  let erg = e, [n, r] = useState(offen),
     _a = wurfArt(e);
   useEffect(() => {
     t || wurfVibrieren(e);

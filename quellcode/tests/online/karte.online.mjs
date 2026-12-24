@@ -122,7 +122,7 @@ test('Höhleneingang als Objekt, Höhlenweg als Linienzug mit Knick', async () =
 
 test('Spieler markiert ein geteiltes Bild, der Meister sieht die Markierung', async () => {
   const mp = M.page, sp = S.page;
-  await reiter(M, 'Meister');
+  await reiter(M, 'Aktionen');
   await mp.locator('.meister-tasten button', { hasText: 'Bild teilen' }).click();
   const sheet = mp.locator('.sheet', { hasText: 'Bild teilen' });
   await sheet.locator('input[type=file]').setInputFiles(new URL('../../public/portraits/barbar_m.webp', import.meta.url).pathname);

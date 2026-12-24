@@ -2346,7 +2346,9 @@ button.hud-port:active .hud-bild { transform: scale(.95); }
 /* 1.81 Prüfung: Notiz-Pille verdeckt nichts mehr */
 main { padding-bottom: calc(176px + env(safe-area-inset-bottom)); }
 main.mit-leiste { padding-bottom: calc(190px + env(safe-area-inset-bottom)); }
-@media (max-width: 420px) { .notiz-pille span { display: none; } .notiz-pille { width: 44px; height: 44px; padding: 0; justify-content: center; } }
+/* 1.141: Notizen und Rechenweg nur als Symbol, dafür größer */
+.wurf-pille { width: 48px; height: 48px; padding: 0; justify-content: center; }
+.wurf-pille svg.i { width: 28px; height: 28px; }
 .hex-zoom { right: auto; left: 8px; }
 
 /* ===== 1.81 Prüfung UI/UX ===== */
@@ -2567,3 +2569,47 @@ html.scroll-gesperrt { overflow: hidden; }
 
 /* 1.122: Marke im hellen Design kräftiger (Kontrast ≥ 4,5) */
 .rkp-marke { color: color-mix(in srgb, var(--accent) 80%, var(--text, currentColor)); }
+
+/* 1.141: Magie – Favoritenzeile, Schrittfolge */
+.sm-leiste { display: flex; align-items: center; gap: 8px; min-height: 48px; margin: 8px 0; padding: 2px 4px 2px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.sm-energie { flex: none; display: grid; font-size: var(--fs-klein); color: var(--muted); }
+.sm-energie b { color: var(--text); font-size: var(--fs-text); }
+.sm-favs { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.sm-favs::-webkit-scrollbar { display: none; }
+.sm-favs .chip { flex: none; white-space: nowrap; }
+.schrittfolge { list-style: none; display: flex; gap: 4px; margin: 10px 0 14px; padding: 0; }
+.schrittfolge li { flex: 1; padding-top: 6px; border-top: 3px solid var(--line); font-size: var(--fs-klein); color: var(--muted); }
+.schrittfolge li.fertig { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.schrittfolge li.an { border-color: var(--accent); color: var(--text); font-weight: 700; }
+.besch-summe { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.besch-summe b { font-size: var(--fs-titel); }
+.runden-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.sicher-trenner { height: 1px; background: var(--line); margin: 16px 0; }
+nav.bottom .ic { position: relative; }
+
+/* 1.141: Meister am Laptop – zwei Spalten */
+main:has(.m-spalten) { max-width: min(1800px, 97vw); }
+body:has(.m-spalten) .topbar { max-width: none; padding-inline: max(24px, calc(50vw - 884px)); }
+.m-spalten-kopf { display: flex; justify-content: flex-end; width: fit-content; margin: -48px 0 4px auto; position: relative; }
+.m-spalten { display: grid; align-items: stretch; }
+.m-spalten.eine { display: block; max-width: 900px; margin: 0 auto; }
+.m-spalten.zieht { cursor: col-resize; user-select: none; }
+.m-spalte { min-width: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-bottom: 12px; }
+.m-spalten.eine .m-spalte { overflow: visible; }
+.m-teiler { cursor: col-resize; touch-action: none; display: grid; place-items: center; border-radius: 9px; }
+.m-teiler::before { content: ""; width: 4px; height: 72px; border-radius: 2px; background: color-mix(in srgb, var(--muted) 55%, transparent); transition: background .15s, height .15s; }
+.m-teiler:hover::before, .m-spalten.zieht .m-teiler::before { background: var(--accent); height: 120px; }
+
+/* 1.141: größere Tippflächen (Ziel: mindestens 44 px) */
+.chip { min-height: 42px; }
+.seg button { min-height: 40px; }
+.stepper .icon-btn { width: 44px; height: 44px; }
+.stepper input { min-height: 44px; }
+.bereich .klapp { min-height: 44px; }
+.btn.klein { min-height: 42px; }
+.btn.txt { min-height: 44px; }
+.modwahl-chips .chip { min-height: 44px; }
+@media (pointer: fine) and (min-width: 1000px) { .chip, .seg button, .btn.klein { min-height: 36px; } }
+.m-spalten:not(.eine) .m-spalte div:not(.hex-voll) > .hex-buehne .hex-svg { height: max(280px, calc(var(--sp) - 250px)); }
+/* 1.141: Schrittleiste der Erschaffung nicht mit dem Aktionsknopf .akt vermischen */
+.ers-schritte li.akt { display: block; padding: 0; min-height: 0; background: none; border: 0; }

@@ -3502,11 +3502,8 @@ function fl({ r: e, onClose: t }) {
   });
 }
 
-function pl() {
-  let e = aktHeld.value,
-    [t, n] = useState(null),
-    r = e.magie.rk.find((e) => e.id === t),
-    i = (e) => heldAendern((n) => e(n.magie.rk.find((e) => e.id === t)));
+function RepWahl() {
+  let e = aktHeld.value;
   return jsx(Fragment, {
     children: [
       jsx(`h2`, { class: `sec`, children: `Eigene Repräsentation` }),
@@ -3542,6 +3539,17 @@ function pl() {
           }),
         ],
       }),
+    ],
+  });
+}
+
+function pl() {
+  let e = aktHeld.value,
+    [t, n] = useState(null),
+    r = e.magie.rk.find((e) => e.id === t),
+    i = (e) => heldAendern((n) => e(n.magie.rk.find((e) => e.id === t)));
+  return jsx(Fragment, {
+    children: [
       jsx(`h2`, {
         class: `sec`,
         children: `Ritualkenntnisse`,
@@ -3818,6 +3826,10 @@ function hl({ open: e, onClose: t }) {
     [p, m] = useState(null),
     // 1.137: Zahlung im Fenster
     [blut, setBlut] = useState(!1),
+    // 1.141: erst das Wesen, dann die Umstände; Seltenes zugeklappt
+    [stufe, setStufe] = useState(1),
+    [selten, setSelten] = useState(!1),
+    [seltenK, setSeltenK] = useState(!1),
     [untote, setUntote] = useState({ art: `skelett`, n: 1 });
   if (!e) return null;
   let h = (e) => (t) =>
@@ -3833,13 +3845,21 @@ function hl({ open: e, onClose: t }) {
   return jsx(Sheet, {
     open: !0,
     onClose: () => {
-      (u(null), m(null), t());
+      (u(null), m(null), setStufe(1), t());
     },
     children: [
       jsx(`h3`, {
         children: [`Beschwörung`, jsx(InfoI, { text: `Anrufung und Kontrollprobe (WdZ S. 176ff.)` })],
       }),
-      !l &&
+      jsx(`ol`, {
+        class: `schrittfolge`,
+        "aria-label": `Schritte`,
+        children: [`Wesen`, `Umstände`, `Anrufung`, `Kontrolle`].map((n, x) => {
+          let jetzt = p ? 4 : l ? (l.ok ? 4 : 3) : stufe;
+          return jsx(`li`, { class: x + 1 === jetzt ? `an` : x + 1 < jetzt ? `fertig` : ``, "aria-current": x + 1 === jetzt ? `step` : void 0, children: n }, n);
+        }),
+      }),
+      !l && stufe === 1 &&
         jsx(Fragment, {
           children: [
             jsx(Lr, {
@@ -3849,7 +3869,11 @@ function hl({ open: e, onClose: t }) {
                 name: e,
                 info: zauberDaten.get(e)?.merkmale,
               })),
-              onChange: o,
+              onChange: (n) => {
+                // 1.141: passendes Wesen gleich vorwählen (bleibt änderbar)
+                let typ = [[/^Invocatio/i, 1], [/^(Elementarer Diener|Dschinnenruf|Meister der Elemente)/i, 2], [/^(Geister|Nekropathia)/i, 3], [/^(Stein wandle|Staub wandle|Totes handle|Skelettarius|Chimaeroform)/i, 4]].find(([r]) => r.test(n))?.[1];
+                (o(n), typ && c({ ...s, typ }));
+              },
               leerText: `Zauber wählen …`,
             }),
             jsx(`label`, {
@@ -3886,27 +3910,22 @@ function hl({ open: e, onClose: t }) {
               set: h(`bs`),
             }),
             jsx($, {
+              l: `Besondere Eigenschaften (Punkte)`,
+              v: s.eig,
+              set: h(`eig`),
+            }),
+            jsx(`button`, { class: `btn block`, style: `margin-top:18px`, disabled: !a, onClick: () => setStufe(2), children: a ? `Weiter zu den Umständen` : `Zuerst den Zauber wählen` }),
+          ],
+        }),
+      !l && stufe === 2 &&
+        jsx(Fragment, {
+          children: [
+            jsx(`div`, { class: `small muted`, children: `${a} · ${Ka[s.typ - 1]}` }),
+            jsx($, {
               l: `Wahrer Name: Qualität (0 = keiner)`,
               v: s.wn,
               set: h(`wn`),
               min: 0,
-              max: 7,
-            }),
-            jsx($, {
-              l: `Ausrüstung (− = Erleichterung)`,
-              v: s.ausr,
-              set: h(`ausr`),
-            }),
-            jsx($, {
-              l: `Fähigkeiten des Beschwörers`,
-              v: s.faeh,
-              set: h(`faeh`),
-            }),
-            jsx($, {
-              l: `Zeit / Sternkonstellation (−3 bis +7)`,
-              v: s.zeit,
-              set: h(`zeit`),
-              min: -3,
               max: 7,
             }),
             jsx($, {
@@ -3924,6 +3943,20 @@ function hl({ open: e, onClose: t }) {
               ),
             }),
             jsx($, {
+              l: `Zeit / Sternkonstellation (−3 bis +7)`,
+              v: s.zeit,
+              set: h(`zeit`),
+              min: -3,
+              max: 7,
+            }),
+            jsx($, {
+              l: `Ausrüstung (− = Erleichterung)`,
+              v: s.ausr,
+              set: h(`ausr`),
+            }),
+            jsx(`button`, { class: `btn txt block`, style: `margin-top:8px`, "aria-expanded": selten, onClick: () => setSelten(!selten), children: selten ? `Weitere Umstände ausblenden` : `Weitere Umstände${[s.gesch, s.mat, s.faeh, s.sonst].some(Boolean) ? ` (${mitVorzeichen(s.gesch + s.mat + s.faeh + s.sonst)})` : ``}` }),
+            selten && jsx(Fragment, { children: [
+            jsx($, {
               l: `Geschenke / Donarien`,
               v: s.gesch,
               set: h(`gesch`),
@@ -3938,18 +3971,21 @@ function hl({ open: e, onClose: t }) {
               max: 7,
             }),
             jsx($, {
-              l: `Besondere Eigenschaften (Punkte)`,
-              v: s.eig,
-              set: h(`eig`),
+              l: `Fähigkeiten des Beschwörers`,
+              v: s.faeh,
+              set: h(`faeh`),
             }),
             jsx($, {
               l: `Sonstiges`,
               v: s.sonst,
               set: h(`sonst`),
             }),
+            ] }),
+            jsx(`div`, { class: `row besch-summe`, children: [jsx(`span`, { class: `grow`, children: `Zuschlag gesamt (ohne SF)` }), jsx(`b`, { children: mitVorzeichen(s.bs - s.wn + s.ausr + s.faeh + s.zeit + s.ort + s.gesch + s.mat + s.eig + s.sonst) })] }),
+            jsx(`div`, { class: `row`, style: `margin-top:14px;gap:8px`, children: [
+            jsx(`button`, { class: `btn ton`, onClick: () => setStufe(1), children: `Zurück` }),
             jsx(`button`, {
-              class: `btn block`,
-              style: `margin-top:18px`,
+              class: `btn grow`,
               disabled: !a,
               onClick: () => {
                 let e = Ja(n, r, a, s);
@@ -3963,6 +3999,7 @@ function hl({ open: e, onClose: t }) {
               },
               children: `Anrufung würfeln`,
             }),
+            ] }),
           ],
         }),
       l &&
@@ -4078,6 +4115,8 @@ function hl({ open: e, onClose: t }) {
                 min: 0,
                 max: 10,
               }),
+            jsx(`button`, { class: `btn txt block`, style: `margin-top:8px`, "aria-expanded": seltenK, onClick: () => setSeltenK(!seltenK), children: seltenK ? `Bezahlung und Geschenke ausblenden` : `Bezahlung, Geschenke, Blutmagie${d.bez || d.gk || d.blut ? ` (eingestellt)` : ``}` }),
+            seltenK && jsx(Fragment, { children: [
             jsx($, {
               l: `AsP-Bezahlung (je 20 % über Normalkosten 1, max. 3)`,
               v: d.bez,
@@ -4109,6 +4148,7 @@ function hl({ open: e, onClose: t }) {
                   blut: Number(e),
                 }),
             }),
+            ] }),
             jsx(`button`, {
               class: `btn block`,
               style: `margin-top:18px`,
@@ -4498,7 +4538,77 @@ function _l() {
     o = e.magie.rituale.find((e) => e.id === n) ?? null;
   return jsx(Fragment, {
     children: [
-      jsx(dl, {}),
+      // 1.141: Einstellungen, die man selten braucht, in einem eigenen Fenster
+      jsx(`div`, {
+        class: `list`,
+        style: `margin-top:10px`,
+        children: jsx(`button`, {
+          class: `item`,
+          onClick: () => a(`einst`),
+          children: [
+            jsx(`div`, {
+              class: `grow`,
+              children: [
+                jsx(`div`, { class: `t`, children: `Ort, Repräsentation, gebundene AsP` }),
+                jsx(`div`, {
+                  class: `s`,
+                  children: [
+                    e.magie.ort.typ === `normal` ? `normaler Ort` : `${e.magie.ort.typ} (Stärke ${e.magie.ort.staerke || 0})`,
+                    eigeneReps(e).join(`, `) || `Repräsentation fehlt`,
+                    e.magie.aspPerm > 0 && `${e.magie.aspPerm} AsP gebunden`,
+                  ].filter(Boolean).join(` · `),
+                }),
+              ],
+            }),
+            Icon.pfeil,
+          ],
+        }),
+      }),
+      jsx(Sheet, {
+        open: i === `einst`,
+        onClose: () => a(``),
+        children: i === `einst` && jsx(Fragment, { children: [
+          jsx(`h3`, { children: `Einstellungen zur Magie` }),
+          jsx(dl, {}),
+          jsx(RepWahl, {}),
+      jsx(`div`, {
+        class: `card`,
+        children: [
+          (e.vn?.Zauberhaar || e.vn?.[`Körpergebundene Kraft`]) &&
+            jsx(`label`, {
+              class: `row`,
+              style: `margin-bottom:12px`,
+              children: [
+                jsx(`input`, { type: `checkbox`, checked: !!e.magie.haarKurz, onChange: (ev) => heldAendern((h) => { h.magie.haarKurz = ev.target.checked; }) }),
+                jsx(`span`, { class: `grow`, children: [`Haar kürzer als 50 cm`, jsx(`span`, { class: `small muted`, style: `display:block`, children: e.vn?.Zauberhaar ? `Zauberhaar: sonst +7 AsP (WdH S. 259)` : `Körpergebundene Kraft: nur vier Fünftel der AsP (WdH S. 265)` })] }),
+              ],
+            }),
+          jsx(`h2`, {
+            children: `Permanente AsP`,
+          }),
+          jsx($, {
+            l: `Durch Artefakte u. a. dauerhaft gebunden`,
+            v: e.magie.aspPerm,
+            set: (e) =>
+              heldAendern((t) => {
+                t.magie.aspPerm = e;
+              }),
+            min: 0,
+          }),
+          jsx(`div`, {
+            class: `small muted`,
+            style: `margin-top:6px`,
+            children: [
+              `Senkt die maximale Astralenergie (jetzt `,
+              t.aspMax,
+              `).`,
+            ],
+          }),
+        ],
+      }),
+          jsx(`button`, { class: `btn block`, style: `margin-top:14px`, onClick: sheetSchliessen, children: `Fertig` }),
+        ] }),
+      }),
       jsx(pl, {}),
       jsx(`h2`, {
         class: `sec`,
@@ -4654,41 +4764,6 @@ function _l() {
         ],
       }),
       jsx(BindungsKarte, {}),
-      jsx(`div`, {
-        class: `card`,
-        children: [
-          (e.vn?.Zauberhaar || e.vn?.[`Körpergebundene Kraft`]) &&
-            jsx(`label`, {
-              class: `row`,
-              style: `margin-bottom:12px`,
-              children: [
-                jsx(`input`, { type: `checkbox`, checked: !!e.magie.haarKurz, onChange: (ev) => heldAendern((h) => { h.magie.haarKurz = ev.target.checked; }) }),
-                jsx(`span`, { class: `grow`, children: [`Haar kürzer als 50 cm`, jsx(`span`, { class: `small muted`, style: `display:block`, children: e.vn?.Zauberhaar ? `Zauberhaar: sonst +7 AsP (WdH S. 259)` : `Körpergebundene Kraft: nur vier Fünftel der AsP (WdH S. 265)` })] }),
-              ],
-            }),
-          jsx(`h2`, {
-            children: `Permanente AsP`,
-          }),
-          jsx($, {
-            l: `Durch Artefakte u. a. dauerhaft gebunden`,
-            v: e.magie.aspPerm,
-            set: (e) =>
-              heldAendern((t) => {
-                t.magie.aspPerm = e;
-              }),
-            min: 0,
-          }),
-          jsx(`div`, {
-            class: `small muted`,
-            style: `margin-top:6px`,
-            children: [
-              `Senkt die maximale Astralenergie (jetzt `,
-              t.aspMax,
-              `).`,
-            ],
-          }),
-        ],
-      }),
       jsx(fl, {
         r: o,
         onClose: () => r(null),

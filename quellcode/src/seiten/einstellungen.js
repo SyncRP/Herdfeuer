@@ -318,12 +318,11 @@ function AutoSicherungen() {
     o();
   }, [sicherungStand.value]);
   return jsx(`div`, {
-    class: `card`,
     children: [
       jsx(`div`, {
         class: `row`,
         children: [
-          jsx(`b`, { class: `grow`, children: `Automatische Sicherung` }),
+          jsx(`b`, { class: `grow`, children: `Automatisch auf diesem Gerät` }),
           jsx(`span`, {
             class: `small`,
             style: `color:var(--ok)`,
@@ -336,7 +335,7 @@ function AutoSicherungen() {
       jsx(`div`, {
         class: `small muted`,
         style: `margin:4px 0 10px`,
-        children: `Deine Helden werden bei jeder Änderung auf dem Gerät gespeichert. Zusätzlich legt die App automatisch Sicherungspunkte an – spätestens alle 30 Minuten beim Spielen und wenn du die App verlässt. Die letzten ${SICHERUNG_MAX} bleiben erhalten.`,
+        children: `Gespeichert wird bei jeder Änderung. Dazu kommen Sicherungspunkte alle 30 Minuten und beim Verlassen der App; die letzten 30 bleiben erhalten.`,
       }),
       jsx(`div`, {
         class: `row`,
@@ -432,83 +431,6 @@ function HeldenVerwalten() {
   let c = i ? i.filter((e) => alleHelden.value.some((t) => t.id === e.id)) : [];
   return jsx(Fragment, {
     children: [
-      jsx(HeldUebergabe, {}),
-      jsx(AutoSicherungen, {}),
-      jsx(`div`, {
-        class: `card`,
-        style: `margin-top:0`,
-        children: [
-          jsx(`h2`, {
-            children: `Gesamtsicherung`,
-          }),
-          jsx(`div`, {
-            class: `small`,
-            children: wr.value
-              ? `Zuletzt gesichert am ${new Date(wr.value).toLocaleString(`de-DE`)}.`
-              : `Noch keine Gesamtsicherung.`,
-          }),
-          alleHelden.value.some((e) => e.geaendert > wr.value) &&
-            jsx(`div`, {
-              class: `small`,
-              style: `color:var(--warn);margin-top:4px`,
-              children: `Seit der letzten Sicherung wurden Helden geändert.`,
-            }),
-          jsx(`div`, {
-            class: `row`,
-            style: `margin-top:10px`,
-            children: [
-              jsx(`button`, {
-                class: `btn grow`,
-                onClick: Er,
-                children: `Alle Helden sichern`,
-              }),
-              jsx(`label`, {
-                class: `btn ton grow`,
-                style: `text-align:center`,
-                children: [
-                  `Sicherung laden`,
-                  jsx(`input`, {
-                    type: `file`,
-                    accept: `.json,application/json`,
-                    style: `display:none`,
-                    onChange: async (e) => {
-                      let t = e.target,
-                        n = t.files?.[0];
-                      if (((t.value = ``), n))
-                        try {
-                          (a(await Dr(n)), r(``));
-                        } catch (e) {
-                          r(e.message);
-                        }
-                    },
-                  }),
-                ],
-              }),
-            ],
-          }),
-          jsx(`div`, {
-            class: `small muted`,
-            style: `margin-top:8px`,
-            children: `Die Sicherung ist eine Datei mit allen Helden. Bewahre sie z. B. in Google Drive auf; damit kannst du die Helden auf einem anderen Gerät oder nach dem Löschen der App wiederherstellen. Auch einzelne Heldendateien lassen sich hier laden.`,
-          }),
-          o &&
-            jsx(`div`, {
-              class: `small muted`,
-              style: `margin-top:6px`,
-              children: [
-                `Speicher: `,
-                ((e) =>
-                  `${(e / 1024).toLocaleString(`de-DE`, {
-                    maximumFractionDigits: 0,
-                  })} KB`)(o.bytes),
-                ` Heldendaten · `,
-                o.persist
-                  ? `dauerhaft gespeichert (Android löscht die Daten nicht automatisch)`
-                  : `nicht als dauerhaft markiert – regelmäßig sichern`,
-              ],
-            }),
-        ],
-      }),
       n &&
         jsx(`div`, {
           class: `hinweis`,
@@ -578,11 +500,83 @@ function HeldenVerwalten() {
         },
         children: `Neuer Held`,
       }),
+      jsx(`h2`, { class: `sec`, children: `Sicherung` }),
       jsx(`div`, {
-        class: `small muted`,
-        style: `margin:12px 4px`,
-        children: `Die Helden werden nur auf diesem Gerät gespeichert. „Sichern“ bei einem Helden legt eine Datei nur für ihn an.`,
+        class: `card`,
+        children: [
+          jsx(AutoSicherungen, {}),
+          jsx(`div`, { class: `sicher-trenner` }),
+          jsx(`b`, { children: `Als Datei zum Aufheben` }),
+          jsx(`div`, {
+            class: `small`,
+            children: wr.value
+              ? `Zuletzt gesichert am ${new Date(wr.value).toLocaleString(`de-DE`)}.`
+              : `Noch nie als Datei gesichert.`,
+          }),
+          alleHelden.value.some((e) => e.geaendert > wr.value) &&
+            jsx(`div`, {
+              class: `small`,
+              style: `color:var(--warn);margin-top:4px`,
+              children: `Seit der letzten Datei wurden Helden geändert.`,
+            }),
+          jsx(`div`, {
+            class: `row`,
+            style: `margin-top:10px`,
+            children: [
+              jsx(`button`, {
+                class: `btn grow`,
+                onClick: Er,
+                children: `Alle Helden sichern`,
+              }),
+              jsx(`label`, {
+                class: `btn ton grow`,
+                style: `text-align:center`,
+                children: [
+                  `Sicherung laden`,
+                  jsx(`input`, {
+                    type: `file`,
+                    accept: `.json,application/json`,
+                    style: `display:none`,
+                    onChange: async (e) => {
+                      let t = e.target,
+                        n = t.files?.[0];
+                      if (((t.value = ``), n))
+                        try {
+                          (a(await Dr(n)), r(``));
+                        } catch (e) {
+                          r(e.message);
+                        }
+                    },
+                  }),
+                ],
+              }),
+            ],
+          }),
+          jsx(`div`, {
+            class: `small muted`,
+            style: `margin-top:8px`,
+            children: `Eine Datei mit allen Helden, z. B. für Google Drive. Damit stellst du sie auf einem anderen Gerät oder nach dem Löschen der App wieder her. „Sichern“ bei einem Helden legt eine Datei nur für ihn an.`,
+          }),
+          o &&
+            jsx(`div`, {
+              class: `small muted`,
+              style: `margin-top:6px`,
+              children: [
+                `Speicher: `,
+                ((e) =>
+                  `${(e / 1024).toLocaleString(`de-DE`, {
+                    maximumFractionDigits: 0,
+                  })} KB`)(o.bytes),
+                ` Heldendaten · `,
+                o.persist
+                  ? `dauerhaft gespeichert (Android löscht die Daten nicht automatisch)`
+                  : `nicht als dauerhaft markiert – regelmäßig sichern`,
+              ],
+            }),
+        ],
       }),
+      jsx(`h2`, { class: `sec`, children: `Anderes Gerät` }),
+      jsx(HeldUebergabe, {}),
       jsx(Sheet, {
         open: !!i,
         onClose: () => a(null),
@@ -864,7 +858,7 @@ function NotizPille() {
     title: `Notizen`,
     onClick: () => (notizOffen.value = !0),
     "aria-label": `Notizen öffnen`,
-    children: [Icon.notiz, jsx(`span`, { children: `Notizen` })],
+    children: Icon.notiz,
   });
 }
 
@@ -1100,7 +1094,7 @@ function LeisteEinstellen() {
     class: `card`,
     children: [
       jsx(`b`, {
-        children: [`Reiter in der unteren Leiste`, jsx(InfoI, { text: `Schalter: Reiter ein- oder ausblenden. Pfeile: Reihenfolge ändern. Ausgeblendete Reiter erreichst du weiter über das Menü ☰. Passen nicht alle aufs Handy, lässt sich die Leiste seitlich wischen.` })],
+        children: [`Reiter in der unteren Leiste`, jsx(InfoI, { text: `Schalter: Reiter ein- oder ausblenden. Pfeile: Reihenfolge ändern. Ausgeblendete Reiter erreichst du weiter über das Mehr. Passen nicht alle aufs Handy, lässt sich die Leiste seitlich wischen.` })],
       }),
       jsx(`div`, {
         class: `list leiste-liste`,

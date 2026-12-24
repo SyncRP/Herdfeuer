@@ -53,6 +53,13 @@ export async function spielerTrittBei(app, S, code, held = {}) {
 /** Öffnet einen Reiter am Spieltisch (Kampf, Karte, Meister, …). */
 export async function reiter(g, name) {
   const p = g.page;
+  // Meister am Handy (seit 1.141): vier Bereiche in der unteren Leiste, der Rest unter „Mehr“
+  if (await p.getByRole('navigation', { name: 'Meister-Bereiche' }).isVisible()) {
+    const unten = p.getByRole('navigation', { name: 'Meister-Bereiche' }).getByRole('button', { name, exact: true });
+    if (await unten.count()) return unten.click();
+    await p.getByRole('button', { name: 'Mehr', exact: true }).click();
+    return p.locator('.schublade .sb-item', { hasText: name }).first().click();
+  }
   if (!(await p.locator('.tisch-reiter').isVisible())) await p.getByText('Spieltisch', { exact: true }).last().click();
   await p.locator('.tisch-reiter').getByText(name, { exact: true }).click();
 }

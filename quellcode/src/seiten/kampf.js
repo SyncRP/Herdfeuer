@@ -14,9 +14,13 @@ import {
   letzterWurf,
   mc,
   offeneSicht,
+  partyDaten,
+  partySitzung,
   sheetSchliessen,
   tu,
+  useEffect,
   useState,
+  zeigeMeldung,
 } from '../app.js';
 import {
   Ai,
@@ -39,6 +43,7 @@ import {
   ii,
   mi,
   neueKampfrunde,
+  rundeFolgen,
   pi,
   q,
   qr,
@@ -484,25 +489,26 @@ function KampfAktion({ onAktion: e }) {
   });
 }
 
+// 1.141: nur beherrschte Manöver zeigen; was mit dieser Waffe gerade nicht geht, steht als Text darunter
 function Vl({ art: e, wert: t, onChange: n, waffe, talent }) {
-  let r = aktHeld.value;
-  return jsx(`div`, {
-    class: `chips`,
-    children: (e === `AT` ? di : e === `PA` ? fi : pi).map((i) => {
-      let a = mi(r, e, i, waffe, talent, heldWerte.value.beEff);
-      return jsx(
-        `button`,
-        {
-          class: `chip` + (t === i.id ? ` on` : ``),
-          disabled: !!a,
-          style: a ? `opacity:.45` : ``,
-          title: a,
-          onClick: () => n(i.id),
-          children: i.id === 0 ? `kein Manöver` : i.name,
-        },
-        i.id,
-      );
-    }),
+  let r = aktHeld.value,
+    alle = (e === `AT` ? di : e === `PA` ? fi : pi)
+      .filter((i) => !i.sf || P(r, i.sf))
+      .map((i) => [i, mi(r, e, i, waffe, talent, heldWerte.value.beEff)])
+      .filter(([, a]) => !/fehlt$|^Optionalregel aus$/.test(a)),
+    nicht = alle.filter(([i, a]) => a && i.id !== t);
+  return jsx(Fragment, {
+    children: [
+      jsx(`div`, {
+        class: `chips`,
+        children: alle
+          .filter(([i, a]) => !a || i.id === t)
+          .map(([i, a]) =>
+            jsx(`button`, { class: `chip` + (t === i.id ? ` on` : ``), title: a, onClick: () => n(i.id), children: i.id === 0 ? `kein Manöver` : i.name }, i.id),
+          ),
+      }),
+      nicht.length > 0 && jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `Gerade nicht möglich: ${nicht.map(([i, a]) => `${i.name} (${a})`).join(`, `)}` }),
+    ],
   });
 }
 
@@ -997,11 +1003,34 @@ function Wl({ t: e, s: t, children: n }) {
   });
 }
 
+// 1.141: In einer Party zählt der Meister die Kampfrunden; der Held folgt automatisch
+function meisterKampf(h) {
+  let s = partySitzung.value;
+  return s && s.rolle !== `meister` && s.heldId === h?.id ? (partyDaten.value?.kampf ?? {}) : null;
+}
+function KampfrundenAbgleich() {
+  let h = aktHeld.value,
+    k = h && meisterKampf(h),
+    soll = k?.aktiv ? k.kr || 1 : 0;
+  useEffect(() => {
+    let r = soll && h ? rundeFolgen(h, soll) : null;
+    if (!r) return;
+    heldAendern(r.aenderung, { art: `Kampfrunde`, text: r.text });
+    // ohne „Rückgängig“: die Runde gibt der Meister vor
+    zeigeMeldung(r.text, !1);
+  }, [soll, h?.id, h?.kampf?.kr?.nr, h?.kampf?.kr?.ini === null]);
+  return null;
+}
+
 function Gl() {
   let e = aktHeld.value,
     t = e.kampf.kr,
     [n, r] = useState(null),
     i = gefuehrteWaffe(e),
+    mk = meisterKampf(e),
+    laeuft = t.ini !== null || (t.nr || 0) > 0,
+    [mehrAuf, setMehrAuf] = useState(!1),
+    mehr = laeuft && (mehrAuf || t.abwarten || !!t.ueberr),
     a = () => {
       let t = initiativeWurf(e, i?.typ === `nk` ? i.id : null);
       (heldAendern(t.aenderung, {
@@ -1092,12 +1121,7 @@ function Gl() {
         children: `Kampfrunde`,
       }),
       !(t.ini !== null || (t.nr || 0) > 0) &&
-        jsx(Fragment, {
-          children: [
-            jsx(`div`, { class: `small muted`, children: `Noch kein Kampf. Mit der Initiative beginnt die erste Kampfrunde.` }),
-            jsx(`button`, { class: `btn block`, style: `margin-top:12px`, onClick: a, children: `Kampf beginnen – Initiative würfeln` }),
-          ],
-        }),
+        jsx(`button`, { class: `btn block`, onClick: a, children: `Kampf beginnen – Initiative würfeln` }),
       (t.ini !== null || (t.nr || 0) > 0) &&
       jsx(`div`, {
         class: `row`,
@@ -1127,21 +1151,19 @@ function Gl() {
           ),
         ),
       }),
-      (t.ini !== null || (t.nr || 0) > 0) &&
+      laeuft &&
+        mk &&
+        jsx(`div`, {
+          class: `small muted`,
+          style: `margin-top:10px`,
+          children: mk.aktiv ? `Die nächste Kampfrunde startet der Meister.` : `Die Kampfrunden zählt der Meister, sobald er den Kampf am Spieltisch startet.`,
+        }),
+      laeuft && !mk && jsx(`button`, { class: `btn block`, style: `margin-top:12px`, onClick: o, children: `Nächste Kampfrunde` }),
+      laeuft &&
       jsx(`div`, {
         class: `aktionen`,
-        style: `margin-top:12px`,
+        style: `margin-top:10px`,
         children: [
-          jsx(`button`, {
-            class: `btn`,
-            onClick: o,
-            children: `Nächste Kampfrunde`,
-          }),
-          jsx(`button`, {
-            class: `btn ton`,
-            onClick: a,
-            children: `INI neu würfeln`,
-          }),
           jsx(`button`, {
             class: `btn ton`,
             onClick: s,
@@ -1151,6 +1173,26 @@ function Gl() {
             class: `btn ton`,
             onClick: c,
             children: `Kampf beenden`,
+          }),
+        ],
+      }),
+      laeuft &&
+        jsx(`button`, {
+          class: `btn txt block`,
+          style: `margin-top:4px`,
+          "aria-expanded": mehr,
+          onClick: () => setMehrAuf(!mehrAuf),
+          children: mehr ? `Weniger` : `Initiative, Überraschung und mehr`,
+        }),
+      mehr &&
+      jsx(`div`, {
+        class: `aktionen`,
+        style: `margin-top:4px`,
+        children: [
+          jsx(`button`, {
+            class: `btn ton`,
+            onClick: a,
+            children: `INI neu würfeln`,
           }),
           regelAn(e, `Taktik`) &&
             e.talente.Kriegskunst &&
@@ -1176,7 +1218,7 @@ function Gl() {
             }),
         ],
       }),
-      t.ini !== null &&
+      mehr && t.ini !== null &&
         jsx(`div`, {
           class: `row`,
           style: `margin-top:10px`,
@@ -1246,7 +1288,7 @@ function Gl() {
             ` – wirken nach „Kampf beenden“ wieder (dann 1W6 Erschöpfung)`,
           ],
         }),
-      regelAn(e, `Abwarten`) &&
+      mehr && regelAn(e, `Abwarten`) &&
         jsx(Wl, {
           t: `Abwarten (Aktion verzögern)`,
           s: `keine anderen Aktionen, höchstens halbe GS; Abwehr oder Schaden lassen sie ggf. verfallen (WdS S. 81)`,
@@ -1311,7 +1353,7 @@ function Gl() {
           }),
         ],
       }),
-      regelAn(e, `Ueberr`) &&
+      (mehr || !laeuft) && regelAn(e, `Ueberr`) &&
         jsx(`div`, {
           style: `margin-top:12px`,
           children: jsx(G, {
@@ -3852,13 +3894,13 @@ function KampfSeite() {
     children: [
       jsx(`div`, { class: `seiten-reiter`, children: jsx(G, { value: `held`, options: [[`held`, `Held`], [`begl`, anzB ? `Begleiter (${anzB})` : `Begleiter`]], onChange: reiterWahl }) }),
       jsx(KampfLeiste, {}),
+      // 1.141: Reihenfolge wie im Spiel – Runde, Aktion, Treffer, Effekte
+      jsx(Gl, {}),
       jsx(KampfAktion, {
         onAktion: n,
       }),
       jsx(Kl, {}),
       jsx(LaufendeEffekte, {}),
-      jsx(Gl, {}),
-
       jsx(au, {}),
       jsx(`button`, {
         class: `btn ton block`,
@@ -3971,6 +4013,7 @@ function pu() {
 }
 
 export {
+  KampfrundenAbgleich,
   mantelWerfen,
   gefuehrteWaffe,
   KampfAktion,

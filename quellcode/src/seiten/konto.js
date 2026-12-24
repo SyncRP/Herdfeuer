@@ -191,7 +191,7 @@ function yp({ eingebettet = !1 } = {}) {
         jsx(`p`, {
           class: `small muted`,
           children: [
-            `Spieler: einfach den QR-Code des Meisters im Menü ☰ → Party scannen, dann ist alles eingetragen.`,
+            `Spieler: einfach den QR-Code des Meisters im Mehr → Party scannen, dann ist alles eingetragen.`,
             jsx(`br`, {}),
             `Meister: Server mit dem Assistenten einrichten.`,
           ],
@@ -748,7 +748,7 @@ function KontoSeite({ ohneServer = !1 } = {}) {
           class: `card`,
           children: [
             jsx(`b`, {
-              children: [`Ohne Server`, jsx(InfoI, { text: `Deine Helden sind nur in diesem Browser gespeichert. Für einen Handywechsel: Menü ☰ → Helden verwalten → Gesamtsicherung, Datei aufs neue Handy kopieren und dort einlesen.` })],
+              children: [`Ohne Server`, jsx(InfoI, { text: `Deine Helden sind nur in diesem Browser gespeichert. Für einen Handywechsel: Mehr → Einstellungen → Helden verwalten → Alle Helden sichern, Datei aufs neue Handy kopieren und dort einlesen.` })],
             }),
           ],
         }),

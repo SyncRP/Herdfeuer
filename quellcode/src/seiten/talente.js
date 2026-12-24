@@ -635,7 +635,7 @@ function Cl() {
           options: a,
           onChange: i,
         }),
-      jsx(`div`, {
+      !e.ers.fertig && jsx(`div`, {
         class: `small muted`,
         style: `margin:6px 4px 0`,
         children: [

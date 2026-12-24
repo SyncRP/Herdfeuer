@@ -67,6 +67,7 @@ import {
   xr,
   zeigeMeldung,
   ziehe,
+  tischReiter,
 } from '../app.js';
 import {
   WESEN,
@@ -137,6 +138,9 @@ import {
   kalenderDaten,
   kalenderSetzen,
   meineUid,
+  aktiverTischReiter,
+  tischReiterListe,
+  useBreit,
 } from './party.js';
 import {
   BelohnungVerlauf,
@@ -658,7 +662,15 @@ function MeisterApp() {
     sicht = meisterSicht.value,
     bel = 0,
     setze = (v) => ((meisterSicht.value = v), (meisterMenue.value = !1), window.scrollTo(0, 0)),
-    reiter = [[`tisch`, `Spieltisch`, Icon.flamme]],
+    breit = useBreit(1000),
+    // 1.141: am Handy die vier wichtigsten Bereiche unten, der Rest unter „Mehr“; am Laptop stehen die Reiter über den Spalten
+    tabs = s ? tischReiterListe(d, s, !0) : [],
+    tab = s ? aktiverTischReiter(tabs, d) : ``,
+    haupt = [`kampf`, `karte`, `gruppe`, `meister`],
+    zuReiter = (k) => ((tischReiter.value = k), setze(`tisch`)),
+    schmal = !!s && !breit,
+    reiter = schmal ? haupt.map((k) => tabs.find((x) => x[0] === k)) : [[`tisch`, `Spieltisch`, Icon.flamme]],
+    weitere = schmal ? tabs.filter((x) => !haupt.includes(x[0])) : [],
     neben = { party: `Party`, einst: `Einstellungen`, konto: `Konto`, hilfe: `Hilfe & Begriffe`, fehler: `Fehlerprotokoll`, setup: ` ` };
   return jsx(Fragment, {
     children: [
@@ -725,10 +737,11 @@ function MeisterApp() {
         class: `bottom`,
         "aria-label": `Meister-Bereiche`,
         children: [
-          ...reiter.map(([k, l, ic]) =>
-            jsx(`button`, { class: sicht === k ? `on` : ``, "aria-current": sicht === k ? `page` : void 0, onClick: () => setze(k), children: [jsx(`span`, { class: `ic`, children: ic }), l] }, k),
-          ),
-          jsx(`button`, { class: meisterMenue.value ? `on` : ``, onClick: () => (meisterMenue.value = !0), "aria-label": `Mehr`, children: [jsx(`span`, { class: `ic`, children: Icon.burger }), `Mehr`] }, `mehr`),
+          ...reiter.map(([k, l, ic, punkt]) => {
+            let an = sicht === (schmal ? `tisch` : k) && (!schmal || tab === k);
+            return jsx(`button`, { class: an ? `on` : ``, "aria-current": an ? `page` : void 0, onClick: () => (schmal ? zuReiter(k) : setze(k)), children: [jsx(`span`, { class: `ic`, children: [ic, punkt && !an && jsx(`i`, { class: `tr-punkt`, "aria-label": `neu` })] }), l] }, k);
+          }),
+          jsx(`button`, { class: meisterMenue.value || (schmal && sicht === `tisch` && !haupt.includes(tab)) ? `on` : ``, onClick: () => (meisterMenue.value = !0), "aria-label": `Mehr`, children: [jsx(`span`, { class: `ic`, children: [Icon.burger, weitere.some((x) => x[3] && x[0] !== tab) && jsx(`i`, { class: `tr-punkt`, "aria-label": `neu` })] }), `Mehr`] }, `mehr`),
         ],
       }),
       meisterMenue.value &&
@@ -759,8 +772,14 @@ function MeisterApp() {
                     jsx(`span`, { class: `sb-wechsel`, "aria-hidden": `true`, children: `⇄` }),
                   ],
                 }),
+                weitere.length > 0 && jsx(`div`, { class: `sb-gruppe`, children: `Am Spieltisch` }),
+                ...weitere.map(([k, l, ic, punkt]) =>
+                  jsx(`button`, { class: `sb-item` + (sicht === `tisch` && tab === k ? ` on` : ``), onClick: () => zuReiter(k), children: [ic, jsx(`span`, { class: `grow`, children: k === `schirm` ? `Meisterschirm` : l }), punkt && jsx(`span`, { class: `sb-punkt`, "aria-label": `neu` })] }, k),
+                ),
+                s && jsx(`div`, { class: `sb-gruppe`, children: `Runde` }),
+                s && jsx(`button`, { class: `sb-item` + (sicht === `party` ? ` on` : ``), onClick: () => setze(`party`), children: [Icon.gruppe, jsx(`span`, { class: `grow`, children: [`Party & Regeln`, jsx(`span`, { class: `small muted`, style: `display:block`, children: `Einladen, Mitglieder, optionale Regeln` })] })] }),
                 jsx(`div`, { class: `sb-trenner` }),
-                jsx(MenueEinstellungen, { an: [`einst`, `konto`, `hilfe`, `fehler`].includes(sicht), onClick: () => setze(`einst`) }),
+                jsx(MenueEinstellungen, { text: `Konto, Ansicht, Hilfe`, an: [`einst`, `konto`, `hilfe`, `fehler`].includes(sicht), onClick: () => setze(`einst`) }),
                 jsx(MenueFuss, { modus: `Als Spieler spielen`, onModus: () => ((meisterMenue.value = !1), modusSetzen(`spieler`)), zu: (f) => ((meisterMenue.value = !1), setTimeout(f, 60)) }),
                 jsx(`div`, { style: `height:calc(20px + env(safe-area-inset-bottom))` }),
               ],
@@ -825,6 +844,7 @@ function SchnellMagie() {
     t = heldWerte.value,
     fav = e.verw?.magieFav ?? [],
     [neu, setNeu] = useState(``),
+    [auf, setAuf] = useState(!1),
     hatAsp = t.aspMax > 0,
     hatKap = t.kapMax > 0;
   if (!hatAsp && !hatKap) return null;
@@ -843,18 +863,28 @@ function SchnellMagie() {
       heldAendern((h) => J(h, k, -f.kosten), { art: f.lit ? `Liturgie` : `Zauber`, text: `${f.n}: −${f.kosten} ${f.lit ? `KaP` : `AsP`}` });
       zeigeMeldung(`${f.n}: −${f.kosten} ${f.lit ? `KaP` : `AsP`} (${hat - f.kosten} übrig)`, !0);
     };
-  return jsx(`div`, {
-    class: `card schnell-magie`,
+  // 1.141: schmale Zeile mit Favoriten zum Antippen, Einrichten im Fenster
+  return jsx(Fragment, { children: [
+    jsx(`div`, {
+      class: `sm-leiste`,
+      children: [
+        jsx(`span`, { class: `sm-energie`, children: [hatAsp && jsx(`span`, { children: [`AsP `, jsx(`b`, { children: t.asp }), `/${t.aspMax}`] }), hatKap && jsx(`span`, { children: [`KaP `, jsx(`b`, { children: t.kap }), `/${t.kapMax}`] })] }),
+        jsx(`div`, { class: `sm-favs`, children: fav.map((f, i) => jsx(`button`, { class: `chip`, title: `${f.n}: ${f.kosten} ${f.lit ? `KaP` : `AsP`} abziehen`, onClick: () => wirken(f), children: [f.n, jsx(`b`, { children: ` −${f.kosten}` })] }, f.n + i)) }),
+        jsx(`button`, { class: `btn txt`, onClick: () => setAuf(!0), children: fav.length ? `Ändern` : `☆ Favoriten` }),
+      ],
+    }),
+    jsx(Sheet, { open: auf, onClose: () => setAuf(!1), children: auf && jsx(`div`, {
+    class: `schnell-magie`,
     children: [
       jsx(`div`, {
         class: `row`,
         style: `align-items:baseline`,
         children: [
-          jsx(`b`, { class: `grow`, children: `Schnell wirken` }),
+          jsx(`b`, { class: `grow`, children: `Favoriten` }),
           jsx(`span`, { class: `small muted`, children: [hatAsp && `${t.asp}/${t.aspMax} AsP`, hatAsp && hatKap && ` · `, hatKap && `${t.kap}/${t.kapMax} KaP`] }),
         ],
       }),
-      jsx(`div`, { class: `small muted`, style: `margin:2px 0 8px`, children: `Deine Favoriten – Kosten einstellen, antippen, fertig. Die Probe würfelst du wie gewohnt im Zauber- bzw. Liturgie-Fenster.` }),
+      jsx(`div`, { class: `small muted`, style: `margin:2px 0 8px`, children: `Ein Tipp auf einen Favoriten zieht seine Kosten ab. Die Probe würfelst du wie gewohnt im Zauber- bzw. Liturgie-Fenster.` }),
       fav.map((f, i) =>
         jsx(`div`, {
           class: `sm-zeile`,
@@ -891,7 +921,8 @@ function SchnellMagie() {
           ],
         }),
     ],
-  });
+  }) }),
+  ] });
 }
 
 function LaufendeEffekte() {
@@ -901,6 +932,8 @@ function LaufendeEffekte() {
     [dauer, setDauer] = useState(5),
     [einheit, setEinheit] = useState(`KR`),
     [mods, setMods] = useState({}),
+    // 1.141: Eingabe nur auf Wunsch zeigen
+    [neuAuf, setNeuAuf] = useState(!1),
     setEff = (fn, log) =>
       heldAendern((h) => {
         h.kampf.effekte = fn([...(h.kampf.effekte ?? [])]).filter((x) => x.rest > 0);
@@ -908,8 +941,7 @@ function LaufendeEffekte() {
   return jsx(`div`, {
     class: `card`,
     children: [
-      jsx(`b`, { children: [`Laufende Effekte`, jsx(InfoI, { text: `Zauber, Tränke oder Zustände mit Dauer. Effekte in KR zählen bei „Nächste Kampfrunde“ automatisch herunter.` })] }),
-      eff.length === 0 && jsx(`div`, { class: `small muted`, children: `Keine laufenden Effekte.` }),
+      jsx(`div`, { class: `row`, children: [jsx(`b`, { class: `grow`, children: [`Laufende Effekte`, jsx(InfoI, { text: `Zauber, Tränke oder Zustände mit Dauer. Effekte in KR zählen mit jeder neuen Kampfrunde automatisch herunter.` })] }), !eff.length && jsx(`span`, { class: `small muted`, children: `keine` }), jsx(`button`, { class: `btn txt`, "aria-expanded": neuAuf, onClick: () => setNeuAuf(!neuAuf), children: neuAuf ? `Schließen` : `+ Effekt` })] }),
       eff.map((x, i) =>
         jsx(`div`, {
           class: `eff-zeile` + (x.rest <= 1 ? ` endet` : ``),
@@ -920,7 +952,7 @@ function LaufendeEffekte() {
           ],
         }, x.id),
       ),
-      jsx(`div`, {
+      neuAuf && jsx(`div`, {
         class: `eff-neu`,
         children: [
           jsx(`input`, { class: `f`, value: name, placeholder: `z. B. Armatrutz, Axxeleratus`, "aria-label": `Name des Effekts`, onInput: (x) => setName(x.target.value) }),
@@ -933,7 +965,7 @@ function LaufendeEffekte() {
               jsx(`button`, {
                 class: `btn grow`,
                 disabled: !name.trim(),
-                onClick: () => (setEff((l) => [...l, { id: Kn(), name: name.trim(), rest: dauer, einheit, mods }], { art: `Effekt`, text: `${name.trim()}: ${dauer} ${einheit}${effektKurz({ mods }) ? ` (${effektKurz({ mods })})` : ``}` }), setName(``), setMods({})),
+                onClick: () => (setEff((l) => [...l, { id: Kn(), name: name.trim(), rest: dauer, einheit, mods }], { art: `Effekt`, text: `${name.trim()}: ${dauer} ${einheit}${effektKurz({ mods }) ? ` (${effektKurz({ mods })})` : ``}` }), setName(``), setMods({}), setNeuAuf(!1)),
                 children: `Starten`,
               }),
             ],

@@ -1503,6 +1503,20 @@ function bi(e, t, n, r, i) {
     text: `IN-Probe ${l ? `gelungen` : `misslungen`} (Wurf ${c} gegen ${s})`,
   };
 }
+/** 1.141: Kampfrunde des Helden der Runde des Meisters angleichen; null = nichts zu tun. */
+function rundeFolgen(e, soll, t = Math.random) {
+  let r = e.kampf.kr;
+  if (r.ini === null || !(soll > 0) || r.nr === soll) return null;
+  // neu dabei oder neuer Kampf: nur die Zahl übernehmen, sonst Runde für Runde weiterzählen
+  if (!r.nr || soll < r.nr)
+    return {
+      text: `Kampfrunde ${soll}`,
+      aenderung: (h) => {
+        ((h.kampf.kr.nr = soll), (h.kampf.kr.akt = 0), (h.kampf.kr.aup = 0));
+      },
+    };
+  return neueKampfrunde(e, t);
+}
 function neueKampfrunde(e, t = Math.random) {
   let n = berechneWerte(e),
     r = e.kampf.kr,
@@ -2049,6 +2063,7 @@ export {
   J,
   bi,
   neueKampfrunde,
+  rundeFolgen,
   Ci,
   wi,
   Di,

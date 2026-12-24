@@ -87,15 +87,24 @@ test('Kampf starten, Züge weitergeben, neue Kampfrunde', async () => {
   const banner = sp.locator('.zug-banner');
   await banner.getByText('Kampfrunde 1').waitFor();
   await S.foto('3-dran');
+  // Der Held zählt die Kampfrunde des Meisters mit und kann sie nicht selbst weiterschalten
+  const nr = () => sp.evaluate(() => JSON.parse(localStorage.getItem('dsa41.helden.v1'))[0].kampf.kr.nr);
+  await warteBis(async () => (await nr()) === 1, 'KR 1 beim Helden');
   await banner.getByRole('button', { name: 'Zug beenden' }).click();
   await warteBis(async () => (await kampf())?.dran !== heldId, 'Zug weitergegeben');
   await banner.waitFor({ state: 'detached' });
-  // Danach entweder Wolf in derselben KR oder (Wolf war schon) neue KR
+  // Danach Wolf in derselben KR oder (Wolf war schon) Warten auf den Meister; die neue KR startet nur er
   k = await kampf();
-  if (k.dran === gegnerId && k.kr === 1) {
-    await mp.getByRole('button', { name: /^Zug von Wolf beenden/ }).click();
-    k = await warteBis(async () => (await kampf())?.kr === 2 && kampf(), 'KR 2');
-  }
+  assert.equal(k.kr, 1, 'der Spieler startet keine neue Kampfrunde');
+  assert.equal(k.dran, S.ini >= M.wolf.ini ? gegnerId : 'ende');
+  await mp.getByRole('button', { name: /^Nächste Kampfrunde \(KR 2\)/ }).click();
+  k = await warteBis(async () => (await kampf())?.kr === 2 && kampf(), 'KR 2');
+  await warteBis(async () => (await nr()) === 2, 'KR 2 beim Helden');
+  await sp.getByText('Kampf', { exact: true }).last().click();
+  await sp.getByText('Die nächste Kampfrunde startet der Meister.').waitFor();
+  assert.equal(await sp.getByRole('button', { name: 'Nächste Kampfrunde' }).count(), 0);
+  await S.foto('3b-kampfseite');
+  await reiter(S, 'Kampf');
   assert.equal(k.kr, 2);
   await mp.getByText('Kampf – KR 2').waitFor();
   await sp.getByText('Kampf – KR 2').waitFor();

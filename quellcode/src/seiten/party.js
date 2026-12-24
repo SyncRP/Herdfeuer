@@ -2336,9 +2336,12 @@ async function kampfSetzen(pfad, wert) {
 }
 
 // 1.39: Zug beenden – Meister jederzeit, Spieler wenn sein Held dran ist
-function zugNaechster(mit, k) {
+// 1.141: nach dem letzten Zug wartet der Tisch (dran = „ende“), bis der Meister die nächste Kampfrunde startet
+function zugNaechster(mit, k, spieler = !1) {
   let reihe = kampfReihe(mit, k);
   if (!reihe.length) return null;
+  if (k?.dran === `ende`) return { dran: reihe[0].id, kr: (k.kr || 1) + 1 };
+  if (spieler && reihe.at(-1).id === k?.dran) return { dran: `ende` };
   let i = reihe.findIndex((e) => e.id === k?.dran);
   return i < 0 || i + 1 >= reihe.length ? { dran: reihe[0].id, kr: (k?.kr || 1) + (i < 0 ? 0 : 1) } : { dran: reihe[i + 1].id, kr: k?.kr || 1 };
 }
@@ -2349,7 +2352,7 @@ async function zugBeenden() {
     k = d?.kampf;
   if (!s || !k?.aktiv) throw Error(`Kein laufender Kampf.`);
   if (s.rolle !== `meister` && k.dran !== s.heldId) throw Error(`Du bist gerade nicht dran.`);
-  let n = zugNaechster(d.mitglieder, k);
+  let n = zugNaechster(d.mitglieder, k, s.rolle !== `meister`);
   if (!n) return;
   try {
     await partyServer.value.ergaenzen(s.code, `kampf`, n);
@@ -2381,7 +2384,10 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
     [neu, setNeu] = useState(null),
     [treffer, setTreffer] = useState(null);
   if (!meister && !k?.aktiv && !reihe.length) return null;
-  let dranIdx = Math.max(0, reihe.findIndex((e) => e.id === k?.dran)),
+  let ende = !!k?.aktiv && k.dran === `ende`,
+    dranIdx = ende ? -1 : Math.max(0, reihe.findIndex((e) => e.id === k?.dran)),
+    letzter = ende || dranIdx === reihe.length - 1,
+    neueRunde = () => partyServer.value.ergaenzen(s.code, `kampf`, { dran: reihe[0].id, kr: (k.kr || 1) + 1 }).catch(mm()),
     weiter = () => zugBeenden().catch(mm()),
     gegner = Object.entries(k?.gegner ?? {}).filter(([, g]) => g);
   return jsx(`div`, {
@@ -2438,7 +2444,11 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
           ),
         }),
       meister && k?.aktiv && reihe.length > 0 &&
-        jsx(`button`, { class: `btn block`, style: `margin-top:8px`, onClick: weiter, children: reihe[dranIdx]?.art === `gegner` ? `Zug von ${reihe[dranIdx].name} beenden ›` : `Zug beenden (${reihe[dranIdx]?.name ?? `–`}) ›` }),
+        jsx(`div`, { class: `runden-knoepfe`, children: [
+          !letzter && jsx(`button`, { class: `btn grow`, onClick: weiter, children: reihe[dranIdx]?.art === `gegner` ? `Zug von ${reihe[dranIdx].name} beenden ›` : `Zug beenden (${reihe[dranIdx]?.name ?? `–`}) ›` }),
+          jsx(`button`, { class: letzter ? `btn grow` : `btn ton`, onClick: neueRunde, children: letzter ? `Nächste Kampfrunde (KR ${(k.kr || 1) + 1}) ›` : `Nächste KR` }),
+        ] }),
+      !meister && ende && jsx(`div`, { class: `small muted`, role: `status`, style: `margin-top:8px`, children: `Alle waren dran – der Meister startet die nächste Kampfrunde.` }),
       meister &&
         jsx(Fragment, {
           children: [
@@ -2649,6 +2659,7 @@ function VersionsHinweis({ d }) {
     : null;
 }
 
+const PROBENWAHL = `dsa41.meister.probenwahl`;
 function MeisterKarte({ mitglieder: mit }) {
   let ids = Object.keys(mit ?? {}).sort((a, b) => (mit[a].held || ``).localeCompare(mit[b].held || ``)),
     [aus, setAus] = useState({}),
@@ -2663,6 +2674,17 @@ function MeisterKarte({ mitglieder: mit }) {
     [nUmst, setNUmst] = useState(0),
     [nRaum, setNRaum] = useState(``),
     [nStd, setNStd] = useState(8),
+    // 1.141: Schaden trifft meist einen – niemand vorgewählt; Proben merken sich die letzte Auswahl
+    vorwahl = (f) => {
+      if (ids.length < 2) return {};
+      if (f === setSch) return Object.fromEntries(ids.map((e) => [e, !1]));
+      if (f !== setPro) return {};
+      let alt = {};
+      try {
+        alt = JSON.parse(localStorage.getItem(PROBENWAHL) || `{}`);
+      } catch {}
+      return ids.some((e) => alt[e] !== !1) ? alt : {};
+    },
     anfragen = Object.entries(partyDaten.value?.anfragen ?? {}).filter(([, a]) => a).sort((a, b) => b[1].t - a[1].t),
     empf = (titel) =>
       ids.length > 0 &&
@@ -2680,10 +2702,16 @@ function MeisterKarte({ mitglieder: mit }) {
           !wahl.length && jsx(`div`, { class: `small warn-text`, children: `Wähle mindestens einen Helden.` }),
         ],
       });
+  useEffect(() => {
+    if (pro)
+      try {
+        localStorage.setItem(PROBENWAHL, JSON.stringify(aus));
+      } catch {}
+  }, [pro, aus]);
   return jsx(`div`, {
     class: `card meister-karte`,
     children: [
-      jsx(`b`, { children: `Meister` }),
+      jsx(`b`, { children: `Aktionen` }),
       jsx(`div`, { class: `small muted`, style: `margin:2px 0 8px`, children: ids.length ? `Wen es betrifft, wählst du im jeweiligen Fenster.` : `Noch keine Helden in der Party – Bilder kannst du schon teilen.` }),
       jsx(`div`, {
         class: `meister-tasten`,
@@ -2695,7 +2723,7 @@ function MeisterKarte({ mitglieder: mit }) {
           // 1.77: alle Meister-Aktionen in einem kompakten Raster
           [`🌙 Nachtruhe`, setNacht, !ids.length],
           [`Alles auffüllen`, setVoll, !ids.length],
-        ].map(([t, f, d]) => jsx(`button`, { class: `btn ton klein`, disabled: d, onClick: () => (setAus({}), f(!0)), children: t }, t)),
+        ].map(([t, f, d]) => jsx(`button`, { class: `btn ton klein`, disabled: d, onClick: () => (setAus(vorwahl(f)), f(!0)), children: t }, t)),
       }),
       jsx(Sheet, {
         open: voll,
@@ -3140,7 +3168,7 @@ function reiterRang(d, k) {
   return reiterFolge(d).indexOf(k);
 }
 
-function TischReiterLeiste({ tabs, tab, meister, d, code }) {
+function TischReiterLeiste({ tabs, tab, meister, d, code, setTab = (x) => (tischReiter.value = x) }) {
   let [zug, setZug] = useState(null),
     leiste = useRef(null),
     frei = meister && reiterEntsperrt.value,
@@ -3179,7 +3207,7 @@ function TischReiterLeiste({ tabs, tab, meister, d, code }) {
             "data-reiter": x,
             class: (tab === x ? `on` : ``) + (zug?.id === x ? ` zieht` : ``),
             "aria-selected": tab === x,
-            onClick: () => !frei && (tischReiter.value = x),
+            onClick: () => !frei && setTab(x),
             onPointerDown: frei
               ? (ev) => {
                   ev.currentTarget.setPointerCapture?.(ev.pointerId);
@@ -3198,7 +3226,7 @@ function TischReiterLeiste({ tabs, tab, meister, d, code }) {
             onPointerUp: frei
               ? () => {
                   if (!zug) return;
-                  zug.bewegt ? speichern(zug.reihe) : (tischReiter.value = x);
+                  zug.bewegt ? speichern(zug.reihe) : setTab(x);
                   setZug(null);
                 }
               : undefined,
@@ -3249,7 +3277,7 @@ function ReiterReihenfolge() {
         j = i + d;
       j < 0 || j >= n.length || (([n[i], n[j]] = [n[j], n[i]]), speichern(n));
     };
-  return jsx(Klappkarte, { hilfe: `Gilt für dich und alle Spieler der Party. Reiter, die Spieler nicht sehen (Meister, Chronik, Schirm), überspringen sie einfach.`,
+  return jsx(Klappkarte, { hilfe: `Gilt für dich und alle Spieler der Party. Reiter, die Spieler nicht sehen (Aktionen, Protokoll, Schirm), überspringen sie einfach. Bei dir ordnet sie die Reiter am Laptop.`,
     id: `tisch.reiterfolge`,
     titel: `Reihenfolge der Reiter`,
     start: !1,
@@ -3273,11 +3301,178 @@ function ReiterReihenfolge() {
   });
 }
 
+// Zeitstempel der neuesten Karte bzw. des neuesten Wurfs (für die Punkte „neu“)
+function tischNeu(t, e) {
+  return {
+    karte: Math.max(0, ...Object.values(t?.kartepings ?? {}).map((p) => p?.t || 0), t?.karte?.t || 0),
+    wuerfe: Math.max(0, ...Object.values({ ...(t?.wuerfe ?? {}), ...(e?.rolle === `meister` ? (verdecktWuerfe.value ?? {}) : {}) }).map((w) => w?.t || 0)),
+  };
+}
+function tischReiterListe(t, e, meister) {
+  let neu = tischNeu(t, e),
+    gs = tischGesehen.value;
+  return [
+    [`kampf`, `Kampf`, Icon.schwert, !!t?.kampf?.aktiv],
+    ...(meister || t?.karte?.aktiv ? [[`karte`, `Karte`, TISCH_HEX, !!t?.karte?.aktiv && neu.karte > (gs.karte || 0)]] : []),
+    [`gruppe`, `Gruppe`, Icon.gruppe, !1],
+    [`kalender`, `Kalender`, TISCH_KAL, !1],
+    ...(meister ? [[`meister`, `Aktionen`, Icon.stern, !1], [`chronik`, `Protokoll`, TISCH_CHRONIK, !1], [`schirm`, `Schirm`, Icon.buch, !1]] : []),
+    [`wuerfe`, `Würfe`, Icon.wuerfel, neu.wuerfe > (gs.wuerfe || 0)],
+  ].sort((x, y) => reiterRang(t, x[0]) - reiterRang(t, y[0]));
+}
+function aktiverTischReiter(tabs, t) {
+  return tabs.some(([x]) => x === tischReiter.value) ? tischReiter.value : t?.kampf?.aktiv ? `kampf` : `gruppe`;
+}
+function TischInhalt({ tab, t, e, mitglieder, eigeneId }) {
+  let neu = tischNeu(t, e)[tab] || 0;
+  useEffect(() => {
+    neu > (tischGesehen.value[tab] || 0) && tischGesehenSetzen(tab, neu);
+  }, [tab, neu]);
+  let mit = t?.mitglieder ?? {};
+  return tab === `kampf`
+    ? jsx(KampfKarte, { mitglieder, eigeneId })
+    : tab === `meister`
+      ? jsx(Fragment, { children: [jsx(MeisterKarte, { mitglieder: mit }), jsx(SzenenKlaenge, {}), jsx(NscKarte, {})] })
+      : tab === `chronik`
+        ? jsx(Fragment, { children: [jsx(SitzungsProtokoll, {}), jsx(BelohnungVerlauf, { zu: !1 })] })
+        : tab === `schirm`
+          ? jsx(Meisterschirm, {})
+          : tab === `karte`
+            ? jsx(Hexkarte, { mitglieder: mit })
+            : tab === `wuerfe`
+              ? jsx(WuerfeKarte, {})
+              : tab === `kalender`
+                ? jsx(Kalender, {})
+                : jsx(Lagebild, { mitglieder, eigeneId });
+}
+
+// 1.141: Meister am Laptop – zwei Spalten, Inhalt je Spalte wählbar, Teilung mit der Maus ziehbar
+const SPALTEN_KEY = `dsa41.meister.spalten`,
+  SPALTEN_GEWICHT = { karte: 3, kampf: 2, gruppe: 2, schirm: 2, meister: 1.7, kalender: 1.7, chronik: 1.6, wuerfe: 1.6 },
+  spaltenGrenze = (x) => Math.min(0.75, Math.max(0.25, x));
+/** Anteil der linken Spalte, wenn der Meister nichts eingestellt hat. */
+function spaltenAnteil(links, rechts) {
+  let l = SPALTEN_GEWICHT[links] ?? 2;
+  return Math.round((l / (l + (SPALTEN_GEWICHT[rechts] ?? 2))) * 100) / 100;
+}
+function spaltenLesen() {
+  try {
+    let x = JSON.parse(localStorage.getItem(SPALTEN_KEY) || `{}`);
+    return x && typeof x == `object` ? x : {};
+  } catch {
+    return {};
+  }
+}
+function useBreit(px) {
+  let q = `(min-width: ${px}px)`,
+    [b, setB] = useState(() => matchMedia(q).matches);
+  useEffect(() => {
+    let m = matchMedia(q),
+      f = () => setB(m.matches);
+    return (f(), m.addEventListener(`change`, f), () => m.removeEventListener(`change`, f));
+  }, [q]);
+  return b;
+}
+function MeisterSpalten({ tabs, tab, d, code, mitglieder, eigeneId }) {
+  let [sp, setSp] = useState(spaltenLesen),
+    [zug, setZug] = useState(null),
+    [hoehe, setHoehe] = useState(560),
+    feld = useRef(null),
+    e = partySitzung.value,
+    gibt = (x) => tabs.some(([k]) => k === x),
+    links = tischReiter.value ? tab : gibt(sp.links) ? sp.links : `kampf`,
+    rechts = gibt(sp.rechts) && sp.rechts !== links ? sp.rechts : links === `gruppe` ? `kampf` : `gruppe`,
+    zwei = sp.zwei !== !1,
+    anteil = zug ?? (typeof sp.breite == `number` ? spaltenGrenze(sp.breite) : spaltenAnteil(links, rechts)),
+    merke = (x) => {
+      let n = { ...sp, links, rechts, ...x };
+      setSp(n);
+      try {
+        localStorage.setItem(SPALTEN_KEY, JSON.stringify(n));
+      } catch {}
+    },
+    // derselbe Inhalt in beiden Spalten: tauschen
+    waehle = (seite, x) => {
+      let n = seite === `links` ? { links: x, rechts: x === rechts ? links : rechts } : { rechts: x, links: x === links ? rechts : links };
+      tischReiter.value = n.links;
+      merke(n);
+    },
+    beiX = (x) => {
+      let r = feld.current.getBoundingClientRect();
+      return spaltenGrenze((x - r.left) / r.width);
+    };
+  useEffect(() => {
+    let mess = () => {
+      let r = feld.current?.getBoundingClientRect();
+      if (!r) return;
+      let h = Math.max(380, Math.round(window.innerHeight - (r.top + window.scrollY) - 82));
+      setHoehe((a) => (Math.abs(a - h) > 2 ? h : a));
+    };
+    mess();
+    addEventListener(`resize`, mess);
+    return () => removeEventListener(`resize`, mess);
+  });
+  let spalte = (seite, t) =>
+    jsx(`section`, {
+      class: `m-spalte`,
+      "aria-label": seite === `links` ? `Linke Spalte` : `Rechte Spalte`,
+      children: [
+        jsx(TischReiterLeiste, { tabs, tab: t, meister: seite === `links`, d, code, setTab: (x) => waehle(seite, x) }),
+        jsx(TischInhalt, { tab: t, t: d, e, mitglieder, eigeneId }, t),
+      ],
+    }, seite);
+  return jsx(Fragment, { children: [
+    jsx(`div`, {
+      class: `m-spalten-kopf`,
+      children: [
+        zwei && typeof sp.breite == `number` && jsx(`button`, { class: `btn txt`, onClick: () => merke({ breite: null }), children: `Breite automatisch` }),
+        jsx(`button`, { class: `btn txt`, onClick: () => merke({ zwei: !zwei }), children: zwei ? `Nur eine Spalte` : `Zwei Spalten` }),
+      ],
+    }),
+    jsx(`div`, {
+      ref: feld,
+      class: `m-spalten` + (zwei ? `` : ` eine`) + (zug != null ? ` zieht` : ``),
+      style: zwei ? { gridTemplateColumns: `minmax(0, ${anteil}fr) 18px minmax(0, ${Math.round((1 - anteil) * 100) / 100}fr)`, height: `${hoehe}px`, "--sp": `${hoehe}px` } : void 0,
+      children: [
+        spalte(`links`, links),
+        zwei &&
+          jsx(`div`, {
+            class: `m-teiler`,
+            role: `separator`,
+            tabIndex: 0,
+            "aria-orientation": `vertical`,
+            "aria-label": `Breite der Spalten`,
+            "aria-valuenow": Math.round(anteil * 100),
+            "aria-valuemin": 25,
+            "aria-valuemax": 75,
+            title: `Ziehen: Breite ändern. Doppelklick: automatisch.`,
+            onPointerDown: (ev) => (ev.preventDefault(), ev.currentTarget.setPointerCapture?.(ev.pointerId), setZug(anteil)),
+            onPointerMove: (ev) => zug != null && setZug(beiX(ev.clientX)),
+            onPointerUp: (ev) => {
+              if (zug == null) return;
+              let n = beiX(ev.clientX);
+              setZug(null);
+              Math.abs(n - (typeof sp.breite == `number` ? sp.breite : spaltenAnteil(links, rechts))) > 0.015 && merke({ breite: Math.round(n * 1000) / 1000 });
+            },
+            onPointerCancel: () => setZug(null),
+            onDblClick: () => merke({ breite: null }),
+            onKeyDown: (ev) => {
+              let r = { ArrowLeft: -0.03, ArrowRight: 0.03 }[ev.key];
+              r && (ev.preventDefault(), merke({ breite: spaltenGrenze(anteil + r) }));
+            },
+          }, `teiler`),
+        zwei && spalte(`rechts`, rechts),
+      ],
+    }),
+  ] });
+}
+
 function Spieltisch() {
   let e = partySitzung.value,
     t = partyDaten.value,
     n = aktHeld.value,
-    r = heldWerte.value;
+    r = heldWerte.value,
+    breit = useBreit(1000);
   if (!e)
     return jsx(Fragment, {
       children: [
@@ -3329,14 +3524,14 @@ function Spieltisch() {
     ];
   return jsx(Fragment, {
     children: [
-      jsx(`div`, {
+      !(meisterTisch && breit) && jsx(`div`, {
         class: `row`,
         style: `margin:4px 0 8px`,
         children: [
           jsx(`h2`, {
             class: `grow`,
             style: `margin:0;font-size:var(--fs-seite)`,
-            children: `Spieltisch`,
+            children: meisterTisch && !breit ? REITER_NAMEN[aktiverTischReiter(tischReiterListe(t, e, !0), t)] : `Spieltisch`,
           }),
           jsx(`span`, {
             class: `small muted`,
@@ -3348,33 +3543,13 @@ function Spieltisch() {
       meisterTisch && jsx(MeisterRechtKarte, {}),
       jsx(TischHud, { mitglieder: i, eigeneId: e.heldId }),
       (() => {
-        let k = t?.kampf,
-          neuK = Math.max(0, ...Object.values(t?.kartepings ?? {}).map((p) => p?.t || 0), t?.karte?.t || 0),
-          neuW = Math.max(0, ...Object.values({ ...(t?.wuerfe ?? {}), ...(e.rolle === `meister` ? (verdecktWuerfe.value ?? {}) : {}) }).map((w) => w?.t || 0)),
-          gs = tischGesehen.value,
-          tabs = [
-            [`kampf`, `Kampf`, Icon.schwert, !!k?.aktiv],
-            ...(meisterTisch || t?.karte?.aktiv ? [[`karte`, `Karte`, TISCH_HEX, !!t?.karte?.aktiv && neuK > (gs.karte || 0)]] : []),
-            [`gruppe`, `Party`, Icon.gruppe, !1],
-            [`kalender`, `Kalender`, TISCH_KAL, !1],
-            ...(meisterTisch ? [[`meister`, `Meister`, Icon.stern, !1], [`chronik`, `Protokoll`, TISCH_CHRONIK, !1], [`schirm`, `Schirm`, Icon.buch, !1]] : []),
-            [`wuerfe`, `Würfe`, Icon.wuerfel, neuW > (gs.wuerfe || 0)],
-          ].sort((x, y) => reiterRang(t, x[0]) - reiterRang(t, y[0])),
-          tab = tabs.some(([x]) => x === tischReiter.value) ? tischReiter.value : k?.aktiv ? `kampf` : `gruppe`;
-        (tab === `karte` && neuK > (gs.karte || 0)) && setTimeout(() => tischGesehenSetzen(`karte`, neuK));
-        (tab === `wuerfe` && neuW > (gs.wuerfe || 0)) && setTimeout(() => tischGesehenSetzen(`wuerfe`, neuW));
+        let tabs = tischReiterListe(t, e, meisterTisch),
+          tab = aktiverTischReiter(tabs, t);
         return jsx(Fragment, {
           children: [
             jsx(VersionsHinweis, { d: t }),
-            jsx(TischReiterLeiste, { tabs, tab, meister: meisterTisch, d: t, code: e.code }),
-            tab === `kampf` && jsx(KampfKarte, { mitglieder: i, eigeneId: e.heldId }),
-            tab === `meister` && jsx(Fragment, { children: [jsx(MeisterKarte, { mitglieder: t?.mitglieder ?? {} }), jsx(SzenenKlaenge, {}), jsx(NscKarte, {})] }),
-            tab === `chronik` && jsx(Fragment, { children: [jsx(SitzungsProtokoll, {}), jsx(BelohnungVerlauf, { zu: !1 })] }),
-            tab === `schirm` && jsx(Meisterschirm, {}),
-            tab === `karte` && jsx(Hexkarte, { mitglieder: t?.mitglieder ?? {} }),
-            tab === `wuerfe` && jsx(WuerfeKarte, {}),
-            tab === `gruppe` && jsx(Lagebild, { mitglieder: i, eigeneId: e.heldId }),
-            tab === `kalender` && jsx(Kalender, {}),
+            !meisterTisch && jsx(TischReiterLeiste, { tabs, tab, d: t, code: e.code }),
+            meisterTisch && breit ? jsx(MeisterSpalten, { tabs, tab, d: t, code: e.code, mitglieder: i, eigeneId: e.heldId }) : jsx(TischInhalt, { tab, t, mitglieder: i, eigeneId: e.heldId, e }),
           ],
         });
       })(),
@@ -3646,7 +3821,7 @@ function PartyVerbunden() {
         onClose: () => d(!1),
         children: [
           jsx(`h3`, {
-            children: [`Einladung zur Party`, jsx(InfoI, { text: `Spieler scannen in der App im Menü ☰ → Party → „QR scannen“ – oder mit der normalen Handykamera. Server und Code werden automatisch übernommen.` })],
+            children: [`Einladung zur Party`, jsx(InfoI, { text: `Spieler scannen in der App im Mehr → Party → „QR scannen“ – oder mit der normalen Handykamera. Server und Code werden automatisch übernommen.` })],
           }),
           !firebaseKonfig.value &&
             jsx(`div`, {
@@ -4397,6 +4572,10 @@ export {
   reiterRang,
   TischReiterLeiste,
   ReiterReihenfolge,
+  aktiverTischReiter,
+  spaltenAnteil,
+  tischReiterListe,
+  useBreit,
   Spieltisch,
   avTagIndex,
   avWochentag,

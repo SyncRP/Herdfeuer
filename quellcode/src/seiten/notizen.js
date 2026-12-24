@@ -388,9 +388,6 @@ function xm() {
             "aria-label": `Berechnung des letzten Wurfs zeigen`,
             children: [
               Icon.wuerfel,
-              jsx(`span`, {
-                children: `Rechenweg`,
-              }),
             ],
           })
         : jsx(`section`, {
@@ -456,6 +453,7 @@ function xm() {
                     jsx(
                       WurfErgebnis,
                       {
+                        offen: !0,
                         e: a,
                       },
                       i[0].t,
@@ -518,6 +516,7 @@ function xm() {
                       jsx(`div`, {
                         style: `margin-top:6px`,
                         children: jsx(WurfErgebnis, {
+                          offen: !0,
                           e: e.e,
                         }),
                       }),
@@ -564,7 +563,7 @@ function Em() {
               }),
               ` eingeladen`,
               firebaseKonfig.value ? ` – der Server ist schon eingetragen` : ``,
-              `. Lege zuerst deinen Helden an; danach trittst du im Menü ☰ → Party bei.`,
+              `. Lege zuerst deinen Helden an; danach trittst du im Mehr → Party bei.`,
             ],
           })
         : jsx(Fragment, {

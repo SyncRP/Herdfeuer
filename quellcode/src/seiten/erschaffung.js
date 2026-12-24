@@ -1234,7 +1234,7 @@ function yu() {
         children: [
           `Startkapital: `,
           Xs(e),
-          ` Silbertaler. Waffen und Rüstungen trägst du auf der Seite „Kampf“ ein.`,
+          ` Silbertaler. Waffen und Rüstungen trägst du nach dem Abschluss unter Mehr → Ausrüstung & Inventar ein.`,
         ],
       }),
       jsx(`label`, {

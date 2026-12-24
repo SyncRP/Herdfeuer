@@ -3,6 +3,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { admin, leeren, kontoUid } from './hilfe.mjs';
+import { reiter } from './ablauf.mjs';
 import { appStarten, warteBis } from './browser.mjs';
 
 let app, M, S, code;
@@ -71,7 +72,7 @@ test('Spieler tritt mit seinem Helden bei, der Meister sieht ihn live', async ()
   assert.ok(m.uid, 'Mitglied trägt die uid des Geräts');
   S.heldId = id;
   await S.foto('2-beigetreten');
-  await M.page.getByText('Spieltisch', { exact: true }).click();
+  await reiter(M, 'Gruppe');
   await M.page.getByText('Alrik Testmann').first().waitFor({ timeout: 15000 });
   await M.foto('2-sieht-spieler');
   assert.deepEqual(S.fehler, []);
@@ -79,7 +80,7 @@ test('Spieler tritt mit seinem Helden bei, der Meister sieht ihn live', async ()
 
 const meisterKnopf = async (text) => {
   const p = M.page;
-  if (!(await p.locator('.meister-karte').isVisible())) await p.locator('button', { hasText: /^Meister$/ }).last().click();
+  if (!(await p.locator('.meister-karte').isVisible())) await reiter(M, 'Aktionen');
   await p.locator('.meister-tasten button', { hasText: text }).click();
 };
 const heldLokal = () => S.page.evaluate(() => JSON.parse(localStorage.getItem('dsa41.helden.v1'))[0]);
@@ -111,7 +112,7 @@ test('Schaden: Meister sendet 5 TP ohne Rüstung, Spieler übernimmt', async () 
   await post.getByRole('button', { name: 'Übernehmen' }).click();
   await warteBis(async () => (await heldLokal()).energie?.lep === 22, 'LeP 27 → 22 beim Spieler');
   await warteBis(async () => (await party(`mitglieder/${S.heldId}`))?.lep === 22, 'neue LeP beim Server');
-  await M.page.locator('button', { hasText: /^Party$/ }).last().click();
+  await reiter(M, 'Gruppe');
   await M.page.locator('td', { hasText: /^22$/ }).first().waitFor();
   await M.foto('4-schaden');
 });
@@ -145,7 +146,7 @@ test('Verdeckter Wurf: kommt nur beim Meister an', async () => {
   assert.equal(Object.keys(v).length, 1);
   const offen = Object.values((await party('wuerfe')) ?? {});
   assert.ok(!offen.some((w) => /Sinnenschärfe/.test(JSON.stringify(w))), 'nicht in den offenen Würfen');
-  await M.page.locator('button', { hasText: /^Protokoll$|^Würfe$/ }).last().click();
+  await reiter(M, 'Würfe');
   await M.page.getByText(/🔒/).first().waitFor();
   await M.foto('6-verdeckt');
 });

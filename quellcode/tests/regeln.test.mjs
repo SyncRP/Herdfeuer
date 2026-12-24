@@ -1826,3 +1826,20 @@ test('1.140: Schutzgeist – Patzer abwenden, wiederholen, Wurf senken; Begabung
   assert.deepEqual(r.e, [false, true, 0]); assert.equal(r.tief, 2); assert.match(r.leer, /mindestens 1 AsP/); assert.match(r.ok, /Nur misslungene/);
   assert.deepEqual(r.r, [7, 10, 10, 7]);
 });
+
+test('1.141 Kampfrunde vom Meister: Held zieht nach, Spieler startet keine neue Runde', async () => {
+  const r = await page.evaluate(() => {
+    const H = __herdfeuer, h = H.neuerHeld ? H.neuerHeld() : JSON.parse(JSON.stringify(H.aktHeld?.value ?? null));
+    const mit = { a: { held: 'Alrik', ini: 12 }, b: { held: 'Bosper', ini: 9 } }, k = { aktiv: true, kr: 3, dran: 'b' };
+    const zug = [H.zugNaechster(mit, k, true), H.zugNaechster(mit, k), H.zugNaechster(mit, { ...k, dran: 'ende' }), H.zugNaechster(mit, { ...k, dran: 'a' }, true)];
+    const spalten = [H.spaltenAnteil('karte', 'meister') > 0.6, H.spaltenAnteil('kampf', 'gruppe')];
+    if (!h) return { zug, spalten, runde: null };
+    const kr = (nr, ini) => ({ ...h, kampf: { ...h.kampf, effekte: [{ id: 'x', name: 'Test', rest: 5, einheit: 'KR', mods: {} }], kr: { ...h.kampf.kr, nr, ini } } });
+    const lauf = (nr, ini, soll) => { const x = JSON.parse(JSON.stringify(kr(nr, ini))), f = H.rundeFolgen(x, soll); f?.aenderung(x); return [x.kampf.kr.nr, x.kampf.effekte[0]?.rest]; };
+    return { zug, spalten, runde: [lauf(0, 11, 4), lauf(2, 11, 4), lauf(4, 11, 4), lauf(6, 11, 1), lauf(0, null, 4)] };
+  });
+  assert.deepEqual(r.zug, [{ dran: 'ende' }, { dran: 'a', kr: 4 }, { dran: 'a', kr: 4 }, { dran: 'b', kr: 3 }]);
+  assert.deepEqual(r.spalten, [true, 0.5]);
+  // neu dabei: nur Zahl; sonst je Runde ein Schritt samt Effekten; ohne INI nichts
+  assert.deepEqual(r.runde, [[4, 5], [3, 4], [4, 5], [1, 5], [0, 5]]);
+});

@@ -141,6 +141,7 @@ import {
   li,
   mi,
   neueKampfrunde,
+  rundeFolgen,
   ni,
   oi,
   pi,
@@ -319,6 +320,7 @@ import {
 } from './seiten/talente.js';
 import {
   KampfSeite,
+  KampfrundenAbgleich,
   Wl,
   mantelWerfen,
 } from './seiten/kampf.js';
@@ -353,6 +355,8 @@ import {
   wuerfeKuerzen,
   wurfTeilen,
   zugNaechster,
+  ReiterReihenfolge,
+  spaltenAnteil,
 } from './seiten/party.js';
 import {
   HeldLoeschenDialog,
@@ -8012,7 +8016,7 @@ var mm = (e) => (t) => zeigeMeldung(t.message, !1);
 
 // 1.59: Reihenfolge der Spieltisch-Reiter legt der Meister für die ganze Party fest (info/reiter)
 var REITER_STANDARD = [`kampf`, `karte`, `gruppe`, `kalender`, `meister`, `chronik`, `schirm`, `wuerfe`],
-  REITER_NAMEN = { kampf: `Kampf`, karte: `Karte`, gruppe: `Party`, kalender: `Kalender`, meister: `Meister`, chronik: `Protokoll`, schirm: `Schirm`, wuerfe: `Würfe` };
+  REITER_NAMEN = { kampf: `Kampf`, karte: `Karte`, gruppe: `Gruppe`, kalender: `Kalender`, meister: `Aktionen`, chronik: `Protokoll`, schirm: `Schirm`, wuerfe: `Würfe` };
 
 
 // 1.77: Reiter direkt in der Leiste per Ziehen umsortieren (nur Meister); Schloss sperrt/entsperrt die Leiste
@@ -8638,8 +8642,8 @@ var vp = (e) =>
 
 var wp = [
     [
-      `Menü ☰`,
-      `Oben links öffnet sich das Hauptmenü mit allen Bereichen: Spiel, Erschaffung, Inventar, Party, Konto, Druck, Hilfe und Einstellungen. Die Zurück-Taste schließt es wieder.`,
+      `Menü „Mehr“`,
+      `Unten rechts öffnet „Mehr“ das Menü mit allen übrigen Bereichen: Charakter, Ausrüstung & Inventar, Vor- und Nachteile, Zustände & Reise, Party und Einstellungen. Die Zurück-Taste schließt es wieder.`,
     ],
     [
       `Spieltisch`,
@@ -8651,15 +8655,15 @@ var wp = [
     ],
     [
       `Kampf`,
-      `Waffe wählen und Attacke, Parade, Ausweichen oder Initiative würfeln. „Treffer erhalten …“ zieht Schaden ab und trägt Wunden ein. Unten: Kampftalente, Waffen und Rüstung – Waffen, Rüstungen, Schilde und Parierwaffen wählst du direkt aus dem Aventurischen Arsenal, die Werte werden eingetragen.`,
+      `Oben beginnst du den Kampf mit der Initiative. In einer Party startet der Meister jede neue Kampfrunde, dein Held zählt automatisch mit; ohne Party gibt es dafür einen Knopf. Darunter Waffe wählen und Attacke, Parade oder Ausweichen würfeln – angeboten werden nur Manöver, die dein Held beherrscht. „Treffer erhalten …“ zieht Schaden ab und trägt Wunden ein. Ganz unten bearbeitest du Kampftalente, Waffen und Rüstung – Waffen, Rüstungen, Schilde und Parierwaffen wählst du direkt aus dem Aventurischen Arsenal, die Werte werden eingetragen.`,
     ],
     [
       `Talente`,
-      `Alle Talente nach Gruppen. Gelernte Talente antippen = Probe; der Stift öffnet Werte, Steigern und Spezialisierungen. „Gelernt / Alle“ schaltet die Liste um.`,
+      `Alle Talente nach Gruppen. Gelernte Talente antippen = Probe. „Bearbeiten“ blendet neben jedem Talent einen Stift ein; er öffnet Werte, Steigern und Spezialisierungen. „Gelernt / Alle“ schaltet die Liste um.`,
     ],
     [
       `Magie`,
-      `Zauber, Rituale, Artefakte und Liturgien. Erscheint nur, wenn dein Held Astral- oder Karmaenergie hat (lässt sich im Menü ☰ → Ansicht ändern).`,
+      `Zauber, Rituale, Artefakte und Liturgien. Erscheint nur, wenn dein Held Astral- oder Karmaenergie hat (lässt sich unter Mehr → Einstellungen → Ansicht & Farbschema ändern). Favoriten in der obersten Zeile ziehen mit einem Tipp ihre Kosten ab. Ort, Repräsentation und gebundene AsP stehen unter Rituale ganz oben.`,
     ],
     [
       `Charakter`,
@@ -8675,11 +8679,15 @@ var wp = [
     ],
     [
       `Rechenweg`,
-      `Jeder Wurf zeigt farbig, wie er ausging: grün Erfolg, rot Misserfolg, gold kritischer Erfolg, dunkelrot Patzer (bei kritisch und Patzer vibriert das Handy). Die Berechnung nennt jeden Bonus und Malus mit Namen. Nach jedem Wurf erscheint unten die Leiste mit dem letzten Ergebnis. Antippen zeigt die ganze Berechnung, die Uhr den Verlauf der letzten 20 Würfe, ✕ klappt die Leiste zu einem kleinen Knopf ein.`,
+      `Jeder Wurf zeigt farbig, wie er ausging: grün Erfolg, rot Misserfolg, gold kritischer Erfolg, dunkelrot Patzer (bei kritisch und Patzer vibriert das Handy). „Berechnung zeigen“ nennt jeden Bonus und Malus mit Namen. Nach jedem Wurf erscheint unten die Leiste mit dem letzten Ergebnis. Antippen zeigt die ganze Berechnung, die Uhr den Verlauf der letzten 20 Würfe, ✕ klappt die Leiste zu einem kleinen Knopf ein.`,
     ],
     [
       `Einstellungen`,
-      `Im Menü ☰ unter „Einstellungen“: Ansicht & Farbschema, Optionale Regeln sowie Konto (Anmeldung, Online-Speicher, Sicherungspunkte, Server).`,
+      `Unter Mehr → Einstellungen: Helden verwalten, Druck, Optionale Regeln, Ansicht & Farbschema, Konto (Anmeldung, Online-Speicher, Sicherungspunkte, Server) und diese Hilfe.`,
+    ],
+    [
+      `Als Meister`,
+      `Unten stehen Kampf, Karte, Gruppe und Aktionen (Proben, Schaden, Belohnung, Nachtruhe, Bilder, Klänge, NSC). „Mehr“ öffnet Kalender, Protokoll, Meisterschirm und Würfe sowie „Party & Regeln“ – dort legst du die optionalen Regeln der Runde fest. Am Laptop zeigt die App zwei Bereiche nebeneinander: Über jeder Spalte wählst du den Inhalt, den Balken dazwischen ziehst du mit der Maus; ein Doppelklick darauf überlässt die Aufteilung wieder der App.`,
     ],
   ],
   Tp = [
@@ -8693,15 +8701,15 @@ var wp = [
     ],
     [
       `Nach dem Abenteuer`,
-      `AP eintragen (Charakterbogen → Abenteuerpunkte) oder vom Meister über die Party erhalten. Steigern: Talent antippen → Stift → Steigern; die App rechnet die Kosten aus.`,
+      `AP eintragen (Mehr → Charakter → Abenteuerpunkte) oder vom Meister über die Party erhalten. Steigern: Talente → Bearbeiten → Stift; die App rechnet die Kosten aus.`,
     ],
     [
       `Mit der Gruppe`,
-      `Der Meister richtet einmal den Server ein und zeigt den QR-Code. Spieler scannen ihn im Menü ☰ → Party – fertig.`,
+      `Der Meister richtet einmal den Server ein und zeigt den QR-Code. Spieler scannen ihn unter Mehr → Party – fertig.`,
     ],
     [
       `Sichern`,
-      `Mit Konto werden die Helden automatisch online gespeichert. Ohne Konto: Menü ☰ → Helden verwalten → Gesamtsicherung.`,
+      `Mit Konto werden die Helden automatisch online gespeichert. Ohne Konto: Mehr → Einstellungen → Helden verwalten → Alle Helden sichern.`,
     ],
   ],
   Ep = [
@@ -9496,6 +9504,7 @@ function HauptApp() {
         ],
       }),
       jsx(xm, {}),
+      jsx(KampfrundenAbgleich, {}),
       jsx(`nav`, {
         class: `bottom` + (_sicht.length + 1 > 6 ? ` viele` : ``) + (offeneSicht.value === `ers` ? ` im-assistent` : ``),
         ref: s,
@@ -9957,13 +9966,13 @@ function einstellungenHinweis() {
   let a = anmeldung.value;
   return !!firebaseKonfig.value && (!a || a.anonym);
 }
-function MenueEinstellungen({ an, onClick }) {
+function MenueEinstellungen({ an, onClick, text = `Konto, Ansicht, Regeln, Hilfe` }) {
   return jsx(`button`, {
     class: `sb-item sb-einst` + (an ? ` on` : ``),
     onClick,
     children: [
       Icon.regler,
-      jsx(`span`, { class: `grow`, children: [`Einstellungen`, jsx(`span`, { class: `small muted`, style: `display:block`, children: `Konto, Ansicht, Regeln, Hilfe` })] }),
+      jsx(`span`, { class: `grow`, children: [`Einstellungen`, jsx(`span`, { class: `small muted`, style: `display:block`, children: text })] }),
       einstellungenHinweis() && jsx(`span`, { class: `sb-punkt`, "aria-label": `nicht angemeldet` }),
     ],
   });
@@ -10011,7 +10020,7 @@ function MeisterEinstellungen() {
           }),
         ],
       }),
-      jsx(`section`, { class: `einst-gruppe`, children: [jsx(`h3`, { class: `einst-titel`, children: `Ansicht` }), jsx(DarstellungKarte, {})] }),
+      jsx(`section`, { class: `einst-gruppe`, children: [jsx(`h3`, { class: `einst-titel`, children: `Ansicht` }), jsx(DarstellungKarte, {}), partySitzung.value && jsx(ReiterReihenfolge, {})] }),
     ],
   });
 }
@@ -10141,6 +10150,9 @@ var Rm = document.getElementById(`app`);
 // Test-Schnittstelle (nur mit ?test in der Adresse)
 /[?&]test\b/.test(location.search) &&
   (globalThis.__herdfeuer = {
+    // 1.141: Kampfrunde vom Meister, Spalten am Laptop
+    rundeFolgen,
+    spaltenAnteil,
     // 1.84: für die Online-Tests (tests/online) – Held ändern wie über die Oberfläche
     heldAendern,
     // 1.98: Waffenmeister
