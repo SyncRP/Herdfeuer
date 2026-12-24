@@ -1780,7 +1780,7 @@ test('1.138: Schlechte Eigenschaft wirkt – eine Auswahl für alle (WdH S. 268)
     k.vn = { Jähzorn: { stufe: 7 }, Höhenangst: { stufe: 5 }, Vorurteile: { stufe: 6, ziel: 'Orks' }, Weltfremd: { stufe: 4 }, Neugier: { stufe: 0 }, Eisern: { stufe: 0 } };
     k.talente = { ...k.talente, Klettern: { taw: 15 } };
     const w = H.berechneWerte(k), q = (x, a, n) => H.probenMods(x, a, n, '').find((y) => y.name === N)?.wahl?.map((y) => [y.label, y.wert]) ?? null;
-    const t = (sf) => { const o = H.talentProbe(k, w, 'Klettern', { mod: 0, sf }, () => 0.05); return [o.punkte, o.schritte.some((s) => /^Schlechte Eigenschaft/.test(s.text))]; };
+    const t = (sf) => { const o = H.talentProbe(k, w, 'Klettern', { mod: 0, sf }, () => 0.05); return [o.punkte, o.schritte.some((s) => /^Nachteil /.test(s.text))]; };
     const e = (sf) => Number(H.eigenschaftsProbe(k, w, 'MU', { mod: 0, sf }, () => 0.5).schritte.find((s) => s.text === '= Zielwert').wert);
     return { tal: q(k, 'Talentprobe', 'Klettern'), eig: q(k, 'Eigenschaftsprobe', 'MU'), zau: q(k, 'Zauberprobe', 'Odem Arcanum'), ohne: q({ ...k, vn: {} }, 'Talentprobe', 'Klettern'), t: [t({}), t({ [N]: 'Höhenangst' }), t({ [N]: 'Vorurteile' }), t({ [N]: false })], e: [e({}), e({ [N]: 'Jähzorn' })] };
   }, await held());

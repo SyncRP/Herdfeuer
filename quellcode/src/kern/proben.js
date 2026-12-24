@@ -113,7 +113,7 @@ function fa(e, t, n, r = ``, i = ``) {
   }
   // 1.138: Schlechte Eigenschaft wirkt (WdH S. 268) – eine Auswahl für alle
   let schl = schlechteWahl(e, t);
-  schl.length && a.push({ name: SCHLECHT, wert: 0, abfrage: `fragen`, label: `Schlechte Eigenschaft wirkt`, text: `Wenn sie in dieser Lage zutrifft (WdH S. 268)`, wahl: schl });
+  schl.length && a.push({ name: SCHLECHT, wert: 0, abfrage: `fragen`, label: `Nachteil`, text: `Wenn sie in dieser Lage zutrifft (WdH S. 268)`, wahl: schl });
   /^talentprobe$/i.test(t) && a.push(...armFragen(e, talentDaten.get(n)?.probe ?? []));
   /^eigenschaftsprobe$/i.test(t) && a.push(...armFragen(e, [n]));
   P(e, `Signaturkenntnis`) && /^zauberprobe$/i.test(t) && /^(Odem Arcanum|Analys|Oculus Astralis)/.test(n) && a.push({ name: `Signaturkenntnis`, wert: 2, abfrage: `fragen`, label: `Signatur erkennen`, text: `SF Signaturkenntnis: um 2 erleichtert (WdH S. 290).` });
@@ -149,7 +149,7 @@ function pa(e, t, n) {
     let e = t[i.name];
     if (i.wahl) {
       let w = i.wahl.find((x) => x.name === e);
-      w && ((r += w.wert), n.z(`Schlechte Eigenschaft ${w.label}`, mitVorzeichen(-w.wert)));
+      w && ((r += w.wert), n.z(`Nachteil ${w.label}`, mitVorzeichen(-w.wert)));
       continue;
     }
     if (!(i.abfrage !== `fragen` || (e !== void 0 && e !== !1))) continue;
