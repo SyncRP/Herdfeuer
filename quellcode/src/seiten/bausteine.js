@@ -1,5 +1,5 @@
 // Herdfeuer – Oberfläche: bausteine (seit 1.93.4 aus app.js ausgelagert)
-import { folgeZuschlag, nachteilProbe, patzerAnpassen, repEigenschaften, repProbe, spontanRep, traegtMetall, zauberRep } from '../kern/repraesentation.js';
+import { bundPunkte, folgeZuschlag, nachteilProbe, patzerAnpassen, repEigenschaften, repProbe, spontanRep, traegtMetall, zauberRep } from '../kern/repraesentation.js';
 import { auPJeWunde, falscheHand, waffenLaenge, zoneMitSchild } from '../kern/manoever.js';
 import { ritualVon } from '../daten/rituale.js';
 import { EFFEKT_KATALOG } from '../daten/effektkatalog.js';
@@ -1433,6 +1433,10 @@ function gi(e, t, n = Math.random) {
   );
 }
 
+/** Überlange Spieße für zwei: Pike, Drachentöter */
+function gespannWaffe(w) {
+  return !!w && w.talent === `Speere` && (/Pike|Drachentöter/i.test(w.name ?? ``) || waffenLaenge(w) >= 350);
+}
 function vi(e, t, n, r = Math.random) {
   let i = berechneWerte(e),
     a = new RechenSchritte(),
@@ -1452,6 +1456,9 @@ function vi(e, t, n, r = Math.random) {
       !(t.tpFaktor === 3 && n.hammerVerfehlt) &&
       (a.z(`Kritischer Treffer: Würfel + Waffenzuschlag verdoppelt`, `×2`),
       (u *= 2)));
+  // 1.137: Spießgespann – doppelte TP der Waffe, gemeinsame KK (WdS S. 76); von mehreren Multiplikatoren zählt nur der höchste (S. 84)
+  let gesp = n.gespann && o && gespannWaffe(o.w) && P(e, `Spießgespann`);
+  gesp && !t.kritisch && ((u *= 2), a.z(`Spießgespann: doppelte TP`, `×2`));
   let d = t.wuchtTP;
   t.tpFaktor === 3 &&
     n.hammerVerfehlt &&
@@ -1463,6 +1470,7 @@ function vi(e, t, n, r = Math.random) {
   }
   (o &&
     ((f = o.tpkk ?? 0),
+    gesp && o.w.tpkk && regelAn(e, `TPKK`) && ((f = Math.trunc((i.eig.KK + n.gespann - Number(String(o.w.tpkk).split(`/`)[0])) / Number(String(o.w.tpkk).split(`/`)[1]))), a.z(`Spießgespann: gemeinsame KK`, i.eig.KK + n.gespann)),
     // 1.134: mit der falschen Hand erst ab Beidhändiger Kampf I (WdS S. 72)
     f > 0 && e.kampf.ks.hand === `falsche Hand` && !P(e, `Beidhändiger Kampf I`) && !vnWirkungS(e, `Beidhändig`) && ((f = 0), a.z(`KK-Bonus entfällt mit der falschen Hand (SF Beidhändiger Kampf I fehlt)`, `0`)),
     f && a.z(`KK-Bonus (TP/KK ${o.w.tpkk})`, mitVorzeichen(f)),
@@ -2425,6 +2433,8 @@ function va(e, t, n, r, i = Math.random) {
     r.spez &&
       o.spez &&
       ((c += 2), s.z(`Zauberspezialisierung ${o.spez} (ZfW)`, `+2`)),
+    // 1.137: Druidenrache verdreifacht alle ZfW (WdZ S. 106)
+    e.magie?.rache && ((c *= 3), s.z(`Druidenrache: ZfW verdreifacht`, c)),
     r.mod && s.z(`Erschwernis (eingegeben)`, mitVorzeichen(r.mod)),
     /\+MR/i.test(a.notiz) &&
       r.mr &&
@@ -2492,7 +2502,9 @@ function va(e, t, n, r, i = Math.random) {
   d.some((x, k) => x !== d0[k]) && s.z(`Repräsentation: Probe auf ${d.join(`/`)} statt ${d0.join(`/`)}`, ``);
   // Hexen: Einstimmen gibt je Aktion 1 ZfP* (WdZ S. 308)
   eb && ((f.tap += eb), s.z(`Eingestimmt (je Aktion 1 Erschöpfung)`, `+${eb} ZfP*`));
-  p = `${n}${vari ? ` (${vari.name})` : ``}: ${f.text.replace(`Punkte übrig`, `ZfP*`)}${eb ? ` + ${eb} durch Einstimmen = ${f.tap} ZfP*` : ``}${r.spontan?.text ?? ``}${f.ok && spontanRep(e, n).halbEinzeln ? ` – scharlatanisch: doppelte Wirkungsdauer` : ``}`;
+  let bp = f.ok ? bundPunkte(f.tap, c, r.rep) : 0;
+  bp && ((f.tap += bp), s.z(`UNITATIO-Bund (höchstens doppelter ZfW, LC S. 265)`, `+${bp} ZfP*`));
+  p = `${n}${vari ? ` (${vari.name})` : ``}: ${f.text.replace(`Punkte übrig`, `ZfP*`)}${eb ? ` + ${eb} durch Einstimmen = ${f.tap - bp} ZfP*` : ``}${bp ? ` + ${bp} aus dem Bund = ${f.tap} ZfP*` : ``}${r.spontan?.text ?? ``}${f.ok && spontanRep(e, n).halbEinzeln ? ` – scharlatanisch: doppelte Wirkungsdauer` : ``}`;
   // 1.97: Wirkung nach gelungener Probe (ZfP* einsetzen, Schaden/Heilung würfeln)
   let wName = vari?.rev ? `${n} (Reversalis)` : vari && EFFEKT_KATALOG[`${n} | ${vari.name}`] ? `${n} | ${vari.name}` : n,
     wText = wName === n ? a.wirkung : EFFEKT_KATALOG[wName] ? `` : null;
@@ -2553,7 +2565,7 @@ function ya(e, t, n, r, i = Math.random) {
 function ritualErschwernis(h, w = {}) {
   let erg = [], madas = h.vn?.[`Madas Fluch`];
   // 1.136: mit Blutmagie bezahlte Rituale (WdZ S. 34)
-  w.blut && erg.push([`Blutmagie (WdZ S. 34)`, 2]);
+  w.blut && erg.push([h.magie?.otta > 0 ? `Ottagaldr (SRD S. 72)` : `Blutmagie (WdZ S. 34)`, 2]);
   // 1.127: Bindungsrituale in den Kammern zu Kuslik (Hallen arkaner Macht)
   w.kuslik && erg.push([`Halle der Metamorphosen zu Kuslik`, -3]);
   madas && w.vollmond && erg.push([`Madas Fluch (Vollmond ±3 Tage)`, Math.max(1, madas.stufe || 1)]);
@@ -4193,6 +4205,7 @@ function WirkungBlock({ w }) {
 }
 
 export {
+  gespannWaffe,
   KatalogWirkung,
   zauberVariante,
   InfoI,

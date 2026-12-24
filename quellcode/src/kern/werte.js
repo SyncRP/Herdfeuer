@@ -1070,7 +1070,9 @@ function berechneWerte(e) {
         e.zukauf.asp +
         e.mods.asp +
         // 1.127: Zugewinn aus der Großen Meditation
-        (e.magie.grosseMed ?? 0) -
+        (e.magie.grosseMed ?? 0) +
+        // 1.137: Druidenrache (WdZ S. 106)
+        (e.magie.rache?.asp ?? 0) -
         e.magie.aspPerm
       : 0,
     // 1.136: Körpergebundene Kraft – mit kurzem Haar nur vier Fünftel (WdH S. 265)

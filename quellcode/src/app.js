@@ -1,5 +1,7 @@
 const __APP_VERSION__ = `1.15.1`;
 // Spieldaten (seit 1.94 in src/daten/)
+import { ZauberHalten, ZauberUnterbrechen } from './seiten/zauberhilfe.js';
+import { beschwoerungZahlen, bindbar, bundsaenger, dienstKosten, druidenrache, nachtBindung, ottaBeginnen, racheZurueck, skelettKosten } from './kern/beschwoerung.js';
 import { blutErlaubt, blutRitual, blutVorrat, blutZahlen, istBeschwoerung } from './kern/blutmagie.js';
 import { ZIEL_STUFEN, folgeZuschlag, istMetall, kraftkontrolleMoeglich, metallMalus, zauberRep } from './kern/repraesentation.js';
 import { kostenRep } from './kern/magie.js';
@@ -3032,7 +3034,15 @@ function RepOptionen({ held: h, zauber: n, wert: w, setze }) {
       P(h, `Verbotene Pforten`) && jsx(Do, { t: `Verbotene Pforten öffnen`, s: `vorher Selbstbeherrschung +10; Probe +2, fehlende AsP aus LeP, 1W3 LeP, 1 Erschöpfung`, children: jsx(SchalterFeld, { checked: w.pforten, onChange: (v) => z(`pforten`, v) }) }),
       // 1.136: Borbaradianer zahlen mit eigenen LeP, Blutmagie aus dem Vorrat, Zielschwierigkeiten
       r === `Bor` && zauberRep(h, n).eigen && jsx(Do, { t: `Mit Lebensenergie bezahlen`, s: `borbaradianisch: 1 LeP statt 2 AsP (WdZ S. 259)`, children: jsx(SchalterFeld, { checked: w.lepZahlen, onChange: (v) => z(`lepZahlen`, v) }) }),
-      blutVorrat(h) > 0 && blutErlaubt(h, n) && jsx(Do, { t: `Mit Blutmagie bezahlen`, s: `${blutVorrat(h)} AsP aus Blut vorhanden${istBeschwoerung(n) ? `; Kontrollprobe danach erschwert` : `; Probe +2, Kosten +5 % (mindestens 2)`}`, children: jsx(SchalterFeld, { checked: w.blut, onChange: (v) => setze({ ...w, blut: v, blutBesch: istBeschwoerung(n) }) }) }),
+      blutVorrat(h) > 0 && blutErlaubt(h, n) && jsx(Do, { t: h.magie.otta > 0 ? `Mit Ottagaldr bezahlen` : `Mit Blutmagie bezahlen`, s: h.magie.otta > 0 ? `${blutVorrat(h)} AsP der Mannschaft; Probe +2, 1W6 AsP mehr, 2 Erschöpfung` : `${blutVorrat(h)} AsP aus Blut vorhanden${istBeschwoerung(n) ? `; Kontrollprobe danach erschwert` : `; Probe +2, Kosten +5 % (mindestens 2)`}`, children: jsx(SchalterFeld, { checked: w.blut, onChange: (v) => setze({ ...w, blut: v, blutBesch: istBeschwoerung(n) }) }) }),
+      h.zauber?.[`Unitatio Geistesbund`] && n !== `Unitatio Geistesbund` && jsx(Do, { t: `Im UNITATIO-Bund`, s: `als Bundführer: ZfP* der anderen, Kosten geteilt (LC S. 265)`, children: jsx(SchalterFeld, { checked: w.bund, onChange: (v) => z(`bund`, v) }) }),
+      w.bund && jsx(Fragment, { children: [
+        jsx(Do, { t: `Weitere Beteiligte`, s: `ohne den Bundführer`, children: jsx(Zaehler, { value: w.bundN, onChange: (v) => setze({ ...w, bundN: v, bundOk: Math.min(v, w.bundOk) }), min: 1, max: 20 }) }),
+        jsx(Do, { t: `davon Probe gelungen`, s: `je 1 ZfP*`, children: jsx(Zaehler, { value: w.bundOk, onChange: (v) => z(`bundOk`, v), min: 0, max: w.bundN }) }),
+        jsx(Do, { t: `Zusätzlich durch Zauber vereinigen`, s: `halbe ZfP* der anderen abzüglich des einen Punkts`, children: jsx(Zaehler, { value: w.bundSF, onChange: (v) => z(`bundSF`, v), min: 0, max: 99 }) }),
+        jsx(Do, { t: `Fremde Repräsentationen`, s: `je +1 auf die Probe`, children: jsx(Zaehler, { value: w.bundFremd, onChange: (v) => z(`bundFremd`, v), min: 0, max: 10 }) }),
+      ] }),
+      jsx(ZauberUnterbrechen, {}),
       vnWirkungS(h, `Zielschwierigkeiten`) && jsx(Fragment, { children: [
         jsx(`label`, { class: `fl`, children: `Entfernung zum Ziel (Zielschwierigkeiten)` }),
         jsx(`select`, { class: `f`, 'aria-label': `Entfernung zum Ziel`, value: String(w.zielStufe), onChange: (x) => z(`zielStufe`, Number(x.target.value)), children: ZIEL_STUFEN.map((t, i) => jsx(`option`, { value: String(i), children: i ? `${t} (+${2 * i})` : t }, i)) }),
@@ -3146,7 +3156,7 @@ function Eo() {
     [_, v] = useState(null),
     [y, b] = useState(0),
     // 1.135: Angaben zur Repräsentation, Kraftkontrolle, Verbotene Pforten
-    [repOpt, setRepOpt] = useState({ kristalle: 0, schliff: !0, einstimmen: 0, kraftkontrolle: !1, pforten: !1, lepZahlen: !1, blut: !1, blutBesch: !1, zielStufe: 0, zielMod: 0 }),
+    [repOpt, setRepOpt] = useState({ kristalle: 0, schliff: !0, einstimmen: 0, kraftkontrolle: !1, pforten: !1, lepZahlen: !1, blut: !1, blutBesch: !1, zielStufe: 0, zielMod: 0, bund: !1, bundN: 1, bundOk: 1, bundSF: 0, bundFremd: 0 }),
     [x, S] = useState(!1),
     [C, ee] = useState(!1),
     [te, w] = useState(!1),
@@ -3954,6 +3964,10 @@ function Eo() {
                   }),
                 ],
               }),
+            // 1.137: Beitrag als Beteiligter an einem UNITATIO (LC S. 265)
+            k === `zau` && _.ok && A !== `Unitatio Geistesbund` && !repOpt.bund && t.zauber[`Unitatio Geistesbund`] &&
+              jsx(`div`, { class: `small muted`, style: `margin:8px 0`, children: `Als Beteiligter in einem UNITATIO-Bund steuerst du ${P(t, `Zauber vereinigen`) ? Math.max(1, runden((_.punkte ?? 0) / 2)) : 1} ZfP* bei.` }),
+            k === `zau` && _.ok && jsx(ZauberHalten, { asp: Number(wirkungKostenNeu.value?.asp ?? y) || 0 }),
             (k === `zau` || (k === `lit` && A)) &&
               jsx(`div`, {
                 class: `card`,
@@ -10213,6 +10227,10 @@ var Rm = document.getElementById(`app`);
     fallen: { falleForamen, falleSuchen, falleEntschaerfen, falleOhneProbe, falleReaktion, fallenLicht },
     meditation: Ra,
     beschwoerung: Ja,
+    kontrolle: Xa,
+    schaden: schadenWurfI,
+    regelAn,
+    beschw: { beschwoerungZahlen, bindbar, bundsaenger, dienstKosten, druidenrache, nachtBindung, ottaBeginnen, racheZurueck, skelettKosten },
     fkMod: si,
     awBoni,
     patzer: (art, rnd, h, nat) => ui(art, new RechenSchritte(), rnd, h, nat),

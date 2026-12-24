@@ -2,7 +2,7 @@
 import { EFFEKT_KATALOG } from '../daten/effektkatalog.js';
 import { P, Xt, rn, runden, zauberDaten } from './werte.js';
 import { RechenSchritte, Y, mitVorzeichen } from './proben.js';
-import { kostenBasisRep, kostenEndeRep, sperreRep, spontanRep } from './repraesentation.js';
+import { bundAnteil, kostenBasisRep, kostenEndeRep, sperreRep, spontanRep } from './repraesentation.js';
 
 var wa = [
     {
@@ -256,7 +256,7 @@ function kostenRep(h, name, text, ok, spontan, opt = {}) {
   let r = /\d+/.exec(String(text)),
     basis = r ? kostenBasisRep(h, name, Number(r[0])) : 0;
   let voll = ka(String(basis), !0, spontan);
-  return kostenEndeRep(h, name, voll, ok, opt) + (opt.blut && !opt.blutBesch ? Math.max(voll > 0 ? 2 : 0, runden(voll * 0.05)) : 0);
+  return bundAnteil(kostenEndeRep(h, name, voll, ok, opt) + (opt.blut && !opt.blutBesch && !(h.magie?.otta > 0) ? Math.max(voll > 0 ? 2 : 0, runden(voll * 0.05)) : 0), opt);
 }
 function Aa(e) {
   let t = e.magie.ort;

@@ -322,8 +322,8 @@ function BlutmagieBlatt({ onClose }) {
       jsx(`h2`, { class: `sec`, children: `${b} AsP aus Blut` }),
       jsx(Q, { l: `Von Hand verbrauchen`, v: Math.min(n, b), set: setN, min: 0, max: b }),
       jsx(`div`, { class: `row`, style: `margin-top:8px`, children: [
-        jsx(`button`, { class: `btn ton grow`, disabled: !n, onClick: () => (heldAendern((h) => { blutZahlen(h, Math.min(n, b)); }, { art: `AsP`, text: `Blutmagie: ${Math.min(n, b)} AsP verbraucht` }), setN(0)), children: `Verbrauchen` }),
-        jsx(`button`, { class: `btn txt`, onClick: () => heldAendern((h) => { h.magie.blutAsP = 0; }, { art: `AsP`, text: `Blutmagie: Rest verfallen` }), children: `Rest verfällt` }),
+        jsx(`button`, { class: `btn ton grow`, disabled: !n, onClick: () => (heldAendern((h) => { blutZahlen(h, Math.min(n, b), !0); }, { art: `AsP`, text: `Blutmagie: ${Math.min(n, b)} AsP verbraucht` }), setN(0)), children: `Verbrauchen` }),
+        jsx(`button`, { class: `btn txt`, onClick: () => heldAendern((h) => { h.magie.blutAsP = 0; h.magie.otta = 0; }, { art: `AsP`, text: `Blutmagie: Rest verfallen` }), children: `Rest verfällt` }),
       ] }),
     ] }),
   ] });

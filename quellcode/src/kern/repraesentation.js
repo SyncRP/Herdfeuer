@@ -31,13 +31,22 @@ export function spontanRep(e, name) {
 export const sperreRep = (id, s) => (id === 2 && s.nichtVerdoppeln) || (id === 3 && s.nichtSparen);
 
 export const ZIEL_STUFEN = [`kein Zielen nötig`, `bis 1 Schritt`, `bis 3 Schritt`, `bis 7 Schritt`, `bis 21 Schritt`, `bis 49 Schritt`, `Horizont`];
+/** 1.137: ZfP* des UNITATIO-Bundes: je gelungener Probe 1, dazu Beiträge aus „Zauber vereinigen“; zusammen höchstens doppelter ZfW. */
+export function bundPunkte(tap, zfw, opt = {}) {
+  if (!opt.bund) return 0;
+  return Math.max(0, Math.min(2 * zfw, tap + (opt.bundOk || 0) + (opt.bundSF || 0)) - tap);
+}
+/** Eigener Anteil an den Kosten: gleichmäßig verteilt, der Rest beim Bundführer. */
+export const bundAnteil = (k, opt = {}) => (opt.bund && opt.bundN > 0 && k > 0 ? Math.floor(k / (opt.bundN + 1)) + (k % (opt.bundN + 1)) : k);
 /** Zuschläge der Repräsentation auf die Zauberprobe: [[Text, Erschwernis], …]. */
 export function repProbe(e, name, opt = {}) {
   let r = zauberRep(e, name),
     z = [];
   if (r.rep === `Ach` && opt.kristalle > 0) z.push([`${opt.kristalle} fehlende(r) Kristall(e) (je +4, WdZ S. 325)`, 4 * opt.kristalle]);
   opt.pforten && z.push([`Verbotene Pforten geöffnet (WdZ S. 33)`, 2]);
-  opt.blut && !opt.blutBesch && z.push([`Blutmagie (WdZ S. 34)`, 2]);
+  opt.blut && (e.magie?.otta > 0 ? z.push([`Ottagaldr (SRD S. 72)`, 2]) : !opt.blutBesch && z.push([`Blutmagie (WdZ S. 34)`, 2]));
+  // 1.137: UNITATIO-Bund – je fremder Repräsentation +1 für den Bundführer (LC S. 265)
+  opt.bund && opt.bundFremd > 0 && z.push([`UNITATIO: fremde Repräsentationen im Bund`, opt.bundFremd]);
   // 1.136: Zielschwierigkeiten – je Entfernungsstufe +2, dazu Größe, Sicht und Deckung; Farbenblinde +4 (WdH S. 263, 274)
   if (vnWirkungS(e, `Zielschwierigkeiten`) && opt.zielStufe > 0) {
     z.push([`Nachteil Zielschwierigkeiten: ${ZIEL_STUFEN[opt.zielStufe]}`, 2 * opt.zielStufe]);

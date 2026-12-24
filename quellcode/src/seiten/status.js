@@ -4,6 +4,8 @@ import { ZAUBER_DATEN } from '../daten/zauber.js';
 import { RITUALE, ritualVon, ritualKosten, ritualWerte, ritualKenntnis } from '../daten/rituale.js';
 import { ODUN, blutSF } from '../daten/odun.js';
 import { blutAufschlag, blutVorrat, blutZahlen } from '../kern/blutmagie.js';
+import { UNTOTE, istSkelettarius } from '../kern/beschwoerung.js';
+import { AnrufungKosten, BindungsKarte, DienstKosten, OttaBlatt, RacheKnopf } from './zauberhilfe.js';
 import { Blutgeist, BlutmagieBlatt, GrosseMeditation, MagieAnalyse, istBesessener } from './magiewerk.js';
 import { STABZAUBER, stabzauberVon, komplexitaetZuschlag } from '../daten/stabzauber.js';
 import { _i } from '../kern/kampf.js';
@@ -3379,6 +3381,7 @@ function fl({ r: e, onClose: t }) {
                 }),
                 o.ok && e.katalog && [`Haut des Odûn`, `Blut des Odûn`].includes(ritualVon(e.name)?.n) && jsx(OdunWirkung, { k: ritualVon(e.name), p: Math.max(0, o.punkte ?? 0), teile: vnWahl.teile ?? [] }),
                 !o.ok && e.katalog && ritualVon(e.name)?.n === `Melodie der Kunstfertigkeit` && jsx(KatalogWirkung, { wk: { name: `Melodie der Kunstfertigkeit (misslungen)`, p: 0, k: `TaP*` }, zfw: 0 }),
+                o.ok && /^Druidenrache/i.test(e.name) && jsx(RacheKnopf, {}),
                 o.ok && e.katalog && ritualVon(e.name) && !ritualVon(e.name).akt && jsx(RitualWirkung, { k: ritualVon(e.name), p: Math.max(0, o.punkte ?? 0), w: g?.rkw ?? 0 }),
                 jsx(`div`, {
                   class: `row`,
@@ -3410,7 +3413,7 @@ function fl({ r: e, onClose: t }) {
                     style: `margin-top:12px`,
                     children: [
                       jsx(`input`, { type: `checkbox`, checked: !!vnWahl.blut, onChange: (ev) => setVnWahl({ ...vnWahl, blut: ev.target.checked }) }),
-                      jsx(`span`, { class: `grow`, children: `Mit Blutmagie bezahlen (${blutVorrat(n)} AsP vorhanden): +2, Kosten +5 %` }),
+                      jsx(`span`, { class: `grow`, children: n.magie.otta > 0 ? `Mit Ottagaldr bezahlen (${blutVorrat(n)} AsP der Mannschaft): +2, 1W6 AsP mehr, 2 Erschöpfung` : `Mit Blutmagie bezahlen (${blutVorrat(n)} AsP vorhanden): +2, Kosten +5 %` }),
                     ],
                   }),
                 bindungsritual(e.name) &&
@@ -3468,7 +3471,7 @@ function fl({ r: e, onClose: t }) {
                             kw = ritualKosten(e.kosten, kat?.g ? (vnWahl.grad ?? 0) : 0),
                             keule = kat?.g ? Math.min(3, (n.magie.rituale ?? []).filter((x) => /^Zauber der Keule/i.test(x.name ?? ``)).length) : 0,
                             o = keule && kw.asp > 0 ? Math.max(1, kw.asp - keule) : kw.asp * (kat?.t === `Hexenfluch` ? (vnWahl.fluch ?? 1) : kat?.n === `Haut des Odûn` ? Math.max(1, vnWahl.teile?.length ?? 0) : 1);
-                          if (vnWahl.blut && o > 0) (t.schritte = [...t.schritte, { text: `Blutmagie: Mehrkosten (WdZ S. 34)`, wert: `+${blutAufschlag(o)} AsP` }]), (o += blutAufschlag(o));
+                          if (vnWahl.blut && blutAufschlag(o, n) > 0) (t.schritte = [...t.schritte, { text: `Blutmagie: Mehrkosten (WdZ S. 34)`, wert: `+${blutAufschlag(o, n)} AsP` }]), (o += blutAufschlag(o, n));
                           keule && (t.schritte = [...t.schritte, { text: `Zauber der Keule (WdZ S. 168)`, wert: `−${keule} AsP` }]);
                           // volle Kosten auch bei Misslingen: Ringrituale (WdZ S. 128), Tänze (S. 142), Trommelzauber (S. 173); misslungene Tanzen-Probe kostet nichts
                           kw.text && (t.schritte = [...t.schritte, { text: `Kosten ${kw.text}`, wert: `${o} AsP` }]);
@@ -3812,7 +3815,10 @@ function hl({ open: e, onClose: t }) {
       blut: 0,
       zfpEinsatz: 0,
     }),
-    [p, m] = useState(null);
+    [p, m] = useState(null),
+    // 1.137: Zahlung im Fenster
+    [blut, setBlut] = useState(!1),
+    [untote, setUntote] = useState({ art: `skelett`, n: 1 });
   if (!e) return null;
   let h = (e) => (t) =>
       c({
@@ -3868,6 +3874,12 @@ function hl({ open: e, onClose: t }) {
                 ),
               ),
             }),
+            s.typ === 4 && /^(Skelettarius|Totes handle)/i.test(a) &&
+              jsx(Fragment, { children: [
+                jsx(`label`, { class: `fl`, children: `Art der Untoten` }),
+                jsx(`select`, { class: `f`, 'aria-label': `Art der Untoten`, value: untote.art, onChange: (x) => (setUntote({ ...untote, art: x.target.value }), f({ ...d, lo: UNTOTE[x.target.value].lo })), children: Object.entries(UNTOTE).map(([k, v]) => jsx(`option`, { value: k, children: `${v.name} (LO ${v.lo})` }, k)) }),
+                istSkelettarius(a) && jsx($, { l: `Anzahl der Untoten`, v: untote.n, set: (v) => setUntote({ ...untote, n: v }), min: 1, max: Math.max(1, n.zauber[a]?.zfw ?? 1) }),
+              ] }),
             jsx($, {
               l: `Beschwörungsschwierigkeit`,
               v: s.bs,
@@ -3964,8 +3976,9 @@ function hl({ open: e, onClose: t }) {
           children: [
             jsx(`div`, {
               class: `hinweis`,
-              children: `Die Anrufung ist misslungen. Folgen je nach Zauber (WdZ S. 178ff.); AsP-Kosten nach Zauberbeschreibung abbuchen.`,
+              children: `Die Anrufung ist misslungen. Folgen je nach Zauber (WdZ S. 178ff.).`,
             }),
+            jsx(AnrufungKosten, { zauber: a, ok: !1, blut, setBlut, untote }),
             jsx(`button`, {
               class: `btn block`,
               onClick: sheetSchliessen,
@@ -3978,6 +3991,7 @@ function hl({ open: e, onClose: t }) {
         !p &&
         jsx(Fragment, {
           children: [
+            jsx(AnrufungKosten, { zauber: a, ok: !0, blut, setBlut: (v) => (setBlut(v), f({ ...d, blut: v ? (s.typ === 2 ? 12 : 2) : 0 })), untote }),
             jsx(`h3`, {
               style: `margin-top:16px`,
               children: `Kontrollprobe`,
@@ -4112,6 +4126,7 @@ function hl({ open: e, onClose: t }) {
             jsx(WurfErgebnis, {
               e: p,
             }),
+            p.ok && jsx(DienstKosten, { zauber: a, typ: s.typ, bez: d.bez, zfp: Math.max(0, (l?.punkte ?? 0) - d.zfpEinsatz), blut, setBlut, untote }),
             jsx(`button`, {
               class: `btn block`,
               style: `margin-top:14px`,
@@ -4586,6 +4601,7 @@ function _l() {
             P(e, `Große Meditation`) && [`gmed`, `Große Meditation`, `AsP dauerhaft erhöhen${e.magie.grosseMed ? ` · bisher +${e.magie.grosseMed}` : ``}`],
             (e.zauber[`Analys Arcanstruktur`] || e.zauber[`Oculus Astralis`]) && [`ana`, `Magieanalyse`, e.magie.analyse && !e.magie.analyse.ende ? `läuft: ${e.magie.analyse.zfp} Punkte` : `Artefakt, Zauber oder Elixier untersuchen`],
             P(e, `Blutmagie`) && [`blutm`, `Blutmagie`, blutVorrat(e) ? `${blutVorrat(e)} AsP aus Blut vorhanden` : `Lebensenergie in AsP umwandeln`],
+            P(e, `Ottagaldr`) && [`otta`, `Ottagaldr`, e.magie.otta > 0 ? `noch ${e.magie.otta} Zauber, ${blutVorrat(e)} AsP der Mannschaft` : `Lebenskraft der Schiffsbesatzung nutzen`],
             istBesessener(e) && [`blutg`, `Blutgeist`, e.magie.blutgeist ? e.magie.blutgeist.tier : `Tiergeist aufnehmen und beherrschen`],
           ].filter(Boolean).map(([k, n, s]) =>
             jsx(`button`, {
@@ -4637,6 +4653,7 @@ function _l() {
           }),
         ],
       }),
+      jsx(BindungsKarte, {}),
       jsx(`div`, {
         class: `card`,
         children: [
@@ -4682,6 +4699,7 @@ function _l() {
       }),
       i === `gmed` && jsx(GrosseMeditation, { open: !0, onClose: () => a(``) }),
       i === `ana` && jsx(MagieAnalyse, { open: !0, onClose: () => a(``) }),
+      i === `otta` && jsx(OttaBlatt, { onClose: () => a(``) }),
       i === `blutm` && jsx(BlutmagieBlatt, { open: !0, onClose: () => a(``) }),
       i === `blutg` && jsx(Blutgeist, { open: !0, onClose: () => a(``) }),
       jsx(hl, {

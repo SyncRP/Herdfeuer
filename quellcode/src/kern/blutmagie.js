@@ -21,9 +21,9 @@ const merkmale = (n) => [].concat(zauberDaten.get(n)?.merkmale ?? []).join(` `);
 /** Beschwörungszauber: Blutmagie erschwert dort die Kontrolle, nicht die Anrufung. */
 export const istBeschwoerung = (n) => /Beschwörung/.test(merkmale(n)) && !/Antimagie/.test(merkmale(n));
 /** Blutmagie wirkt nur bei Ritualen, Beschwörungen und borbaradianischen Zaubern (WdZ S. 33, 259). */
-export const blutErlaubt = (e, n) => istBeschwoerung(n) || /^(Chimaeroform|Stein wandle|Staub wandle|Skelettarius|Totes handle)/i.test(n) || zauberRep(e, n).rep === `Bor`;
+export const blutErlaubt = (e, n) => e.magie?.otta > 0 || istBeschwoerung(n) || /^(Chimaeroform|Stein wandle|Staub wandle|Skelettarius|Totes handle)/i.test(n) || zauberRep(e, n).rep === `Bor`;
 /** Mehrkosten eines Blutrituals: 5 %, mindestens 2 AsP. */
-export const blutAufschlag = (asp) => (asp > 0 ? Math.max(2, runden(asp * 0.05)) : 0);
+export const blutAufschlag = (asp, e) => (asp > 0 && !(e?.magie?.otta > 0) ? Math.max(2, runden(asp * 0.05)) : 0);
 
 /** Probe auf MU/MU/KK mit Ritualkenntnis, sonst Selbstbeherrschung +7. */
 export function blutRitual(e, t, w, rnd = Math.random) {
@@ -61,8 +61,12 @@ export function blutRitual(e, t, w, rnd = Math.random) {
   };
 }
 /** Kosten zuerst aus dem Blutvorrat zahlen; gibt zurück, was an eigenen AsP bleibt. */
-export function blutZahlen(h, n) {
+export function blutZahlen(h, n, hand = !1, rnd = Math.random) {
+  // 1.137: Ottagaldr – jeder Zauber 1W6 AsP mehr und 2 Erschöpfung, höchstens RkP* Zauber (SRD S. 72)
+  let otta = !hand && h.magie.otta > 0;
+  otta && ((n += Y(6, rnd)), (h.erschoepfung = (h.erschoepfung ?? 0) + 2));
   let b = Math.min(blutVorrat(h), n);
   h.magie.blutAsP = blutVorrat(h) - b;
+  otta && --h.magie.otta < 1 && (h.magie.blutAsP = 0);
   return n - b;
 }

@@ -104,6 +104,7 @@ import {
   yi,
   zi,
   InfoI,
+  gespannWaffe,
 } from './bausteine.js';
 import {
   Gs,
@@ -576,6 +577,7 @@ function KampfProbe({ anf: e, onClose: t }) {
     [x, S] = useState(``),
     [C, ee] = useState(``),
     [te, w] = useState(!1),
+    [gespann, setGespann] = useState(0),
     [T, ne] = useState(!1),
     [re, D] = useState(null),
     [ie, ae] = useState(``),
@@ -874,6 +876,11 @@ function KampfProbe({ anf: e, onClose: t }) {
                         onChange: w,
                       }),
                     }),
+                  P(n, `Spießgespann`) && gespannWaffe(n.kampf.nk.find((w) => w.id === y.schaden.waffeId)) &&
+                    jsx(Fragment, { children: [
+                      jsx(Wl, { t: `Spießgespann`, s: `beide Attacken gelungen: doppelte TP, KK zählt zusammen (WdS S. 76)`, children: jsx(SchalterFeld, { checked: gespann > 0, onChange: (v) => setGespann(v ? 12 : 0), label: `Spießgespann` }) }),
+                      gespann > 0 && jsx(Wl, { t: `KK des Partners`, children: jsx(Zaehler, { value: gespann, onChange: setGespann, min: 1, max: 30 }) }),
+                    ] }),
                   n.kampf.ks.wasser === `unter Wasser` &&
                     jsx(Wl, {
                       t: `Unter Wasser: halbe TP`,
@@ -890,6 +897,7 @@ function KampfProbe({ anf: e, onClose: t }) {
                       let e = vi(n, y.schaden, {
                         ausdruck: C,
                         hammerVerfehlt: te,
+                        gespann,
                         unterWasserHalb: T,
                       });
                       (D(e),

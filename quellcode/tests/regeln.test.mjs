@@ -1720,3 +1720,55 @@ test('1.136: Eisenhagel, Geschützmeister, Wesen der Meister-SF', async () => {
   }, await held());
   assert.equal(typeof r.h[0], 'number', String(r.h[0])); assert.equal(r.h[1], r.h[0] - 4); assert.equal(r.h[2], r.h[0]); assert.equal(r.g[1], r.g[0] + 2); assert.equal(r.l, 15);
 });
+
+// --- 1.137.0: Meister-SF der Beschwörung, Zahlung, restliche SF und Nachteile ---
+test('1.137: Chimärenmeister, Golembauer, Nekromant, Signaturkenntnis – Anrufung und Kontrollprobe', async () => {
+  const r = await page.evaluate((h) => {
+    const H = globalThis.__herdfeuer, find = (re) => [...H.zauberDaten.keys()].find((x) => re.test(x));
+    const mk = (n, sf) => { const k = structuredClone(h); k.zauber = { [n]: { zfw: 10, rep: 'Mag' } }; k.magie.reps = ['Mag']; k.sf = Object.fromEntries(sf.map((s) => [s, {}])); return k; };
+    const an = { typ: 4, bs: 5, wn: 0, ausr: 0, faeh: 0, zeit: 0, ort: 0, gesch: 0, mat: 0, eig: 0, sonst: 0 }, ko = { gefolgschaft: false, lo: 10, schwierigkeit: 4, gesin: 0, dauer: 0, verst: 0, bez: 0, gk: 0, blut: 0, zfpEinsatz: 0 };
+    const A = (n, sf) => { const k = mk(n, sf), o = H.beschwoerung(k, H.berechneWerte(k), n, an, () => 0.05); return o.schritte.filter((s) => /^SF /.test(s.text)).map((s) => s.text + s.wert).concat(o.punkte); };
+    const K = (n, sf, gef = false) => { const k = mk(n, sf); return Number(H.kontrolle(k, H.berechneWerte(k), n, an, { ...ko, gefolgschaft: gef }, () => 0.3).schritte.find((s) => s.text === '= Zielwert').wert); };
+    const c = find(/^Chimaeroform/i), g = find(/^Stein wandle/i), s = find(/^Skelettarius/i), o = 'Odem Arcanum', odem = mk(o, ['Signaturkenntnis']);
+    const z = (sf) => H.zauberProbe(odem, H.berechneWerte(odem), o, { mod: 5, sf }, () => 0.3).punkte;
+    return { c: [A(c, []), A(c, ['Chimärenmeister']), A(c, ['Golembauer'])], g: [A(g, []), A(g, ['Golembauer'])], kc: [K(c, []), K(c, ['Chimärenmeister']), K(c, [], true), K(c, ['Chimärenmeister'], true)], ks: [K(s, []), K(s, ['Nekromant'])], sig: [H.probenMods(odem, 'Zauberprobe', o, '').some((x) => x.name === 'Signaturkenntnis'), z({}), z({ Signaturkenntnis: true })] };
+  }, await held());
+  assert.equal(r.c[1].at(-1), r.c[0].at(-1) + 3); assert.match(r.c[1][0], /Chimärenmeister/); assert.deepEqual(r.c[2], r.c[0]);
+  assert.equal(r.g[1].at(-1), r.g[0].at(-1) + 3); assert.equal(r.kc[1], r.kc[0] + 3); assert.equal(r.kc[3], r.kc[2]); assert.equal(r.ks[1], r.ks[0] + 2);
+  assert.equal(r.sig[0], true); assert.equal(r.sig[2], r.sig[1] + 2);
+});
+test('1.137: Beschwörung bezahlen, Dämonenbindung, Druidenrache, Ottagaldr, UNITATIO', async () => {
+  const r = await page.evaluate((h) => {
+    const H = globalThis.__herdfeuer, B = H.beschw, n = [...H.zauberDaten.keys()].find((x) => /^Ignifaxius/i.test(x));
+    const mk = (sf, x = {}) => { const k = structuredClone(h); k.vn = { ...k.vn, Vollzauberer: { stufe: 0 } }; k.sf = Object.fromEntries(sf.map((s) => [s, {}])); k.zauber = { [n]: { zfw: 6, rep: 'Mag' } }; k.magie.reps = ['Mag']; k.energie.asp = 20; Object.assign(k.magie, x); return k; };
+    const f = (fn) => { try { fn(); return ''; } catch (e) { return e.message; } }, st = (k) => [H.berechneWerte(k).asp, k.magie.blutAsP ?? 0];
+    const a = mk([], { blutAsP: 8 }); B.beschwoerungZahlen(a, 11, true); const b = mk([], { blutAsP: 8 }); B.beschwoerungZahlen(b, 11, false);
+    const g = mk(['Dämonenbindung I'], { gebunden: [{ id: 'x', name: 'Zant' }] }); const n1 = B.nachtBindung(g, 'x', 'asp', () => 0.5), arm = mk([], { gebunden: [{ id: 'x', name: 'Zant' }] }); arm.energie.asp = 1; const n2 = B.nachtBindung(arm, 'x', 'asp', () => 0.5);
+    const d = mk([]), w0 = H.berechneWerte(d), plus = B.druidenrache(d), w1 = H.berechneWerte(d), dz = H.zauberProbe(d, w1, n, { mod: 0, sf: {} }, () => 0.05).punkte; B.racheZurueck(d);
+    const o = mk(['Ottagaldr']); B.ottaBeginnen(o, 50, 2); const ok1 = H.blutErlaubt(o, n), rest = H.blutZahlen(o, 10, false, () => 0.5), nach = [rest, o.magie.blutAsP, o.magie.otta, o.erschoepfung], kost = Number(H.kostenRep(o, n, '12', true, null, { blut: true })); H.blutZahlen(o, 1, false, () => 0.5);
+    const s = mk(['Ottagaldr']); s.talente.Selbstbeherrschung = { taw: 12 }; const vor = H.berechneWerte(s), bs = B.bundsaenger(s, vor, { lep: 5, rune: 6 }, () => 0.05); bs.aenderung(s); const nb = H.berechneWerte(s);
+    const u = mk([]), z = (rep) => H.zauberProbe(u, H.berechneWerte(u), n, { mod: 0, sf: {}, rep }, () => 0.05).punkte;
+    return { a: st(a), b: st(b), zu: f(() => B.beschwoerungZahlen(mk([]), 25, false)), dk: [B.dienstKosten(mk([]), 1, 10), B.dienstKosten(mk([]), 1, 10, { bez: 2 }), B.dienstKosten(mk([]), 1, 10, { zfp: 9 }), B.dienstKosten(mk([]), 1, 10, { zfp: 40 }), B.dienstKosten(mk(['Höhere Dämonenbindung']), 1, 12, { zfp: 9 }), B.dienstKosten(mk(['Höhere Dämonenbindung']), 2, 12)],
+      sk: [B.skelettKosten(mk([]), 'skelett', 1), B.skelettKosten(mk([]), 'zombie', 3), B.skelettKosten(mk(['Nekromant']), 'zombie', 3), B.skelettKosten(mk(['Nekromant']), 'mumie', 1)], bind: [B.bindbar(g, 'Invocatio minor'), B.bindbar(g, 'Invocatio maior')], n1: [n1.ok, st(g)[0]], n2: [n2.ok, st(arm)[0]],
+      rache: [plus === w0.lep + w0.aup + w0.eig.KO + w0.eig.CH + w0.eig.MU, w1.asp - w0.asp - plus, dz, H.berechneWerte(d).asp], otta: [ok1, nach, kost, o.magie.otta, o.magie.blutAsP], bs: [bs.erg.ok, vor.lep - nb.lep, vor.aup - nb.aup, s.erschoepfung], zuviel: f(() => B.bundsaenger(s, nb, { lep: 9, rune: 6 })),
+      u: [z({}), z({ bund: true, bundN: 3, bundOk: 2, bundSF: 1 }), z({ bund: true, bundN: 9, bundOk: 9, bundSF: 20 })], uk: [Number(H.kostenRep(u, n, '14', true, null, { bund: true, bundN: 3 })), Number(H.kostenRep(u, n, '14', true, null, {}))] };
+  }, await held());
+  assert.deepEqual(r.a, [17, 0]); assert.deepEqual(r.b, [9, 8]); assert.match(r.zu, /25 AsP nötig/);
+  assert.deepEqual(r.dk, [10, 14, 7, 5, 8, 12]);
+  assert.deepEqual(r.sk, [{ asp: 11, kontrolle: 3, sr: 1 }, { asp: 24, kontrolle: 6, sr: 2 }, { asp: 21, kontrolle: 6, sr: 2 }, { asp: 11, kontrolle: 5, sr: 2 }]);
+  assert.deepEqual(r.bind, [true, false]); assert.deepEqual(r.n1, [true, 16]); assert.deepEqual(r.n2, [false, 1]);
+  assert.deepEqual(r.rache, [true, 0, 18, 20]); assert.deepEqual(r.otta, [true, [0, 36, 1, 2], 12, 0, 0]);
+  assert.deepEqual(r.bs, [true, 5, 5, 1]); assert.match(r.zuviel, /Höchstens 6 LeP/); assert.deepEqual(r.u, [6, 9, 12]); assert.deepEqual(r.uk, [5, 14]);
+});
+test('1.137: Spießgespann, Sonnensucht, Brünstigkeit, MR-Malus als Effekt', async () => {
+  const r = await page.evaluate((h) => {
+    const H = globalThis.__herdfeuer, mk = (sf) => { const k = structuredClone(h); k.opt = { ...k.opt }; k.sf = Object.fromEntries(sf.map((s) => [s, {}])); k.kampf.talente.Speere = { taw: 12, at: 6 }; k.kampf.nk = [{ id: 'p', name: 'Pike', talent: 'Speere', tp: '1W6+5', tpkk: '14/4', ini: -2, wmAt: -1, wmPa: -2, dk: 'P', bf: 6, gewicht: 180, laenge: 350, fuehrung: 'normal' }]; return k; };
+    const S = (k, g, krit) => H.schaden(k, { waffeId: 'p', talent: 'Speere', tp: '1W6+5', wuchtTP: 0, tpFaktor: 1, fkTP: 0, entfTP: 0, kritisch: krit }, { ausdruck: '1W6+5', gespann: g }, () => 0.5), kk = H.berechneWerte(h).eig.KK, an = H.regelAn(h, 'TPKK');
+    const m = (vn, art, n) => { const k = structuredClone(h); k.vn = { [vn]: { stufe: 7 } }; return H.probenMods(k, art, n, '').filter((x) => /^VN/.test(x.name)).map((x) => [x.wert, x.abfrage]); };
+    const e = structuredClone(h); e.kampf.effekte = [{ id: 'a', name: 'Arkanophobie', rest: 3, einheit: 'SR', mods: { mr: -3 } }];
+    return { s: [S(mk([]), 0).punkte, S(mk(['Spießgespann']), 13).punkte, S(mk(['Spießgespann']), 0).punkte, S(mk(['Spießgespann']), 13, true).punkte], kk, an, m: [m('Sonnensucht', 'Talentprobe', 'Klettern'), m('Sonnensucht', 'Eigenschaftsprobe', 'GE'), m('Brünstigkeit', 'Talentprobe', 'Klettern')], mr: H.berechneWerte(h).mr - H.berechneWerte(e).mr };
+  }, await held());
+  const bon = (x) => (r.an ? Math.trunc((x - 14) / 4) : 0);
+  assert.deepEqual(r.s, [9 + bon(r.kk), 18 + bon(r.kk + 13), 9 + bon(r.kk), 18 + bon(r.kk + 13)]);
+  assert.deepEqual(r.m, [[[-7, 'fragen']], [[-4, 'fragen']], [[-7, 'fragen']]]); assert.equal(r.mr, 3);
+});
