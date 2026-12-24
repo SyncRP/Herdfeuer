@@ -1400,6 +1400,7 @@ function gi(e, t, n = Math.random) {
     wuerfel: D.wu.map((e) => ({
       w: e,
     })),
+    symbole: [aktionsSymbol(u.toLowerCase(), { ok: D.ok, krit: ae, patzer: D.typ === -1 })],
     schritte: i.schritte,
     patzer: D.typ === -1,
     kritisch: ae,
@@ -1536,6 +1537,7 @@ function vi(e, t, n, r = Math.random) {
       ok: !0,
       // die gefallenen Würfel; feste TP ohne Würfel als Summe
       wuerfel: wu.length ? wu : [{ w: m, s: 0 }],
+      symbole: [{ art: `schaden`, wert: m, lbl: t.tpA ? `TP(A)` : `TP` }, ...(extra ? [{ art: `schaden`, wert: extra.summe, lbl: `TP extra` }] : [])],
       schritte: a.schritte,
       punkte: m,
       text: `Schaden ${c} (${n.ausdruck}${t.kritisch ? `, KRITISCH` : ``}): ${m}${t.tpA ? ` TP(A) – gehen gegen die Ausdauer des Gegners (RS zählt)` : ` TP`}${extra ? ` + ${extra.summe} TP ${o.w.tpExtraName ?? `extra`} (separat)` : ``}`,
@@ -1575,6 +1577,7 @@ function yi(e, t, n = Math.random) {
     }
     return {
       titel: `Ausdauerschaden`,
+      symbole: [{ art: `schaden`, wert: a, lbl: `SP(A)` }, ...(wd ? [{ art: `wunde`, wert: wd, lbl: wd === 1 ? `Wunde` : `Wunden` }] : [])],
       ok: !0,
       wuerfel: [
         {
@@ -1713,6 +1716,7 @@ function yi(e, t, n = Math.random) {
   }
   return {
     titel: `Schaden nehmen`,
+    symbole: [{ art: `schaden`, wert: s, lbl: `SP` }, ...(c ? [{ art: `wunde`, wert: c, lbl: c === 1 ? `Wunde` : `Wunden` }] : [])],
     ok: c === 0,
     wuerfel: [
       {
@@ -3889,8 +3893,35 @@ function WuerfelBild({ x, w20 }) {
         zahl(50, 52),
       ] });
 }
+// 1.143: Ergebnis auf einen Blick – Symbole im Stil der Würfel; Zahl steht in der Mitte
+const SYMBOLE = {
+  schaden: [[`polygon`, { class: `rand`, points: `50,2 60,19 77,10 77,29 96,31 85,47 99,60 81,67 85,86 67,83 60,101 48,87 33,99 29,81 10,83 17,65 2,55 17,44 7,27 26,27 29,8 43,20` }]],
+  wunde: [[`path`, { class: `rand`, d: `M50 3C62 24 86 44 86 68A36 35 0 0 1 14 68C14 44 38 24 50 3Z` }]],
+  asp: [[`path`, { class: `rand`, d: `M50 1 65 35 99 52 65 69 50 103 35 69 1 52 35 35Z` }]],
+  kap: [[`path`, { class: `kante stark`, d: `M50 2V14M50 90V102M0 52H12M88 52H100M15 17 23 25M77 79 85 87M85 17 77 25M23 79 15 87` }], [`circle`, { class: `rand`, cx: 50, cy: 52, r: 33 }]],
+  lep: [[`path`, { class: `rand`, d: `M50 98C20 76 5 58 5 36C5 18 18 8 30 8C40 8 47 14 50 22C53 14 60 8 70 8C82 8 95 18 95 36C95 58 80 76 50 98Z` }]],
+  at: [[`path`, { class: `klinge`, d: `M8 6 18 6 72 66 62 76 8 16ZM92 6 82 6 28 66 38 76 92 16Z` }], [`path`, { class: `kante stark`, d: `M55 84 80 59M69 72 88 92M45 84 20 59M31 72 12 92` }]],
+  fk: [[`path`, { class: `kante stark`, d: `M26 6C84 14 90 78 30 100M26 6 30 100` }], [`path`, { class: `kante stark`, d: `M6 54H92M92 54 78 45M92 54 78 63M6 54 14 46M6 54 14 62` }]],
+  pa: [[`path`, { class: `rand`, d: `M50 4C62 13 76 17 92 17C93 58 80 86 50 101C20 86 7 58 8 17C24 17 38 13 50 4Z` }], [`path`, { class: `kante`, d: `M50 4V101M9 46H91` }]],
+  aw: [[`circle`, { class: `rand`, cx: 62, cy: 16, r: 11 }], [`path`, { class: `kante stark`, d: `M58 32 44 58 62 72 56 98M44 58 24 74 8 72M56 38 78 52 92 44M54 38 34 36 22 48` }]],
+};
+function SymbolBild({ art, wert, lbl }) {
+  let f = SYMBOLE[art] ?? SYMBOLE.schaden;
+  return jsx(`div`, { class: `w20 w-form w-symbol s-${art}`, children: [
+    jsx(`svg`, { class: `w-umriss`, viewBox: `0 0 100 104`, role: `img`, "aria-label": [wert, lbl].filter((x) => x != null).join(` `), children: [
+      ...f.map(([t, p], i) => jsx(t, p, i)),
+      wert != null && jsx(`text`, { class: `zahl`, x: 50, y: art === `wunde` ? 66 : art === `lep` ? 46 : 52, dy: `.355em`, "text-anchor": `middle`, children: wert }),
+    ] }),
+    lbl && jsx(`small`, { class: `w-lbl`, children: lbl }),
+  ] });
+}
+/** Symbol zu Attacke, Parade, Ausweichen oder Schuss mit dem Ergebnis in Worten */
+function aktionsSymbol(art, r) {
+  let l = { at: [`Treffer`, `Daneben`], fk: [`Treffer`, `Daneben`], pa: [`Pariert`, `Nicht pariert`], aw: [`Ausgewichen`, `Getroffen`] }[art];
+  return { art, lbl: r.patzer ? `Patzer` : r.krit && (art === `at` || art === `fk`) ? `Kritisch` : l[r.ok ? 0 : 1] };
+}
 // 1.141: Rechenweg zuerst zugeklappt; „offen“ nur dort, wo er ausdrücklich verlangt wurde
-function WurfErgebnis({ e, kompakt: t = !1, offen = !1 }) {
+function WurfErgebnis({ e, kompakt: t = !1, offen = !1, symbole }) {
   let erg = e, [n, r] = useState(offen),
     _a = wurfArt(e);
   useEffect(() => {
@@ -3905,8 +3936,8 @@ function WurfErgebnis({ e, kompakt: t = !1, offen = !1 }) {
           children: wurfLabel[_a],
         }),
       jsx(`div`, {
-        class: `wuerfel`,
-        children: e.wuerfel.map((e, t) =>
+        class: `wuerfel` + ((symbole ?? e.symbole)?.length ? ` mit-symbol` : ``),
+        children: [...(symbole ?? e.symbole ?? []).map((s, i) => jsx(SymbolBild, s, `s` + i)), (symbole ?? e.symbole)?.length > 0 && e.wuerfel.length > 2 && jsx(`i`, { class: `umbruch` }), ...e.wuerfel.filter((x) => !(x.s === 0 && (symbole ?? e.symbole)?.length)).map((e, t) =>
           jsx(
             `div`,
             {
@@ -3919,7 +3950,7 @@ function WurfErgebnis({ e, kompakt: t = !1, offen = !1 }) {
             },
             t,
           ),
-        ),
+        )],
       }),
       jsx(`div`, {
         class: `ergebnis ` + (e.ok ? `ok` : `bad`) + ` ` + _a,
@@ -4216,7 +4247,7 @@ function WirkungBlock({ w }) {
       w.sonder?.anzahl && jsx(`div`, { class: `small`, style: `margin-top:8px`, children: w.sonder.einsatz ? w.sonder.einsatz(zfw) : `Eingesetzte Würfel (vor der Probe angesagt, höchstens ZfW ${zfw}):` }),
       w.sonder?.anzahl && jsx(`div`, { class: `row`, style: `gap:8px;align-items:center;margin-top:4px`, children: [
         jsx(Zaehler, { value: anzahl, min: 1, max: w.sonder.max ? w.sonder.max(zfw) : Math.max(1, zfw), onChange: setAnzahl }),
-        jsx(`button`, { class: `btn ton`, onClick: () => { let n = { ...wirkungAuswerten(``, { k: w.k, p: w.p, w: zfw, name: w.name, anzahl }), name: w.name, wd: w.wd }; n.kosten = kostenAuswerten(``, n); w.kosten = n.kosten; setWk(n); wirkungKostenNeu.value = n.kosten; }, children: w.sonder.knopf ?? `Schaden würfeln` }),
+        jsx(`button`, { class: `btn ton`, onClick: () => { let n = { ...wirkungAuswerten(``, { k: w.k, p: w.p, w: zfw, name: w.name, anzahl }), name: w.name, wd: w.wd }; n.kosten = kostenAuswerten(``, n); w.kosten = n.kosten; w.schaden = n.schaden; w.neben = n.neben; w.teile = n.teile; setWk(n); wirkungKostenNeu.value = n.kosten; }, children: w.sonder.knopf ?? `Schaden würfeln` }),
       ] }),
       wk.katalog && h && jsx(KatalogWirkung, { wk, zfw: wk.wert || zfw }),
       !wk.katalog && mods && h && jsx(`button`, {
@@ -4241,6 +4272,9 @@ export {
   zauberVariante,
   InfoI,
   WirkungBlock,
+  wirkungDauer,
+  SymbolBild,
+  aktionsSymbol,
   wirkungKurz,
   EffektWerte,
   effektKurz,

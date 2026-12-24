@@ -2660,3 +2660,30 @@ body:has(.m-spalten) .topbar { max-width: none; padding-inline: max(24px, calc(5
 .ers-kopf .ers-bilanz { flex: 1 1 100%; margin-top: 6px; gap: 6px; }
 .ers-kopf .ers-bilanz > * { flex-direction: row; display: flex; justify-content: center; align-items: baseline; gap: 6px; padding: 5px 6px; min-height: 34px; }
 @media (max-width: 999px) { .hex-karte:not(.hex-voll) .hex-svg { height: 39vh; } }
+
+/* 1.143: Ergebnis-Symbole im Stil der Würfel */
+.w20.w-symbol { width: 78px; height: 81px; --flaeche: var(--surface2); }
+.w-symbol .kante { stroke-width: 3; }
+.w-symbol .kante.stark { stroke-width: 7; stroke-linecap: round; opacity: 1; }
+.w-symbol .klinge { fill: var(--flaeche); stroke: var(--rand); stroke-width: 4; stroke-linejoin: round; }
+.w-symbol .flaeche { fill: var(--flaeche); }
+.w-symbol .zahl { font-size: 34px; }
+.w-symbol.s-at, .w-symbol.s-fk, .w-symbol.s-pa, .w-symbol.s-aw { width: 62px; height: 65px; }
+.w-symbol.s-schaden, .w-symbol.s-wunde, .w-symbol.s-lep { --rand: #d23a3a !important; }
+.w-symbol.s-asp { --rand: #3f7fd6 !important; }
+.w-symbol.s-kap { --rand: #c08a00 !important; }
+.wuerfel.mit-symbol { gap: 12px 16px; }
+.w-symbol .w-lbl { white-space: nowrap; }
+.angriff-stand { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--surface2); }
+.angriff-stand .w20.w-symbol { flex: none; --rand: #2e9e4f; }
+.angriff-stand.bad .w20.w-symbol { --rand: #d23a3a; }
+.offener-angriff .wuerfel { margin: 10px 0 24px; }
+.gegner-wirkung { display: flex; align-items: center; gap: 4px; color: var(--accent-text, var(--text)); }
+.gegner-wirkung .btn.txt { min-height: 32px; padding: 0 8px; }
+.aktion-art { margin: 12px 0 10px; }
+.chips + .muted { margin-top: 8px; }
+.wuerfel.mit-symbol { margin-bottom: 14px; }
+/* 1.143: zwei Spalten beim Spieler */
+.m-spalten-kopf.spieler { margin: -6px 0 2px auto; }
+.m-spalte .m-spalte, .m-spalte section { min-width: 0; }
+.wuerfel .umbruch { flex-basis: 100%; height: 0; }

@@ -225,14 +225,14 @@ function TischHud({ mitglieder: mit, eigeneId: eig }) {
           g ? `div` : `button`,
           {
             class: `hud-port` + (dran ? ` dran` : ``) + (g ? ` gegner` : ``) + (e.id === eig ? ` eigen` : ``) + (lep <= 0.25 && (g ? e.g.lepMax : e.m.lepMax) ? ` kritisch` : ``),
-            title: `${e.name}${typeof e.ini == `number` ? ` · INI ${e.ini}` : ``}`,
+            title: `${e.name}${k?.aktiv && typeof e.ini == `number` ? ` · INI ${e.ini}` : ``}`,
             ...(g ? {} : { type: `button`, "aria-label": `${e.name}: Werte anzeigen`, onClick: () => setSel(e.id) }),
             children: [
               jsx(`div`, {
                 class: `hud-bild`,
                 children: [
                   g ? jsx(`span`, { class: `hud-skull`, children: `☠` }) : jsx(Avatar, { bild: e.m.bild || portraitPfad(e.m.klasse, e.m.geschlecht), name: e.name, groesse: 52 }),
-                  typeof e.ini == `number` && jsx(`span`, { class: `hud-ini`, children: e.ini }),
+                  k?.aktiv && typeof e.ini == `number` && jsx(`span`, { class: `hud-ini`, children: e.ini }),
                 ],
               }),
               jsx(`div`, { class: `hud-pname`, children: e.name }),

@@ -1,5 +1,6 @@
 // Herdfeuer – Oberfläche: kampf (seit 1.93.4 aus app.js ausgelagert)
 import { istMetall } from '../kern/repraesentation.js';
+import { AngriffStand, ZielWahl, angriffLoeschen, angriffMelden, angriffStand, schadenMelden, zielGegner } from './heldangriff.js';
 import {
   $l,
   El,
@@ -16,6 +17,7 @@ import {
   offeneSicht,
   partyDaten,
   partySitzung,
+  probeOeffnen,
   sheetSchliessen,
   tu,
   useEffect,
@@ -71,7 +73,7 @@ import {
   mitVorzeichen,
   eigenschaftsProbe,
 } from '../kern/proben.js';
-import {
+import { zauberDaten,
   An,
   Fn,
   Mn,
@@ -168,6 +170,17 @@ function gefuehrteWaffe(e) {
     : null;
 }
 
+/** Zauber bzw. Liturgien für den Kampf: Favoriten, dann Schaden und Wirkungen auf Gegner, dann der Rest */
+function kampfMagie(h, art) {
+  let fav = new Set((h.verw.magieFav ?? []).filter((f) => !!f.lit === (art === `lit`)).map((f) => f.n)),
+    rang = (n) => {
+      let z = art === `zau` ? zauberDaten.get(n) : null;
+      return fav.has(n) ? 0 : /Schaden/.test(z?.merkmale ?? ``) ? 1 : /Opfer|Gegner/.test(z?.wirkung ?? ``) ? 2 : 3;
+    };
+  return Object.keys((art === `zau` ? h.zauber : h.liturgien) ?? {})
+    .sort((a, b) => rang(a) - rang(b) || a.localeCompare(b, `de`))
+    .map((n) => [n, art === `zau` ? h.zauber[n].zfw : null]);
+}
 function KampfAktion({ onAktion: e }) {
   let t = aktHeld.value,
     n = heldWerte.value,
@@ -202,14 +215,26 @@ function KampfAktion({ onAktion: e }) {
         : t.kampf.neben === `Parierwaffe` && u !== null
           ? ti(t, u)
           : null,
-    m = !t.kampf.nk.length && !t.kampf.fk.length && !c.length;
+    m = !t.kampf.nk.length && !t.kampf.fk.length && !c.length,
+    // 1.143: Zauber und Liturgien stehen neben den Waffen
+    [mag, setMag] = useState(``),
+    [alleM, setAlleM] = useState(!1),
+    mArten = [n.aspMax > 0 && Object.keys(t.zauber ?? {}).length > 0 && [`zau`, `Zauber`], n.kapMax > 0 && Object.keys(t.liturgien ?? {}).length > 0 && [`lit`, `Liturgien`]].filter(Boolean),
+    mListe = mag ? kampfMagie(t, mag) : [];
   return jsx(`div`, {
     class: `card`,
     children: [
       jsx(`h2`, {
         children: `Aktion`,
       }),
-      m
+      jsx(ZielWahl, { held: t }),
+      mArten.length > 0 && jsx(`div`, { class: `aktion-art`, children: jsx(G, { value: mag, options: [[``, `Waffen`], ...mArten], onChange: (v) => (setMag(v), setAlleM(!1)) }) }),
+      mag
+        ? jsx(Fragment, { children: [
+            jsx(`div`, { class: `aktionen`, children: (alleM ? mListe : mListe.slice(0, 8)).map(([x, w]) => jsx(`button`, { class: `akt`, onClick: () => probeOeffnen(mag, x), children: [jsx(`span`, { children: x }), w != null && jsx(`b`, { children: w })] }, x)) }),
+            mListe.length > 8 && jsx(`button`, { class: `btn txt block`, onClick: () => setAlleM(!alleM), children: alleM ? `Weniger zeigen` : `Alle ${mListe.length} zeigen` }),
+          ] })
+        : m
         ? jsx(`div`, {
             class: `muted small`,
             children: `Trage unten zuerst Kampftalente und Waffen ein.`,
@@ -590,6 +615,10 @@ function KampfProbe({ anf: e, onClose: t }) {
     [gespann, setGespann] = useState(0),
     [T, ne] = useState(!1),
     [re, D] = useState(null),
+    // 1.143: gemeldeter Angriff auf einen Gegner des Meisters
+    [hid, setHid] = useState(null),
+    [hName, setHName] = useState(``),
+    [ohneWarten, setOhneWarten] = useState(!1),
     [ie, ae] = useState(``),
     // 1.99: Reiter „Wurf“ / „Fernkampf-Mods“ bzw. „Nahkampf-Mods“
     [reiter, setReiter] = useState(`wurf`),
@@ -601,6 +630,9 @@ function KampfProbe({ anf: e, onClose: t }) {
         b(null),
         S(``),
         D(null),
+        hid && !angriffStand(hid)?.schaden && angriffLoeschen(hid),
+        setHid(null),
+        setOhneWarten(!1),
         ae(``),
         w(!1),
         ne(!1),
@@ -657,6 +689,7 @@ function KampfProbe({ anf: e, onClose: t }) {
       !y &&
         jsx(Fragment, {
           children: [
+            (O === `AT` || O === `FK`) && jsx(ZielWahl, { held: n }),
             O !== `AW` &&
               jsx(Fragment, {
                 children: [
@@ -843,6 +876,17 @@ function KampfProbe({ anf: e, onClose: t }) {
                 try {
                   let t = gi(n, e);
                   ag?.fertig?.(t, O);
+                  let zg = (O === `AT` || O === `FK`) && t.treffer ? zielGegner(n) : null;
+                  zg &&
+                    (setHName(zg.name),
+                    setHid(angriffMelden(n, {
+                      n: de || fe,
+                      fern: O === `FK`,
+                      krit: !!t.kritisch,
+                      halb: /KRITISCHER TREFFER|Glückliche Attacke/.test(t.text),
+                      finte: Number(/PA \+(\d+)/.exec(t.text)?.[1]) || 0,
+                      text: (t.text.split(` – `).slice(1).join(` – `) || ``).slice(0, 220),
+                    })));
                   (b(t),
                     (letzterWurf.value = t),
                     ee(t.schaden?.tp ?? ``),
@@ -865,8 +909,11 @@ function KampfProbe({ anf: e, onClose: t }) {
             jsx(WurfErgebnis, {
               e: y,
             }),
+            hid && jsx(AngriffStand, { id: hid, name: hName }),
+            hid && !angriffStand(hid)?.abwehr && !ohneWarten && !re && jsx(`button`, { class: `btn txt`, onClick: () => setOhneWarten(!0), children: `Nicht warten, Schaden würfeln` }),
             y.schaden &&
               !re &&
+              (!hid || ohneWarten || angriffStand(hid)?.abwehr?.ok === !1) &&
               jsx(`div`, {
                 class: `card`,
                 style: `background:var(--surface2);box-shadow:none`,
@@ -914,6 +961,7 @@ function KampfProbe({ anf: e, onClose: t }) {
                         unterWasserHalb: T,
                       });
                       (D(e),
+                        hid && schadenMelden(hid, { tp: e.punkte + (e.extraTP || 0), tpA: !!y.schaden.tpA, t: Date.now() }),
                         (letzterWurf.value = e),
                         heldAendern(() => {}, {
                           art: `Schaden`,
@@ -928,10 +976,13 @@ function KampfProbe({ anf: e, onClose: t }) {
               jsx(`div`, {
                 class: `card`,
                 style: `background:var(--surface2);box-shadow:none`,
-                children: jsx(WurfErgebnis, {
-                  e: re,
-                  kompakt: !0,
-                }),
+                children: [
+                  jsx(WurfErgebnis, {
+                    e: re,
+                    kompakt: !0,
+                  }),
+                  hid && jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `An den Meister geschickt – er trägt den Schaden bei ${hName} ein.` }),
+                ],
               }),
             y.bruchtest &&
               jsx(`div`, {

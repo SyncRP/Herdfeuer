@@ -3328,6 +3328,7 @@ function fl({ r: e, onClose: t }) {
               children: [
                 jsx(WurfErgebnis, {
                   e: o,
+                  symbole: u > 0 ? [{ art: `asp`, wert: u, lbl: `AsP` }] : void 0,
                 }),
                 o.einsen === 3 &&
                   jsx(`div`, {
@@ -3344,7 +3345,7 @@ function fl({ r: e, onClose: t }) {
                         o.ok
                           ? `Gelungen`
                           : e.katalog && [`Ringritual`, `Zaubertanz`, `Trommelzauber`].includes(ritualVon(e.name)?.t) ? `Misslungen` : `Misslungen (Vorgabe: halbe Kosten, bitte nach Regelwerk prüfen)`,
-                        ` – AsP abziehen`,
+                        ` – AsP`,
                       ],
                     }),
                     jsx(`div`, {
@@ -3356,24 +3357,7 @@ function fl({ r: e, onClose: t }) {
                           onChange: d,
                           min: 0,
                         }),
-                        jsx(`button`, {
-                          class: `btn grow`,
-                          disabled: f || u <= 0,
-                          onClick: () => {
-                            (heldAendern(
-                              (e) => {
-                                let rest = vnWahl.blut ? blutZahlen(e, u) : u;
-                                rest > 0 && J(e, `asp`, -rest, !0);
-                              },
-                              {
-                                art: `AsP`,
-                                text: `${e.name}: −${u} AsP`,
-                              },
-                            ),
-                              p(!0));
-                          },
-                          children: f ? `Abgezogen` : `Abziehen`,
-                        }),
+                        jsx(`span`, { class: `grow small muted`, children: f ? `abgezogen` : `wird mit „Fertig“ abgezogen` }),
                       ],
                     }),
                     e.katalog && ritualVon(e.name)?.t === `Vertrautenzauber` && jsx(`div`, { children: [
@@ -3392,13 +3376,19 @@ function fl({ r: e, onClose: t }) {
                   children: [
                     jsx(`button`, {
                       class: `btn ton grow`,
-                      onClick: () => s(null),
-                      children: `Nochmal`,
+                      onClick: () => (s(null), p(!1)),
+                      children: !f && u > 0 ? `Neu, ohne Abzug` : `Nochmal`,
                     }),
                     jsx(`button`, {
                       class: `btn grow`,
-                      onClick: sheetSchliessen,
-                      children: `Fertig`,
+                      onClick: () => {
+                        !f && u > 0 && heldAendern((e) => {
+                          let rest = vnWahl.blut ? blutZahlen(e, u) : u;
+                          rest > 0 && J(e, `asp`, -rest, !0);
+                        }, { art: `AsP`, text: `${e.name}: −${u} AsP` });
+                        sheetSchliessen();
+                      },
+                      children: !f && u > 0 ? `Fertig (−${u} AsP)` : `Fertig`,
                     }),
                   ],
                 }),

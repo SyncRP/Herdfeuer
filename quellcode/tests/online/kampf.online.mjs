@@ -183,10 +183,91 @@ test('Treffer am Wolf: SP, Wunde und INI-Abzug wie nach Regel', async () => {
   await S.foto('4-treffer');
 });
 
+test('Alrik greift den Wolf an: Ziel, Parade beim Meister, Schaden landet beim Wolf', async () => {
+  const mp = M.page, sp = S.page;
+  await sp.locator('nav.bottom').getByText('Kampf', { exact: true }).click();
+  await sp.evaluate(() => (Math.random = () => 0.05)); // W20 = 2, W6 = 1
+  await sp.locator('.chip.on', { hasText: 'Wolf' }).first().waitFor();
+  await S.foto('6a-aktion');
+  await sp.locator('button.akt', { hasText: /^(Attacke|AT)/ }).first().click();
+  const blatt = sp.locator('.sheet', { hasText: 'Ziel' });
+  await blatt.getByRole('button', { name: /^Würfeln/ }).click();
+  await sp.getByText('Warte auf die Abwehr von Wolf').waitFor();
+  await S.foto('6b-attacke');
+  await mp.evaluate(() => (Math.random = () => 0.9)); // W20 = 19
+  const karte = mp.locator('.offener-angriff.held');
+  await M.foto('6c-abwehr');
+  await karte.getByRole('button', { name: 'Parade', exact: true }).click();
+  await sp.getByText('wehrt nicht ab – würfle deinen Schaden').waitFor();
+  await sp.locator('.sheet').getByRole('button', { name: /TP würfeln|Schaden/ }).first().click();
+  await S.foto('6d-schaden');
+  const vor = (await kampf()).gegner[gegnerId];
+  await karte.getByText('LeP übrig').waitFor().catch(() => {});
+  const a = await warteBis(async () => Object.values((await admin('GET', `parties/${code}/aktionen/${heldId}`)) ?? {}).find((x) => x.schaden), 'Schaden beim Meister');
+  await M.foto('6e-eintragen');
+  if (a.schaden.tp <= (vor.rs || 0)) for (let i = 0; i < 6; i++) await karte.getByRole('button', { name: 'mehr', exact: true }).last().click();
+  await karte.getByRole('button', { name: 'Bei Wolf eintragen' }).click();
+  await warteBis(async () => (await kampf()).gegner[gegnerId].lep < vor.lep, 'LeP des Wolfs gesunken');
+  await warteBis(async () => !(await admin('GET', `parties/${code}/aktionen/${heldId}`)), 'Angriff erledigt');
+  await sp.locator('.sheet').getByRole('button', { name: 'Fertig', exact: true }).click();
+});
+
+test('Zauber mit Ziel: AsP mit „Fertig“, Schaden und Wirkung beim Wolf', async () => {
+  const mp = M.page, sp = S.page;
+  await sp.evaluate(() => {
+    const l = JSON.parse(localStorage.getItem('dsa41.helden.v1')), h = l[0];
+    h.zauber = { 'Ignifaxius Flammenstrahl': { zfw: 10, rep: 'Mag' }, 'Corpofrigo Kälteschock': { zfw: 8, rep: 'Mag' } };
+    h.magiebegabt = true;
+    h.vn = { ...(h.vn ?? {}), Vollzauberer: {} };
+    h.zukauf = { ...(h.zukauf ?? {}), asp: 40 };
+    h.mods = { ...(h.mods ?? {}), asp: 40 };
+    for (const e of Object.values(h.eig)) e.start = 14;
+    localStorage.setItem('dsa41.helden.v1', JSON.stringify(l));
+  });
+  await sp.reload();
+  const asp = () => sp.evaluate(() => JSON.parse(localStorage.getItem('dsa41.helden.v1'))[0].energie.asp);
+  const zaubere = async (name, foto) => {
+    await sp.evaluate(() => (Math.random = () => 0.3)); // W20 = 7, W6 = 2
+    await sp.locator('.aktion-art').getByRole('button', { name: 'Zauber' }).click();
+    if (foto) await S.foto('7a-zauberwahl');
+    await sp.locator('button.akt', { hasText: name }).click();
+    const blatt = sp.locator('.sheet').last();
+    await blatt.locator('.chip.on', { hasText: 'Wolf' }).waitFor();
+    if (foto) await S.foto('7b-fenster');
+    await blatt.getByRole('button', { name: /^Würfeln|Probe würfeln/ }).click();
+    const fertig = blatt.getByRole('button', { name: /^Fertig \(−\d+ AsP\)$/ });
+    await fertig.waitFor();
+    assert.equal(await blatt.getByRole('button', { name: 'Abziehen' }).count(), 0, 'kein zweiter Knopf');
+    await blatt.locator('.s-asp').waitFor();
+    if (foto) { await sp.waitForTimeout(500); await S.foto('7c-ergebnis'); }
+    const k = Number(/\d+/.exec(await fertig.textContent())[0]), vor = await asp();
+    await fertig.click();
+    await warteBis(async () => { const n = await asp(); return n != null && (vor == null || n === vor - k); }, 'AsP abgezogen');
+    return warteBis(async () => Object.values((await admin('GET', `parties/${code}/aktionen/${heldId}`)) ?? {}).find((x) => x.zauber), 'Zauber beim Meister');
+  };
+  const karte = mp.locator('.offener-angriff.held');
+  const a = await zaubere('Corpofrigo', false);
+  assert.equal(a.eff.at, -4);
+  await karte.getByRole('button', { name: 'Bei Wolf eintragen' }).click();
+  const g = await warteBis(async () => { const x = (await kampf()).gegner[gegnerId]; return x.effekte && x; }, 'Wirkung beim Wolf');
+  assert.equal(Object.values(g.effekte)[0].rest, a.eff.rest);
+  await mp.locator('.gegner-wirkung', { hasText: 'AT −4' }).waitFor();
+  const b = await zaubere('Ignifaxius', true);
+  assert.ok(b.schaden.tp > 0, JSON.stringify(b));
+  await M.foto('7d-zauber');
+  // bleibt absichtlich offen: der Kampf endet gleich
+});
+
 test('Kampf beenden', async () => {
   await M.page.getByRole('button', { name: 'Kampf beenden', exact: true }).click();
   await warteBis(async () => (await kampf())?.aktiv === false, 'Kampf beendet');
-  await S.page.getByText('Zugreihenfolge', { exact: true }).waitFor();
+  // nichts bleibt stehen: keine offenen Angriffe, keine Wirkung, kein Hinweis oben
+  await warteBis(async () => !(await admin('GET', `parties/${code}/aktionen/${heldId}`)), 'Angriffe weg');
+  assert.equal((await kampf()).gegner[gegnerId].effekte, undefined);
+  await M.page.locator('.offener-angriff').waitFor({ state: 'detached' });
+  for (const g of [M, S]) await g.page.waitForFunction(() => !document.querySelector('.meldung, .zug-banner, .angriff-post, .hud-kr, .hud-ini'), null, { timeout: 9000 });
+  await S.foto('8-ende');
+  await M.foto('8-ende');
 });
 
 test('Keine Fehler auf beiden Geräten', () => {

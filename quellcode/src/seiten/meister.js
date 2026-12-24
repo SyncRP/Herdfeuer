@@ -1,6 +1,6 @@
 // Herdfeuer – Oberfläche: meister (seit 1.93.4 aus app.js ausgelagert)
 import { effektText } from '../kern/magie.js';
-import { KampfStartWache } from './gegnerkampf.js';
+import { HeldAngriffRuf, KampfStartWache } from './gegnerkampf.js';
 import {
   AV_MONATE,
   AV_WOCHE,
@@ -719,6 +719,7 @@ function MeisterApp() {
       }),
       jsx(`main`, {
         children: [
+          jsx(HeldAngriffRuf, {}),
           neben[sicht] &&
             jsx(Fragment, {
               children: [

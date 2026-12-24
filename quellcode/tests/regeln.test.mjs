@@ -1884,3 +1884,25 @@ test('1.142 Gegner: Angriffe, Schaden, Abwehr, Zauber und Kampfbedingungen', asy
   assert.deepEqual(r.danach.slice(0, 3), ['klar', 'nein', 'klar']);
   assert.deepEqual(r.fehlt, ['a', 'c']);
 });
+
+test('1.143: Treffer und Zauberwirkung auf Gegner (RS, Wunden, TP(A), Dauer)', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, g = { name: 'Räuber', lep: 30, lepMax: 30, at: 12, pa: 10, ini: 11, rs: 3, ko: 12, ws: 6, wr: 'held', wunden: 0 };
+    const t = (o, x = g) => { const y = H.trefferAuf(x, o); return [y.sp, y.wunden, y.lep, y.g.aus]; };
+    const corpo = H.zauberAufGegner('Corpofrigo Kälteschock', { p: 5 }), mit = { ...g, effekte: [{ ...corpo, name: 'C', ab: 2 }] };
+    return {
+      t: [t({ tp: 8 }), t({ tp: 11 }), t({ tp: 11, krit: true }), t({ tp: 11, sp: true }), t({ tp: 11, tpA: true }), t({ tp: 40 })],
+      corpo, plumb: H.zauberAufGegner('Plumbumbarum schwerer Arm', { p: 4, dauer: { rest: 2, einheit: 'SR' } }), feuer: H.zauberAufGegner('Ignifaxius Flammenstrahl', { p: 4, tp: 23, element: 'Feuer' }),
+      eff: ((e) => [e.at, e.pa, e.ini])(H.gegnerEffektiv(mit)),
+      pa: [0.25, 0.3].map((w) => H.gegnerAbwehr(mit, {}, () => w).ok), // PA 10 − 4 = 6
+      runde: [2, 3, 6, 7].map((k) => H.gegnerRunde(mit, k)?.map((x) => x.rest) ?? null),
+    };
+  });
+  assert.deepEqual(r.t, [[5, 0, 25, false], [8, 1, 22, false], [8, 2, 22, false], [11, 1, 19, false], [4, 0, 26, false], [37, 3, -7, true]]);
+  assert.deepEqual([r.corpo.at, r.corpo.pa, r.corpo.ini, r.corpo.rest], [-4, -4, -4, 5]);
+  assert.deepEqual([r.plumb.at, r.plumb.ini, r.plumb.rest], [-4, -4, 200]);
+  assert.equal(r.feuer.rs, -2);
+  assert.deepEqual(r.eff, [8, 6, 7]);
+  assert.deepEqual(r.pa, [true, false]);
+  assert.deepEqual(r.runde, [null, [4], [1], []]);
+});

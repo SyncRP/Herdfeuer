@@ -26,6 +26,8 @@ import { SCHIRM } from './daten/meisterschirm.js';
 import { WESEN } from './daten/bestiarium.js';
 // Rechenkern (seit 1.93.3 in src/kern/)
 import * as gegnerKern from './kern/gegner.js';
+import { ZielWahl, angriffMelden, gegnerMR, zielGegner } from './seiten/heldangriff.js';
+const { zauberAufGegner } = gegnerKern;
 import { AngriffPost, iniFehlt } from './seiten/gegnerkampf.js';
 import {
   $t,
@@ -285,6 +287,7 @@ import {
   to,
   istIkosaeder,
   VNWahl,
+  wirkungDauer,
 } from './seiten/bausteine.js';
 import {
   Do,
@@ -362,6 +365,8 @@ import {
   zugNaechster,
   ReiterReihenfolge,
   spaltenAnteil,
+  useBreit,
+  ZweiSpalten,
 } from './seiten/party.js';
 import {
   HeldLoeschenDialog,
@@ -3296,6 +3301,95 @@ function Eo() {
         ? Oa(t, n, Fe, Ne.zfw + (a ? 2 : 0), T, { variante: (zauberVarWahl[A] ?? ``) !== ``, fremd: _fremd > 0, zauber: A, ohneSchliff: zauberRep(t, A).rep === `Ach` && !repOpt.schliff })
         : null,
     Le = ba(t, n, k === `zau`);
+  // 1.143: Kosten laufen über „Fertig“, ein eigener Knopf entfällt
+  let kostenJetzt = k === `zau` && _?.ok && wirkungKostenNeu.value?.asp != null && !x ? kostenRep(t, A, wirkungKostenNeu.value.asp, !0, Ie, repOpt) : y,
+    magisch = !!_ && (k === `zau` || (k === `lit` && !!A)),
+    buchen = () => {
+
+                          let e = k === `zau` ? `asp` : `kap`,
+                            n = k === `zau` && _?.ok && wirkungKostenNeu.value?.asp != null ? kostenRep(t, A, wirkungKostenNeu.value.asp, !0, Ie, repOpt) : y,
+                            r = ``;
+                          if (k === `zau` && y > 0) {
+                            let e = ja(t, y);
+                            ((n = e.kosten),
+                              (r = e.text
+                                ? `Zaubern auf Kraftlinie / im Nodix (WdZ S. 368)${e.text} – abgebucht: ${n} AsP`
+                                : ``));
+                            let i = Na(t, n);
+                            i && (r += (r ? ` · ` : ``) + i);
+                          }
+                          if (k === `lit`) {
+                            let e = xe && xe.ok && y >= To(xe) ? xe.perm : 0;
+                            (heldAendern(
+                              (t) => {
+                                na(t, n, e);
+                              },
+                              {
+                                art: `KaP`,
+                                text: `${Te}: −${n} KaP${e ? `, davon ${e} permanent` : ``}`,
+                              },
+                            ),
+                              zeigeMeldung(
+                                e
+                                  ? `${e} KaP permanent eingesetzt (KaP-Maximum −${e}).`
+                                  : ``,
+                              ),
+                              S(!0));
+                          } else
+                            (heldAendern(
+                              (t) => {
+                                // 1.135: Verbotene Pforten – fehlende AsP aus LeP 1:1, dazu 1W3 LeP und 1 Erschöpfung (WdZ S. 33)
+                                // 1.136: Bezahlung mit LeP (Borbaradianer, je 2 AsP 1 LeP) oder aus dem Blutvorrat
+                                let ganz = n;
+                                k === `zau` && repOpt.blut && (n = blutZahlen(t, n));
+                                k === `zau` && repOpt.lepZahlen && n > 0 && (J(t, `lep`, -runden(n / 2)), (n = 0));
+                                let vp = k === `zau` && repOpt.pforten ? Math.max(0, n - berechneWerte(t).asp) : 0;
+                                n > 0 && J(t, e, -n, !0);
+                                // Schwacher Astralkörper: je angefangene 12 AsP 1W3 AsP zusätzlich (WdH S. 269)
+                                if (k === `zau` && t.vn?.[`Schwacher Astralkörper`]) for (let i = 0; i < Math.ceil(n / 12); i++) J(t, `asp`, -Y(3, Math.random), !0);
+                                n = ganz;
+                                k === `zau` && repOpt.pforten && (J(t, `lep`, -(vp + Y(3, Math.random))), (t.erschoepfung = (t.erschoepfung ?? 0) + 1));
+                                k === `zau` && (t.erschoepfung = (t.erschoepfung ?? 0) + (repOpt.kraftkontrolle && kraftkontrolleMoeglich(t, A) ? 1 : 0) + (zauberRep(t, A).rep === `Hex` ? repOpt.einstimmen : 0));
+                                // 1.97.1: LeP- und Erschöpfungskosten der Wirkung (z. B. Ignisphaero) mit abbuchen
+                                let wk = k === `zau` && _?.ok ? _.wirkung?.kosten : null;
+                                wk?.lep && J(t, `lep`, -wk.lep, !0);
+                                wk?.ersch && (t.erschoepfung = (t.erschoepfung ?? 0) + wk.ersch);
+                              },
+                              {
+                                art: e === `asp` ? `AsP` : `KaP`,
+                                text: `${Te}: −${n} ${e === `asp` ? `AsP` : `KaP`}${k === `zau` && repOpt.blut ? ` (soweit möglich aus Blut)` : ``}${k === `zau` && repOpt.lepZahlen ? ` (als LeP: Hälfte)` : ``}${k === `zau` && _?.ok && _.wirkung?.kosten?.lep ? `, −${_.wirkung.kosten.lep} LeP` : ``}${k === `zau` && _?.ok && _.wirkung?.kosten?.ersch ? `, +${_.wirkung.kosten.ersch} Erschöpfung` : ``}${r ? ` · ` + r : ``}`,
+                              },
+                            ),
+                              r && zeigeMeldung(r, !1),
+                              S(!0));
+                        
+    },
+    zg = magisch && _.ok ? zielGegner(t) : null,
+    wk = _?.wirkung,
+    sch = wk?.schaden?.filter((q) => /^(TP|SP)/.test(q.art)) ?? [],
+    symbole = magisch
+      ? [
+          ...sch.map((q) => ({ art: `schaden`, wert: q.wert, lbl: q.art })),
+          ...(wk?.schaden ?? []).filter((q) => q.art === `LeP`).map((q) => ({ art: `lep`, wert: q.wert, lbl: `LeP` })),
+          ...(kostenJetzt > 0 ? [{ art: k === `zau` ? `asp` : `kap`, wert: kostenJetzt, lbl: k === `zau` ? `AsP` : `KaP` }] : []),
+        ]
+      : void 0,
+    fertig = () => {
+      magisch && !x && kostenJetzt > 0 && buchen();
+      if (zg) {
+        let s0 = sch[0],
+          eff = zauberAufGegner(A, { p: wk?.p ?? _.punkte ?? 0, tp: s0?.wert ?? 0, element: wk?.sonder?.element ?? ``, mods: wk?.mods ?? {}, dauer: wk ? wirkungDauer(wk) : null });
+        angriffMelden(t, {
+          n: A,
+          zauber: !0,
+          ...(s0 ? { schaden: { tp: s0.wert, tpA: /\(A\)/.test(s0.art), sp: /^SP/.test(s0.art) } } : {}),
+          eff,
+          text: [wk?.teile?.map((q) => q.t ?? q.wert).join(``), wk?.neben].filter(Boolean).join(` `).slice(0, 400),
+        });
+        zeigeMeldung(`${A} auf ${zg.name} an den Meister geschickt`, !1);
+      }
+      sheetSchliessen();
+    };
   return jsx(Sheet, {
     open: !0,
     onClose: () => {
@@ -3355,6 +3449,7 @@ function Eo() {
                   onChange: o,
                 }),
               }),
+            [`zau`, `lit`].includes(k) && A && jsx(ZielWahl, { held: t, onWahl: (q) => Ae && u(q ? gegnerMR(q) : 0) }),
             Ae &&
               jsx(Fragment, {
                 children: [
@@ -3685,7 +3780,7 @@ function Eo() {
                   t.magie.ort.typ,
                   ` (Stärke `,
                   t.magie.ort.staerke,
-                  `) – Kosten und Kritische Essenz werden beim Abziehen berücksichtigt.`,
+                  `) – Kosten und Kritische Essenz werden beim Abzug berücksichtigt.`,
                 ],
               }),
             k === `lit` &&
@@ -3952,6 +4047,7 @@ function Eo() {
           children: [
             jsx(WurfErgebnis, {
               e: _,
+              symbole,
             }),
             [`tal`, `eig`].includes(k) && jsx(SchutzgeistBlock, { stand, erg: _, onErg: (x) => (v(x), ee((x.einsen ?? 0) === 3 && k === `tal`)) }),
             C &&
@@ -4022,69 +4118,7 @@ function Eo() {
                         onChange: (v) => ((wirkungKostenNeu.value = null), b(v)),
                         min: 0,
                       }),
-                      jsx(`button`, {
-                        class: `btn grow`,
-                        disabled: x || y <= 0,
-                        onClick: () => {
-                          let e = k === `zau` ? `asp` : `kap`,
-                            n = k === `zau` && _?.ok && wirkungKostenNeu.value?.asp != null ? kostenRep(t, A, wirkungKostenNeu.value.asp, !0, Ie, repOpt) : y,
-                            r = ``;
-                          if (k === `zau` && y > 0) {
-                            let e = ja(t, y);
-                            ((n = e.kosten),
-                              (r = e.text
-                                ? `Zaubern auf Kraftlinie / im Nodix (WdZ S. 368)${e.text} – abgebucht: ${n} AsP`
-                                : ``));
-                            let i = Na(t, n);
-                            i && (r += (r ? ` · ` : ``) + i);
-                          }
-                          if (k === `lit`) {
-                            let e = xe && xe.ok && y >= To(xe) ? xe.perm : 0;
-                            (heldAendern(
-                              (t) => {
-                                na(t, n, e);
-                              },
-                              {
-                                art: `KaP`,
-                                text: `${Te}: −${n} KaP${e ? `, davon ${e} permanent` : ``}`,
-                              },
-                            ),
-                              ae(
-                                e
-                                  ? `${e} KaP permanent eingesetzt (KaP-Maximum −${e}).`
-                                  : ``,
-                              ),
-                              S(!0));
-                          } else
-                            (heldAendern(
-                              (t) => {
-                                // 1.135: Verbotene Pforten – fehlende AsP aus LeP 1:1, dazu 1W3 LeP und 1 Erschöpfung (WdZ S. 33)
-                                // 1.136: Bezahlung mit LeP (Borbaradianer, je 2 AsP 1 LeP) oder aus dem Blutvorrat
-                                let ganz = n;
-                                k === `zau` && repOpt.blut && (n = blutZahlen(t, n));
-                                k === `zau` && repOpt.lepZahlen && n > 0 && (J(t, `lep`, -runden(n / 2)), (n = 0));
-                                let vp = k === `zau` && repOpt.pforten ? Math.max(0, n - berechneWerte(t).asp) : 0;
-                                n > 0 && J(t, e, -n, !0);
-                                // Schwacher Astralkörper: je angefangene 12 AsP 1W3 AsP zusätzlich (WdH S. 269)
-                                if (k === `zau` && t.vn?.[`Schwacher Astralkörper`]) for (let i = 0; i < Math.ceil(n / 12); i++) J(t, `asp`, -Y(3, Math.random), !0);
-                                n = ganz;
-                                k === `zau` && repOpt.pforten && (J(t, `lep`, -(vp + Y(3, Math.random))), (t.erschoepfung = (t.erschoepfung ?? 0) + 1));
-                                k === `zau` && (t.erschoepfung = (t.erschoepfung ?? 0) + (repOpt.kraftkontrolle && kraftkontrolleMoeglich(t, A) ? 1 : 0) + (zauberRep(t, A).rep === `Hex` ? repOpt.einstimmen : 0));
-                                // 1.97.1: LeP- und Erschöpfungskosten der Wirkung (z. B. Ignisphaero) mit abbuchen
-                                let wk = k === `zau` && _?.ok ? _.wirkung?.kosten : null;
-                                wk?.lep && J(t, `lep`, -wk.lep, !0);
-                                wk?.ersch && (t.erschoepfung = (t.erschoepfung ?? 0) + wk.ersch);
-                              },
-                              {
-                                art: e === `asp` ? `AsP` : `KaP`,
-                                text: `${Te}: −${n} ${e === `asp` ? `AsP` : `KaP`}${k === `zau` && repOpt.blut ? ` (soweit möglich aus Blut)` : ``}${k === `zau` && repOpt.lepZahlen ? ` (als LeP: Hälfte)` : ``}${k === `zau` && _?.ok && _.wirkung?.kosten?.lep ? `, −${_.wirkung.kosten.lep} LeP` : ``}${k === `zau` && _?.ok && _.wirkung?.kosten?.ersch ? `, +${_.wirkung.kosten.ersch} Erschöpfung` : ``}${r ? ` · ` + r : ``}`,
-                              },
-                            ),
-                              ae(r),
-                              S(!0));
-                        },
-                        children: x ? `Abgezogen` : `Abziehen`,
-                      }),
+                      jsx(`span`, { class: `grow small muted`, children: x ? `abgezogen` : `wird mit „Fertig“ abgezogen` }),
                     ],
                   }),
                   ie &&
@@ -4102,13 +4136,14 @@ function Eo() {
                   class: `btn ton grow`,
                   onClick: () => {
                     v(null);
+                    S(!1);
                   },
-                  children: `Neue Probe`,
+                  children: magisch && !x && kostenJetzt > 0 ? `Neu, ohne Abzug` : `Neue Probe`,
                 }),
                 jsx(`button`, {
                   class: `btn grow`,
-                  onClick: sheetSchliessen,
-                  children: `Fertig`,
+                  onClick: fertig,
+                  children: !magisch || x || kostenJetzt <= 0 ? (zg ? `Fertig – an ${zg.name}` : `Fertig`) : `Fertig (−${kostenJetzt} ${k === `zau` ? `AsP` : `KaP`})`,
                 }),
               ],
             }),
@@ -8648,7 +8683,7 @@ var vp = (e) =>
 var wp = [
     [
       `Menü „Mehr“`,
-      `Unten rechts öffnet „Mehr“ das Menü mit allen übrigen Bereichen: Charakter, Ausrüstung & Inventar, Vor- und Nachteile, Zustände & Reise, Party und Einstellungen. Die Zurück-Taste schließt es wieder.`,
+      `Unten rechts öffnet „Mehr“ das Menü mit allen übrigen Bereichen: Charakter, Ausrüstung & Inventar, Vor- und Nachteile, Zustände & Reise, Party und Einstellungen. Die Zurück-Taste schließt es wieder. Am Laptop stehen zwei Bereiche nebeneinander: Reiter über jeder Spalte wählen, die Teilung ziehen (Doppelklick: automatisch), das Symbol rechts oben schaltet auf eine Spalte um.`,
     ],
     [
       `Spieltisch`,
@@ -8660,7 +8695,7 @@ var wp = [
     ],
     [
       `Kampf`,
-      `In einer Party startet der Meister den Kampf, legt die Bedingungen fest und zählt die Kampfrunden; du würfelst dann nur deine Initiative. Greift dich ein Gegner an, erscheint oben eine Meldung mit Parade und Ausweichen. Ohne Party beginnst du den Kampf hier selbst. Darunter Waffe wählen und Attacke, Parade oder Ausweichen würfeln – angeboten werden nur Manöver, die dein Held beherrscht. „Treffer erhalten …“ zieht Schaden ab und trägt Wunden ein. Ganz unten bearbeitest du Kampftalente, Waffen und Rüstung – Waffen, Rüstungen, Schilde und Parierwaffen wählst du direkt aus dem Aventurischen Arsenal, die Werte werden eingetragen.`,
+      `In einer Party startet der Meister den Kampf, legt die Bedingungen fest und zählt die Kampfrunden; du würfelst dann nur deine Initiative. Greift dich ein Gegner an, erscheint oben eine Meldung mit Parade und Ausweichen. Unter „Aktion“ wählst du dein Ziel: Trifft deine Attacke, wehrt der Meister für den Gegner ab, danach würfelst du den Schaden und er trägt ihn ein. „Zauber“ und „Liturgien“ stehen dort neben den Waffen und wirken ebenso auf das Ziel. Ohne Party beginnst du den Kampf hier selbst. Darunter Waffe wählen und Attacke, Parade oder Ausweichen würfeln – angeboten werden nur Manöver, die dein Held beherrscht. „Treffer erhalten …“ zieht Schaden ab und trägt Wunden ein. Ganz unten bearbeitest du Kampftalente, Waffen und Rüstung – Waffen, Rüstungen, Schilde und Parierwaffen wählst du direkt aus dem Aventurischen Arsenal, die Werte werden eingetragen.`,
     ],
     [
       `Talente`,
@@ -8692,7 +8727,7 @@ var wp = [
     ],
     [
       `Als Meister`,
-      `Unten stehen Kampf, Karte, Gruppe und Aktionen (Proben, Schaden, Belohnung, Nachtruhe, Bilder, Klänge, NSC). „Mehr“ öffnet Kalender, Protokoll, Meisterschirm und Würfe sowie „Party & Regeln“ – dort legst du die optionalen Regeln der Runde fest. Im Kampf legst du zuerst die Gegner an, dann startest du mit den Bedingungen. „Aktion“ bei einem Gegner würfelt Angriff, Abwehr und Zauber: Der Spieler wehrt auf seinem Gerät ab, danach würfelst du den Schaden und schickst ihn. Am Laptop zeigt die App zwei Bereiche nebeneinander: Über jeder Spalte wählst du den Inhalt, den Balken dazwischen ziehst du mit der Maus; ein Doppelklick darauf überlässt die Aufteilung wieder der App.`,
+      `Unten stehen Kampf, Karte, Gruppe und Aktionen (Proben, Schaden, Belohnung, Nachtruhe, Bilder, Klänge, NSC). „Mehr“ öffnet Kalender, Protokoll, Meisterschirm und Würfe sowie „Party & Regeln“ – dort legst du die optionalen Regeln der Runde fest. Im Kampf legst du zuerst die Gegner an, dann startest du mit den Bedingungen. „Aktion“ bei einem Gegner würfelt Angriff, Abwehr und Zauber: Der Spieler wehrt auf seinem Gerät ab, danach würfelst du den Schaden und schickst ihn. Am Laptop zeigt die App zwei Bereiche nebeneinander: Über jeder Spalte wählst du den Inhalt, den Balken dazwischen ziehst du mit der Maus; ein Doppelklick darauf überlässt die Aufteilung wieder der App. Greift ein Held einen Gegner an oder verzaubert ihn, erscheint eine Karte mit Parade, Ausweichen und dem fertigen Schaden zum Eintragen; Zauberwirkungen zählen mit den Kampfrunden herunter.`,
     ],
   ],
   Tp = [
@@ -9337,7 +9372,22 @@ var meisterRecht = signal(null);
 
 
 
+function SeitenInhalt({ h }) {
+  return jsx(Fragment, {
+    children: [
+      h === `tisch` && jsx(StatusSeite, {}),
+      h === `kampf` && jsx(KampfSeite, {}),
+      h === `held` && jsx(Fragment, { children: [jsx(il, {}), jsx(nm, {})] }),
+      h === `tal` && jsx(Sl, {}),
+      h === `magie` && jsx(Fragment, { children: [jsx(SchnellMagie, {}), jsx(Cl, {})] }),
+      h === `notiz` && jsx(NotizSeite, {}),
+      h === `spiel` && jsx(Spieltisch, {}),
+      h === `einst` && jsx(Einstellungen, {}),
+    ],
+  });
+}
 function HauptApp() {
+  let breit = useBreit(1000);
   let [e, t] = useState(!1),
     n = aktHeld.value,
     [r, i] = useState(!1),
@@ -9494,19 +9544,19 @@ function HauptApp() {
           offeneSicht.value
             ? jsx(ZusatzSicht, {})
             : jsx(Fragment, {
-                children: [
-                  h === `tisch` && jsx(StatusSeite, {}),
-                  h === `kampf` && jsx(KampfSeite, {}),
-                  h === `held` &&
-                    jsx(Fragment, {
-                      children: [jsx(il, {}), jsx(nm, {})],
-                    }),
-                  h === `tal` && jsx(Sl, {}),
-                  h === `magie` && jsx(Fragment, { children: [jsx(SchnellMagie, {}), jsx(Cl, {})] }),
-                  h === `notiz` && jsx(NotizSeite, {}),
-                  h === `spiel` && jsx(Spieltisch, {}),
-                  h === `einst` && jsx(Einstellungen, {}),
-                ],
+                children: breit && n.ers.fertig && m.length > 1
+                  ? jsx(ZweiSpalten, {
+                      // 1.143: am Laptop zwei Bereiche nebeneinander wie beim Meister
+                      schluessel: `dsa41.spieler.spalten`,
+                      art: `spieler`,
+                      tabs: m,
+                      links: h,
+                      standard: [`tisch`, `kampf`],
+                      setLinks: (x) => x !== h && Tm(x),
+                      leiste: (seite, t, waehle) => jsx(`div`, { class: `tisch-reiter`, role: `tablist`, children: m.map(([k, l, ic]) => jsx(`button`, { role: `tab`, class: t === k ? `on` : ``, "aria-selected": t === k, onClick: () => waehle(k), children: [ic, l] }, k)) }),
+                      inhalt: (t) => jsx(SeitenInhalt, { h: t }, t),
+                    })
+                  : jsx(SeitenInhalt, { h }),
               }),
         ],
       }),

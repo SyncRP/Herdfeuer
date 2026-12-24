@@ -136,7 +136,8 @@ import {
   InfoI,
   VNWahl,
 } from './bausteine.js';
-import { GegnerAktion, KampfStart, OffeneAngriffe, iniFehlt, lageText } from './gegnerkampf.js';
+import { gegnerEffekt } from '../kern/gegner.js';
+import { GegnerAktion, KampfStart, OffeneAngriffe, effektKurz, iniFehlt, kampfBeenden, lageText, restText } from './gegnerkampf.js';
 import {
   BilderMeister,
 } from './bilder.js';
@@ -2301,9 +2302,10 @@ function gegnerEffektiv(g) {
     zahl = (v) => (typeof v == `number` ? v : v == null || v === `` ? null : +v);
   return {
     wunden: w,
-    at: zahl(g?.at) == null ? null : zahl(g.at) - 2 * w,
-    pa: zahl(g?.pa) == null ? null : zahl(g.pa) - 2 * w,
-    ini: typeof g?.ini == `number` ? g.ini - 2 * w : null,
+    at: zahl(g?.at) == null ? null : zahl(g.at) - 2 * w + gegnerEffekt(g, `at`),
+    pa: zahl(g?.pa) == null ? null : zahl(g.pa) - 2 * w + gegnerEffekt(g, `pa`),
+    ini: typeof g?.ini == `number` ? g.ini - 2 * w + gegnerEffekt(g, `ini`) : null,
+    rs: Math.max(0, (zahl(g?.rs) || 0) + gegnerEffekt(g, `rs`)),
     gsMod: -w,
     // 1.89: Wesen ohne Abzüge durch niedrige LE werden nicht kampfunfähig
     kampfunfaehig: !g?.nieLE && !g?.aus && lep > 0 && lep <= 5,
@@ -2311,7 +2313,7 @@ function gegnerEffektiv(g) {
 }
 
 function gegnerTreffer(g, tp, rsAbziehen = !0, fern = !1) {
-  let sp = Math.max(0, tp - (rsAbziehen ? g.rs || 0 : 0)),
+  let sp = Math.max(0, tp - (rsAbziehen ? gegnerEffektiv(g).rs : 0)),
     w = gegnerTrefferWunden(g, sp, fern),
     lep = (g.lep ?? g.lepMax) - sp;
   return { ...g, lep, wunden: (g.wunden || 0) + w, aus: lep <= 0 || g.aus, _sp: sp, _w: w };
@@ -2388,12 +2390,13 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
   let s = partySitzung.value,
     meister = istMeister.value,
     k = partyDaten.value?.kampf ?? null,
-    reihe = kampfReihe(mit, k),
+    // nach dem Kampf bleiben nur die Gegner für den Meister stehen
+    reihe = kampfReihe(k?.aktiv ? mit : {}, k),
     [neu, setNeu] = useState(null),
     [treffer, setTreffer] = useState(null),
     [aktion, setAktion] = useState(null),
     [start, setStart] = useState(!1);
-  if (!meister && !k?.aktiv && !reihe.length) return null;
+  if (!meister && !k?.aktiv) return jsx(`div`, { class: `card`, children: [jsx(`b`, { children: `Kein Kampf` }), jsx(`div`, { class: `small muted`, children: `Sobald der Meister den Kampf startet, würfelst du deine Initiative.` })] });
   let ende = !!k?.aktiv && k.dran === `ende`,
     // 1.142: nach dem Start würfeln zuerst alle ihre Initiative
     iniPhase = !!k?.aktiv && k.dran === `ini`,
@@ -2414,9 +2417,15 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
           jsx(`button`, { class: `btn txt`, "aria-label": `${g.name} bearbeiten`, onClick: () => setNeu({ id, ...g }), children: `✎` }),
         ],
       }),
+    // 1.143: Zauberwirkungen am Gegner; der Meister kann sie vorzeitig beenden
+    wirkungen = (id, g) =>
+      Object.values(g.effekte ?? {}).filter(Boolean).map((x, i, l) => jsx(`span`, { class: `gegner-wirkung small`, children: [
+        `${x.name}: ${[effektKurz(x), restText(x.rest)].filter(Boolean).join(`, `)}`,
+        meister && jsx(`button`, { class: `btn txt`, "aria-label": `${x.name} beenden`, onClick: () => kampfSetzen(`kampf/gegner/${id}/effekte`, l.length > 1 ? l.filter((_, j) => j !== i) : null).catch(mm()), children: `✕` }),
+      ] }, x.name)),
     werte = (g) => {
       let f = gegnerEffektiv(g);
-      return `LeP ${g.lep ?? g.lepMax}/${g.lepMax} · AT ${f.at ?? `–`} · PA ${f.pa ?? `–`} · RS ${g.rs ?? 0}${f.wunden ? ` · ${f.wunden === 1 ? `1 Wunde` : `${f.wunden} Wunden`}` : ``}${f.kampfunfaehig ? ` · kampfunfähig` : ``}`;
+      return `LeP ${g.lep ?? g.lepMax}/${g.lepMax} · AT ${f.at ?? `–`} · PA ${f.pa ?? `–`} · RS ${f.rs}${f.wunden ? ` · ${f.wunden === 1 ? `1 Wunde` : `${f.wunden} Wunden`}` : ``}${f.kampfunfaehig ? ` · kampfunfähig` : ``}`;
     };
   return jsx(`div`, {
     class: `card`,
@@ -2425,12 +2434,12 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
         class: `row`,
         style: `align-items:center`,
         children: [
-          jsx(`b`, { class: `grow`, children: k?.aktiv ? `Kampf – KR ${k.kr || 1}` : `Zugreihenfolge` }),
+          jsx(`b`, { class: `grow`, children: k?.aktiv ? `Kampf – KR ${k.kr || 1}` : `Kein Kampf` }),
           meister &&
             jsx(`button`, {
               // 1.81: „Kampf starten“ ist die Hauptaktion (gelb gefüllt)
               class: k?.aktiv ? `btn ton` : `btn`,
-              onClick: () => (k?.aktiv ? kampfSetzen(`kampf`, { ...k, aktiv: !1, lage: null }).catch(mm()) : setStart(!0)),
+              onClick: () => (k?.aktiv ? kampfBeenden(k).catch(mm()) : setStart(!0)),
               children: k?.aktiv ? `Kampf beenden` : `Kampf starten`,
             }),
         ],
@@ -2445,7 +2454,7 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
         fehlt.length ? `Initiative fehlt noch: ${fehlt.map((id) => mit[id]?.held || `?`).join(`, `)}` : `Alle haben gewürfelt.`,
         meister && reihe.length > 0 && jsx(`button`, { class: `btn ton block`, style: `margin-top:8px`, onClick: () => partyServer.value.ergaenzen(s.code, `kampf`, { dran: reihe[0].id }).catch(mm()), children: `Ohne Warten beginnen` }),
       ] }),
-      meister && jsx(OffeneAngriffe, { mit }),
+      meister && jsx(OffeneAngriffe, { mit, helden: !0 }),
       reihe.length > 0 &&
         jsx(`ol`, {
           class: `zugfolge`,
@@ -2459,7 +2468,7 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
                   e.art === `held`
                     ? jsx(Avatar, { bild: e.m.bild || portraitPfad(e.m.klasse, e.m.geschlecht), name: e.name, groesse: 32 })
                     : jsx(`span`, { class: `gegner-punkt`, children: `☠` }),
-                  jsx(`span`, { class: `grow`, children: [e.name, meister && e.art === `gegner` && jsx(`span`, { class: `small muted`, style: `display:block`, children: werte(e.g) })] }),
+                  jsx(`span`, { class: `grow`, children: [e.name, meister && e.art === `gegner` && jsx(`span`, { class: `small muted`, style: `display:block`, children: werte(e.g) }), e.art === `gegner` && wirkungen(e.id, e.g)] }),
                   jsx(`b`, { children: [`INI `, e.ini] }),
                   // 1.142: Aktionen des Gegners direkt in der Reihenfolge
                   meister && e.art === `gegner` && knoepfe(e.id, e.g),
@@ -2520,7 +2529,7 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
             children: [
               jsx(`h3`, { children: `Treffer: ${treffer.g.name}` }),
               jsx(Q, { l: `Trefferpunkte (TP)`, v: treffer.tp, set: (e) => setTreffer({ ...treffer, tp: e }), min: 0, max: 99 }),
-              jsx(Wl, { t: `RS abziehen`, s: `RS ${treffer.g.rs ?? 0}`, children: jsx(SchalterFeld, { checked: treffer.rs, onChange: (e) => setTreffer({ ...treffer, rs: e }), label: `RS abziehen` }) }),
+              jsx(Wl, { t: `RS abziehen`, s: `RS ${gegnerEffektiv(treffer.g).rs}`, children: jsx(SchalterFeld, { checked: treffer.rs, onChange: (e) => setTreffer({ ...treffer, rs: e }), label: `RS abziehen` }) }),
               // 1.89: Tiere – Fernkampf und Gezielter Stich verwunden schon über KO/2 (ZBA S. 10)
               treffer.g.wr === `tier` &&
                 jsx(Wl, { t: `Fernkampf / Gezielter Stich`, s: `Wunde schon über KO/2`, children: jsx(SchalterFeld, { checked: !!treffer.fern, onChange: (e) => setTreffer({ ...treffer, fern: e }), label: `Fernkampf oder Gezielter Stich` }) }),
@@ -2967,7 +2976,7 @@ function MeisterPost() {
     h = aktHeld.value;
   if (!s || s.rolle === `meister` || !s.heldId || !d) return null;
   // Angriffe von Gegnern zeigt AngriffPost
-  let akt = Object.entries(d.aktionen?.[s.heldId] ?? {}).filter(([, a]) => a && a.art !== `angriff`),
+  let akt = Object.entries(d.aktionen?.[s.heldId] ?? {}).filter(([, a]) => a?.art && a.art !== `angriff` && a.art !== `heldAngriff`),
     anf = Object.entries(d.anfragen ?? {}).filter(([, a]) => a && (!a.an || a.an.includes(s.heldId)) && !a.antworten?.[s.heldId]);
   if (!akt.length && !anf.length) return null;
   let richtig = h?.id === s.heldId,
@@ -3351,16 +3360,16 @@ function TischInhalt({ tab, t, e, mitglieder, eigeneId }) {
 
 // 1.141: Meister am Laptop – zwei Spalten, Inhalt je Spalte wählbar, Teilung mit der Maus ziehbar
 const SPALTEN_KEY = `dsa41.meister.spalten`,
-  SPALTEN_GEWICHT = { karte: 3, kampf: 2, gruppe: 2, schirm: 2, meister: 1.7, kalender: 1.7, chronik: 1.6, wuerfe: 1.6 },
+  SPALTEN_GEWICHT = { karte: 3, kampf: 2, gruppe: 2, schirm: 2, meister: 1.7, kalender: 1.7, chronik: 1.6, wuerfe: 1.6, tisch: 2, spiel: 2, tal: 1.8, magie: 1.8, held: 2, notiz: 1.6, einst: 1.6 },
   spaltenGrenze = (x) => Math.min(0.75, Math.max(0.25, x));
 /** Anteil der linken Spalte, wenn der Meister nichts eingestellt hat. */
 function spaltenAnteil(links, rechts) {
   let l = SPALTEN_GEWICHT[links] ?? 2;
   return Math.round((l / (l + (SPALTEN_GEWICHT[rechts] ?? 2))) * 100) / 100;
 }
-function spaltenLesen() {
+function spaltenLesen(schluessel) {
   try {
-    let x = JSON.parse(localStorage.getItem(SPALTEN_KEY) || `{}`);
+    let x = JSON.parse(localStorage.getItem(schluessel) || `{}`);
     return x && typeof x == `object` ? x : {};
   } catch {
     return {};
@@ -3376,28 +3385,29 @@ function useBreit(px) {
   }, [q]);
   return b;
 }
-function MeisterSpalten({ tabs, tab, d, code, mitglieder, eigeneId }) {
-  let [sp, setSp] = useState(spaltenLesen),
+/** 1.143: gemeinsame Mechanik für Meister und Spieler. `links` = gewählte Seite oder null (dann die gemerkte), `leiste(seite, tab, waehle)` und `inhalt(tab)` liefern den Aufbau. */
+function ZweiSpalten({ schluessel, tabs, links: vorgabe, setLinks, standard, art = ``, leiste, inhalt }) {
+  let [sp, setSp] = useState(() => spaltenLesen(schluessel)),
     [zug, setZug] = useState(null),
     [hoehe, setHoehe] = useState(560),
     feld = useRef(null),
-    e = partySitzung.value,
     gibt = (x) => tabs.some(([k]) => k === x),
-    links = tischReiter.value ? tab : gibt(sp.links) ? sp.links : `kampf`,
-    rechts = gibt(sp.rechts) && sp.rechts !== links ? sp.rechts : links === `gruppe` ? `kampf` : `gruppe`,
+    links = vorgabe && gibt(vorgabe) ? vorgabe : gibt(sp.links) ? sp.links : standard[0],
+    // kommt die rechte Seite nach links, rückt die bisherige linke nach rechts
+    rechts = gibt(sp.rechts) && sp.rechts !== links ? sp.rechts : sp.rechts === links && gibt(sp.links) && sp.links !== links ? sp.links : standard.find((x) => x !== links && gibt(x)) ?? tabs.find(([k]) => k !== links)?.[0],
     zwei = sp.zwei !== !1,
     anteil = zug ?? (typeof sp.breite == `number` ? spaltenGrenze(sp.breite) : spaltenAnteil(links, rechts)),
     merke = (x) => {
       let n = { ...sp, links, rechts, ...x };
       setSp(n);
       try {
-        localStorage.setItem(SPALTEN_KEY, JSON.stringify(n));
+        localStorage.setItem(schluessel, JSON.stringify(n));
       } catch {}
     },
     // derselbe Inhalt in beiden Spalten: tauschen
     waehle = (seite, x) => {
       let n = seite === `links` ? { links: x, rechts: x === rechts ? links : rechts } : { rechts: x, links: x === links ? rechts : links };
-      tischReiter.value = n.links;
+      setLinks(n.links);
       merke(n);
     },
     beiX = (x) => {
@@ -3413,20 +3423,26 @@ function MeisterSpalten({ tabs, tab, d, code, mitglieder, eigeneId }) {
     };
     mess();
     addEventListener(`resize`, mess);
-    return () => removeEventListener(`resize`, mess);
+    // Hinweise über den Spalten (Angriff, Zug) kommen und gehen
+    let ob = new ResizeObserver(mess);
+    feld.current?.closest(`main`) && ob.observe(feld.current.closest(`main`));
+    return () => (removeEventListener(`resize`, mess), ob.disconnect());
   });
+  useEffect(() => {
+    sp.links && sp.links !== links && merke({});
+  }, [links]);
   let spalte = (seite, t) =>
     jsx(`section`, {
       class: `m-spalte`,
       "aria-label": seite === `links` ? `Linke Spalte` : `Rechte Spalte`,
       children: [
-        jsx(TischReiterLeiste, { tabs, tab: t, meister: seite === `links`, d, code, setTab: (x) => waehle(seite, x) }),
-        jsx(TischInhalt, { tab: t, t: d, e, mitglieder, eigeneId }, t),
+        leiste(seite, t, (x) => waehle(seite, x)),
+        inhalt(t),
       ],
     }, seite);
   return jsx(Fragment, { children: [
     jsx(`div`, {
-      class: `m-spalten-kopf`,
+      class: `m-spalten-kopf ${art}`,
       children: [
         zwei && typeof sp.breite == `number` && jsx(`button`, { class: `btn txt`, onClick: () => merke({ breite: null }), children: `Breite automatisch` }),
         jsx(`button`, {
@@ -3474,6 +3490,13 @@ function MeisterSpalten({ tabs, tab, d, code, mitglieder, eigeneId }) {
       ],
     }),
   ] });
+}
+function MeisterSpalten({ tabs, tab, d, code, mitglieder, eigeneId }) {
+  return jsx(ZweiSpalten, {
+    schluessel: SPALTEN_KEY, tabs, links: tischReiter.value ? tab : null, standard: [`kampf`, `gruppe`], setLinks: (x) => (tischReiter.value = x),
+    leiste: (seite, t, waehle) => jsx(TischReiterLeiste, { tabs, tab: t, meister: seite === `links`, d, code, setTab: waehle }),
+    inhalt: (t) => jsx(TischInhalt, { tab: t, t: d, e: partySitzung.value, mitglieder, eigeneId }, t),
+  });
 }
 
 function Spieltisch() {
@@ -4585,6 +4608,7 @@ export {
   spaltenAnteil,
   tischReiterListe,
   useBreit,
+  ZweiSpalten,
   Spieltisch,
   avTagIndex,
   avWochentag,
