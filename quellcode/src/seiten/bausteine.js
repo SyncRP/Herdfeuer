@@ -1433,6 +1433,14 @@ function gi(e, t, n = Math.random) {
   );
 }
 
+// 1.138: Auswahl „Schlechte Eigenschaft wirkt“ im Probenfenster und bei Proben des Meisters
+function SchlechteWahl({ q, value, onChange }) {
+  return jsx(`div`, { style: `margin-top:12px`, children: [
+    jsx(`div`, { children: q.label }),
+    jsx(`div`, { class: `small muted`, children: q.text }),
+    jsx(`select`, { class: `f`, style: `margin-top:6px`, 'aria-label': q.label, value: value || ``, onChange: (x) => onChange(x.target.value || !1), children: [jsx(`option`, { value: ``, children: `keine` }), ...q.wahl.map((w) => jsx(`option`, { value: w.name, children: `${w.label}: Probe +${-w.wert}` }, w.name))] }),
+  ] });
+}
 /** Überlange Spieße für zwei: Pike, Drachentöter */
 function gespannWaffe(w) {
   return !!w && w.talent === `Speere` && (/Pike|Drachentöter/i.test(w.name ?? ``) || waffenLaenge(w) >= 350);
@@ -4205,6 +4213,7 @@ function WirkungBlock({ w }) {
 }
 
 export {
+  SchlechteWahl,
   gespannWaffe,
   KatalogWirkung,
   zauberVariante,

@@ -275,6 +275,7 @@ import {
   Ra,
   to,
   istIkosaeder,
+  SchlechteWahl,
 } from './seiten/bausteine.js';
 import {
   Do,
@@ -3405,6 +3406,7 @@ function Eo() {
                 ),
               ),
             Me.map((e) =>
+              e.wahl ? jsx(SchlechteWahl, { q: e, value: s[e.name], onChange: (t) => c({ ...s, [e.name]: t }) }, e.name) :
               jsx(
                 Do,
                 {

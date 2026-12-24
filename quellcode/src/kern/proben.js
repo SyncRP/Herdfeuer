@@ -1,5 +1,5 @@
 // Herdfeuer – Rechenkern: proben (seit 1.93.3 aus app.js ausgelagert)
-import { EIGENSCHAFTEN, berechneWerte, effektZeilen, eigModListe, sfDaten, P, effektFlag, regelAn, talentDaten, vnEigMalus } from './werte.js';
+import { EIGENSCHAFTEN, berechneWerte, effektZeilen, eigModListe, sfDaten, vnDaten, P, effektFlag, regelAn, talentDaten, vnEigMalus } from './werte.js';
 
 var talGruppe = (n) => talentDaten.get(n)?.gruppe ?? ``,
   la = (e) => EIGENSCHAFTEN.includes(e),
@@ -94,9 +94,6 @@ function fa(e, t, n, r = ``, i = ``) {
     vn === `Artefaktgebunden` && zau && a.push({ name: `VN Artefaktgebunden`, wert: -7, abfrage: `fragen`, label: `Ohne Kontakt zum Traditionsartefakt`, text: `+7, Zauberdauer +3 Aktionen, keine Spontanen Modifikationen; unter ZfW 7 misslingt der Zauber (WdH S. 260).` });
     vn === `Thesisgebunden` && zau && (!x?.ziel || x.ziel.toLowerCase().includes(n.split(` `)[0].toLowerCase())) && a.push({ name: `VN Thesisgebunden`, wert: -7, abfrage: `fragen`, label: `Thesisgebunden: ohne Thesis vor Augen`, text: `+7, Zauberdauer +3 Aktionen, keine Spontanen Modifikationen; unter ZfW 7 misslingt der Zauber (WdH S. 271).` });
     vn === `Sucht` && w && tal && a.push({ name: `VN Sucht`, wert: -Math.max(1, Math.round(w / 3)), abfrage: `fragen`, label: `Auf Entzug${z}`, text: `Nach (15 − Stufe) Tagen ohne die Droge: ein Drittel der Stufe Erschwernis (WdH S. 271).` });
-    // 1.137: Schlechte Eigenschaft wirkt: Talentproben um den Wert, Eigenschaftsproben um die Hälfte erschwert (WdH S. 268)
-    let schl = { Sonnensucht: [`Ohne Sonne (Sonnensucht${z})`, `Tagsüber keine zwei Stunden direkte Sonne`], Brünstigkeit: [`Abgelenkt (Brünstigkeit${z})`, `Der Held lässt sich ablenken`] }[vn];
-    schl && w && /^(eigenschafts|talent)probe$/i.test(t) && a.push({ name: `VN ${vn}`, wert: -(tal ? w : Math.round(w / 2)), abfrage: `fragen`, label: schl[0], text: `${schl[1]}: um ${tal ? w : Math.round(w / 2)} erschwert (WdH S. 268).` });
     vn === `Schwanzlos` && /^eigenschaftsprobe$/i.test(t) && n === `GE` && a.push({ name: `VN Schwanzlos`, wert: -1, abfrage: ``, label: vn, text: `GE-Proben um 1 erschwert (WdH S. 269).` });
     [`Guter Ruf`, `Schlechter Ruf`].includes(vn) && w && tal && talGruppe(n) === `Gesellschaft` && a.push({ name: `VN ${vn}`, wert: (vn === `Guter Ruf` ? 1 : -1) * Math.floor(w / 2), abfrage: `fragen`, label: vn, text: `Der Ruf ist dem Gegenüber bekannt: je 2 Punkte 1 Punkt (WdH S. 252, 269).` });
     vn === `Weltfremd` && w && /^(eigenschafts|talent)probe$/i.test(t) && a.push({ name: `VN Weltfremd`, wert: -w, abfrage: `fragen`, label: `Weltfremd${z}`, text: `Die Probe berührt diesen Bereich: erschwert um ${w} (WdH S. 273).` });
@@ -114,6 +111,9 @@ function fa(e, t, n, r = ``, i = ``) {
       da(String(e.ziel ?? ``), n, r, i) &&
       a.push(e);
   }
+  // 1.138: Schlechte Eigenschaft wirkt (WdH S. 268) – eine Auswahl für alle
+  let schl = schlechteWahl(e, t);
+  schl.length && a.push({ name: SCHLECHT, wert: 0, abfrage: `fragen`, label: `Schlechte Eigenschaft wirkt`, text: `Wenn sie in dieser Lage zutrifft (WdH S. 268)`, wahl: schl });
   /^talentprobe$/i.test(t) && a.push(...armFragen(e, talentDaten.get(n)?.probe ?? []));
   /^eigenschaftsprobe$/i.test(t) && a.push(...armFragen(e, [n]));
   P(e, `Signaturkenntnis`) && /^zauberprobe$/i.test(t) && /^(Odem Arcanum|Analys|Oculus Astralis)/.test(n) && a.push({ name: `Signaturkenntnis`, wert: 2, abfrage: `fragen`, label: `Signatur erkennen`, text: `SF Signaturkenntnis: um 2 erleichtert (WdH S. 290).` });
@@ -133,10 +133,25 @@ function armWerte(e, eig, werte, sf, s) {
   }
   return m ? werte.map((w, i) => (eig[i] === `FF` || eig[i] === `KK` ? w - m : w)) : werte;
 }
+const SCHLECHT = `Schlechte Eigenschaft`;
+/** Talentproben um den Wert, Eigenschaftsproben um den halben Wert erschwert; Weltfremd hat eine eigene Abfrage. */
+function schlechteWahl(e, t) {
+  let tal = /^talentprobe$/i.test(t);
+  if (!tal && !/^eigenschaftsprobe$/i.test(t)) return [];
+  return Object.entries(e.vn ?? {})
+    .filter(([n, x]) => vnDaten.get(n)?.typ === `S` && n !== `Weltfremd` && Number(x?.stufe) > 0)
+    .map(([n, x]) => ({ name: n, label: `${n}${x.ziel ? ` (${x.ziel})` : ``} ${x.stufe}`, wert: -(tal ? Number(x.stufe) : Math.round(Number(x.stufe) / 2)) }))
+    .sort((p, q) => p.label.localeCompare(q.label, `de`));
+}
 function pa(e, t, n) {
   let r = 0;
   for (let i of e) {
     let e = t[i.name];
+    if (i.wahl) {
+      let w = i.wahl.find((x) => x.name === e);
+      w && ((r += w.wert), n.z(`Schlechte Eigenschaft ${w.label}`, mitVorzeichen(-w.wert)));
+      continue;
+    }
     if (!(i.abfrage !== `fragen` || (e !== void 0 && e !== !1))) continue;
     let a =
       String(i.wert).trim() === `?` ? Number(e) || 0 : Number(i.wert) || 0;

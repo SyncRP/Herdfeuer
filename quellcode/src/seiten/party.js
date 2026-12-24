@@ -134,6 +134,7 @@ import {
   wurfArt,
   yi,
   InfoI,
+  SchlechteWahl,
 } from './bausteine.js';
 import {
   BilderMeister,
@@ -3020,16 +3021,17 @@ function MeisterPost() {
                 }),
               ...(richtig
                 ? anfrageSfListe(h, a).map((x) =>
+                    x.wahl ? jsx(SchlechteWahl, { q: x, value: sfAn[id]?.[x.name], onChange: (v) => setSfAn({ ...sfAn, [id]: { ...sfAn[id], [x.name]: v } }) }, x.name) :
                     String(x.wert).trim() === `?`
                       ? jsx(`label`, {
                           class: `small`,
                           style: `display:flex;align-items:center;gap:6px`,
-                          children: [`SF ${x.name}`, jsx(`input`, { class: `f`, type: `number`, style: `width:60px`, value: sfAn[id]?.[x.name] ?? ``, onInput: (e) => setSfAn({ ...sfAn, [id]: { ...sfAn[id], [x.name]: e.target.value } }) })],
+                          children: [x.label ?? `SF ${x.name}`, jsx(`input`, { class: `f`, type: `number`, style: `width:60px`, value: sfAn[id]?.[x.name] ?? ``, onInput: (e) => setSfAn({ ...sfAn, [id]: { ...sfAn[id], [x.name]: e.target.value } }) })],
                         }, x.name)
                       : jsx(`label`, {
                           class: `small`,
                           style: `display:flex;align-items:center;gap:6px`,
-                          children: [jsx(`input`, { type: `checkbox`, checked: !!sfAn[id]?.[x.name], onChange: (e) => setSfAn({ ...sfAn, [id]: { ...sfAn[id], [x.name]: e.target.checked } }) }), `SF ${x.name}`],
+                          children: [jsx(`input`, { type: `checkbox`, checked: !!sfAn[id]?.[x.name], onChange: (e) => setSfAn({ ...sfAn, [id]: { ...sfAn[id], [x.name]: e.target.checked } }) }), x.label ?? `SF ${x.name}`],
                         }, x.name),
                   )
                 : []),

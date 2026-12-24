@@ -1760,15 +1760,31 @@ test('1.137: Beschwörung bezahlen, Dämonenbindung, Druidenrache, Ottagaldr, UN
   assert.deepEqual(r.rache, [true, 0, 18, 20]); assert.deepEqual(r.otta, [true, [0, 36, 1, 2], 12, 0, 0]);
   assert.deepEqual(r.bs, [true, 5, 5, 1]); assert.match(r.zuviel, /Höchstens 6 LeP/); assert.deepEqual(r.u, [6, 9, 12]); assert.deepEqual(r.uk, [5, 14]);
 });
-test('1.137: Spießgespann, Sonnensucht, Brünstigkeit, MR-Malus als Effekt', async () => {
+test('1.137: Spießgespann, MR-Malus als Effekt', async () => {
   const r = await page.evaluate((h) => {
     const H = globalThis.__herdfeuer, mk = (sf) => { const k = structuredClone(h); k.opt = { ...k.opt }; k.sf = Object.fromEntries(sf.map((s) => [s, {}])); k.kampf.talente.Speere = { taw: 12, at: 6 }; k.kampf.nk = [{ id: 'p', name: 'Pike', talent: 'Speere', tp: '1W6+5', tpkk: '14/4', ini: -2, wmAt: -1, wmPa: -2, dk: 'P', bf: 6, gewicht: 180, laenge: 350, fuehrung: 'normal' }]; return k; };
     const S = (k, g, krit) => H.schaden(k, { waffeId: 'p', talent: 'Speere', tp: '1W6+5', wuchtTP: 0, tpFaktor: 1, fkTP: 0, entfTP: 0, kritisch: krit }, { ausdruck: '1W6+5', gespann: g }, () => 0.5), kk = H.berechneWerte(h).eig.KK, an = H.regelAn(h, 'TPKK');
     const m = (vn, art, n) => { const k = structuredClone(h); k.vn = { [vn]: { stufe: 7 } }; return H.probenMods(k, art, n, '').filter((x) => /^VN/.test(x.name)).map((x) => [x.wert, x.abfrage]); };
     const e = structuredClone(h); e.kampf.effekte = [{ id: 'a', name: 'Arkanophobie', rest: 3, einheit: 'SR', mods: { mr: -3 } }];
-    return { s: [S(mk([]), 0).punkte, S(mk(['Spießgespann']), 13).punkte, S(mk(['Spießgespann']), 0).punkte, S(mk(['Spießgespann']), 13, true).punkte], kk, an, m: [m('Sonnensucht', 'Talentprobe', 'Klettern'), m('Sonnensucht', 'Eigenschaftsprobe', 'GE'), m('Brünstigkeit', 'Talentprobe', 'Klettern')], mr: H.berechneWerte(h).mr - H.berechneWerte(e).mr };
+    return { s: [S(mk([]), 0).punkte, S(mk(['Spießgespann']), 13).punkte, S(mk(['Spießgespann']), 0).punkte, S(mk(['Spießgespann']), 13, true).punkte], kk, an, mr: H.berechneWerte(h).mr - H.berechneWerte(e).mr };
   }, await held());
   const bon = (x) => (r.an ? Math.trunc((x - 14) / 4) : 0);
   assert.deepEqual(r.s, [9 + bon(r.kk), 18 + bon(r.kk + 13), 9 + bon(r.kk), 18 + bon(r.kk + 13)]);
-  assert.deepEqual(r.m, [[[-7, 'fragen']], [[-4, 'fragen']], [[-7, 'fragen']]]); assert.equal(r.mr, 3);
+  assert.equal(r.mr, 3);
+});
+
+// --- 1.138.0 ---
+test('1.138: Schlechte Eigenschaft wirkt – eine Auswahl für alle (WdH S. 268)', async () => {
+  const r = await page.evaluate((h) => {
+    const H = globalThis.__herdfeuer, k = structuredClone(h), N = 'Schlechte Eigenschaft';
+    k.vn = { Jähzorn: { stufe: 7 }, Höhenangst: { stufe: 5 }, Vorurteile: { stufe: 6, ziel: 'Orks' }, Weltfremd: { stufe: 4 }, Neugier: { stufe: 0 }, Eisern: { stufe: 0 } };
+    k.talente = { ...k.talente, Klettern: { taw: 15 } };
+    const w = H.berechneWerte(k), q = (x, a, n) => H.probenMods(x, a, n, '').find((y) => y.name === N)?.wahl?.map((y) => [y.label, y.wert]) ?? null;
+    const t = (sf) => { const o = H.talentProbe(k, w, 'Klettern', { mod: 0, sf }, () => 0.05); return [o.punkte, o.schritte.some((s) => /^Schlechte Eigenschaft/.test(s.text))]; };
+    const e = (sf) => Number(H.eigenschaftsProbe(k, w, 'MU', { mod: 0, sf }, () => 0.5).schritte.find((s) => s.text === '= Zielwert').wert);
+    return { tal: q(k, 'Talentprobe', 'Klettern'), eig: q(k, 'Eigenschaftsprobe', 'MU'), zau: q(k, 'Zauberprobe', 'Odem Arcanum'), ohne: q({ ...k, vn: {} }, 'Talentprobe', 'Klettern'), t: [t({}), t({ [N]: 'Höhenangst' }), t({ [N]: 'Vorurteile' }), t({ [N]: false })], e: [e({}), e({ [N]: 'Jähzorn' })] };
+  }, await held());
+  assert.deepEqual(r.tal, [['Höhenangst 5', -5], ['Jähzorn 7', -7], ['Vorurteile (Orks) 6', -6]]);
+  assert.deepEqual(r.eig.map((x) => x[1]), [-3, -4, -3]); assert.equal(r.zau, null); assert.equal(r.ohne, null);
+  assert.deepEqual(r.t, [[15, false], [10, true], [9, true], [15, false]]); assert.equal(r.e[1], r.e[0] - 4);
 });
