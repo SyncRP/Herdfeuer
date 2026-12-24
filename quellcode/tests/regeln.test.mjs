@@ -1807,3 +1807,22 @@ test('1.139: jeder Vorteil und Nachteil der Tabelle erscheint in passenden Probe
   assert.deepEqual(r.n, [[-3], [-1], [-3], [-2], [-5], [-3], [-5], [-2]]);
   assert.deepEqual(r.s, [['?'], [], ['?'], []]); assert.deepEqual(r.mh, [7, 9, 13]); assert.equal(r.max, 3); assert.equal(r.mg, 2);
 });
+
+// --- 1.140.0 ---
+test('1.140: Schutzgeist – Patzer abwenden, wiederholen, Wurf senken; Begabung für Rituale (WdH S. 248, 256)', async () => {
+  const r = await page.evaluate((h) => {
+    const H = globalThis.__herdfeuer, k = structuredClone(h); k.vn = { Viertelzauberer: { stufe: 0 }, Schutzgeist: { stufe: 0 } }; k.talente.Klettern = { taw: 5 }; k.energie.asp = 4;
+    const w = H.berechneWerte(k), folge = (l) => { let i = 0; return () => (l[i++ % l.length] - 0.5) / 20; }, st = (art, name) => ({ art, name, held: k, werte: w, opt: { mod: 0, sf: {} } });
+    const T = (l) => H.talentProbe(k, w, 'Klettern', { mod: 0, sf: {} }, folge(l)), f = (fn) => { try { fn(); return ''; } catch (e) { return e.message; } };
+    const pat = T([20, 20, 5]), a = H.schutzgeist(k, st('tal', 'Klettern'), pat, 'patzer');
+    const mi = T([19, 19, 19]), b = H.schutzgeist(k, st('tal', 'Klettern'), mi, 'neu', 0, folge([3, 3, 3])), c = H.schutzgeist(k, st('tal', 'Klettern'), mi, 'wurf', 1);
+    const e0 = H.eigenschaftsProbe(k, w, 'MU', { mod: 0, sf: {} }, folge([w.eig.MU + 3])), e1 = H.schutzgeist(k, st('eig', 'MU'), e0, 'wurf', 0), x = structuredClone(k); e1.aenderung(x);
+    const tief = H.schutzgeist(k, st('eig', 'MU'), H.eigenschaftsProbe(k, w, 'MU', { mod: 0, sf: {} }, folge([4])), 'wurf', 0).erg.wuerfel[0].w, leer = structuredClone(k); leer.energie.asp = 0;
+    const rit = (ziel, name = 'Hexenfluch: Pestilenz') => { const q = structuredClone(h); q.vn = ziel ? { 'Begabung für [Ritual]': { stufe: 2, ziel } } : {}; q.magie.rk = [{ id: 'r', name: 'RK', spalte: 'E', rkw: 12 }]; return H.ritualProbe(q, H.berechneWerte(q), { id: 'z', name, probe: ['MU', 'KL', 'CH'], rk: 'r', rkId: 'r', kosten: '' }, 5, () => 0.05).punkte; };
+    return { pat: [pat.text, a.erg.text, a.erg.ok, a.asp], b: [mi.ok, b.erg.ok, b.erg.text], c: c.erg.wuerfel.map((y) => y.w), e: [e0.ok, e1.erg.ok, H.berechneWerte(x).asp], tief, leer: f(() => H.schutzgeist(leer, st('tal', 'Klettern'), mi, 'neu')), ok: f(() => H.schutzgeist(k, st('tal', 'Klettern'), T([3, 3, 3]), 'neu')), r: [rit(''), rit('Hexenfluch: Pestilenz'), rit('hexenfluch: pestilenz', 'Hexenfluch: Pestilenz (Aktivierung)'), rit('Anderes')] };
+  }, await held());
+  assert.match(r.pat[0], /PATZER/); assert.doesNotMatch(r.pat[1], /PATZER/); assert.match(r.pat[1], /abgewendet/); assert.deepEqual(r.pat.slice(2), [false, 4]);
+  assert.equal(r.b[0], false); assert.equal(r.b[1], true); assert.match(r.b[2], /Schutzgeist/); assert.deepEqual(r.c, [19, 15, 19]);
+  assert.deepEqual(r.e, [false, true, 0]); assert.equal(r.tief, 2); assert.match(r.leer, /mindestens 1 AsP/); assert.match(r.ok, /Nur misslungene/);
+  assert.deepEqual(r.r, [7, 10, 10, 7]);
+});

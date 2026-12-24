@@ -1,7 +1,8 @@
 const __APP_VERSION__ = `1.15.1`;
 // Spieldaten (seit 1.94 in src/daten/)
 import { VN_PROBEN } from './daten/vnproben.js';
-import { ZauberHalten, ZauberUnterbrechen } from './seiten/zauberhilfe.js';
+import { schutzgeist } from './kern/schutzgeist.js';
+import { SchutzgeistBlock, ZauberHalten, ZauberUnterbrechen } from './seiten/zauberhilfe.js';
 import { beschwoerungZahlen, bindbar, bundsaenger, dienstKosten, druidenrache, nachtBindung, ottaBeginnen, racheZurueck, skelettKosten } from './kern/beschwoerung.js';
 import { blutErlaubt, blutRitual, blutVorrat, blutZahlen, istBeschwoerung } from './kern/blutmagie.js';
 import { ZIEL_STUFEN, folgeZuschlag, istMetall, kraftkontrolleMoeglich, metallMalus, zauberRep } from './kern/repraesentation.js';
@@ -3176,7 +3177,8 @@ function Eo() {
     [_e, ve] = useState(0),
     [ye, be] = useState(1),
     [xe, Se] = useState(null),
-    [Ce, we] = useState(``);
+    [Ce, we] = useState(``),
+    [stand, setStand] = useState(null);
   if (
     (useEffect(() => {
       (i(0),
@@ -3892,6 +3894,7 @@ function Eo() {
                 } else i = ya(t, n, A, e);
                 (k === `zau` && A && (Co[A] = i.ok ? 0 : (Co[A] ?? 0) + 1),
                   v(i),
+                  setStand([`tal`, `eig`].includes(k) ? { art: k, name: A, held: structuredClone(t), werte: n, opt: e } : null),
                   (letzterWurf.value = i),
                   S(!1),
                   k === `zau` && b(kostenRep(t, A, i.ok && i.wirkung?.kosten?.asp != null ? i.wirkung.kosten.asp : zauberDaten.get(A).kosten, i.ok, Ie, repOpt)),
@@ -3941,6 +3944,7 @@ function Eo() {
             jsx(WurfErgebnis, {
               e: _,
             }),
+            [`tal`, `eig`].includes(k) && jsx(SchutzgeistBlock, { stand, erg: _, onErg: (x) => (v(x), ee((x.einsen ?? 0) === 3 && k === `tal`)) }),
             C &&
               jsx(`div`, {
                 class: `hinweis`,
@@ -10233,6 +10237,7 @@ var Rm = document.getElementById(`app`);
     meditation: Ra,
     beschwoerung: Ja,
     vnProben: VN_PROBEN,
+    schutzgeist,
     vnDaten,
     kontrolle: Xa,
     schaden: schadenWurfI,

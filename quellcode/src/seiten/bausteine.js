@@ -2581,8 +2581,14 @@ function ya(e, t, n, r, i = Math.random) {
 }
 
 // 1.119: Vor-/Nachteile, die Ritualproben erschweren (WdH S. 266, 269); w = Auswahl im Ritualfenster
-function ritualErschwernis(h, w = {}) {
+/** 1.140: Begabung für ein Ritual, gilt auch für dessen Aktivierung (WdH S. 248) */
+function ritualBegabung(h, name) {
+  let n = String(name ?? ``).toLowerCase();
+  return Object.entries(h.vn ?? {}).some(([k, x]) => k.startsWith(`Begabung für [Ritual]`) && String(x?.ziel ?? ``).trim() && n.startsWith(String(x.ziel).trim().toLowerCase()));
+}
+function ritualErschwernis(h, w = {}, name = ``) {
   let erg = [], madas = h.vn?.[`Madas Fluch`];
+  ritualBegabung(h, name) && erg.push([`Vorteil Begabung für dieses Ritual (WdH S. 248)`, -3]);
   // 1.136: mit Blutmagie bezahlte Rituale (WdZ S. 34)
   w.blut && erg.push([h.magie?.otta > 0 ? `Ottagaldr (SRD S. 72)` : `Blutmagie (WdZ S. 34)`, 2]);
   // 1.127: Bindungsrituale in den Kammern zu Kuslik (Hallen arkaner Macht)
@@ -2606,8 +2612,9 @@ function liedProbe(e, t, n, kat, mod, wahl, i) {
   if (kat.beide ? da.length < 2 : !da.length) throw Error(`${n.name}: Dafür ${kat.beide ? `müssen die Talente Musizieren und Singen` : `muss das Talent Musizieren oder Singen`} aktiviert sein.`);
   let erst = da.includes(wahl.lied) ? wahl.lied : [...da].sort((a, b) => taw(b) - taw(a))[0],
     wurf = (tal) => {
-      let x = talentProbe(e, t, tal, { mod: mod + kat.m, sf: {} }, i);
-      x.schritte = x.schritte.flatMap((y) => (y.text === `Erschwernis (eingegeben)` ? [...(kat.m ? [{ ...y, text: `${kat.n} (WdZ S. ${kat.s})`, wert: mitVorzeichen(kat.m) }] : []), ...(mod ? [{ ...y, wert: mitVorzeichen(mod) }] : [])] : [y]));
+      let beg = ritualBegabung(e, n.name) ? 3 : 0,
+        x = talentProbe(e, t, tal, { mod: mod + kat.m - beg, sf: {} }, i);
+      x.schritte = x.schritte.flatMap((y) => (y.text === `Erschwernis (eingegeben)` ? [...(beg ? [{ ...y, text: `Vorteil Begabung für dieses Ritual (WdH S. 248)`, wert: `-3` }] : []), ...(kat.m ? [{ ...y, text: `${kat.n} (WdZ S. ${kat.s})`, wert: mitVorzeichen(kat.m) }] : []), ...(mod ? [{ ...y, wert: mitVorzeichen(mod) }] : [])] : [y]));
       return { ...x, titel: `${kat.n} – ${tal}`, text: `${kat.n}, ${x.text}`, einsen: 0, ritual: n };
     },
     a = wurf(erst);
@@ -2644,7 +2651,7 @@ function Fa(e, t, n, r, i = Math.random, wahl = {}) {
     bonus = v.punkte ?? 0;
     o.z(`Vorprobe ${vorTal}${kat.mus ? ` (${mitVorzeichen(kat.mus)})` : ``} gelungen (${v.wuerfel.map((x) => x.w).join(`, `)}): TaP* zusätzlich`, mitVorzeichen(bonus));
   }
-  for (let [name, w] of [...ritualErschwernis(e, wahl), ...nachteilProbe(e, n.probe)]) (o.z(name, mitVorzeichen(w)), (r += w));
+  for (let [name, w] of [...ritualErschwernis(e, wahl, n.name), ...nachteilProbe(e, n.probe)]) (o.z(name, mitVorzeichen(w)), (r += w));
   let s = probe3W20(
       n.probe,
       n.probe.map((e) => t.probe[e]),

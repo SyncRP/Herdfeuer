@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: konto (seit 1.93.4 aus app.js ausgelagert)
+import { RITUALE } from '../daten/rituale.js';
 import {
   Dd,
   Dp,
@@ -1124,16 +1125,19 @@ function Vp() {
                   children: [
                     jsx(`label`, {
                       class: `fl`,
-                      children: `Gilt für (Talent, Gruppe, Zauber oder Merkmal)`,
+                      children: a.name.includes(`[Ritual]`) ? `Gilt für das Ritual` : `Gilt für (Talent, Gruppe, Zauber oder Merkmal)`,
                     }),
                     jsx(`input`, {
                       class: `f`,
                       value: e.vn[a.name].ziel ?? ``,
+                      list: a.name.includes(`[Ritual]`) ? `ritual-namen` : void 0,
+                      'aria-label': `Gilt für`,
                       onChange: (e) =>
                         heldAendern((t) => {
                           t.vn[a.name].ziel = e.target.value;
                         }),
                     }),
+                    a.name.includes(`[Ritual]`) && jsx(`datalist`, { id: `ritual-namen`, children: [...new Set([...(e.magie.rituale ?? []).map((r) => r.name), ...RITUALE.map((r) => r.n)].filter(Boolean))].map((n) => jsx(`option`, { value: n }, n)) }),
                   ],
                 }),
               e.vn[a.name] &&

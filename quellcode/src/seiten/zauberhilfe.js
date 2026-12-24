@@ -1,6 +1,7 @@
 // Herdfeuer – Bausteine rund ums Zaubern und Beschwören (seit 1.137)
 import { Fragment, aktHeld, heldAendern, heldWerte, jsx, letzterWurf, useState } from '../app.js';
 import { P, Rn, runden, zauberDaten } from '../kern/werte.js';
+import { gesenkt, istPatzer, schutzgeist } from '../kern/schutzgeist.js';
 import { blutVorrat } from '../kern/blutmagie.js';
 import { UNTOTE, beschwoerungZahlen, bindbar, bundsaenger, dienstKosten, druidenrache, istSkelettarius, nachtBindung, ottaBeginnen, racheZurueck, skelettKosten } from '../kern/beschwoerung.js';
 import { G, InfoI, Sheet, WurfErgebnis, talentProbe } from './bausteine.js';
@@ -23,6 +24,22 @@ function SelbstProbe({ titel, mod, folge }) {
     msg && jsx(`div`, { class: `hinweis`, children: msg }),
     erg && jsx(WurfErgebnis, { e: erg, kompakt: !0 }),
   ] });
+}
+/** Vorteil Schutzgeist: nach einer Talent- oder Eigenschaftsprobe (WdH S. 256) */
+function SchutzgeistBlock({ stand, erg, onErg }) {
+  let e = aktHeld.value, asp = heldWerte.value.asp, [an, setAn] = useState(!1), [msg, setMsg] = useState(``);
+  if (!e.vn?.Schutzgeist || !stand || asp <= 0) return null;
+  let tu = (weg, nr) => { try { let r = schutzgeist(e, stand, erg, weg, nr); (heldAendern((h) => { r.aenderung(h); }, { art: `Schutzgeist`, text: `${r.erg.text} · −${asp} AsP` }), (letzterWurf.value = r.erg), onErg(r.erg)); } catch (x) { setMsg(x.message); } },
+    knopf = (text, weg, nr) => jsx(`button`, { type: `button`, class: `chip`, onClick: () => tu(weg, nr), children: text }, `${weg}${nr ?? ``}`);
+  return kasten([
+    jsx(Zeile, { t: `Schutzgeist`, s: `in Bedrängnis: alle ${asp} AsP einsetzen (Meisterentscheid)`, an, set: setAn }),
+    an && jsx(`div`, { class: `chips`, style: `margin-top:8px`, children: [
+      istPatzer(erg) && knopf(`Patzer abwenden`, `patzer`),
+      !erg.ok && knopf(`Probe wiederholen`, `neu`),
+      ...erg.wuerfel.map((x, i) => gesenkt(x.w, asp) < x.w && knopf(`${x.eig ?? stand.name}: ${x.w} → ${gesenkt(x.w, asp)}`, `wurf`, i)),
+    ] }),
+    msg && jsx(`div`, { class: `hinweis`, children: msg }),
+  ]);
 }
 /** SF Zauber bereithalten: nach gelungenem Zauber (WdH S. 291) */
 function ZauberHalten({ asp }) {
@@ -140,4 +157,4 @@ function OttaBlatt({ onClose }) {
   ] });
 }
 
-export { AnrufungKosten, BindungsKarte, DienstKosten, OttaBlatt, RacheKnopf, ZauberHalten, ZauberUnterbrechen };
+export { SchutzgeistBlock, AnrufungKosten, BindungsKarte, DienstKosten, OttaBlatt, RacheKnopf, ZauberHalten, ZauberUnterbrechen };
