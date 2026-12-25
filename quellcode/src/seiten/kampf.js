@@ -2,8 +2,9 @@
 import { Zeichen, kachel, mz } from '../zeichen.js';
 import { istMetall } from '../kern/repraesentation.js';
 import { BegleiterAktionen, beglKampfId, begleiterIniSetzen, kampfBegleiter } from './begleiterkampf.js';
-import { AngriffStand, ZielWahl, angriffLoeschen, angriffMelden, angriffStand, schadenMelden, zielGegner } from './heldangriff.js';
+import { AngriffStand, ZielWahl, zielFrisch, fensterAngriff, kampfZiel, zielOffen, angriffLoeschen, angriffMelden, angriffStand, schadenMelden, zielGegner } from './heldangriff.js';
 import {
+  meldungAktuell,
   $l,
   El,
   Fragment,
@@ -610,10 +611,13 @@ function Hl({ def: e, p: t, setP: n }) {
 }
 
 function KampfProbe({ anf: e, onClose: t }) {
+  let e0 = e;
   let n = aktHeld.value;
   heldWerte.value;
   // 1.142: „angriff“ = Abwehr gegen den Angriff eines Gegners (Finte, halber Wert, Fernkampf)
+  // 1.151: „wieder“ = ein Angriff, dessen Fenster geschlossen wurde, bevor der Schaden gewürfelt war
   let ag = e?.angriff,
+    wieder = e?.wieder,
     [r, i] = useState(ag?.mod ?? 0),
     [a, o] = useState(0),
     [s, c] = useState({}),
@@ -622,21 +626,22 @@ function KampfProbe({ anf: e, onClose: t }) {
     [p, m] = useState(`2`),
     [h, g] = useState(!1),
     [_, v] = useState(!1),
-    [y, b] = useState(null),
+    [y, b] = useState(wieder?.erg ?? null),
     [x, S] = useState(``),
-    [C, ee] = useState(``),
+    [C, ee] = useState(wieder?.erg?.schaden?.tp ?? ``),
     [te, w] = useState(!1),
     [gespann, setGespann] = useState(0),
     [T, ne] = useState(!1),
     [re, D] = useState(null),
     // 1.143: gemeldeter Angriff auf einen Gegner des Meisters
-    [hid, setHid] = useState(null),
-    [hName, setHName] = useState(``),
-    [ohneWarten, setOhneWarten] = useState(!1),
+    [hid, setHid] = useState(wieder?.id ?? null),
+    [hName, setHName] = useState(wieder?.name ?? ``),
+    [gesendet, setGesendet] = useState(!1),
+    [ohneWarten, setOhneWarten] = useState(!!wieder),
     [ie, ae] = useState(``),
     // 1.99: Reiter „Wurf“ / „Fernkampf-Mods“ bzw. „Nahkampf-Mods“
     [reiter, setReiter] = useState(`wurf`),
-    oe = () => {
+    oe = (neu) => {
       (i(0),
         o(0),
         c({}),
@@ -644,7 +649,7 @@ function KampfProbe({ anf: e, onClose: t }) {
         b(null),
         S(``),
         D(null),
-        hid && !angriffStand(hid)?.schaden && angriffLoeschen(hid),
+        neu === !0 && hid && !angriffStand(hid)?.schaden && angriffLoeschen(hid),
         setHid(null),
         setOhneWarten(!1),
         ae(``),
@@ -653,6 +658,11 @@ function KampfProbe({ anf: e, onClose: t }) {
         setReiter(`wurf`),
         f(`1`));
     };
+  useEffect(() => {
+    if (!hid) return;
+    fensterAngriff.value = hid;
+    return () => (fensterAngriff.value = ``);
+  }, [hid]);
   if (!e) return null;
   let se = e.wahl,
     ce = se?.typ === `nk` ? n.kampf.nk.find((e) => e.id === se.id) : void 0,
@@ -868,6 +878,7 @@ function KampfProbe({ anf: e, onClose: t }) {
             jsx(`button`, {
               class: `btn block`,
               style: `margin-top:18px`,
+              disabled: (O === `AT` || O === `FK`) && zielOffen(n),
               onClick: () => {
                 S(``);
                 let e = {
@@ -900,8 +911,11 @@ function KampfProbe({ anf: e, onClose: t }) {
                       halb: /KRITISCHER TREFFER|Glückliche Attacke/.test(t.text),
                       finte: Number(/PA \+(\d+)/.exec(t.text)?.[1]) || 0,
                       text: (t.text.split(` – `).slice(1).join(` – `) || ``).slice(0, 220),
+                      // damit sich der Schaden auch nach dem Schließen oder Neuladen würfeln lässt
+                      wurf: JSON.parse(JSON.stringify({ art: O, wahl: e0.wahl, erg: { titel: t.titel, ok: !0, treffer: !0, text: t.text, wuerfel: t.wuerfel, schaden: t.schaden } })),
                     })));
-                  (b(t),
+                  (zielFrisch(),
+                    b(t),
                     (letzterWurf.value = t),
                     ee(t.schaden?.tp ?? ``),
                     heldAendern(t.aenderung, {
@@ -913,7 +927,7 @@ function KampfProbe({ anf: e, onClose: t }) {
                   else throw e;
                 }
               },
-              children: `Würfeln`,
+              children: (O === `AT` || O === `FK`) && zielOffen(n) ? `Zuerst das Ziel wählen` : `Würfeln`,
             }),
           ],
         }),
@@ -924,7 +938,7 @@ function KampfProbe({ anf: e, onClose: t }) {
               e: y,
             }),
             hid && jsx(AngriffStand, { id: hid, name: hName }),
-            hid && !angriffStand(hid)?.abwehr && !ohneWarten && !re && jsx(`button`, { class: `btn txt`, onClick: () => setOhneWarten(!0), children: `Nicht warten, Schaden würfeln` }),
+            hid && angriffStand(hid) && !angriffStand(hid).abwehr && !ohneWarten && !re && jsx(`button`, { class: `btn txt`, onClick: () => setOhneWarten(!0), children: `Nicht warten, Schaden würfeln` }),
             y.schaden &&
               !re &&
               (!hid || ohneWarten || angriffStand(hid)?.abwehr?.ok === !1) &&
@@ -975,7 +989,7 @@ function KampfProbe({ anf: e, onClose: t }) {
                         unterWasserHalb: T,
                       });
                       (D(e),
-                        hid && schadenMelden(hid, { tp: e.punkte + (e.extraTP || 0), tpA: !!y.schaden.tpA, t: Date.now() }),
+                        setGesendet(!!hid && schadenMelden(hid, { tp: e.punkte + (e.extraTP || 0), tpA: !!y.schaden.tpA, t: Date.now() })),
                         (letzterWurf.value = e),
                         heldAendern(() => {}, {
                           art: `Schaden`,
@@ -995,7 +1009,7 @@ function KampfProbe({ anf: e, onClose: t }) {
                     e: re,
                     kompakt: !0,
                   }),
-                  hid && jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `An den Meister geschickt – er trägt den Schaden bei ${hName} ein.` }),
+                  hid && jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: gesendet ? `An den Meister geschickt – er trägt den Schaden bei ${hName} ein.` : `Der Meister hat diesen Angriff schon abgeschlossen. Sag ihm den Schaden, falls er noch zählt.` }),
                 ],
               }),
             y.bruchtest &&
@@ -1033,10 +1047,10 @@ function KampfProbe({ anf: e, onClose: t }) {
               class: `row`,
               style: `margin-top:14px`,
               children: [
-                jsx(`button`, {
+                !(wieder && re) && jsx(`button`, {
                   class: `btn ton grow`,
-                  onClick: oe,
-                  children: `Nochmal`,
+                  onClick: () => (wieder ? sheetSchliessen() : oe(!0)),
+                  children: wieder ? `Später` : `Nochmal`,
                 }),
                 jsx(`button`, {
                   class: `btn grow`,
@@ -1106,15 +1120,17 @@ function KampfrundenAbgleich() {
   useEffect(() => {
     if (!h || !lage || (h.kampf.lage?.t === lage.t && h.kampf.lage?.v === lage.v)) return;
     let neu = h.kampf.lage?.t !== lage.t;
+    neu && (kampfZiel.value = ``);
     heldAendern(lageUebernehmen(h, lage, neu).aenderung, { art: `Kampf`, text: neu ? `Der Meister beginnt den Kampf` : `Der Meister ändert die Bedingungen` });
-    zeigeMeldung(neu ? `Der Kampf beginnt!` : `Der Meister hat die Kampfbedingungen geändert.`, !1);
+    // den Beginn zeigt schon die Abfrage der Initiative
+    neu ? (meldungAktuell.value = null) : zeigeMeldung(`Der Meister hat die Kampfbedingungen geändert.`, !1);
   }, [lage?.t, lage?.v, h?.id]);
   useEffect(() => {
     let r = soll && h ? rundeFolgen(h, soll) : null;
     if (!r) return;
     heldAendern(r.aenderung, { art: `Kampfrunde`, text: r.text });
-    // ohne „Rückgängig“: die Runde gibt der Meister vor
-    zeigeMeldung(r.text, !1);
+    // ohne „Rückgängig“: die Runde gibt der Meister vor; die bloße Zahl steht schon im Banner
+    /^Kampfrunde \d+$/.test(r.text) ? (meldungAktuell.value = null) : zeigeMeldung(r.text, !1);
   }, [soll, h?.id, h?.kampf?.kr?.nr, h?.kampf?.kr?.ini === null]);
   // Der Meister beendet den Kampf für alle
   useEffect(() => {

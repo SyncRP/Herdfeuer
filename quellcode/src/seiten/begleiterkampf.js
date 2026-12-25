@@ -4,7 +4,7 @@ import { gegnerAbwehr, gegnerAttacke, gegnerSchaden, gegnerWesen, tpZerlegen, tr
 import { wesenZuGegner } from '../kern/wesen.js';
 import { G, ModWahl, SchalterFeld, Sheet, WurfErgebnis, schadenSymbol } from './bausteine.js';
 import { Q } from './held.js';
-import { AngriffStand, ZielWahl, angriffLoeschen, angriffMelden, angriffStand, schadenMelden, zielGegner } from './heldangriff.js';
+import { AngriffStand, ZielWahl, zielFrisch, fensterAngriff, zielOffen, angriffLoeschen, angriffMelden, angriffStand, schadenMelden, zielGegner } from './heldangriff.js';
 import { Wl, meisterKampf } from './kampf.js';
 import { begleiterIniWert, begleiterMitEffekten } from './meister.js';
 
@@ -59,7 +59,7 @@ function BegleiterIniWache() {
 /** Wurffenster: Angriff oder Parade eines Begleiters */
 function BegleiterWurf() {
   let o = beglOffen.value;
-  return o && jsx(BegleiterWurfFenster, { o }, `${o.id}-${o.nr}`);
+  return o && jsx(BegleiterWurfFenster, { o }, `${o.id}-${o.nr}-${o.wieder?.id ?? ``}`);
 }
 function BegleiterWurfFenster({ o }) {
   let h = aktHeld.value,
@@ -68,24 +68,32 @@ function BegleiterWurfFenster({ o }) {
     a0 = b?.at?.[o.nr],
     a = a0 && { n: a0.n, at: Number(a0.at) || 0, ...tpZerlegen(a0.tp) },
     [mod, setMod] = useState(0),
-    [ansage, setAnsage] = useState(``),
-    [x, setX] = useState(2),
+    w = o.wieder,
+    [ansage, setAnsage] = useState(w?.plus ? `Wuchtschlag` : ``),
+    [x, setX] = useState(w?.plus || 2),
     [ueberr, setUeberr] = useState(!1),
     [halb, setHalb] = useState(!1),
-    [erg, setErg] = useState(null),
-    [hid, setHid] = useState(null),
-    [zielName, setZielName] = useState(``),
-    [ohne, setOhne] = useState(!1),
+    [erg, setErg] = useState(w?.erg ?? null),
+    [hid, setHid] = useState(w?.id ?? null),
+    [zielName, setZielName] = useState(w?.name ?? ``),
+    [ohne, setOhne] = useState(!!w),
     [tp, setTp] = useState(a?.tp ?? ``),
     [sch, setSch] = useState(null),
     [fehler, setFehler] = useState(``),
+    [gesendet, setGesendet] = useState(!1),
     zu = () => (beglOffen.value = null);
+  useEffect(() => {
+    if (!hid) return;
+    fensterAngriff.value = hid;
+    return () => (fensterAngriff.value = ``);
+  }, [hid]);
   if (!b) return null;
   let wuerfeln = () => {
       let r = a ? gegnerAttacke({ name: b.name }, a, { mod, ansage, x, ueberrascht: ueberr }) : gegnerAbwehr(begleiterGegner(b0), { mod, halb });
       (setErg(r), (letzterWurf.value = r));
+      setTimeout(zielFrisch);
       let z = a && r.ok ? zielGegner(h) : null;
-      z && (setZielName(z.name), setHid(angriffMelden(h, { von: b.name, n: a.n, krit: !!r.krit, halb: !!r.gluck, finte: ansage === `Finte` ? x : 0, text: a.zusatz ? `Zusatz: ${a.zusatz}` : `` })));
+      z && (setZielName(z.name), setHid(angriffMelden(h, { von: b.name, n: a.n, krit: !!r.krit, halb: !!r.gluck, finte: ansage === `Finte` ? x : 0, text: a.zusatz ? `Zusatz: ${a.zusatz}` : ``, wurf: { begl: o.id, nr: o.nr, plus: ansage === `Wuchtschlag` ? x : 0, erg: { titel: r.titel, ok: !0, text: r.text, wuerfel: r.wuerfel, krit: !!r.krit } } })));
     },
     schaden = () => {
       try {
@@ -93,7 +101,7 @@ function BegleiterWurfFenster({ o }) {
           art = a.tpA ? `TP(A)` : a.sp ? `SP` : `TP`,
           e = { titel: `${b.name}: Schaden`, ok: !0, text: `${a.n}: ${r.tp} ${art}`, wuerfel: r.wuerfel.map((w) => (typeof w == `object` ? w : { w, s: 6 })), symbole: [schadenSymbol(r.tp, art)], schritte: r.schritte };
         (setSch(e), (letzterWurf.value = e), setFehler(``));
-        hid && schadenMelden(hid, { tp: r.tp, tpA: !!a.tpA, sp: !!a.sp, t: Date.now() });
+        hid && setGesendet(schadenMelden(hid, { tp: r.tp, tpA: !!a.tpA, sp: !!a.sp, t: Date.now() }));
       } catch (e) {
         setFehler(e.message);
       }
@@ -112,20 +120,20 @@ function BegleiterWurfFenster({ o }) {
       ] }),
       !a && jsx(Wl, { t: `Glückliche Attacke des Gegners`, s: `Abwehr nur mit halbem Wert`, children: jsx(SchalterFeld, { checked: halb, onChange: setHalb, label: `halber Wert` }) }),
       jsx(ModWahl, { value: mod, onChange: setMod }),
-      jsx(`button`, { class: `btn block`, style: `margin-top:14px`, onClick: wuerfeln, children: `Würfeln` }),
+      jsx(`button`, { class: `btn block`, style: `margin-top:14px`, disabled: !!a && zielOffen(h), onClick: wuerfeln, children: a && zielOffen(h) ? `Zuerst das Ziel wählen` : `Würfeln` }),
     ] }),
     erg && jsx(Fragment, { children: [
       jsx(WurfErgebnis, { e: erg }),
       hid && jsx(AngriffStand, { id: hid, name: zielName }),
-      hid && !stand?.abwehr && !ohne && !sch && jsx(`button`, { class: `btn txt`, onClick: () => setOhne(!0), children: `Nicht warten, Schaden würfeln` }),
+      hid && stand && !stand.abwehr && !ohne && !sch && jsx(`button`, { class: `btn txt`, onClick: () => setOhne(!0), children: `Nicht warten, Schaden würfeln` }),
       a && erg.ok && !sch && (!hid || ohne || stand?.abwehr?.ok === !1) && jsx(`div`, { class: `row`, style: `gap:8px;margin-top:12px`, children: [
         jsx(`input`, { class: `f`, style: `width:120px;flex:none`, value: tp, placeholder: `1W6+4`, "aria-label": `Schaden des Angriffs`, onInput: (e) => setTp(e.target.value) }),
         jsx(`button`, { class: `btn grow`, disabled: !String(tp).trim(), onClick: schaden, children: `Schaden auswürfeln` }),
       ] }),
       fehler && jsx(`div`, { class: `hinweis`, role: `alert`, children: fehler }),
-      sch && jsx(`div`, { class: `card`, style: `margin-top:12px`, children: [jsx(WurfErgebnis, { e: sch, kompakt: !0 }), hid && jsx(`div`, { class: `small muted`, children: `An den Meister geschickt – er trägt den Schaden bei ${zielName} ein.` })] }),
+      sch && jsx(`div`, { class: `card`, style: `margin-top:12px`, children: [jsx(WurfErgebnis, { e: sch, kompakt: !0 }), hid && jsx(`div`, { class: `small muted`, children: gesendet ? `An den Meister geschickt – er trägt den Schaden bei ${zielName} ein.` : `Der Meister hat diesen Angriff schon abgeschlossen. Sag ihm den Schaden, falls er noch zählt.` })] }),
       jsx(`div`, { class: `row`, style: `margin-top:14px;gap:10px`, children: [
-        jsx(`button`, { class: `btn ton grow`, onClick: () => (hid && !stand?.schaden && angriffLoeschen(hid), setHid(null), setErg(null), setSch(null), setOhne(!1)), children: `Nochmal` }),
+        !(w && sch) && jsx(`button`, { class: `btn ton grow`, onClick: () => w ? zu() : (hid && !stand?.schaden && angriffLoeschen(hid), setHid(null), setErg(null), setSch(null), setOhne(!1)), children: w ? `Später` : `Nochmal` }),
         jsx(`button`, { class: `btn grow`, onClick: zu, children: `Fertig` }),
       ] }),
     ] }),

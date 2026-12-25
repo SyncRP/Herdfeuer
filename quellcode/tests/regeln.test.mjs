@@ -1973,3 +1973,30 @@ test('Aktionen je Kampfrunde: Soll, Verbrauch und Zusatzaktionen (WdS S. 53f., 7
     ini: ['pa'], alt: [2, 1, 0, 'at'], frei: [2, 2, 0, ''], frei2: [2, 1, 0, 'at'], sturm: [2, 0, 0, 'at+pa'], doppel: [2, 1, 0, 'at'], glueck: [2, 2, 0, ''], langIni: [1, 0, 0, 'pa'], langNach: [2, 0, 0, 'at+pa'], art: ['', 'pa', 'plus', 'at'], zd: [2, 1, 1, 2],
   });
 });
+
+test('Zugfolge: Initiative ändert sich mitten in der Kampfrunde – niemand fällt aus, niemand ist doppelt dran', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, held = (ini, x = {}) => ({ held: 'x', ini, kampfT: 5, ...x }), g = (ini, x = {}) => ({ name: 'Ork', ini, lep: 30, lepMax: 30, ...x });
+    const k = (dran, war, gegner, x = {}) => ({ aktiv: true, kr: 2, lage: { t: 5 }, dran, war: war && { t: 5, kr: 2, ids: Object.fromEntries(war.map((i) => [i, true])) }, gegner, ...x });
+    const n = (mit, ka, sp) => { const z = H.zugNaechster(mit, ka, sp); return `${z.dran}/${z.kr ?? '-'}`; };
+    const mit = { a: held(17), b: held(12) };
+    return {
+      // Ork A war mit INI 13 dran, sinkt durch Wunden auf 7: Berta (12) kommt noch
+      gesunken: n(mit, k('g1', ['a', 'g1'], { g1: g(13, { wunden: 3 }), g2: g(5) })),
+      danach: n(mit, k('b', ['a', 'g1', 'b'], { g1: g(13, { wunden: 3 }), g2: g(5) })),
+      // Alrik sinkt nach seinem Zug unter die anderen: nicht noch einmal
+      nichtDoppelt: n({ a: held(4), b: held(12) }, k('b', ['a', 'b'], { g2: g(3) })),
+      // toter Gegner am Zug: weiter mit dem Nächsten, der noch nicht dran war
+      tot: n(mit, k('g1', ['a', 'g1'], { g1: g(13, { aus: true }), g2: g(5) })),
+      ende: n(mit, k('g2', ['a', 'b', 'g2'], { g2: g(5) })), endeSpieler: n(mit, k('b', ['a', 'g2', 'b'], { g2: g(5) }), true),
+      // Meistergerät schläft: die Helden melden ihr Zugende selbst
+      selbst: n({ a: held(17, { zug: 2 }), b: held(12, { zug: 2 }), c: held(11) }, k('c', ['a'], { g2: g(5) })),
+      alterKampf: n({ a: held(17), b: held(12, { zug: 2, kampfT: 4 }) }, k('a', ['a'], {}, {})),
+      // zweiter Kampf, wieder dieselbe Kampfrunde: die alte Mitschrift gilt nicht
+      zweiterKampf: n({ a: held(17, { kampfT: 9 }), b: held(12, { kampfT: 9 }) }, { ...k('a', ['a', 'g1', 'b'], { g1: g(13) }), lage: { t: 9 } }),
+      totLetzter: n(mit, k('g1', ['a', 'b', 'g1'], { g1: g(5, { aus: true }) }), true),
+      ohneMitschrift: n(mit, k('a', null, { g1: g(13) })),
+    };
+  });
+  assert.deepEqual(r, { gesunken: 'b/2', danach: 'g2/2', nichtDoppelt: 'g2/2', tot: 'b/2', ende: 'a/3', endeSpieler: 'ende/-', selbst: 'g2/2', alterKampf: 'a/3', zweiterKampf: 'g1/2', totLetzter: 'ende/-', ohneMitschrift: 'g1/2' });
+});

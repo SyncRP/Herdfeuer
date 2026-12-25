@@ -4,7 +4,10 @@ import { gegnerWesen } from '../kern/gegner.js';
 import { wesenZahl } from '../kern/wesen.js';
 import { meisterKampf } from './kampf.js';
 
+// kampfZiel: Kennung des Gegners, „-“ = bewusst ohne Ziel, leer = noch nicht gewählt
 const kampfZiel = signal(``),
+  // Angriff, dessen Wurffenster gerade offen ist; alle anderen zeigt die Abfrage oben auf der Seite
+  fensterAngriff = signal(``),
   neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 
 /** Gegner im laufenden Kampf, die der Held angreifen kann: [id, Gegner] */
@@ -13,23 +16,26 @@ function kampfGegner(h) {
   return k?.aktiv ? Object.entries(k.gegner ?? {}).filter(([, g]) => g && !g.aus) : [];
 }
 const zielGegner = (h, id = kampfZiel.value) => kampfGegner(h).find(([k]) => k === id)?.[1] ?? null;
+/** Mehrere Gegner und noch keiner gewählt: erst fragen, sonst ginge der Angriff ins Leere. */
+const zielOffen = (h) => !kampfZiel.value && kampfGegner(h).length > 1;
 const gegnerMR = (g) => wesenZahl(gegnerWesen(g)?.mr);
 
-function ZielWahl({ held, onWahl }) {
+function ZielWahl({ held, onWahl, noetig = !0 }) {
   let l = kampfGegner(held),
     w = kampfZiel.value;
   // ein einziger Gegner ist schon gewählt; ein ausgeschalteter fällt weg
   useEffect(() => {
-    let neu = l.some(([id]) => id === w) ? w : l.length === 1 ? l[0][0] : ``;
+    let neu = w === `-` || l.some(([id]) => id === w) ? w : l.length === 1 ? l[0][0] : ``;
     neu !== w && (kampfZiel.value = neu);
-    neu && onWahl?.(l.find(([id]) => id === neu)[1]);
-  }, [l.map(([id]) => id).join()]);
+    let g = l.find(([id]) => id === neu)?.[1];
+    g && onWahl?.(g);
+  }, [l.map(([id]) => id).join(), w]);
   if (!l.length) return null;
   return jsx(Fragment, { children: [
-    jsx(`label`, { class: `fl`, children: `Ziel` }),
+    jsx(`label`, { class: `fl` + (w || !noetig ? `` : ` ziel-frage`), children: w ? `Ziel` : noetig ? `Wen greifst du an?` : `Ziel (falls nötig)` }),
     jsx(`div`, { class: `chips`, children: [
       ...l.map(([id, g]) => jsx(`button`, { type: `button`, class: `chip` + (w === id ? ` on` : ``), "aria-pressed": w === id, onClick: () => ((kampfZiel.value = id), onWahl?.(g)), children: g.name }, id)),
-      jsx(`button`, { type: `button`, class: `chip` + (w ? `` : ` on`), "aria-pressed": !w, onClick: () => ((kampfZiel.value = ``), onWahl?.(null)), children: `ohne Ziel` }, `-`),
+      jsx(`button`, { type: `button`, class: `chip` + (w === `-` ? ` on` : ``), "aria-pressed": w === `-`, onClick: () => ((kampfZiel.value = `-`), onWahl?.(null)), children: `ohne Ziel` }, `-`),
     ] }),
   ] });
 }
@@ -46,7 +52,15 @@ function angriffMelden(held, daten) {
   return a;
 }
 const angriffStand = (id) => (id ? (partyDaten.value?.aktionen?.[partySitzung.value?.heldId]?.[id] ?? null) : null);
-const schadenMelden = (id, s) => angriffStand(id) && partyServer.value.setzen(partySitzung.value.code, pfad(id) + `/schaden`, s).catch(fehler);
+/** Schaden an den Meister; false, wenn der Angriff schon abgeschlossen ist oder ein anderes Gerät schneller war. */
+const schadenMelden = (id, s) => {
+  let a = angriffStand(id);
+  if (!a || a.schaden) return !1;
+  partyServer.value.setzen(partySitzung.value.code, pfad(id) + `/schaden`, s).catch(fehler);
+  return !0;
+};
+/** „ohne Ziel“ gilt nur für einen Wurf, danach wird wieder gefragt. */
+const zielFrisch = () => kampfZiel.value === `-` && (kampfZiel.value = ``);
 const angriffLoeschen = (id) => partyServer.value.setzen(partySitzung.value.code, pfad(id), null).catch(() => {});
 
 /** Zeile im Wurffenster: Was macht der Gegner? */
@@ -61,4 +75,4 @@ function AngriffStand({ id, name }) {
     : `Warte auf die Abwehr von ${name} …` });
 }
 
-export { AngriffStand, ZielWahl, angriffLoeschen, angriffMelden, angriffStand, gegnerMR, kampfGegner, kampfZiel, schadenMelden, zielGegner };
+export { zielFrisch, fensterAngriff, zielOffen, AngriffStand, ZielWahl, angriffLoeschen, angriffMelden, angriffStand, gegnerMR, kampfGegner, kampfZiel, schadenMelden, zielGegner };

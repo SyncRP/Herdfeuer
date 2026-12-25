@@ -227,6 +227,8 @@ function partyStatus(e, t) {
     ini: typeof e.kampf?.kr?.ini === `number` ? e.kampf.kr.ini : null,
     // 1.142: zu welchem Kampf die Initiative gehört; MR für Zauber von Gegnern
     kampfT: e.kampf?.lage?.t ?? null,
+    // 1.151: in welcher Kampfrunde der eigene Zug schon beendet ist
+    zug: e.kampf?.kr?.zug ?? null,
     mr: t.mr ?? null,
     klasse: heldKlasse(e, t),
     ...((e.begleiter ?? []).some((b) => !b.versteckt) ? { begleiter: e.begleiter.filter((b) => !b.versteckt).map((b) => ({ id: b.id, n: b.name, art: b.art, lep: b.lep, lepMax: b.lepMax, at: b.at?.[0]?.at ?? null, pa: b.pa ?? null, rs: b.rs ?? null, mr: Number.parseInt(b.mr) || 0, ...(b.wunden ? { wunden: b.wunden } : {}), ...(b.kampf === !1 ? { nk: !0 } : {}), ...(b.kini ? { ini: b.kini.v, kampfT: b.kini.t } : {}) })) } : {}),
@@ -2364,9 +2366,22 @@ function zugNaechster(mit, k, spieler = !1) {
   if (!reihe.length) return null;
   if (k?.dran === `ini`) return { dran: reihe[0].id, kr: k.kr || 1 };
   if (k?.dran === `ende`) return { dran: reihe[0].id, kr: (k.kr || 1) + 1 };
-  if (spieler && reihe.at(-1).id === k?.dran) return { dran: `ende` };
-  let i = reihe.findIndex((e) => e.id === k?.dran);
-  return i < 0 || i + 1 >= reihe.length ? { dran: reihe[0].id, kr: (k?.kr || 1) + (i < 0 ? 0 : 1) } : { dran: reihe[i + 1].id, kr: k?.kr || 1 };
+  let n = reihe.find((e) => !zugWar(mit, k, reihe).has(e.id));
+  return n ? { dran: n.id, kr: k?.kr || 1 } : spieler ? { dran: `ende` } : { dran: reihe[0].id, kr: (k?.kr || 1) + 1 };
+}
+/** 1.151: Wer war in dieser Kampfrunde schon dran? Die Initiative kann sich mitten in der Runde ändern (Wunden, Ausweichen),
+    deshalb zählt nicht der Platz in der Reihe, sondern was der Meister mitschreibt und die Helden selbst melden. */
+/** Gehört die Mitschrift zu diesem Kampf und dieser Runde? */
+const warGilt = (k) => k?.war?.kr === (k?.kr || 1) && k.war.t === (k.lage?.t ?? 0);
+/** Mitschrift, die der Meister speichert */
+const warNeu = (mit, k) => ({ t: k.lage?.t ?? 0, kr: k.kr || 1, ids: Object.fromEntries([...zugWar(mit, k)].map((i) => [i, !0])) });
+function zugWar(mit, k, reihe = kampfReihe(mit, k)) {
+  let kr = k?.kr || 1,
+    i = reihe.findIndex((e) => e.id === k?.dran),
+    war = new Set(warGilt(k) ? Object.keys(k.war.ids ?? {}) : i < 0 ? [] : reihe.slice(0, i + 1).map((e) => e.id));
+  for (let [id, m] of Object.entries(mit ?? {})) m?.zug === kr && (m.kampfT ?? null) === (k?.lage?.t ?? null) && war.add(id);
+  k?.dran && war.add(k.dran);
+  return war;
 }
 
 async function zugBeenden() {
@@ -2378,8 +2393,10 @@ async function zugBeenden() {
   if (s.rolle !== `meister` && k.dran !== s.heldId) return beglZugEnde(k.dran);
   let n = zugNaechster(d.mitglieder, k, s.rolle !== `meister`);
   if (!n) return;
+  s.rolle === `meister` && n.kr === (k.kr || 1) && (n.war = warNeu(d.mitglieder, k));
   try {
     await partyServer.value.ergaenzen(s.code, `kampf`, n);
+    s.rolle !== `meister` && aktHeld.value?.id === s.heldId && heldAendern((h) => { h.kampf.kr.zug = k.kr || 1; });
   } catch (t) {
     if (/401|Berechtigung/.test(String(t?.message)))
       throw Error(`Der Server erlaubt das noch nicht – bitte die Firebase-Regeln erneuern (neu seit 1.39: Zug beenden durch Spieler).`);
@@ -2395,8 +2412,9 @@ function ZugBanner() {
     bn = bid && (Object.values(partyDaten.value?.mitglieder?.[s.heldId]?.begleiter ?? {}).find((b) => b?.id === bid)?.n ?? `Dein Begleiter`);
   let h = aktHeld.value,
     a = !bn && h?.id === s.heldId ? heldAktionen(h) : null,
-    reihe = kampfReihe(partyDaten.value?.mitglieder, k),
-    danach = reihe[reihe.findIndex((x) => x.id === k.dran) + 1]?.name;
+    mit = partyDaten.value?.mitglieder,
+    weiter = zugNaechster(mit, k, !0)?.dran,
+    danach = kampfReihe(mit, k).find((x) => x.id === weiter)?.name;
   return jsx(`div`, {
     class: `zug-banner`,
     children: [
@@ -2426,8 +2444,9 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
     // 1.142: nach dem Start würfeln zuerst alle ihre Initiative
     iniPhase = !!k?.aktiv && k.dran === `ini`,
     fehlt = iniPhase ? iniFehlt(mit, k) : [],
-    dranIdx = ende || iniPhase ? -1 : Math.max(0, reihe.findIndex((e) => e.id === k?.dran)),
-    letzter = ende || dranIdx === reihe.length - 1,
+    dranIdx = ende || iniPhase ? -1 : reihe.findIndex((e) => e.id === k?.dran),
+    war = k?.aktiv && !iniPhase ? zugWar(mit, k, reihe) : new Set(),
+    letzter = ende || zugNaechster(mit, k, !0)?.dran === `ende`,
     neueRunde = () => partyServer.value.ergaenzen(s.code, `kampf`, { dran: reihe[0].id, kr: (k.kr || 1) + 1 }).catch(mm()),
     weiter = () => zugBeenden().catch(mm()),
     gegner = Object.entries(k?.gegner ?? {}).filter(([, g]) => g),
@@ -2487,9 +2506,9 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
             jsx(
               `li`,
               {
-                class: (e.id === eig || e.besitzer === eig ? `eigen` : ``) + (k?.aktiv && i === dranIdx ? ` dran` : ``) + (e.art === `gegner` ? ` gegner` : ``),
+                class: (e.id === eig || e.besitzer === eig ? `eigen` : ``) + (k?.aktiv && i === dranIdx ? ` dran` : war.has(e.id) ? ` fertig` : ``) + (e.art === `gegner` ? ` gegner` : ``),
                 children: [
-                  jsx(`span`, { class: `nr`, children: k?.aktiv && i === dranIdx ? `▶` : i + 1 }),
+                  jsx(`span`, { class: `nr`, children: k?.aktiv && i === dranIdx ? `▶` : war.has(e.id) ? mz(`✓`) : i + 1 }),
                   e.art === `held`
                     ? jsx(Avatar, { bild: e.m.bild || portraitPfad(e.m.klasse, e.m.geschlecht), name: e.name, groesse: 32 })
                     : jsx(`span`, { class: `gegner-punkt`, children: e.art === `begl` ? mz(`🐾`) : mz(`☠`) }),
@@ -2505,7 +2524,7 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
         }),
       meister && k?.aktiv && !iniPhase && reihe.length > 0 &&
         jsx(`div`, { class: `runden-knoepfe`, children: [
-          !letzter && jsx(`button`, { class: `btn grow`, onClick: weiter, children: reihe[dranIdx]?.art === `gegner` ? `Zug von ${reihe[dranIdx].name} beenden ›` : `Zug beenden (${reihe[dranIdx]?.name ?? `–`}) ›` }),
+          !letzter && jsx(`button`, { class: `btn grow`, onClick: weiter, children: dranIdx < 0 ? `Weiter ›` : reihe[dranIdx]?.art === `gegner` ? `Zug von ${reihe[dranIdx].name} beenden ›` : `Zug beenden (${reihe[dranIdx]?.name ?? `–`}) ›` }),
           jsx(`button`, { class: letzter ? `btn grow` : `btn ton`, onClick: neueRunde, children: letzter ? `Nächste Kampfrunde (KR ${(k.kr || 1) + 1}) ›` : `Nächste KR` }),
         ] }),
       !meister && ende && jsx(`div`, { class: `small muted`, role: `status`, style: `margin-top:8px`, children: `Alle waren dran – der Meister startet die nächste Kampfrunde.` }),
@@ -2996,6 +3015,19 @@ function anfrageWuerfeln(h, a, rnd = Math.random, spez = !1, sf = {}) {
   return r;
 }
 
+/** Treffer oder Zustand vom Meister auf den Helden oder einen Begleiter anwenden */
+function trefferNehmen(h, a) {
+  if (a.begl) {
+    let b = (h.begleiter ?? []).find((x) => x.id === a.begl),
+      text = b ? (a.art === `schaden` ? begleiterTreffer(structuredClone(b), a) : `${b.name}: ${a.name}`) : `Diesen Begleiter gibt es nicht mehr.`;
+    b && heldAendern((e) => { let z = e.begleiter.find((x) => x.id === a.begl); a.art === `schaden` ? begleiterTreffer(z, a) : (z.notiz = [z.notiz, `${a.name}${a.wirkung ? ` (${a.wirkung})` : ``}`].filter(Boolean).join(` · `)); }, { art: `Begleiter`, text: `Vom Meister: ${text}` });
+    return zeigeMeldung(text, !1);
+  }
+  let t = yi(h, { tp: a.tp, tpA: !!a.tpA, zone: a.zone >= 0 ? a.zone : regelAn(h, `Zonen`) ? null : 7, rsAbziehen: !!a.rs, art: a.trArt ?? ``, ignorieren: !1 });
+  heldAendern((e) => { t.aenderung(e); }, { art: `Schaden`, text: `Vom Meister: ${t.text}` });
+  letzterWurf.value = t;
+}
+
 function MeisterPost() {
   let [spezAn, setSpezAn] = useState({}),
     [sfAn, setSfAn] = useState({});
@@ -3003,8 +3035,8 @@ function MeisterPost() {
     d = partyDaten.value,
     h = aktHeld.value;
   if (!s || s.rolle === `meister` || !s.heldId || !d) return null;
-  // Angriffe von Gegnern zeigt AngriffPost
-  let akt = Object.entries(d.aktionen?.[s.heldId] ?? {}).filter(([, a]) => a?.art && ![`angriff`, `heldAngriff`, `zugEnde`].includes(a.art)),
+  // Angriffe und Treffer im laufenden Kampf zeigen die Kampf-Abfragen
+  let akt = Object.entries(d.aktionen?.[s.heldId] ?? {}).filter(([, a]) => a?.art && ![`angriff`, `heldAngriff`, `zugEnde`].includes(a.art) && !(a.art === `schaden` && d.kampf?.aktiv)),
     anf = Object.entries(d.anfragen ?? {}).filter(([, a]) => a && (!a.an || a.an.includes(s.heldId)) && !a.antworten?.[s.heldId]);
   if (!akt.length && !anf.length) return null;
   let richtig = h?.id === s.heldId,
@@ -3050,16 +3082,8 @@ function MeisterPost() {
                         },
                         { art: `Tracker`, text: `Vom Meister: alles aufgefüllt${a.wunden ? `, Wunden entfernt` : ``}` },
                       );
-                    else if (a.begl) {
-                      let b = (h.begleiter ?? []).find((x) => x.id === a.begl),
-                        text = b ? (a.art === `schaden` ? begleiterTreffer(structuredClone(b), a) : `${b.name}: ${a.name}`) : `Diesen Begleiter gibt es nicht mehr.`;
-                      b && heldAendern((e) => { let z = e.begleiter.find((x) => x.id === a.begl); a.art === `schaden` ? begleiterTreffer(z, a) : (z.notiz = [z.notiz, `${a.name}${a.wirkung ? ` (${a.wirkung})` : ``}`].filter(Boolean).join(` · `)); }, { art: `Begleiter`, text: `Vom Meister: ${text}` });
-                      zeigeMeldung(text, !1);
-                    } else if (a.art === `schaden`) {
-                      let t = yi(h, { tp: a.tp, tpA: !!a.tpA, zone: a.zone >= 0 ? a.zone : regelAn(h, `Zonen`) ? null : 7, rsAbziehen: !!a.rs, art: a.trArt ?? ``, ignorieren: !1 }),
-                        n = [];
-                      (heldAendern((e) => { n = t.aenderung(e); }, { art: `Schaden`, text: `Vom Meister: ${t.text}` }), (letzterWurf.value = t));
-                    } else
+                    else if (a.begl || a.art === `schaden`) trefferNehmen(h, a);
+                    else
                       heldAendern(
                         (e) => {
                           e.verw.zustaende.push({ id: Kn(), name: a.name, art: a.zart || `Sonstiges`, wirkung: a.wirkung || ``, stufe: ``, beginn: ``, dauer: null, rest: null, aktiv: !0, notiz: a.text || `vom Meister` });
@@ -4650,6 +4674,10 @@ export {
   zugNaechster,
   zugBeenden,
   ZugBanner,
+  trefferNehmen,
+  zugWar,
+  warGilt,
+  warNeu,
   KampfKarte,
   GegnerBestiarium,
   GegnerForm,

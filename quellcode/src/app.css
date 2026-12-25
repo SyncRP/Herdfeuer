@@ -2650,6 +2650,18 @@ body:has(.m-spalten) .topbar { max-width: none; padding-inline: max(24px, calc(5
 .angriff-post.ok { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, var(--surface)); }
 .angriff-knoepfe { gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .angriff-knoepfe .btn { flex: 1 1 auto; }
+/* 1.151: Kampf-Abfragen – ein Stapel unter der Kopfzeile, Farbe sagt, worum es geht */
+.kampf-abfragen { position: sticky; top: calc(env(safe-area-inset-top) + 62px); z-index: 25; display: grid; gap: 8px; max-height: 62vh; overflow-y: auto; }
+.kampf-abfragen:not(:empty) { margin-bottom: 10px; }
+.kampf-abfragen > .angriff-post, .kampf-abfragen > .zug-banner { position: static; margin: 0; box-shadow: 0 6px 18px #0005; }
+.kampf-abfragen > .angriff-post { border: 0; border-left: 5px solid var(--bad); background: color-mix(in srgb, var(--bad) 16%, var(--surface)); }
+.kampf-abfragen > .angriff-post.treffer { border-left-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--surface)); }
+.kampf-abfragen > .angriff-post.warte { border-left-color: var(--line); background: var(--surface); }
+.kampf-abfragen > .angriff-post.ok { border-left-color: var(--ok); background: color-mix(in srgb, var(--ok) 16%, var(--surface)); }
+.kampf-abfragen > .meister-post { outline: 0; }
+.ziel-frage { color: var(--accent); font-weight: 600; }
+.chips + .chips { margin-top: 10px; }
+.zugfolge li.fertig { opacity: .6; }
 /* 1.142: Karte zuerst, Auswahl darunter als wischbare Zeile */
 .hex-karte { display: flex; flex-direction: column; }
 .hex-karte > * { order: 3; }

@@ -27,11 +27,11 @@ import { SCHIRM } from './daten/meisterschirm.js';
 import { WESEN } from './daten/bestiarium.js';
 // Rechenkern (seit 1.93.3 in src/kern/)
 import * as gegnerKern from './kern/gegner.js';
-import { ZielWahl, angriffMelden, gegnerMR, zielGegner } from './seiten/heldangriff.js';
+import { ZielWahl, angriffMelden, gegnerMR, zielFrisch, zielGegner, zielOffen } from './seiten/heldangriff.js';
 const { zauberAufGegner } = gegnerKern;
 import * as aktionenKern from './kern/aktionen.js';
 import { handlungBuchen, imKampf, zauberAktionen } from './kern/aktionen.js';
-import { AngriffPost, iniFehlt } from './seiten/gegnerkampf.js';
+import { KampfAbfragen, iniFehlt } from './seiten/gegnerkampf.js';
 import * as beglKern from './seiten/begleiterkampf.js';
 const { BegleiterIniWache, BegleiterWurf } = beglKern;
 import {
@@ -369,6 +369,7 @@ import {
   wuerfeKuerzen,
   wurfTeilen,
   zugNaechster,
+  zugWar,
   ReiterReihenfolge,
   spaltenAnteil,
   useBreit,
@@ -3376,6 +3377,9 @@ function Eo() {
                               S(!0));
                         
     },
+    angriffsZauber = k === `zau` && (Ae || /faxius|sphaero|^(Fulminictus|Herzschlag ruhe|Kulminatio|Zorn der Elemente)/.test(A)),
+    // Zauber gegen Magieresistenz oder mit Schaden brauchen ein Ziel (oder bewusst „ohne Ziel“)
+    zielFehlt = k === `zau` && !_ && zielOffen(t) && angriffsZauber,
     zg = magisch && _.ok ? zielGegner(t) : null,
     wk = _?.wirkung,
     sch = wk?.schaden?.filter((q) => /^(TP|SP)/.test(q.art)) ?? [],
@@ -3407,6 +3411,7 @@ function Eo() {
   return jsx(Sheet, {
     open: !0,
     onClose: () => {
+      zielFrisch();
       offeneProbe.value = null;
     },
     children: [
@@ -3463,7 +3468,7 @@ function Eo() {
                   onChange: o,
                 }),
               }),
-            [`zau`, `lit`].includes(k) && A && jsx(ZielWahl, { held: t, onWahl: (q) => Ae && u(q ? gegnerMR(q) : 0) }),
+            [`zau`, `lit`].includes(k) && A && jsx(ZielWahl, { held: t, noetig: angriffsZauber, onWahl: (q) => Ae && u(q ? gegnerMR(q) : 0) }),
             Ae &&
               jsx(Fragment, {
                 children: [
@@ -3971,7 +3976,7 @@ function Eo() {
             jsx(`button`, {
               class: `btn block`,
               style: `margin-top:18px`,
-              disabled: !!Ie?.fehler,
+              disabled: zielFehlt || !!Ie?.fehler,
               onClick: () => {
                 let e = {
                     mod: r,
@@ -4031,7 +4036,7 @@ function Eo() {
                     text: i.text,
                   }));
               },
-              children: `Würfeln`,
+              children: zielFehlt ? `Zuerst das Ziel wählen` : `Würfeln`,
             }),
             k === `tal` &&
               [`Sinnenschärfe`, `Schlösser Knacken`, `Feinmechanik`, `Zwergennase`, `Gefahreninstinkt`].includes(A) &&
@@ -9549,9 +9554,8 @@ function HauptApp() {
           }),
           jsx(BildBubble, {}),
           jsx(MeisterPost, {}),
-          jsx(AngriffPost, {}),
-          jsx(KampfRuf, {}),
-          jsx(ZugBanner, {}),
+          // 1.151: alle Abfragen im Kampf an einer Stelle, die beim Scrollen oben bleibt
+          jsx(KampfAbfragen, {}),
           jsx(StartWahl, {}),
           !n.ers.fertig &&
             offeneSicht.value !== `ers` &&
@@ -10363,6 +10367,7 @@ var Rm = document.getElementById(`app`);
     partyNorm,
     kampfReihe,
     zugNaechster,
+    zugWar,
     impTabellen,
     impText,
     impXml,

@@ -196,6 +196,53 @@ test('Abgewehrt und alte Angriffe: die Meldung bleibt nicht stehen', async () =>
   await admin('PUT', `parties/${code}/kampf/dran`, k.dran);
 });
 
+test('Mehrere Gegner: erst das Ziel; Schaden bleibt nach dem Schließen offen', async () => {
+  const mp = M.page, sp = S.page, akt = () => admin('GET', `parties/${code}/aktionen/${heldId}`);
+  const k = await kampf(), wolf = k.gegner[gegnerId], stapel = sp.locator('.kampf-abfragen');
+  await admin('PUT', `parties/${code}/kampf/gegner/zwei`, { ...wolf, name: 'Zweitwolf', ini: 1 });
+  await sp.locator('nav.bottom').getByText('Kampf', { exact: true }).click();
+  await sp.locator('.chip', { hasText: 'Zweitwolf' }).first().waitFor();
+  await sp.evaluate(() => (Math.random = () => 0.05));
+  await sp.locator('button.akt', { hasText: /^(Attacke|AT)/ }).first().click();
+  const blatt = sp.locator('.sheet').last();
+  if (await blatt.locator('.chip.on', { hasText: 'Wolf' }).count() === 0) assert.ok(await blatt.getByRole('button', { name: 'Zuerst das Ziel wählen' }).isDisabled(), 'ohne Ziel kein Wurf');
+  await blatt.locator('.chip', { hasText: 'Zweitwolf' }).click();
+  await blatt.getByRole('button', { name: 'Würfeln', exact: true }).click();
+  await warteBis(akt, 'Angriff beim Meister');
+  // Fenster schließen, während der Meister noch überlegt
+  await sp.locator('.scrim').click({ position: { x: 10, y: 10 } });
+  await stapel.getByText('Warte auf die Abwehr von Zweitwolf').waitFor();
+  assert.ok(await akt(), 'Schließen zieht den Angriff nicht zurück');
+  await mp.locator('.offener-angriff.held').getByRole('button', { name: 'Keine Abwehr' }).click();
+  await stapel.getByText('Du triffst Zweitwolf').waitFor();
+  await S.foto('5e-treffer');
+  await sp.reload();
+  await stapel.getByRole('button', { name: 'Schaden würfeln' }).click();
+  await sp.locator('.sheet').getByRole('button', { name: 'Schaden auswürfeln' }).click();
+  await warteBis(async () => Object.values((await akt()) ?? {})[0]?.schaden?.tp > 0, 'Schaden beim Meister');
+  await sp.locator('.sheet').getByRole('button', { name: 'Fertig', exact: true }).click();
+  await stapel.getByText('Du triffst').waitFor({ state: 'detached' });
+  await admin('DELETE', `parties/${code}/aktionen/${heldId}`);
+  // „ohne Ziel“ gilt nur für einen Wurf
+  await sp.locator('button.akt', { hasText: /^(Attacke|AT)/ }).first().click();
+  await sp.locator('.sheet').last().locator('.chip', { hasText: 'ohne Ziel' }).click();
+  await sp.locator('.sheet').last().getByRole('button', { name: 'Würfeln', exact: true }).click();
+  await sp.locator('.sheet').getByRole('button', { name: 'Fertig', exact: true }).click();
+  await sp.locator('.sheet').waitFor({ state: 'detached' });
+  assert.equal(await akt(), null, 'ohne Ziel geht nichts an den Meister');
+  await sp.getByText('Wen greifst du an?').first().waitFor();
+  // Abwehrfrage bleibt beim Scrollen frei sichtbar
+  await admin('PUT', `parties/${code}/aktionen/${heldId}/s1`, { art: 'angriff', von: 'Wolf', n: 'Biss', tp: '1W6', t: Date.now() });
+  await stapel.getByText('Wolf greift dich an').waitFor();
+  await sp.evaluate(() => scrollTo(0, 400));
+  await sp.waitForTimeout(300);
+  assert.ok(await sp.evaluate(() => { const b = [...document.querySelectorAll('.kampf-abfragen b')][0].getBoundingClientRect(); return document.elementFromPoint(b.left + 5, b.top + 5)?.closest('.angriff-post') != null; }), 'Frage nicht verdeckt');
+  await admin('DELETE', `parties/${code}/aktionen/${heldId}`);
+  await admin('DELETE', `parties/${code}/kampf/gegner/zwei`);
+  await sp.locator('.chip', { hasText: 'Zweitwolf' }).first().waitFor({ state: 'detached' });
+  await reiter(S, 'Kampf');
+});
+
 test('Treffer am Wolf: SP, Wunde und INI-Abzug wie nach Regel', async () => {
   const mp = M.page;
   const w = M.wolf;
