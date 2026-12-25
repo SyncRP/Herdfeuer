@@ -1272,30 +1272,14 @@ function Gl() {
           children: mk.dran === `ini` ? `Warte, bis alle ihre Initiative gewürfelt haben.` : `Runden und Kampfende gibt der Meister vor.`,
         }),
       laeuft && !mk && jsx(`button`, { class: `btn block`, style: `margin-top:12px`, onClick: o, children: `Nächste Kampfrunde` }),
-      laeuft &&
-      jsx(`div`, {
-        class: `aktionen`,
-        style: `margin-top:10px`,
-        children: [
-          jsx(`button`, {
-            class: `btn ton`,
-            onClick: s,
-            children: `Atem holen`,
-          }),
-          !mk && jsx(`button`, {
-            class: `btn ton`,
-            onClick: c,
-            children: `Kampf beenden`,
-          }),
-        ],
-      }),
+      laeuft && !mk && jsx(`button`, { class: `btn ton block`, style: `margin-top:10px`, onClick: c, children: `Kampf beenden` }),
       laeuft &&
         jsx(`button`, {
           class: `btn txt block`,
           style: `margin-top:4px`,
           "aria-expanded": mehr,
           onClick: () => setMehrAuf(!mehrAuf),
-          children: mehr ? `Weniger` : mk ? `Initiative und mehr` : `Initiative, Überraschung und mehr`,
+          children: mehr ? `Weniger` : `Initiative, Atem holen und mehr`,
         }),
       mehr &&
       jsx(`div`, {
@@ -1307,6 +1291,8 @@ function Gl() {
             onClick: a,
             children: `INI neu würfeln`,
           }),
+          // 1.148.3: selten gebraucht, deshalb nicht mehr oben auf der Karte
+          laeuft && jsx(`button`, { class: `btn ton`, onClick: s, children: `Atem holen` }),
           regelAn(e, `Taktik`) &&
             e.talente.Kriegskunst &&
             jsx(`button`, {

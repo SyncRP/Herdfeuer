@@ -119,7 +119,13 @@ test('Züge weitergeben, neue Kampfrunde', async () => {
   await sp.getByText('Kampf', { exact: true }).last().click();
   await sp.getByText('Runden und Kampfende gibt der Meister vor.').waitFor();
   assert.equal(await sp.getByRole('button', { name: 'Nächste Kampfrunde' }).count(), 0);
+  // 1.148.3: „Atem holen“ steht nur noch unter „… und mehr“
+  assert.equal(await sp.getByRole('button', { name: 'Atem holen', exact: true }).count(), 0);
   await S.foto('3b-kampfseite');
+  await sp.getByRole('button', { name: 'Initiative, Atem holen und mehr' }).click();
+  await sp.getByRole('button', { name: 'Atem holen', exact: true }).waitFor();
+  await S.foto('3c-mehr');
+  await sp.getByRole('button', { name: 'Weniger', exact: true }).click();
   await reiter(S, 'Kampf');
   assert.equal(k.kr, 2);
   await mp.getByText('Kampf – KR 2').waitFor();
