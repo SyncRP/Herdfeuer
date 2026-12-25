@@ -84,10 +84,14 @@ test('Meister zieht den Spielermarker und setzt einen Gegner', async () => {
   await feldTippen(M, 13, 9); // ein Feld weiter
   await warteBis(async () => (await party(`kartemarker/${heldId}`))?.c === 13, 'Marker auf 13,9');
   await M.page.getByText('Alrik Testmann: 1 Schritt').waitFor();
-  await feldTippen(M, 10, 10); // leeres Feld: neuer Gegner
+  await feldTippen(M, 10, 10); // leeres Feld ohne Auswahl: nichts entsteht
+  await M.page.getByText('Wähle zuerst eine Figur aus.').waitFor();
+  assert.equal(await party('karte/gegner'), null, 'kein versehentlicher Gegner');
+  await M.page.locator('.kw-figuren .chip', { hasText: 'Freie Figur' }).click();
+  await feldTippen(M, 10, 10);
   const g = await warteBis(() => party('karte/gegner'), 'Gegner auf der Karte');
   const [gegner] = Object.values(g);
-  assert.deepEqual([gegner.c, gegner.r, gegner.name], [10, 10, 'Gegner 1']);
+  assert.deepEqual([gegner.c, gegner.r, gegner.name], [10, 10, 'Figur 1']);
   await warteBis(async () => (await S.page.locator('.hex-token').count()) >= 2, 'Spieler sieht Marker und Gegner');
   await M.foto('1-karte');
   await S.foto('1-karte');
@@ -95,10 +99,14 @@ test('Meister zieht den Spielermarker und setzt einen Gegner', async () => {
 
 test('Höhleneingang als Objekt, Höhlenweg als Linienzug mit Knick', async () => {
   const p = M.page;
+  await p.setViewportSize({ width: 900, height: 1100 });
+  await p.waitForTimeout(900);
   await modus(M, 'Objekte');
   await p.getByRole('button', { name: 'verkleinern' }).click();
   await p.getByRole('button', { name: 'verkleinern' }).click();
   await p.locator('.hex-obj', { hasText: 'Höhleneingang' }).click();
+  await p.locator('.hex-obj.an', { hasText: 'Höhleneingang' }).waitFor();
+  await p.waitForTimeout(300);
   await feldTippen(M, 6, 3);
   const ein = await warteBis(async () => Object.values((await party('karte/objekte')) ?? {}).find((o) => o.typ === 'hoehleneingang'), 'Eingang beim Server');
   assert.deepEqual([ein.c, ein.r, ein.x], [6, 3, undefined], 'normales Objekt auf dem Feld');
@@ -118,6 +126,141 @@ test('Höhleneingang als Objekt, Höhlenweg als Linienzug mit Knick', async () =
   await warteBis(async () => Object.keys((await party('karte/zuege')) ?? {}).length === 2, 'Weg beim Server');
   await p.locator('.hex-obj', { hasText: 'Höhlenabgang' }).click(); // Auswahl lösen
   await p.locator('.hex-svg').screenshot({ path: 'test-results/online-karte-meister-3-hoehle.png' });
+});
+
+/** Weltpunkt → Bildschirm, dann mit gedrückter Taste darüberziehen */
+async function ziehen(g, punkte) {
+  const l = await g.page.evaluate((pp) => {
+    const el = document.querySelector('.hex-svg'), m = el.getScreenCTM();
+    return pp.map(([x, y]) => { const p = el.createSVGPoint(); p.x = x; p.y = y; const q = p.matrixTransform(m); return [q.x, q.y]; });
+  }, punkte);
+  await g.page.mouse.move(...l[0]);
+  await g.page.mouse.down();
+  for (const q of l.slice(1)) await g.page.mouse.move(...q, { steps: 5 });
+  await g.page.mouse.up();
+}
+const mitte = (c, r) => [Math.sqrt(3) * (c + 0.5 * (r & 1)), 1.5 * r];
+const anzahl = async (p) => Object.keys((await party(p)) ?? {}).length;
+
+test('Zeichnen: Radierer löscht einzelne Linien, Rückgängig und Wiederholen, Rückfrage vor „Alle löschen“', async () => {
+  const p = M.page;
+  await modus(M, 'Zeichnen');
+  await ziehen(M, [mitte(8, 4), mitte(14, 4)]);
+  await ziehen(M, [mitte(8, 7), mitte(14, 7)]);
+  await warteBis(async () => (await anzahl('karte/striche')) === 2, 'zwei Linien');
+  await p.getByRole('button', { name: 'Radierer' }).click();
+  await M.foto('4-radierer');
+  await ziehen(M, [mitte(11, 2), mitte(11, 5)]); // quer über die obere Linie
+  await warteBis(async () => (await anzahl('karte/striche')) === 1, 'eine Linie weg');
+  await p.getByRole('button', { name: 'Rückgängig' }).click();
+  await warteBis(async () => (await anzahl('karte/striche')) === 2, 'Linie wieder da');
+  await p.getByRole('button', { name: 'Wiederholen' }).click();
+  await warteBis(async () => (await anzahl('karte/striche')) === 1, 'wieder gelöscht');
+  await p.getByRole('button', { name: 'Alle löschen' }).click();
+  assert.equal(await anzahl('karte/striche'), 1, 'fragt zuerst');
+  await p.getByRole('button', { name: 'Ja, alle Linien löschen' }).click();
+  await warteBis(async () => (await anzahl('karte/striche')) === 0, 'alle Linien weg');
+  await p.keyboard.press('Control+z');
+  await warteBis(async () => (await anzahl('karte/striche')) === 1, 'Strg+Z holt sie zurück');
+});
+
+test('Gelände mit großem Pinsel ist ein einziger Schritt im Rückgängig', async () => {
+  const p = M.page, vor = await anzahl('karte/felder');
+  await modus(M, 'Gelände');
+  await p.getByRole('button', { name: '3 Felder breit' }).click();
+  await ziehen(M, [mitte(8, 5), mitte(13, 5)]);
+  await warteBis(async () => (await anzahl('karte/felder')) >= vor + 15, 'breite Spur');
+  await p.getByRole('button', { name: 'Rückgängig' }).click();
+  await warteBis(async () => (await anzahl('karte/felder')) === vor, 'ganze Spur zurück');
+});
+
+test('Schnelles Rückgängig und Wiederholen: die Anzeige bleibt beim letzten Stand', async () => {
+  const p = M.page, linien = () => p.locator('.hex-svg polyline[stroke="#ffffff"]').count(), vor = await linien();
+  await modus(M, 'Zeichnen');
+  await p.getByRole('button', { name: 'Stift' }).click();
+  await ziehen(M, [mitte(8, 6), mitte(13, 6)]);
+  for (const n of ['Rückgängig', 'Wiederholen', 'Rückgängig', 'Wiederholen', 'Rückgängig']) await p.getByRole('button', { name: n }).click();
+  await p.waitForTimeout(2500);
+  assert.equal(await linien(), vor);
+  assert.equal(await anzahl('karte/striche'), vor);
+});
+
+test('Gegner aus dem Kampf: aufstellen, ziehen, Reichweite, Entfernung im Fernkampf', async () => {
+  const p = M.page;
+  await admin('PUT', `parties/${code}/kampf`, { aktiv: true, kr: 1, dran: 'g1', lage: { t: 5 }, gegner: { g1: { name: 'Wolf 1', wesen: 'Wolf', lep: 10, lepMax: 20, at: 10, pa: 5, ini: 12 }, g2: { name: 'Wolf 2', wesen: 'Wolf', lep: 20, lepMax: 20, at: 10, pa: 5, ini: 11 } } });
+  await modus(M, 'Figuren');
+  await p.locator('.kw-figuren .chip', { hasText: 'Wolf 1' }).click();
+  await feldTippen(M, 10, 6);
+  await feldTippen(M, 14, 6); // Wolf 2 ist danach gleich gewählt
+  await warteBis(async () => Object.values((await party('karte/gegner')) ?? {}).filter((g) => g.k).length === 2, 'beide Wölfe stehen');
+  await ziehen(M, [mitte(10, 6), mitte(10, 8)]);
+  const w = await warteBis(async () => Object.values(await party('karte/gegner')).find((g) => g.k === 'g1' && g.r === 8), 'Wolf 1 gezogen');
+  assert.equal(w.c, 10);
+  await feldTippen(M, 10, 8);
+  await p.getByText(/eine Aktion Bewegen reicht/).waitFor();
+  assert.ok(await p.locator('.kw-reichweite').count(), 'Reichweite eingezeichnet');
+  await M.foto('5-reichweite');
+  await feldTippen(M, 10, 8);
+  // Spieler steht auf 13,9, Wolf 1 auf 10,8: mit einem Ziel im Kampf gilt die Entfernung sofort
+  const schritt = () => S.page.evaluate(() => { const h = JSON.parse(localStorage.getItem('dsa41.helden.v1'))[0]; return [globalThis.__herdfeuer.fkSchritt(h), h.kampf.fkm.schritt ?? 0]; });
+  await S.page.goto(app.url + '?test');
+  await S.page.waitForFunction(() => globalThis.__herdfeuer);
+  await warteBis(async () => (await schritt())[0] === 0, 'zwei Gegner, keiner gewählt: keine Entfernung');
+  await admin('PUT', `parties/${code}/kampf/gegner/g2/aus`, true);
+  await warteBis(async () => (await schritt())[0] === 4, 'Entfernung von der Karte');
+  assert.equal((await schritt())[1], 0, 'der Held selbst bleibt unverändert');
+  await admin('DELETE', `parties/${code}/kampf`);
+  await warteBis(async () => (await schritt())[0] === 0, 'nach dem Kampf keine Entfernung mehr');
+});
+
+test('Rückgängig überschreibt keinen neueren Zug des Spielers und gilt nicht für eine andere Karte', async () => {
+  const p = M.page;
+  await modus(M, 'Figuren');
+  await ziehen(M, [mitte(13, 9), mitte(13, 11)]);
+  await warteBis(async () => (await party(`kartemarker/${heldId}`)).r === 11, 'Meister hat gezogen');
+  await admin('PUT', `parties/${code}/kartemarker/${heldId}`, { c: 15, r: 11, t: Date.now() });
+  await p.waitForTimeout(600);
+  await p.getByRole('button', { name: 'Rückgängig' }).click();
+  await p.getByText('inzwischen anders geändert').waitFor();
+  assert.equal((await party(`kartemarker/${heldId}`)).c, 15, 'der Zug des Spielers bleibt');
+  await admin('PUT', `parties/${code}/kartemarker/${heldId}`, { c: 13, r: 9, t: Date.now() });
+  const t = await party('karte/t');
+  await admin('PUT', `parties/${code}/karte/t`, 1);
+  await warteBis(() => p.getByRole('button', { name: 'Rückgängig' }).isDisabled(), 'andere Karte: kein Rückgängig');
+  await admin('PUT', `parties/${code}/karte/t`, t);
+});
+
+test('Nebel verdeckt Gegner nur für Spieler', async () => {
+  const p = M.page;
+  await S.page.locator('nav.bottom').getByText('Spieltisch', { exact: true }).click();
+  await reiter(S, 'Karte');
+  await warteBis(async () => (await S.page.locator('.hex-token:not(.held)').count()) >= 2, 'Spieler sieht die Figuren');
+  await modus(M, 'Nebel');
+  await p.getByRole('button', { name: 'Alles verdecken' }).click();
+  await warteBis(async () => (await S.page.locator('.hex-token:not(.held)').count()) === 0, 'Figuren im Nebel');
+  assert.ok(await p.locator('.hex-token:not(.held)').count(), 'der Meister sieht sie weiter');
+  await ziehen(M, [mitte(9, 8), mitte(12, 8)]);
+  await warteBis(async () => (await S.page.locator('.hex-token:not(.held)').count()) >= 1, 'aufgedeckt');
+  await M.foto('6-nebel');
+  await S.foto('6-nebel');
+  await p.getByRole('button', { name: 'Alles aufdecken' }).click();
+  await warteBis(async () => !(await party('karte/nebel')), 'Nebel weg');
+});
+
+test('Karte speichern, verdeckt laden und zeigen', async () => {
+  const p = M.page;
+  await p.getByRole('button', { name: /^Karteneinstellungen/ }).click();
+  await p.getByRole('button', { name: 'Diese Karte speichern' }).click();
+  await warteBis(() => party('karte/sid'), 'gespeichert');
+  await M.foto('7-einstellungen');
+  await p.getByRole('button', { name: 'Karte beenden (für alle)' }).click();
+  await p.getByRole('button', { name: 'Speichern und beenden' }).click();
+  await warteBis(async () => !(await party('karte')), 'Karte beendet');
+  await p.getByRole('button', { name: 'Laden', exact: true }).click();
+  await warteBis(async () => (await party('karte'))?.verdeckt && (await anzahl('karte/objekte')) >= 2, 'verdeckt geladen');
+  assert.equal(await S.page.locator('.hex-svg').count(), 0, 'Spieler sieht sie noch nicht');
+  await p.getByRole('button', { name: 'Den Spielern zeigen' }).click();
+  await warteBis(async () => !(await party('karte'))?.verdeckt, 'freigegeben');
 });
 
 test('Spieler markiert ein geteiltes Bild, der Meister sieht die Markierung', async () => {

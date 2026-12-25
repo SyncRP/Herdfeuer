@@ -51,6 +51,23 @@ for (const wer of ['Meister', 'Spieler'])
     assert.equal(await p.evaluate((k) => JSON.parse(localStorage[k]).breite, `dsa41.${wer.toLowerCase()}.spalten`), null);
   });
 
+test('Mausrad am äußeren Rand bewegt die nähere Spalte', async () => {
+  for (const p of [M.page, S.page]) {
+    await p.setViewportSize({ width: 2200, height: 520 });
+    await p.waitForTimeout(300);
+    const oben = () => p.evaluate(() => [...document.querySelectorAll('.m-spalte')].map((x) => [Math.round(x.scrollTop), x.scrollHeight - x.clientHeight > 60]));
+    for (const [x, i] of [[20, 0], [2180, 1]]) {
+      const [vor, geht] = (await oben())[i];
+      if (!geht) continue;
+      await p.mouse.move(x, 300);
+      await p.mouse.wheel(0, 50);
+      await p.waitForTimeout(200);
+      assert.ok((await oben())[i][0] > vor, `Spalte ${i} bewegt sich`);
+    }
+    await p.setViewportSize({ width: 1366, height: 768 });
+  }
+});
+
 test('Ohne untere Leiste: „Mehr“ steht oben und öffnet das Menü; einspaltig ist die Leiste wieder da', async () => {
   for (const p of [M.page, S.page]) {
     assert.equal(await p.locator('nav.bottom').isVisible(), false);

@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: bausteine (seit 1.93.4 aus app.js ausgelagert)
+import { entfernungKarte } from './kartenwerk.js';
 import { mz } from '../zeichen.js';
 import { bundPunkte, folgeZuschlag, nachteilProbe, patzerAnpassen, repEigenschaften, repProbe, spontanRep, traegtMetall, zauberRep } from '../kern/repraesentation.js';
 import { auPJeWunde, falscheHand, waffenLaenge, zoneMitSchild } from '../kern/manoever.js';
@@ -76,6 +77,7 @@ import {
   ti,
   ui,
   fkEntfIndex,
+  fkSchritt,
   fkLadezeit,
   fkReichweiten,
   geschossRegel,
@@ -1240,7 +1242,7 @@ function gi(e, t, n = Math.random) {
     w = si(e, _fn);
     let t = e.kampf.fkm;
     (i.z(
-      `Fernkampf-Modifikatoren (${t.maxEntf ? `günstigste Entfernung` : Number(t.schritt) > 0 && fkReichweiten(e) ? `${jn.entf[fkEntfIndex(e)]}, ${t.schritt} Schritt` : t.entf}, Ziel ${t.gr}, ${t.deck}, ${t.bew}, ${t.sicht}, ${t.schuss})`,
+      `Fernkampf-Modifikatoren (${t.maxEntf ? `günstigste Entfernung` : fkSchritt(e) > 0 && fkReichweiten(e) ? `${jn.entf[fkEntfIndex(e)]}, ${fkSchritt(e)} Schritt${entfernungKarte(e) ? ` laut Karte` : ``}` : t.entf}, Ziel ${t.gr}, ${t.deck}, ${t.bew}, ${t.sicht}, ${t.schuss})`,
       mitVorzeichen(-w),
     ),
       _fn.forEach((e) => i.z(e, `eingerechnet`)),
@@ -1252,7 +1254,7 @@ function gi(e, t, n = Math.random) {
       P(e, `Eisenhagel`) && t.hagel > 1 && Yr.includes(d) && ((T0) => (i.z(`Eisenhagel: ${T0} Geschosse (doppelte Zahl), TP einzeln würfeln`, mitVorzeichen(-2 * T0)), (w += 2 * T0), t.hagelZiele > 1 && (i.z(`Eisenhagel: ${t.hagelZiele} Ziele (je weiteres +5)`, mitVorzeichen(-5 * (t.hagelZiele - 1))), (w += 5 * (t.hagelZiele - 1)))))(Math.min(5, t.hagel)),
       P(e, `Geschützmeister`) && d === `Belagerungswaffen` && (i.z(`SF Geschützmeister`, `+2`), (w -= 2)),
       vnWirkungS(e, `Entfernungssinn`) && (i.z(`Vorteil Entfernungssinn`, `+2`), (w -= 2)),
-      vnWirkungS(e, `Farbenblind`) && (Number(t.schritt) > 0 ? Number(t.schritt) : (fkReichweiten(e, l?.w)?.[Math.max(0, fkEntfIndex(e) - 1)] ?? 0)) > 50 && (i.z(`Nachteil Farbenblind (über 50 Schritt)`, `−4`), (w += 4)),
+      vnWirkungS(e, `Farbenblind`) && (fkSchritt(e) > 0 ? fkSchritt(e) : (fkReichweiten(e, l?.w)?.[Math.max(0, fkEntfIndex(e) - 1)] ?? 0)) > 50 && (i.z(`Nachteil Farbenblind (über 50 Schritt)`, `−4`), (w += 4)),
       l &&
         regelAn(e, `FKOpt`) &&
         (T = t.maxEntf

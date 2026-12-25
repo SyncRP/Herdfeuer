@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: kampf (seit 1.93.4 aus app.js ausgelagert)
+import { entfernungKarte, entfernungVonHand } from './kartenwerk.js';
 import { Zeichen, kachel, mz } from '../zeichen.js';
 import { istMetall } from '../kern/repraesentation.js';
 import { BegleiterAktionen, beglKampfId, begleiterIniSetzen, kampfBegleiter } from './begleiterkampf.js';
@@ -66,6 +67,7 @@ import {
   koecherText,
   GESCHOSS_STANDARD,
   fkEntfIndex,
+  fkSchritt,
   fkAktuelleWaffe,
   fkLadezeit,
 } from '../kern/kampf.js';
@@ -1927,8 +1929,8 @@ function Yl({ blatt } = {}) {
       })(),
       // 1.98.1: Entfernung in Schritt – die Stufe ergibt sich aus den Reichweiten der Waffe (mit Waffenmeister-Bonus)
       !t.maxEntf && jsx(`div`, { class: `row`, style: `gap:8px;align-items:center;margin:0 0 6px`, children: [
-        jsx(`span`, { class: `grow`, children: [jsx(`b`, { children: `Entfernung in Schritt` }), jsx(`span`, { class: `small muted`, style: `display:block`, children: fkReichweiten(e) ? `${fkAktuelleWaffe(e)?.name}: ${fkReichweiten(e).join(` / `)} Schritt${Number(t.schritt) > 0 ? ` → ${jn.entf[fkEntfIndex(e)]}` : ` · 0 = Stufe von Hand wählen`}` : `Für die gewählte Fernwaffe sind keine Reichweiten eingetragen.` })] }),
-        jsx(Zaehler, { value: Number(t.schritt) || 0, min: 0, max: 999, onChange: (v) => heldAendern((n) => { n.kampf.fkm.schritt = v; }) }),
+        jsx(`span`, { class: `grow`, children: [jsx(`b`, { children: `Entfernung in Schritt` }), jsx(`span`, { class: `small muted`, style: `display:block`, children: fkReichweiten(e) ? `${fkAktuelleWaffe(e)?.name}: ${fkReichweiten(e).join(` / `)} Schritt${fkSchritt(e) > 0 ? ` → ${jn.entf[fkEntfIndex(e)]}` : ` · 0 = Stufe von Hand wählen`}${entfernungKarte(e) ? ` (laut Karte)` : ``}` : `Für die gewählte Fernwaffe sind keine Reichweiten eingetragen.` })] }),
+        jsx(Zaehler, { value: fkSchritt(e), min: 0, max: 999, onChange: (v) => (entfernungVonHand(), heldAendern((n) => { n.kampf.fkm.schritt = v; })) }),
       ] }),
       // 1.136: Eisenhagel – mehrere Wurfgeschosse zugleich
       P(e, `Eisenhagel`) && jsx(`div`, { class: `row`, style: `gap:8px;align-items:center;margin:0 0 6px`, children: [

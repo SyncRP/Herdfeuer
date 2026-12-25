@@ -1,5 +1,7 @@
 // Herdfeuer – Oberfläche: karte (seit 1.93.4 aus app.js ausgelagert)
-import { mz } from '../zeichen.js';
+import { Zeichen, mz } from '../zeichen.js';
+import { gegnerWesen } from '../kern/gegner.js';
+import { karteDaten, karteMerken, karteSchreiben, karteTun, karteVergessen, karteVor, karteZurueck, karten, kartenLaden, nebelSetzen, nebelVerdeckt, verlaufLeeren, verlaufStand } from './kartenwerk.js';
 import {
   FARB_NAMEN,
   Fragment,
@@ -22,17 +24,19 @@ import {
   jsx,
   karteModus,
   partyDaten,
-  partyServer,
   partySitzung,
   useEffect,
   useRef,
   useState,
+  notizOffen,
+  versionVergleich,
   zeigeMeldung,
 } from '../app.js';
 import {
   G,
   Zaehler,
   InfoI,
+  Sheet,
 } from './bausteine.js';
 import {
   portraitPfad,
@@ -322,6 +326,25 @@ function zugAbstand(z, x, y) {
   return best;
 }
 
+// 1.153: Abstand eines Punkts zu einer gezeichneten Linie (für den Radierer)
+function strichAbstand(st, [x, y]) {
+  let p = String(st.p || ``).split(` `).map((q) => q.split(`,`).map(Number)),
+    best = p.length === 1 ? Math.hypot(p[0][0] - x, p[0][1] - y) : 1 / 0;
+  for (let i = 1; i < p.length; i++) {
+    let [ax, ay] = p[i - 1],
+      dx = p[i][0] - ax,
+      dy = p[i][1] - ay,
+      t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    best = Math.min(best, Math.hypot(ax + t * dx - x, ay + t * dy - y));
+  }
+  return best;
+}
+/** Bewegungsweiten einer Figur in Schritt (Bestiarium: „1/25“ = Boden/Flug, „0,5“ möglich), je Wunde −1; leer ohne Angabe */
+function gsListe(gs, wunden = 0) {
+  let l = (String(gs ?? ``).match(/\d+(?:[.,]\d+)?/g) ?? []).map((x) => Number(x.replace(`,`, `.`)));
+  return [...new Set(l.map((x) => (wunden && x > 1 ? Math.max(1, x - wunden) : x)))];
+}
+
 function hexStartAnsicht(welt, m) {
   let b = Math.min(welt.b + 1, 13 * HEX_S3),
     h = b * 1.25,
@@ -368,22 +391,8 @@ function hexKuerzel(n) {
   );
 }
 
-async function karteSchreiben(pfad, wert) {
-  let s = partySitzung.value;
-  if (!s) return;
-  try {
-    await partyServer.value.setzen(s.code, pfad, wert);
-  } catch (t) {
-    zeigeMeldung(
-      /401|Berechtigung/.test(String(t?.message))
-        ? `Die Karte ist auf dem Server noch nicht erlaubt. Der Meister muss die Firebase-Regeln erneuern (neu seit 1.41: „karte“, „kartemarker“, „kartepings“).`
-        : t.message,
-      !1,
-    );
-  }
-}
-
 function karteBeenden() {
+  verlaufLeeren();
   return Promise.all([karteSchreiben(`karte`, null), karteKinderLoeschen(`kartemarker`), karteKinderLoeschen(`kartepings`)]);
 }
 
@@ -403,6 +412,7 @@ function KarteNeu() {
     [ze, setZe] = useState(18),
     [bild, setBild] = useState(``),
     [fehler, setFehler] = useState(``),
+    [zeigen, setZeigen] = useState(!0),
     anlegen = async () => {
       let k = { aktiv: !0, t: Date.now(), titel: titel.trim(), spalten: sp, zeilen: ze };
       if (bild) {
@@ -414,6 +424,8 @@ function KarteNeu() {
         ((k.bild = { daten: bild, x: w.x, y: w.y, b: w.b, o: 1 }),
           (k.zeilen = Math.max(4, Math.ceil((w.b * ratio - 0.5) / 1.5) + 1)));
       }
+      zeigen || (k.verdeckt = !0);
+      verlaufLeeren();
       (await karteSchreiben(`karte`, k), (karteModus.value = bild ? `bewegen` : `felder`));
     };
   return jsx(`div`, {
@@ -455,17 +467,20 @@ function KarteNeu() {
       bild && jsx(`img`, { src: bild, alt: ``, class: `bild-vorschau` }),
       bild && jsx(`button`, { class: `btn ton block`, style: `margin-top:6px`, onClick: () => setBild(``), children: `Ohne Bild` }),
       fehler && jsx(`div`, { class: `warn`, style: `margin-top:8px`, children: fehler }),
-      jsx(`button`, { class: `btn block`, style: `margin-top:14px`, onClick: anlegen, children: `Karte erstellen und teilen` }),
+      jsx(`label`, { class: `fl`, style: `margin-top:12px`, children: `Spieler sehen die Karte` }),
+      jsx(G, { value: zeigen ? `an` : `aus`, options: [[`an`, `Sofort`], [`aus`, `Erst nach Freigabe`]], onChange: (v) => setZeigen(v === `an`) }),
+      jsx(`button`, { class: `btn block`, style: `margin-top:14px`, onClick: anlegen, children: zeigen ? `Karte erstellen und teilen` : `Karte verdeckt erstellen` }),
+      jsx(GespeicherteKarten, {}),
     ],
   });
 }
 
 function Hexkarte({ mitglieder }) {
   let s = partySitzung.value,
-    d = partyDaten.value,
+    d = karteDaten(),
     k = d?.karte,
     meister = istMeister.value;
-  if (!k?.aktiv) return meister ? jsx(KarteNeu, {}) : jsx(`div`, { class: `card leer`, children: `Der Meister hat noch keine Karte geteilt.` });
+  if (!k?.aktiv || (k.verdeckt && !meister)) return meister ? jsx(KarteNeu, {}) : jsx(`div`, { class: `card leer`, children: `Der Meister hat noch keine Karte geteilt.` });
   return jsx(HexkarteAnsicht, { k, d, s, meister, mitglieder });
 }
 
@@ -487,6 +502,16 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
     [hinweis, setHinweis] = useState(null),
     [live, setLive] = useState(null),
     [einst, setEinst] = useState(!1),
+    [radierer, setRadierer] = useState(!1),
+    [radPunkt, setRadPunkt] = useState(null),
+    [pinsel, setPinsel] = useState(0),
+    [nebelArt, setNebelArt] = useState(`auf`),
+    [entwurf, setEntwurf] = useState(null),
+    [setzen, setSetzen] = useState(null),
+    [ziehFig, setZiehFig] = useState(null),
+    [zu, setZu] = useState(!1),
+    [frage, setFrage] = useState(null),
+    [gsWahl, setGsWahl] = useState({}),
     [, tick] = useState(0),
     zeiger = useRef(new Map()),
     geste = useRef(null),
@@ -502,14 +527,38 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
     dranName = dranArt === `held` ? mitglieder[kampfK.dran]?.held : dranArt === `gegner` ? kampfK.gegner[kampfK.dran]?.name : kampfK?.aktiv && /~/.test(kampfK.dran ?? ``) ? beglName(...kampfK.dran.split(`~`)) : null,
     gegner = k.gegner ?? {},
     pings = d?.kartepings ?? {},
-    felder = k.felder ?? {},
+    felder = entwurf?.art === `felder` ? entwurf.wert ?? {} : (k.felder ?? {}),
+    nebel = entwurf?.art === `nebel` ? entwurf.wert : k.nebel,
+    imNebel = (c, r) => nebelVerdeckt(nebel, c, r),
+    // 1.153: Figuren hängen an den Gegnern der Kampfliste (k = Kennung im Kampf)
+    kampfG = kampfK?.aktiv ? (kampfK.gegner ?? {}) : {},
+    figur = (g) => {
+      let q = g?.k ? kampfG[g.k] : null;
+      return { q, name: q?.name ?? g?.name ?? `Gegner`, dran: !!kampfK?.aktiv && !!kampfK.dran && (g?.k ? kampfK.dran === g.k : dranArt === `gegner` && !!dranName && g?.name === dranName) };
+    },
+    ungesetzt = Object.entries(kampfG).filter(([id, g]) => g && !g.aus && !Object.values(gegner).some((x) => x?.k === id)),
     objekte = k.objekte ?? {},
     zuege = k.zuege ?? {},
     zugFertig = () => {
-      zugPunkte.length >= 2 && karteSchreiben(`karte/zuege/z${Date.now().toString(36)}`, { typ: zugTyp, p: zugPunkte });
+      zugPunkte.length >= 2 && karteTun([[`karte/zuege/z${Date.now().toString(36)}`, { typ: zugTyp, p: zugPunkte }]]);
       (setZugPunkte([]), setZugTyp(null));
     },
     ganz = { x: welt.x - 0.5, y: welt.y - 0.5, b: welt.b + 1, h: welt.h + 1 },
+    // 1.153: Die Karte bleibt immer im Bild – höchstens 40 % der Fläche dürfen daneben leer sein (Platz für die Werkzeuge)
+    begrenzt = (n) => {
+      let el = svg.current?.getBoundingClientRect();
+      if (!el?.width || !el.height) return n;
+      let sk = Math.max(n.b / el.width, n.h / el.height),
+        eng = (mitte, sicht, a, l) => {
+          let x = mitte - sicht / 2,
+            lo = a - sicht * 0.4,
+            hi = a + l - sicht * 0.6;
+          return Math.min(Math.max(x, Math.min(lo, hi)), Math.max(lo, hi)) + sicht / 2;
+        };
+      return { ...n, x: eng(n.x + n.b / 2, sk * el.width, welt.x, welt.b) - n.b / 2, y: eng(n.y + n.h / 2, sk * el.height, welt.y, welt.h) - n.h / 2 };
+    },
+    setAnsicht = (n) => setView(begrenzt(n)),
+    maxB = Math.max(welt.b, welt.h * 0.8) * 1.3,
     v = view ?? hexStartAnsicht(welt, s.heldId ? (d?.kartemarker ?? {})[s.heldId] : null),
     jetzt = Date.now(),
     aktivePings = Object.entries(pings).filter(([, p]) => p && jetzt - p.t < 6000),
@@ -526,9 +575,9 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
     },
     zoomen = (f, um) => {
       let c = um ?? [v.x + v.b / 2, v.y + v.h / 2],
-        nb = Math.min(welt.b * 3, Math.max(4, v.b / f)),
+        nb = Math.min(maxB, Math.max(4, v.b / f)),
         g = nb / v.b;
-      setView({ x: c[0] - (c[0] - v.x) * g, y: c[1] - (c[1] - v.y) * g, b: nb, h: v.h * g });
+      setAnsicht({ x: c[0] - (c[0] - v.x) * g, y: c[1] - (c[1] - v.y) * g, b: nb, h: v.h * g });
     },
     tokenBei = (cr) => {
       for (let [id, m] of Object.entries(marker)) if (m && m.c === cr[0] && m.r === cr[1]) return { art: `spieler`, id };
@@ -537,16 +586,23 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
       return null;
     },
     zeigen = (txt) => (setHinweis({ txt, t: Date.now() }), setTimeout(() => setHinweis((h) => (h && Date.now() - h.t >= 2900 ? null : h)), 3000)),
+    // Rückgängig gibt es nur für den Meister; Spieler setzen allein ihre eigenen Marker
+    schreib = (l, gruppe) => (meister ? karteTun(l, gruppe) : l.forEach(([p, w]) => karteSchreiben(p, w))),
+    bewegeGegner = (id, cr) => {
+      let g = gegner[id];
+      g && (schreib([[`karte/gegner/${id}`, { ...g, c: cr[0], r: cr[1] }]]), zeigen(`${figur(g).name}: ${hexAbstand([g.c, g.r], cr)} Schritt`));
+    },
+    bewege = (t, cr) => (t.art === `spieler` ? bewegeSpieler(t.id, cr) : t.art === `begleiter` ? bewegeBegleiter(t.id, cr) : bewegeGegner(t.id, cr)),
     bewegeBegleiter = (hb, cr) => {
       let [h, b] = hb.split(`/`),
         alt = bmarker[h]?.[b],
         dist = alt ? hexAbstand([alt.c, alt.r], cr) : null;
-      (karteSchreiben(`begleitermarker/${h}/${b}`, { c: cr[0], r: cr[1], t: Date.now() }), dist !== null && zeigen(`${beglName(h, b)}: ${dist} Schritt`));
+      (schreib([[`begleitermarker/${h}/${b}`, { c: cr[0], r: cr[1], t: Date.now() }]]), dist !== null && zeigen(`${beglName(h, b)}: ${dist} Schritt`));
     },
     bewegeSpieler = (id, cr) => {
       let alt = marker[id],
         dist = alt ? hexAbstand([alt.c, alt.r], cr) : null;
-      (karteSchreiben(`kartemarker/${id}`, { c: cr[0], r: cr[1], t: Date.now() }),
+      (schreib([[`kartemarker/${id}`, { c: cr[0], r: cr[1], t: Date.now() }]]),
         dist !== null && zeigen(`${mitglieder?.[id]?.held || `Marker`}: ${dist} Schritt`));
     },
     // 1.69.1: Treffer über die echte (gedrehte) Objektfläche, kleinstes Objekt zuerst
@@ -583,7 +639,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
       if (modus === `ping`) return imRaster(cr) && karteSchreiben(`kartepings/${meister ? `meister` : s.heldId}`, { c: cr[0], r: cr[1], t: Date.now() });
       if (modus === `messen`) {
         if (!mass || mass.b) return setMass({ a: cr });
-        return (setMass({ ...mass, b: cr }), zeigen(`Abstand: ${hexAbstand(mass.a, cr)} Schritt`));
+        return setMass({ ...mass, b: cr });
       }
       if (!imRaster(cr)) return;
       if (modus === `objekte` && meister && zugTyp) {
@@ -594,51 +650,108 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
       if (modus === `objekte` && meister) {
         let da = objektBei(pt),
           platz = (typ, alt) => platzBei(typ, alt, pt);
-        if (objWahl && objekte[objWahl] && !(da && da[0] === objWahl)) return (karteSchreiben(`karte/objekte/${objWahl}`, platzBei(objekte[objWahl].typ, objekte[objWahl], pt)), setObjWahl(null));
+        if (objWahl && objekte[objWahl] && !(da && da[0] === objWahl)) return (karteTun([[`karte/objekte/${objWahl}`, platzBei(objekte[objWahl].typ, objekte[objWahl], pt)]]), setObjWahl(null));
         // 1.76: Ist oben ein Objekt gewählt, setzt ein Tipp immer ein neues – auch neben/auf ein vorhandenes (Verschieben per Ziehen)
         if (da && !objTyp) return (setZugWahl(null), setObjWahl(objWahl === da[0] ? null : da[0]));
-        if (objTyp && HEX_IN_MAUER.includes(objTyp) && zugAufMauer(zuege, pt[0], pt[1])) return (setZugWahl(null), karteSchreiben(`karte/objekte/o${Date.now().toString(36)}`, platz(objTyp)));
+        if (objTyp && HEX_IN_MAUER.includes(objTyp) && zugAufMauer(zuege, pt[0], pt[1])) return (setZugWahl(null), karteTun([[`karte/objekte/o${Date.now().toString(36)}`, platz(objTyp)]]));
         let zt = Object.entries(zuege).find(([, z]) => z && zugAbstand(z, pt[0], pt[1]) < HEX_ZUEGE[z.typ]?.h / 2);
         if (zt && (!objTyp || zugWahl)) return (setObjWahl(null), setZugWahl(zugWahl === zt[0] ? null : zt[0]));
         setZugWahl(null);
         if (!objTyp) return zt && setZugWahl(zt[0]);
-        return karteSchreiben(`karte/objekte/o${Date.now().toString(36)}`, platz(objTyp));
+        return karteTun([[`karte/objekte/o${Date.now().toString(36)}`, platz(objTyp)]]);
       }
       if (modus === `marker` && !meister && s.heldId) return setzeWen ? bewegeBegleiter(`${s.heldId}/${setzeWen}`, cr) : bewegeSpieler(s.heldId, cr);
       if (modus === `figuren` && meister) {
         let t = tokenBei(cr);
-        if (wahl && !(t && t.id === wahl.id)) {
-          if (wahl.art === `spieler`) bewegeSpieler(wahl.id, cr);
-          else if (wahl.art === `begleiter`) bewegeBegleiter(wahl.id, cr);
-          else {
-            let g = gegner[wahl.id];
-            (karteSchreiben(`karte/gegner/${wahl.id}`, { ...g, c: cr[0], r: cr[1] }), g && zeigen(`${g.name}: ${hexAbstand([g.c, g.r], cr)} Schritt`));
-          }
-          return setWahl(null);
+        if (setzen?.art === `gegner` && !ungesetzt.some(([x]) => x === setzen.id)) return (setSetzen(null), zeigen(`${setzen.name} ist nicht mehr im Kampf.`));
+        if (setzen) {
+          let { art, id, name } = setzen;
+          if (art === `spieler`) bewegeSpieler(id, cr);
+          else if (art === `begleiter`) bewegeBegleiter(id, cr);
+          else schreib([[`karte/gegner/g${Date.now().toString(36)}`, { name, c: cr[0], r: cr[1], ...(id ? { k: id } : {}) }]]);
+          // der nächste Gegner aus dem Kampf ist gleich gewählt
+          let rest = art === `gegner` ? ungesetzt.filter(([x]) => x !== id)[0] : null;
+          return setSetzen(rest ? { art: `gegner`, id: rest[0], name: rest[1].name } : null);
         }
-        if (t) return setWahl(wahl && wahl.id === t.id ? null : t);
-        let n = Object.keys(gegner).length + 1,
-          id = `g` + Date.now().toString(36);
-        karteSchreiben(`karte/gegner/${id}`, { name: `Gegner ${n}`, c: cr[0], r: cr[1] });
+        if (wahl && !(t && t.id === wahl.id)) return (bewege(wahl, cr), setWahl(null));
+        if (t) return setWahl(wahl ? null : t);
+        zeigen(`Wähle zuerst eine Figur aus.`);
       }
     },
+    // 1.153: Pinsel – Radius 0, 1 oder 2 Felder
+    fleck = ([c, r]) => {
+      let l = [];
+      for (let y = r - pinsel; y <= r + pinsel; y++) for (let x = c - pinsel - 1; x <= c + pinsel + 1; x++) imRaster([x, y]) && hexAbstand([c, r], [x, y]) <= pinsel && l.push(`${x},${y}`);
+      return l;
+    },
+    radR = () => {
+      let el = svg.current?.getBoundingClientRect();
+      return el?.width ? Math.max(v.b / el.width, v.h / el.height) * 13 : 0.5;
+    },
+    radiere = (pt) => {
+      let g = geste.current,
+        von = g.letzter ?? pt,
+        rad = radR(),
+        n = Math.max(1, Math.ceil(Math.hypot(pt[0] - von[0], pt[1] - von[1]) / rad)),
+        spur = Array.from({ length: n }, (_, i) => [von[0] + ((pt[0] - von[0]) * (i + 1)) / n, von[1] + ((pt[1] - von[1]) * (i + 1)) / n]),
+        weg = Object.entries(k.striche ?? {}).filter(([id, st]) => st && !g.weg.has(id) && spur.some((q) => strichAbstand(st, q) <= rad + (st.d || 0) / 2));
+      g.letzter = pt;
+      setRadPunkt([pt[0], pt[1], rad]);
+      weg.forEach(([id]) => g.weg.add(id));
+      weg.length && karteTun(weg.map(([id]) => [`karte/striche/${id}`, null]), g.gruppe);
+    },
     malen = (pt, start) => {
-      if (modus === `felder`) {
-        let cr = hexAusPunkt(pt[0], pt[1]);
-        if (!imRaster(cr)) return;
-        let key = `${cr[0]},${cr[1]}`;
-        if (geste.current?.letztes === key) return;
-        geste.current && (geste.current.letztes = key);
-        let neu = gel === `leer` ? null : gel;
-        (felder[key] ?? null) !== neu && karteSchreiben(`karte/felder/${key}`, neu);
+      let g = geste.current;
+      if (!g) return;
+      if (modus === `freihand` && radierer) return radiere(pt);
+      if (modus === `felder` || modus === `nebel`) {
+        let von = g.letzter ?? pt,
+          n = Math.max(1, Math.ceil(Math.hypot(pt[0] - von[0], pt[1] - von[1]) / 0.7)),
+          l = new Set();
+        g.letzter = pt;
+        for (let i = 1; i <= n; i++) fleck(hexAusPunkt(von[0] + ((pt[0] - von[0]) * i) / n, von[1] + ((pt[1] - von[1]) * i) / n)).forEach((f) => l.add(f));
+        l = [...l].filter((f) => !g.gemalt.has(f));
+        if (!l.length) return;
+        l.forEach((f) => g.gemalt.add(f));
+        if (modus === `nebel`) g.wert = nebelSetzen(g.wert === void 0 ? k.nebel : g.wert, l, nebelArt === `zu`);
+        else {
+          g.wert = { ...(g.wert ?? k.felder ?? {}) };
+          for (let f of l) gel === `leer` ? delete g.wert[f] : (g.wert[f] = gel);
+        }
+        setEntwurf({ art: modus, wert: g.wert });
       } else if (modus === `freihand`) {
-        let g = geste.current;
-        if (!g) return;
         start ? (g.punkte = [pt]) : Math.hypot(pt[0] - g.punkte[g.punkte.length - 1][0], pt[1] - g.punkte[g.punkte.length - 1][1]) > 0.08 && g.punkte.push(pt);
         setLive([...g.punkte]);
       }
     },
-    malModus = meister && (modus === `felder` || modus === `freihand`);
+    malModus = meister && [`felder`, `freihand`, `nebel`].includes(modus);
+  let zurueck = () => (zugTyp && zugPunkte.length ? setZugPunkte(zugPunkte.slice(0, -1)) : karteZurueck()),
+    zurueckRef = useRef(null);
+  zurueckRef.current = zurueck;
+  useEffect(() => {
+    if (!meister) return;
+    let f = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.querySelector(`.sheet`)) return;
+      let t = e.key.toLowerCase();
+      t === `z` ? (e.preventDefault(), e.shiftKey ? karteVor() : zurueckRef.current()) : t === `y` && (e.preventDefault(), karteVor());
+    };
+    return (addEventListener(`keydown`, f), () => removeEventListener(`keydown`, f));
+  }, [meister]);
+  // 1.153: Die Karte endet genau über der unteren Leiste, damit die Werkzeuge immer sichtbar sind
+  useEffect(() => {
+    let el = svg.current?.parentElement;
+    if (!el || voll) return;
+    let mess = () => {
+        let leiste = document.querySelector(`nav.bottom:not(.weg)`)?.getBoundingClientRect().height ?? 0;
+        el.style.setProperty(`--kh`, `${Math.max(300, Math.round(window.innerHeight - (el.getBoundingClientRect().top + window.scrollY) - leiste - 12))}px`);
+      },
+      ob = new ResizeObserver(mess),
+      m = el.closest(`main`);
+    mess();
+    m && ob.observe(m);
+    addEventListener(`resize`, mess);
+    return () => (ob.disconnect(), removeEventListener(`resize`, mess));
+  }, [voll]);
   useEffect(() => {
     if (!aktivePings.length) return;
     let t = setInterval(() => tick((n) => n + 1), 500);
@@ -649,14 +762,18 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
       if (zeiger.current.size === 2) {
         let [a, b] = [...zeiger.current.values()];
         geste.current = { art: `pinch`, d: Math.hypot(a[0] - b[0], a[1] - b[1]), v: { ...v }, mitte: welt2({ clientX: (a[0] + b[0]) / 2, clientY: (a[1] + b[1]) / 2 }) };
-        return setLive(null);
+        return (setLive(null), setEntwurf(null), setZiehFig(null), setZiehObj(null), setRadPunkt(null));
       }
       let pt = welt2(ev),
         // 1.72: Objekte per Drag & Drop verschieben (Meister, Objekte-Modus, kein Linienzug aktiv)
         oz = modus === `objekte` && meister && !zugTyp ? objektBei(pt) : null;
       if (oz) return (geste.current = { art: `objekt`, id: oz[0], sx: ev.clientX, sy: ev.clientY, pt, dx: oz[3] - pt[0], dy: oz[4] - pt[1], bewegt: !1 });
-      geste.current = { art: malModus ? `malen` : `zug`, sx: ev.clientX, sy: ev.clientY, v: { ...v }, pt, bewegt: !1 };
-      malModus && malen(pt, !0);
+      // 1.153: Figuren lassen sich ziehen – der Meister alle, Spieler ihre eigenen
+      let ft = ((modus === `figuren` && meister) || (modus === `marker` && !meister)) && tokenBei(hexAusPunkt(pt[0], pt[1]));
+      if (ft && (meister || ft.id === s.heldId || (ft.art === `begleiter` && ft.id.startsWith(`${s.heldId}/`)))) return (geste.current = { art: `figur`, t: ft, sx: ev.clientX, sy: ev.clientY, pt, bewegt: !1 });
+      geste.current = { art: malModus ? `malen` : `zug`, sx: ev.clientX, sy: ev.clientY, v: { ...v }, pt, bewegt: !1, weg: new Set(), gemalt: new Set(), gruppe: `radieren${Date.now()}` };
+      // Radierer: erst beim Wischen oder Loslassen, sonst löscht der Zwei-Finger-Zoom
+      malModus && (modus === `freihand` && radierer ? setRadPunkt([pt[0], pt[1], radR()]) : malen(pt, !0));
     },
     zug = (ev) => {
       if (!zeiger.current.has(ev.pointerId)) return;
@@ -667,11 +784,23 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
         let [a, b] = [...zeiger.current.values()],
           dd = Math.hypot(a[0] - b[0], a[1] - b[1]),
           f = dd / g.d,
-          nb = Math.min(welt.b * 3, Math.max(4, g.v.b / f)),
+          nb = Math.min(maxB, Math.max(4, g.v.b / f)),
           q = nb / g.v.b;
-        return setView({ x: g.mitte[0] - (g.mitte[0] - g.v.x) * q, y: g.mitte[1] - (g.mitte[1] - g.v.y) * q, b: nb, h: g.v.h * q });
+        return setAnsicht({ x: g.mitte[0] - (g.mitte[0] - g.v.x) * q, y: g.mitte[1] - (g.mitte[1] - g.v.y) * q, b: nb, h: g.v.h * q });
       }
-      if (g.art === `malen`) return malen(welt2(ev));
+      if (g.art === `malen`) {
+        if (modus === `freihand` && radierer && !g.bewegt) {
+          if (Math.hypot(ev.clientX - g.sx, ev.clientY - g.sy) < 6) return;
+          g.bewegt = !0;
+          g.letzter = g.pt;
+        }
+        return malen(welt2(ev));
+      }
+      if (g.art === `figur`) {
+        if (!g.bewegt && Math.hypot(ev.clientX - g.sx, ev.clientY - g.sy) < 8) return;
+        g.bewegt = !0;
+        return setZiehFig({ ...g.t, p: welt2(ev), start: g.pt });
+      }
       if (g.art === `objekt`) {
         if (!g.bewegt && Math.hypot(ev.clientX - g.sx, ev.clientY - g.sy) < 8) return;
         g.bewegt = !0;
@@ -685,7 +814,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
         g.bewegt = !0;
         let el = svg.current.getBoundingClientRect(),
           sk = Math.max(g.v.b / el.width, g.v.h / el.height);
-        setView({ ...g.v, x: g.v.x - dx * sk, y: g.v.y - dy * sk });
+        setAnsicht({ ...g.v, x: g.v.x - dx * sk, y: g.v.y - dy * sk });
       }
     },
     hoch = (ev) => {
@@ -695,6 +824,18 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
       geste.current = null;
       if (!g) return;
       if (g.art === `zug` && !g.bewegt && modus !== `bewegen`) tippen(g.pt);
+      if (g.art === `malen` && modus === `freihand` && radierer && !g.bewegt && ev.type !== `pointercancel`) (geste.current = g), radiere(g.pt), (geste.current = null);
+      setRadPunkt(null);
+      if (g.art === `figur`) {
+        setZiehFig(null);
+        let cr = hexAusPunkt(...welt2(ev));
+        if (ev.type === `pointercancel`) return;
+        return g.bewegt ? imRaster(cr) && (bewege(g.t, cr), setWahl(null)) : tippen(g.pt);
+      }
+      if (g.art === `malen` && (modus === `felder` || modus === `nebel`)) {
+        g.wert !== void 0 && karteTun([[`karte/${modus}`, g.wert && Object.keys(g.wert).length ? g.wert : null]]);
+        return setEntwurf(null);
+      }
       if (g.art === `objekt`) {
         if (!g.bewegt) return tippen(g.pt);
         let q = welt2(ev),
@@ -702,16 +843,14 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
           o = objekte[g.id];
         setZiehObj(null);
         if (!o || !imRaster(hexAusPunkt(ziel[0], ziel[1]))) return;
-        return (karteSchreiben(`karte/objekte/${g.id}`, platzBei(o.typ, o, ziel)), setZugWahl(null), setObjWahl(g.id));
+        return (karteTun([[`karte/objekte/${g.id}`, platzBei(o.typ, o, ziel)]]), setZugWahl(null), setObjWahl(g.id));
       }
-      if (g.art === `malen` && modus === `freihand` && g.punkte?.length) {
+      if (g.art === `malen` && modus === `freihand` && !radierer && g.punkte?.length) {
         let p = g.punkte.length === 1 ? [g.punkte[0], [g.punkte[0][0] + 0.02, g.punkte[0][1]]] : g.punkte;
-        (karteSchreiben(`karte/striche/s${Date.now().toString(36)}`, { f: stift.f, d: stift.d, t: Date.now(), p: p.slice(0, 800).map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(` `) }),
+        (karteTun([[`karte/striche/s${Date.now().toString(36)}`, { f: stift.f, d: stift.d, t: Date.now(), p: p.filter((_, i) => i % Math.ceil(p.length / 800) === 0 || i === p.length - 1).map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(` `) }]]),
           setLive(null));
       }
     },
-    knopf = (m, l, t) =>
-      jsx(`button`, { class: `hex-modus` + (modus === m ? ` an` : ``), title: t || [l].flat().filter((x) => typeof x == `string`).join(``).trim(), onClick: () => ((karteModus.value = m), setWahl(null), m !== `messen` && setMass(null)), children: l }, m),
     eigen = s.heldId ? marker[s.heldId] : null,
     striche = Object.entries(k.striche ?? {}).sort((a, b) => (a[1].t || 0) - (b[1].t || 0)),
     belegt = (cr) => Object.values(marker).some((m) => m && m.c === cr[0] && m.r === cr[1]) || Object.values(gegner).some((g) => g && g.c === cr[0] && g.r === cr[1]),
@@ -737,7 +876,13 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
         ],
       }, `m` + id);
     },
-    token = (key, cr, farbe, txt, titel, an, gegnerArt, istDran, klein) => {
+    // gezogene Figur folgt dem Finger
+    schub = (id) => {
+      if (ziehFig?.id !== id) return;
+      let o = hexMitte(...hexAusPunkt(...ziehFig.start));
+      return `translate(${(ziehFig.p[0] - o[0]).toFixed(2)} ${(ziehFig.p[1] - o[1]).toFixed(2)})`;
+    },
+    token = (key, cr, farbe, txt, titel, an, gegnerArt, istDran, klein, lep = null) => {
       let [x, y] = hexMitte(cr[0], cr[1]);
       if (klein && belegt(cr)) ((x += 0.6), (y -= 0.55));
       return jsx(`g`, {
@@ -746,59 +891,89 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
           jsx(`title`, { children: titel }),
           istDran && jsx(`circle`, { cx: x, cy: y, r: 1.02, class: `hex-dran-ring` }),
           jsx(`circle`, { cx: x, cy: y, r: klein ? 0.46 : 0.72, "stroke-dasharray": klein ? `0.12 0.08` : void 0, fill: farbe, stroke: an ? `#fff` : gegnerArt ? `#3b0000` : `#0009`, "stroke-width": an ? 0.16 : 0.08 }),
-          jsx(`text`, { x, y: y + (klein ? 0.16 : 0.24), "text-anchor": `middle`, "font-size": klein ? 0.44 : 0.66, "font-weight": 700, fill: gegnerArt ? `#fff` : `#111`, children: txt }),
+          jsx(`text`, { x, y: y + (klein ? 0.16 : gegnerArt ? 0.12 : 0.24), "text-anchor": `middle`, "font-size": klein ? 0.44 : 0.66, "font-weight": 700, fill: gegnerArt ? `#fff` : `#111`, children: txt }),
+          gegnerArt && jsx(`rect`, { x: x - 0.7, y: y + 0.46, width: 1.4, height: 0.34, rx: 0.17, fill: `#000c` }),
+          gegnerArt && jsx(`text`, { x, y: y + 0.7, "text-anchor": `middle`, "font-size": 0.26, "font-weight": 700, fill: `#fff`, children: titel.length > 10 ? titel.slice(0, 9) + `…` : titel }),
+          lep !== null && jsx(`rect`, { x: x - 0.55, y: y + 0.84, width: 1.1, height: 0.11, rx: 0.05, fill: `#000a` }),
+          lep !== null && jsx(`rect`, { x: x - 0.55, y: y + 0.84, width: 1.1 * Math.max(0, Math.min(1, lep)), height: 0.11, rx: 0.05, fill: lep > 0.5 ? `#3fb950` : lep > 0.25 ? `#e3a008` : `#e5534b` }),
         ],
       }, key);
     };
-  return jsx(`div`, {
-    class: `card hex-karte` + (voll ? ` hex-voll` : ``),
-    children: [
-      jsx(`div`, {
-        class: `row`,
-        style: `align-items:center;gap:6px`,
-        children: [
-          jsx(`div`, {
-            class: `grow`,
-            style: `min-width:0`,
-            children: [
-              jsx(`b`, { children: k.titel || `Karte` }),
-              jsx(`div`, { class: `small muted`, children: `${k.spalten}×${k.zeilen} Felder · 1 Feld = 1 Schritt` }),
-            ],
-          }),
-          jsx(`button`, { class: `btn ton zoom-knopf`, "aria-label": voll ? `Vollbild beenden` : `Vollbild`, onClick: () => setVoll(!voll), children: voll ? mz(`✕`) : mz(`⛶`) }),
-        ],
-      }),
-      jsx(`div`, {
-        class: `hex-modi`,
-        children: meister
-          ? [knopf(`bewegen`, mz(`✋ Schieben`)), knopf(`figuren`, mz(`♟ Figuren`)), knopf(`felder`, mz(`⬢ Gelände`)), knopf(`objekte`, mz(`🚪 Objekte`)), knopf(`freihand`, mz(`✏️ Zeichnen`)), knopf(`ping`, mz(`📍 Ping`)), knopf(`messen`, mz(`📏 Messen`))]
-          : [knopf(`marker`, mz(`♟ Marker`), `Tippe ein Feld, um deinen Marker dorthin zu setzen`), knopf(`ping`, mz(`📍 Ping`)), knopf(`messen`, mz(`📏 Messen`)), knopf(`bewegen`, mz(`✋ Schieben`))],
-      }),
-      meister &&
-        modus === `felder` &&
-        jsx(`div`, {
+  let ICON = { bewegen: `✋`, figuren: `♟`, felder: `⬢`, objekte: `🚪`, freihand: `✏`, nebel: `nebel`, messen: `📏`, ping: `📍`, marker: `♟` },
+    werkzeug = (m, l) =>
+      jsx(`button`, {
+        type: `button`,
+        class: `hex-modus` + (modus === m ? ` an` : ``),
+        "aria-pressed": modus === m,
+        "aria-expanded": modus === m && m !== `bewegen` ? !zu : void 0,
+        // Tipp auf das aktive Werkzeug blendet seine Auswahl aus und wieder ein
+        onClick: () => (modus === m ? setZu(!zu) : ((karteModus.value = m), setZu(!1)), setWahl(null), setSetzen(null), setFrage(null), setObjWahl(null), setZugWahl(null), setMass(null)),
+        children: [jsx(Zeichen, { z: ICON[m], gross: !0 }), jsx(`span`, { children: l })],
+      }, m),
+    pinselWahl = jsx(`div`, { class: `kw-gruppe`, role: `group`, "aria-label": `Pinselgröße`, children: [[0, 8, `1 Feld`], [1, 15, `3 Felder breit`], [2, 23, `5 Felder breit`]].map(([n, g, t]) => jsx(`button`, { type: `button`, class: `kw-punkt` + (pinsel === n ? ` an` : ``), "aria-label": t, title: t, "aria-pressed": pinsel === n, onClick: () => setPinsel(n), children: jsx(`i`, { style: `width:${g}px;height:${g}px` }) }, n)) }),
+    chip = (an, text, tun, key) => jsx(`button`, { type: `button`, class: `chip` + (an ? ` on` : ``), "aria-pressed": an, onClick: tun, children: text }, key ?? text),
+    // Rückfrage vor dem Löschen: der Knopf wird zur Frage
+    loeschen = (key, text, ja, tun, moeglich = !0) =>
+      frage === key
+        ? [jsx(`button`, { type: `button`, class: `btn klein`, style: `background:#b3261e;color:#fff`, onClick: () => (tun(), setFrage(null)), children: ja }, key + `j`), jsx(`button`, { type: `button`, class: `btn ton klein`, onClick: () => setFrage(null), children: `Abbrechen` }, key + `n`)]
+        : jsx(`button`, { type: `button`, class: `btn ton klein`, disabled: !moeglich, onClick: () => setFrage(key), children: text }, key),
+    gsVon = (t) => {
+      if (t.art === `spieler`) return gsListe(mitglieder?.[t.id]?.gs);
+      if (t.art === `begleiter`) {
+        let [h, b] = t.id.split(`/`),
+          x = (mitglieder?.[h]?.begleiter ?? []).find((y) => y.id === b);
+        return gsListe(x?.gs, x?.wunden);
+      }
+      let q = figur(gegner[t.id]).q;
+      return q ? gsListe(gegnerWesen(q)?.gs, q.wunden) : [];
+    },
+    ortVon = (t) => (t.art === `spieler` ? marker[t.id] : t.art === `begleiter` ? bmarker[t.id.split(`/`)[0]]?.[t.id.split(`/`)[1]] : gegner[t.id]),
+    nameVon = (t) => (t.art === `spieler` ? mitglieder?.[t.id]?.held : t.art === `begleiter` ? beglName(...t.id.split(`/`)) : figur(gegner[t.id]).name) ?? `Figur`,
+    // Reichweite: gewählte oder gezogene Figur; beim Spieler außerdem, wenn er am Zug ist
+    eigenerZug = !meister && modus === `marker` && kampfK?.aktiv ? (setzeWen ? { art: `begleiter`, id: `${s.heldId}/${setzeWen}` } : kampfK.dran === s.heldId ? { art: `spieler`, id: s.heldId } : null) : null,
+    laeuft = ziehFig ?? wahl ?? eigenerZug,
+    laufOrt = laeuft && ortVon(laeuft),
+    gsAlle = laufOrt ? gsVon(laeuft) : [],
+    // mehrere Gangarten (Boden, Flug …): wählbar, vorgegeben ist die höchste
+    laufWert = gsAlle.includes(gsWahl[laeuft?.id]) ? gsWahl[laeuft.id] : gsAlle.length ? Math.max(...gsAlle) : null,
+    laufGs = Math.floor(laufWert ?? 0),
+    laufPfad = ``;
+  if (laufGs)
+    for (let r = Math.max(0, laufOrt.r - laufGs); r <= Math.min((k.zeilen || 15) - 1, laufOrt.r + laufGs); r++)
+      for (let c = Math.max(0, laufOrt.c - laufGs - 1); c <= Math.min((k.spalten || 20) - 1, laufOrt.c + laufGs + 1); c++)
+        hexAbstand([laufOrt.c, laufOrt.r], [c, r]) <= laufGs && (laufPfad += `M${hexEcken(c, r).map((p) => p.map((x) => x.toFixed(2)).join(` `)).join(`L`)}Z`);
+  let ziehFeld = ziehFig && hexAusPunkt(...ziehFig.p),
+    ziehText = ziehFig && laufOrt && imRaster(ziehFeld) ? `${nameVon(ziehFig)}: ${hexAbstand([laufOrt.c, laufOrt.r], ziehFeld)} Schritt` : null,
+    gsText = laufWert === null ? `` : laufWert === 0 ? `GS 0: bewegt sich nicht.` : laufGs ? `GS ${laufGs}: eine Aktion Bewegen reicht ${laufGs} Schritt weit, Sprinten (2 Aktionen) ${laufGs * 3} Schritt.` : `GS ${String(laufWert).replace(`.`, `,`)}: schafft mit einer Aktion kein ganzes Feld.`,
+    gsChips = gsAlle.length > 1 && jsx(`div`, { class: `chips`, role: `group`, "aria-label": `Bewegungsart`, children: gsAlle.map((x) => chip(x === laufWert, `GS ${String(x).replace(`.`, `,`)}`, () => setGsWahl({ ...gsWahl, [laeuft.id]: x }))) }),
+    heldOhne = ids.filter((id) => !marker[id]),
+    beglOhne = ids.flatMap((h) => (mitglieder?.[h]?.begleiter ?? []).filter((b) => !bmarker[h]?.[b.id]).map((b) => [`${h}/${b.id}`, b.n])),
+    alteApps = meister && (k.verdeckt || nebel) ? ids.filter((id) => versionVergleich(`1.153.0`, mitglieder[id]?.v || `0`) > 0).map((id) => mitglieder[id]?.held || `?`) : [],
+    auswahl = zu
+      ? null
+      : modus === `felder` && meister
+        ? [pinselWahl, jsx(`div`, {
           class: `hex-palette`,
           // 1.76: Übersichtsgelände (ganze Ortschaften) getrennt von Bodentexturen
           children: [false, true].flatMap((uebersicht) => [
             uebersicht && jsx(`div`, { class: `hex-palette-titel`, children: `Übersichtskarte (Reise)` }, `t`),
             ...HEX_GELAENDE.filter(([key]) => !HEX_NUR_ALT.includes(key) && HEX_UEBERSICHT.includes(key) === uebersicht).map(([key, n, f]) =>
-              jsx(`button`, { class: `hex-gel` + (gel === key ? ` an` : ``) + (f ? `` : ` leer`) + (HEX_TEXTUR[key] ? ` tex` : ``), style: HEX_TEXTUR[key] ? { background: `${f} url(${HEX_TEXTUR[key]}) center / 160px` } : f ? { background: f } : {}, onClick: () => setGel(key), children: jsx(`span`, { children: n }) }, key),
+              jsx(`button`, { type: `button`, "aria-pressed": gel === key, class: `hex-gel` + (gel === key ? ` an` : ``) + (f ? `` : ` leer`) + (HEX_TEXTUR[key] ? ` tex` : ``), style: HEX_TEXTUR[key] ? { background: `${f} url(${HEX_TEXTUR[key]}) center / 160px` } : f ? { background: f } : {}, onClick: () => setGel(key), children: jsx(`span`, { children: n }) }, key),
             ),
           ]),
-        }),
-      meister &&
-        modus === `objekte` &&
-        jsx(`div`, {
+        })]
+        : modus === `objekte` && meister
+          ? jsx(`div`, {
           class: `hex-objpalette`,
           children: [
             jsx(`div`, {
               class: `hex-palette`,
               children: [
                 ...HEX_OBJEKTE.filter((x) => !x[4]).map(([key, n]) =>
-                  jsx(`button`, { class: `hex-obj` + (objTyp === key && !objWahl && !zugTyp ? ` an` : ``), onClick: () => (setObjTyp(objTyp === key && !objWahl && !zugTyp ? null : key), setObjWahl(null), setZugTyp(null), setZugPunkte([]), setZugWahl(null)), children: [jsx(`img`, { src: `karte/obj_${key}.webp`, alt: `` }), jsx(`span`, { children: n })] }, key),
+                  jsx(`button`, { type: `button`, "aria-pressed": objTyp === key && !objWahl && !zugTyp, class: `hex-obj` + (objTyp === key && !objWahl && !zugTyp ? ` an` : ``), onClick: () => (setObjTyp(objTyp === key && !objWahl && !zugTyp ? null : key), setObjWahl(null), setZugTyp(null), setZugPunkte([]), setZugWahl(null)), children: [jsx(`img`, { src: `karte/obj_${key}.webp`, alt: `` }), jsx(`span`, { children: n })] }, key),
                 ),
                 ...Object.entries(HEX_ZUEGE).map(([key, t]) =>
-                  jsx(`button`, { class: `hex-obj zug` + (zugTyp === key ? ` an` : ``), onClick: () => (setZugTyp(key), setZugPunkte([]), setObjWahl(null), setZugWahl(null)), children: [jsx(`img`, { src: t.bild, alt: `` }), jsx(`span`, { children: `${t.n} ziehen` })] }, `z` + key),
+                  jsx(`button`, { type: `button`, "aria-pressed": zugTyp === key, class: `hex-obj zug` + (zugTyp === key ? ` an` : ``), onClick: () => (setZugTyp(key), setZugPunkte([]), setObjWahl(null), setZugWahl(null)), children: [jsx(`img`, { src: t.bild, alt: `` }), jsx(`span`, { children: `${t.n} ziehen` })] }, `z` + key),
                 ),
               ],
             }),
@@ -819,7 +994,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
                   style: `gap:6px;margin:6px 0`,
                   children: [
                     jsx(`span`, { class: `small grow`, children: `${HEX_ZUEGE[zuege[zugWahl].typ]?.n ?? `Linie`} gewählt.` }),
-                    jsx(`button`, { class: `btn ton`, onClick: () => (karteSchreiben(`karte/zuege/${zugWahl}`, null), setZugWahl(null)), children: `Entfernen` }),
+                    jsx(`button`, { class: `btn ton`, onClick: () => (karteTun([[`karte/zuege/${zugWahl}`, null]]), setZugWahl(null)), children: `Entfernen` }),
                   ],
                 })
               : objWahl && objekte[objWahl]
@@ -828,8 +1003,8 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
                   style: `gap:6px;margin:6px 0`,
                   children: [
                     jsx(`span`, { class: `small grow`, children: `Ziehen oder Zielfeld antippen zum Verschieben.` }),
-                    jsx(`button`, { class: `btn ton`, onClick: () => karteSchreiben(`karte/objekte/${objWahl}/dreh`, ((objekte[objWahl].dreh || 0) + 30) % 360), children: mz(`↻ Drehen`) }),
-                    jsx(`button`, { class: `btn ton`, onClick: () => (karteSchreiben(`karte/objekte/${objWahl}`, null), setObjWahl(null)), children: `Entfernen` }),
+                    jsx(`button`, { class: `btn ton`, onClick: () => karteTun([[`karte/objekte/${objWahl}/dreh`, ((objekte[objWahl].dreh || 0) + 30) % 360]]), children: mz(`↻ Drehen`) }),
+                    jsx(`button`, { class: `btn ton`, onClick: () => (karteTun([[`karte/objekte/${objWahl}`, null]]), setObjWahl(null)), children: `Entfernen` }),
                   ],
                 })
               : jsx(`div`, {
@@ -845,38 +1020,55 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
                   ],
                 }),
           ],
-        }),
-      meister &&
-        modus === `freihand` &&
-        jsx(`div`, {
-          class: `hex-palette`,
-          children: [
-            ...HEX_STIFT.map((f) => jsx(`button`, { class: `marken-farbe` + (stift.f === f ? ` an` : ``), style: { background: f }, "aria-label": FARB_NAMEN[f] ?? `Farbe`, onClick: () => setStift({ ...stift, f }) }, f)),
-            jsx(`label`, {
-              class: `marken-regler`,
-              style: `grid-column:1/-1;width:100%`,
-              children: [
-                jsx(`span`, { children: `Dicke` }),
-                jsx(`input`, { type: `range`, min: 0.05, max: 1, step: 0.05, value: stift.d, onInput: (e) => setStift({ ...stift, d: +e.target.value }) }),
-                jsx(`b`, { children: Math.round(stift.d * 20) }),
-              ],
-            }),
-            striche.length > 0 && jsx(`button`, { class: `btn ton`, onClick: () => karteSchreiben(`karte/striche/${striche[striche.length - 1][0]}`, null), children: mz(`↶ Letzten Strich`) }),
-            striche.length > 0 && jsx(`button`, { class: `btn ton`, onClick: () => karteSchreiben(`karte/striche`, null), children: `Alle Striche löschen` }),
-          ],
-        }),
-      meister &&
-        modus === `figuren` &&
-        jsx(`div`, {
-          class: `small muted`,
-          style: `margin:6px 2px`,
-          children: wahl
-            ? `${wahl.art === `spieler` ? mitglieder?.[wahl.id]?.held : gegner[wahl.id]?.name} gewählt – tippe das Zielfeld.`
-            : `Leeres Feld antippen: neuer Gegner. Figur antippen: auswählen, dann Zielfeld tippen.`,
-        }),
-      !meister &&
-        modus === `marker` &&
-        jsx(`div`, {
+        })
+          : modus === `freihand` && meister
+            ? [
+                jsx(`div`, { class: `kw-zeile`, children: [
+                  jsx(`div`, { class: `seg kw-seg`, role: `group`, "aria-label": `Stift oder Radierer`, children: [[!1, `✏`, `Stift`], [!0, `radierer`, `Radierer`]].map(([w, z, t]) => jsx(`button`, { type: `button`, class: radierer === w ? `on` : ``, "aria-pressed": radierer === w, onClick: () => setRadierer(w), children: [jsx(Zeichen, { z }), t] }, t)) }),
+                  loeschen(`striche`, `Alle löschen`, `Ja, alle Linien löschen`, () => karteTun([[`karte/striche`, null]]), striche.length > 0),
+                ] }),
+                radierer
+                  ? jsx(`div`, { class: `small muted`, children: striche.length ? `Über eine Linie wischen oder sie antippen: Sie verschwindet ganz.` : `Es gibt noch keine Linien.` })
+                  : jsx(`div`, { class: `kw-zeile`, children: [
+                      jsx(`div`, { class: `kw-gruppe`, role: `group`, "aria-label": `Farbe`, children: HEX_STIFT.map((f) => jsx(`button`, { type: `button`, class: `marken-farbe` + (stift.f === f ? ` an` : ``), style: { background: f }, "aria-label": FARB_NAMEN[f] ?? `Farbe`, "aria-pressed": stift.f === f, onClick: () => setStift({ ...stift, f }) }, f)) }),
+                      jsx(`div`, { class: `kw-gruppe`, role: `group`, "aria-label": `Dicke`, children: [[0.07, 4, `Fein`], [0.15, 8, `Mittel`], [0.35, 14, `Dick`], [0.9, 23, `Sehr dick`]].map(([w, g, t]) => jsx(`button`, { type: `button`, class: `kw-punkt` + (stift.d === w ? ` an` : ``), "aria-label": t, title: t, "aria-pressed": stift.d === w, onClick: () => setStift({ ...stift, d: w }), children: jsx(`i`, { style: `width:${g}px;height:${g}px` }) }, t)) }),
+                    ] }),
+              ]
+            : modus === `nebel` && meister
+              ? [
+                  jsx(`div`, { class: `kw-zeile`, children: [
+                    jsx(`div`, { class: `seg kw-seg`, role: `group`, "aria-label": `Verdecken oder aufdecken`, children: [[`auf`, `Aufdecken`], [`zu`, `Verdecken`]].map(([w, t]) => jsx(`button`, { type: `button`, class: nebelArt === w ? `on` : ``, "aria-pressed": nebelArt === w, onClick: () => setNebelArt(w), children: t }, w)) }),
+                    pinselWahl,
+                  ] }),
+                  jsx(`div`, { class: `kw-zeile`, children: [
+                    jsx(`button`, { type: `button`, class: `btn ton klein`, disabled: !!nebel?.alles && !nebel.auf, onClick: () => (karteTun([[`karte/nebel`, { alles: !0 }]]), setNebelArt(`auf`)), children: `Alles verdecken` }),
+                    jsx(`button`, { type: `button`, class: `btn ton klein`, disabled: !nebel, onClick: () => karteTun([[`karte/nebel`, null]]), children: `Alles aufdecken` }),
+                  ] }),
+                  !nebel && jsx(`div`, { class: `small muted`, children: `Spieler sehen im Nebel weder Karte noch Gegner. Du siehst ihn durchscheinend.` }),
+                ]
+              : modus === `figuren` && meister
+                ? wahl && ortVon(wahl)
+                  ? [
+                      jsx(`div`, { class: `kw-zeile`, children: [
+                        wahl.art === `gegner` && !figur(gegner[wahl.id]).q
+                          ? jsx(`input`, { class: `f grow`, value: gegner[wahl.id]?.name || ``, "aria-label": `Name der Figur`, onChange: (e) => karteTun([[`karte/gegner/${wahl.id}/name`, e.target.value.trim() || `Figur`]]) })
+                          : jsx(`b`, { class: `grow`, children: nameVon(wahl) }),
+                        jsx(`button`, { type: `button`, class: `btn ton klein`, onClick: () => (karteTun([[wahl.art === `spieler` ? `kartemarker/${wahl.id}` : wahl.art === `begleiter` ? `begleitermarker/${wahl.id}` : `karte/gegner/${wahl.id}`, null]]), setWahl(null)), children: `Vom Feld nehmen` }),
+                      ] }),
+                      gsChips,
+                      jsx(`div`, { class: `small muted`, children: [`Zielfeld antippen.`, gsText].filter(Boolean).join(` `) }),
+                    ]
+                  : [
+                      jsx(`div`, { class: `chips`, role: `group`, "aria-label": `Figur aufstellen`, children: [
+                        ...ungesetzt.map(([id, g]) => chip(setzen?.art === `gegner` && setzen.id === id, g.name, () => setSetzen(setzen?.id === id ? null : { art: `gegner`, id, name: g.name }), `g` + id)),
+                        ...heldOhne.map((id) => chip(setzen?.art === `spieler` && setzen.id === id, mitglieder[id]?.held || `Held`, () => setSetzen(setzen?.id === id ? null : { art: `spieler`, id }), `h` + id)),
+                        ...beglOhne.map(([id, n]) => chip(setzen?.art === `begleiter` && setzen.id === id, n, () => setSetzen(setzen?.id === id ? null : { art: `begleiter`, id }), `b` + id)),
+                        chip(setzen?.art === `frei`, `Freie Figur`, () => setSetzen(setzen?.art === `frei` ? null : { art: `frei`, name: `Figur ${Object.values(gegner).filter((g) => g && !g.k).length + 1}` })),
+                      ] }),
+                      jsx(`div`, { class: `small muted`, children: setzen ? `Feld antippen, um die Figur aufzustellen.` : `Oben wählen und aufstellen. Figuren auf der Karte ziehen oder antippen.` }),
+                    ]
+                : modus === `marker` && !meister
+                  ? [jsx(`div`, {
           children: [
             meineBegl.length > 0 &&
               jsx(`div`, {
@@ -888,10 +1080,26 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
               }),
             jsx(`div`, { class: `small muted`, style: `margin:6px 2px`, children: setzeWen ? `Tippe ein Feld, um ${meineBegl.find((b) => b.id === setzeWen)?.n ?? `den Begleiter`} zu setzen.` : eigen ? `Tippe ein Feld, um deinen Marker zu verschieben.` : `Tippe ein Feld, um deinen Marker zu setzen.` }),
           ],
-        }),
-      modus === `messen` && jsx(`div`, { class: `small muted`, style: `margin:6px 2px`, children: `Zwei Felder antippen: zeigt den Abstand in Schritt.` }),
-      dranName &&
-        jsx(`div`, { class: `hex-zug`, role: `status`, children: [jsx(`span`, { children: `KR ${kampfK.kr || 1}` }), ` Am Zug: `, jsx(`b`, { children: dranName })] }),
+        }), eigenerZug && gsChips, gsText && eigenerZug && jsx(`div`, { class: `small muted`, children: gsText })]
+                  : modus === `messen`
+                    ? jsx(`div`, { class: `small muted`, children: `Zwei Felder antippen: Der Abstand steht auf der Linie.` })
+                    : modus === `ping`
+                      ? jsx(`div`, { class: `small muted`, children: `Feld antippen: Alle sehen dort kurz einen Kreis.` })
+                      : null;
+  return jsx(`div`, {
+    class: `card hex-karte` + (voll ? ` hex-voll` : ``),
+    children: [
+      jsx(`div`, {
+        class: `row kw-kopf`,
+        children: [
+          jsx(`div`, { class: `grow`, style: `min-width:0`, children: [jsx(`b`, { children: k.titel || `Karte` }), jsx(`div`, { class: `small muted`, children: `${k.spalten}×${k.zeilen} Felder, je 1 Schritt` })] }),
+          jsx(`button`, { type: `button`, class: `btn ton zoom-knopf kw-notiz`, "aria-label": `Notizen öffnen`, title: `Notizen`, onClick: () => (notizOffen.value = !0), children: jsx(Zeichen, { z: `notiz` }) }),
+          meister && jsx(`button`, { type: `button`, class: `btn ton zoom-knopf`, "aria-label": `Karteneinstellungen`, title: `Karteneinstellungen`, onClick: () => setEinst(!0), children: jsx(Zeichen, { z: `regler` }) }),
+          jsx(`button`, { type: `button`, class: `btn ton zoom-knopf`, "aria-label": voll ? `Vollbild beenden` : `Vollbild`, title: voll ? `Vollbild beenden` : `Vollbild`, onClick: () => setVoll(!voll), children: voll ? mz(`✕`) : mz(`⛶`) }),
+        ],
+      }),
+      alteApps.length > 0 && jsx(`div`, { class: `kw-verdeckt small`, role: `status`, children: `Ältere App-Version bei ${alteApps.join(`, `)}: Dort ist alles sichtbar, auch Nebel und verdeckte Karten. Bitte erst aktualisieren.` }),
+      meister && k.verdeckt && jsx(`div`, { class: `row kw-verdeckt`, role: `status`, children: [jsx(`span`, { class: `grow small`, children: `Die Spieler sehen diese Karte noch nicht.` }), jsx(`button`, { type: `button`, class: `btn klein`, onClick: () => karteSchreiben(`karte/verdeckt`, null), children: `Den Spielern zeigen` })] }),
       jsx(`div`, {
         class: `hex-buehne`,
         children: [
@@ -973,10 +1181,18 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
                   }, id);
                 }),
               }),
-              ...striche.map(([key, st]) =>
+              ...striche.filter(([, st]) => st).map(([key, st]) =>
                 jsx(`polyline`, { points: (st.p || ``).replace(/ /g, ` `), fill: `none`, stroke: st.f, "stroke-width": st.d, "stroke-linecap": `round`, "stroke-linejoin": `round` }, key),
               ),
               live && jsx(`polyline`, { points: live.map((p) => p.join(`,`)).join(` `), fill: `none`, stroke: stift.f, "stroke-width": stift.d, "stroke-linecap": `round`, "stroke-linejoin": `round` }),
+              laufPfad && jsx(`path`, { d: laufPfad, class: `kw-reichweite` }),
+              // Nebel: für Spieler dicht, für den Meister durchscheinend
+              nebel && jsx(`mask`, { id: `kw-nebelmaske`, maskUnits: `userSpaceOnUse`, x: welt.x - 1, y: welt.y - 1, width: welt.b + 2, height: welt.h + 2, children: [
+                jsx(`rect`, { x: welt.x - 1, y: welt.y - 1, width: welt.b + 2, height: welt.h + 2, fill: nebel.alles ? `#fff` : `#000` }),
+                jsx(`path`, { d: Object.keys((nebel.alles ? nebel.auf : nebel.zu) ?? {}).map((f) => `M${hexEcken(...f.split(`,`).map(Number)).map((p) => p.map((x) => x.toFixed(2)).join(` `)).join(`L`)}Z`).join(``), fill: nebel.alles ? `#000` : `#fff`, stroke: nebel.alles ? `#000` : `#fff`, "stroke-width": 0.08 }),
+              ] }),
+              nebel && jsx(`rect`, { x: welt.x - 1, y: welt.y - 1, width: welt.b + 2, height: welt.h + 2, class: `kw-nebelflaeche` + (meister ? ` meister` : ``), mask: `url(#kw-nebelmaske)` }),
+              radPunkt && jsx(`circle`, { cx: radPunkt[0], cy: radPunkt[1], r: radPunkt[2], class: `kw-radierer` }),
               mass?.a &&
                 jsx(`g`, {
                   class: `hex-mass`,
@@ -984,14 +1200,22 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
                     jsx(`polygon`, { points: hexEcken(mass.a[0], mass.a[1], 0.9).map((p) => p.join(`,`)).join(` `) }),
                     mass.b && jsx(`polygon`, { points: hexEcken(mass.b[0], mass.b[1], 0.9).map((p) => p.join(`,`)).join(` `) }),
                     mass.b && jsx(`line`, { x1: hexMitte(...mass.a)[0], y1: hexMitte(...mass.a)[1], x2: hexMitte(...mass.b)[0], y2: hexMitte(...mass.b)[1] }),
+                    mass.b && (() => {
+                      let [ax, ay] = hexMitte(...mass.a), [bx, by] = hexMitte(...mass.b), g = Math.max(v.b, v.h * 0.8) * 0.034, t = `${hexAbstand(mass.a, mass.b)} Schritt`, w = t.length * g * 0.62;
+                      return jsx(`g`, { transform: `translate(${(ax + bx) / 2} ${(ay + by) / 2})`, children: [jsx(`rect`, { x: -w / 2, y: -g * 0.85, width: w, height: g * 1.7, rx: g * 0.5, class: `kw-mass-feld` }), jsx(`text`, { y: g * 0.36, "font-size": g, "text-anchor": `middle`, class: `kw-mass-text`, children: t })] });
+                    })(),
                   ],
                 }),
-              ...Object.entries(gegner).map(([id, g]) => g && token(`g` + id, [g.c, g.r], `#c62828`, hexKuerzel(g.name).slice(0, 2), g.name, wahl?.id === id, !0, !!dranName && dranArt === `gegner` && g.name === dranName)),
+              ...Object.entries(gegner).map(([id, g]) => {
+                if (!g || (!meister && imNebel(g.c, g.r))) return null;
+                let { q, name, dran } = figur(g);
+                return jsx(`g`, { class: q?.aus ? `kw-aus` : ``, transform: schub(id), children: token(`g` + id, [g.c, g.r], `#c62828`, hexKuerzel(name).slice(0, 2), name, wahl?.id === id, !0, dran, !1, meister && q?.lepMax ? (q.lep ?? q.lepMax) / q.lepMax : null) }, `gg` + id);
+              }),
               ...Object.entries(marker).map(
-                ([id, m]) => m && heldToken(id, [m.c, m.r], mitglieder?.[id], hexFarbeFuer(id, ids), wahl?.id === id || (!meister && id === s.heldId && modus === `marker`), kampfK?.aktiv && kampfK.dran === id),
+                ([id, m]) => m && jsx(`g`, { transform: schub(id), children: heldToken(id, [m.c, m.r], mitglieder?.[id], hexFarbeFuer(id, ids), wahl?.id === id || (!meister && id === s.heldId && modus === `marker`), kampfK?.aktiv && kampfK.dran === id) }, `hh` + id),
               ),
               ...Object.entries(bmarker).flatMap(([h, bl]) =>
-                Object.entries(bl ?? {}).map(([b, m]) => m && token(`b${h}${b}`, [m.c, m.r], hexFarbeFuer(h, ids), hexKuerzel(beglName(h, b)).slice(0, 2), `${beglName(h, b)} (${mitglieder?.[h]?.held ?? `?`})`, wahl?.id === `${h}/${b}` || (!meister && h === s.heldId && setzeWen === b && modus === `marker`), !1, !1, !0)),
+                Object.entries(bl ?? {}).map(([b, m]) => m && jsx(`g`, { transform: schub(`${h}/${b}`), children: token(`b${h}${b}`, [m.c, m.r], hexFarbeFuer(h, ids), hexKuerzel(beglName(h, b)).slice(0, 2), `${beglName(h, b)} (${mitglieder?.[h]?.held ?? `?`})`, wahl?.id === `${h}/${b}` || (!meister && h === s.heldId && setzeWen === b && modus === `marker`), !1, kampfK?.aktiv && kampfK.dran === `${h}~${b}`, !0) }, `bb${h}${b}`)),
               ),
               ...aktivePings.map(([id, p]) => {
                 let [x, y] = hexMitte(p.c, p.r),
@@ -1000,50 +1224,89 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
               }),
             ],
           }),
-          hinweis && jsx(`div`, { class: `hex-hinweis`, children: hinweis.txt }),
+          jsx(`div`, { class: `kw-oben`, children: [
+            dranName && !(dranArt === `gegner` && !meister && Object.values(gegner).some((g) => g?.k === kampfK.dran && imNebel(g.c, g.r))) && jsx(`div`, { class: `hex-zug`, role: `status`, children: [jsx(`span`, { children: `KR ${kampfK.kr || 1}` }), ` Am Zug: `, jsx(`b`, { children: dranName })] }),
+            (ziehText || hinweis) && jsx(`div`, { class: `hex-hinweis`, role: `status`, children: ziehText ?? hinweis.txt }),
+          ] }),
+          meister &&
+            jsx(`div`, { class: `kw-verlauf`, children: [
+              jsx(`button`, { type: `button`, "aria-label": `Rückgängig`, title: `Rückgängig (Strg+Z)`, disabled: !verlaufStand().zurueck.length && !zugPunkte.length, onClick: zurueck, children: jsx(Zeichen, { z: `↶` }) }),
+              jsx(`button`, { type: `button`, "aria-label": `Wiederholen`, title: `Wiederholen (Strg+Y)`, disabled: !verlaufStand().vor.length, onClick: karteVor, children: jsx(Zeichen, { z: `wiederholen` }) }),
+            ] }),
           jsx(`div`, {
             class: `hex-zoom`,
             children: [
               jsx(`button`, { "aria-label": `vergrößern`, onClick: () => zoomen(1.4), children: `+` }),
               jsx(`button`, { "aria-label": `verkleinern`, onClick: () => zoomen(1 / 1.4), children: `−` }),
-              jsx(`button`, { "aria-label": `ganze Karte`, title: `ganze Karte`, onClick: () => setView(ganz), children: `⤢` }),
-              eigen && jsx(`button`, { "aria-label": `zu meinem Marker`, title: `zu meinem Marker`, onClick: () => setView(hexStartAnsicht(welt, eigen)), children: mz(`◎`) }),
+              jsx(`button`, { "aria-label": `ganze Karte`, title: `ganze Karte`, onClick: () => setAnsicht(ganz), children: `⤢` }),
+              eigen && jsx(`button`, { "aria-label": `zu meinem Marker`, title: `zu meinem Marker`, onClick: () => setAnsicht(hexStartAnsicht(welt, eigen)), children: mz(`◎`) }),
             ],
           }),
+          jsx(`div`, { class: `kw-bedienung`, children: [
+            auswahl && jsx(`div`, { class: `kw-auswahl kw-${modus}`, children: auswahl }),
+            jsx(`div`, {
+              class: `hex-modi`,
+              role: `toolbar`,
+              "aria-label": `Werkzeuge`,
+              children: (meister
+                ? [[`bewegen`, `Schieben`], [`figuren`, `Figuren`], [`felder`, `Gelände`], [`objekte`, `Objekte`], [`freihand`, `Zeichnen`], [`nebel`, `Nebel`], [`messen`, `Messen`], [`ping`, `Ping`]]
+                : [[`marker`, `Marker`], [`messen`, `Messen`], [`ping`, `Ping`], [`bewegen`, `Schieben`]]
+              ).map(([m, l]) => werkzeug(m, l)),
+            }),
+          ] }),
         ],
       }),
-      jsx(`div`, {
-        class: `hex-legende small`,
-        children: [
-          ...ids.map((id) =>
-            jsx(`span`, { class: `marken-name`, children: [jsx(`i`, { style: { background: hexFarbeFuer(id, ids) } }), mitglieder[id]?.held || `?`, marker[id] ? `` : ` (kein Marker)`] }, id),
-          ),
-          ...Object.entries(gegner).map(([id, g]) =>
-            g && jsx(`span`, { class: `marken-name`, children: [jsx(`i`, { style: { background: `#c62828` } }), g.name] }, id),
-          ),
-        ],
-      }),
-      meister &&
-        wahl &&
+      meister && jsx(Sheet, { open: einst, onClose: () => setEinst(!1), children: einst && jsx(KarteEinstellungen, { k }) }),
+    ],
+  });
+}
+
+/** 1.153: Karten auf diesem Gerät speichern, wieder laden, löschen */
+function GespeicherteKarten({ k = null }) {
+  let [weg, setWeg] = useState(null),
+    [laeuft, setLaeuft] = useState(!1),
+    l = karten.value,
+    tun = async (f) => {
+      setLaeuft(!0);
+      try {
+        await f();
+      } catch {
+        zeigeMeldung(`Das Speichern auf diesem Gerät hat nicht geklappt. Es wurde nichts geändert.`, !1);
+      } finally {
+        setLaeuft(!1);
+      }
+    },
+    laden = (x) =>
+      tun(async () => {
+        // die offene Karte geht beim Wechsel nicht verloren
+        k && (await karteMerken());
+        let frisch = karten.value?.find((y) => y.id === x.id) ?? x;
+        verlaufLeeren();
+        if (!(await karteSchreiben(`karte`, { ...frisch.karte, sid: x.id, aktiv: !0, t: Date.now(), verdeckt: !0 }))) return;
+        await Promise.all([karteKinderLoeschen(`kartemarker`), karteKinderLoeschen(`kartepings`)]);
+        karteModus.value = `bewegen`;
+        zeigeMeldung(`„${x.titel}“ geladen. Die Spieler sehen sie erst, wenn du sie zeigst.`, !1, `info`);
+      });
+  useEffect(() => {
+    kartenLaden();
+  }, []);
+  if (!k && !l?.length) return null;
+  return jsx(`div`, {
+    class: `kw-karten`,
+    children: [
+      jsx(`label`, { class: `fl`, style: `margin-top:14px`, children: [`Gespeicherte Karten`, jsx(InfoI, { text: `Liegen nur auf diesem Gerät. Gespeichert werden Gelände, Objekte, Linien, Nebel, Bild und Gegnerfiguren, nicht die Marker der Helden.` })] }),
+      k && jsx(`button`, { type: `button`, class: `btn ton`, disabled: laeuft, onClick: () => tun(async () => (await karteMerken(), zeigeMeldung(`Karte gespeichert`, !1, `info`))), children: k.sid && l?.some((x) => x.id === k.sid) ? `Stand speichern` : `Diese Karte speichern` }),
+      ...(l ?? []).map((x) =>
         jsx(`div`, {
-          class: `row`,
-          style: `gap:6px;margin-top:8px`,
-          children:
-            wahl.art === `gegner`
-              ? [
-                  jsx(`input`, {
-                    class: `f grow`,
-                    value: gegner[wahl.id]?.name || ``,
-                    "aria-label": `Name des Gegners`,
-                    onChange: (e) => karteSchreiben(`karte/gegner/${wahl.id}/name`, e.target.value || `Gegner`),
-                  }),
-                  jsx(`button`, { class: `btn ton`, onClick: () => (karteSchreiben(`karte/gegner/${wahl.id}`, null), setWahl(null)), children: `Entfernen` }),
-                ]
-              : [jsx(`button`, { class: `btn ton grow`, onClick: () => (karteSchreiben(`kartemarker/${wahl.id}`, null), setWahl(null)), children: `Marker vom Feld nehmen` })],
-        }),
-      meister &&
-        jsx(`button`, { class: `btn ton block`, style: `margin-top:10px`, onClick: () => setEinst(!einst), children: einst ? `Karteneinstellungen schließen` : `Karteneinstellungen` }),
-      meister && einst && jsx(KarteEinstellungen, { k }),
+          class: `row kw-karte`,
+          children: [
+            jsx(`span`, { class: `grow`, children: [jsx(`b`, { children: x.titel }), jsx(`span`, { class: `small muted`, style: `display:block`, children: k?.sid === x.id ? `gerade offen` : new Date(x.t).toLocaleDateString(`de-DE`, { day: `numeric`, month: `long`, year: `numeric` }) })] }),
+            weg === x.id
+              ? [jsx(`button`, { type: `button`, class: `btn klein`, style: `background:#b3261e;color:#fff`, onClick: () => (setWeg(null), tun(() => karteVergessen(x.id))), children: `Ja, löschen` }), jsx(`button`, { type: `button`, class: `btn ton klein`, onClick: () => setWeg(null), children: `Abbrechen` })]
+              : [k?.sid !== x.id && jsx(`button`, { type: `button`, class: `btn ton klein`, disabled: laeuft, onClick: () => laden(x), children: `Laden` }), jsx(`button`, { type: `button`, class: `icon-btn`, "aria-label": `${x.titel} löschen`, onClick: () => setWeg(x.id), children: mz(`🗑`) })],
+          ],
+        }, x.id),
+      ),
     ],
   });
 }
@@ -1052,31 +1315,36 @@ function KarteEinstellungen({ k }) {
   let [allesWeg, setAllesWeg] = useState(null);
   let w = hexWelt(k),
     b = k.bild,
-    setze = (p, v) => karteSchreiben(`karte/${p}`, v),
+    setze = (p, v, gruppe = `einst-${p}`) => karteTun([[`karte/${p}`, v]], gruppe),
     // 1.81: beim Verkleinern Figuren, Objekte und Linien ins Raster holen, Gelände außerhalb entfernen
     groesse = (p, v) => {
       let sp = p === `spalten` ? v : k.spalten,
         ze = p === `zeilen` ? v : k.zeilen,
         drin = (c, r) => c < sp && r < ze,
-        klemm = ([c, r]) => [Math.min(c, sp - 1), Math.min(r, ze - 1)];
-      setze(p, v);
-      if (v >= (k[p] ?? 0)) return;
-      for (let key of Object.keys(k.felder ?? {})) {
-        let [c, r] = key.split(`,`).map(Number);
-        drin(c, r) || setze(`felder/${key}`, null);
+        klemm = ([c, r]) => [Math.min(c, sp - 1), Math.min(r, ze - 1)],
+        ort = (x) => { let [c, r] = klemm([x.c, x.r]); return { ...x, c, r }; },
+        l = [[`karte/${p}`, v]];
+      if (v < (k[p] ?? 0)) {
+        let d = karteDaten();
+        l.push([`karte/felder`, Object.fromEntries(Object.entries(k.felder ?? {}).filter(([key]) => drin(...key.split(`,`).map(Number))))]);
+        for (let [id, g] of Object.entries(k.gegner ?? {})) g && !drin(g.c, g.r) && l.push([`karte/gegner/${id}`, ort(g)]);
+        for (let [id, m] of Object.entries(d.kartemarker ?? {})) m && !drin(m.c, m.r) && l.push([`kartemarker/${id}`, ort(m)]);
+        for (let [h, bl] of Object.entries(d.begleitermarker ?? {})) for (let [b, m] of Object.entries(bl ?? {})) m && !drin(m.c, m.r) && l.push([`begleitermarker/${h}/${b}`, ort(m)]);
+        for (let [id, o] of Object.entries(k.objekte ?? {})) {
+          if (!o || drin(o.c, o.r)) continue;
+          let { x, y, ...rest } = o;
+          l.push([`karte/objekte/${id}`, ort(rest)]);
+        }
+        for (let [id, z] of Object.entries(k.zuege ?? {})) z && z.p?.some(([c, r]) => !drin(c, r)) && l.push([`karte/zuege/${id}`, { ...z, p: z.p.map(klemm) }]);
       }
-      for (let [id, g] of Object.entries(k.gegner ?? {})) g && !drin(g.c, g.r) && setze(`gegner/${id}`, { ...g, ...Object.fromEntries([[`c`, klemm([g.c, g.r])[0]], [`r`, klemm([g.c, g.r])[1]]]) });
-      for (let [id, o] of Object.entries(k.objekte ?? {})) {
-        if (!o || drin(o.c, o.r)) continue;
-        let { x, y, ...rest } = o,
-          [c, r] = klemm([o.c, o.r]);
-        setze(`objekte/${id}`, { ...rest, c, r });
-      }
-      for (let [id, z] of Object.entries(k.zuege ?? {})) z && z.p?.some(([c, r]) => !drin(c, r)) && setze(`zuege/${id}`, { ...z, p: z.p.map(klemm) });
+      karteTun(l);
     };
   return jsx(`div`, {
     class: `hex-einst`,
     children: [
+      jsx(`h3`, { children: `Karteneinstellungen` }),
+      jsx(`label`, { class: `fl`, children: `Spieler sehen die Karte` }),
+      jsx(G, { value: k.verdeckt ? `aus` : `an`, options: [[`an`, `Ja`], [`aus`, `Noch nicht`]], onChange: (v) => karteSchreiben(`karte/verdeckt`, v === `aus` ? !0 : null) }),
       jsx(`label`, { class: `fl`, children: `Name` }),
       jsx(`input`, { class: `f`, value: k.titel || ``, onChange: (e) => setze(`titel`, e.target.value) }),
       jsx(`div`, {
@@ -1144,6 +1412,7 @@ function KarteEinstellungen({ k }) {
             }),
           ],
         }),
+      jsx(GespeicherteKarten, { k }),
       // 1.75: jede Sammel-Löschung fragt einmal nach; 1.76.1: kompakt als 2×2-Raster, Knopf nur aktiv, wenn es etwas zu löschen gibt
       jsx(`div`, {
         class: `karte-aufraeumen`,
@@ -1155,10 +1424,16 @@ function KarteEinstellungen({ k }) {
               `Alle Marker entfernen`,
               `Ja, alle Marker entfernen`,
               `Alle Marker entfernt`,
-              () => (karteKinderLoeschen(`kartemarker`), karteKinderLoeschen(`begleitermarker`), karteSchreiben(`karte/gegner`, null)),
+              () =>
+                karteTun([
+                  ...Object.keys(partyDaten.value?.kartemarker ?? {}).map((id) => [`kartemarker/${id}`, null]),
+                  ...Object.entries(partyDaten.value?.begleitermarker ?? {}).flatMap(([h, l]) => Object.keys(l ?? {}).map((b) => [`begleitermarker/${h}/${b}`, null])),
+                  [`karte/gegner`, null],
+                ]),
               [partyDaten.value?.kartemarker, partyDaten.value?.begleitermarker, k.gegner].some((m) => Object.values(m ?? {}).some(Boolean)),
             ],
-            [`objekte`, `Alle Objekte löschen`, `Ja, alle Objekte löschen`, `Alle Objekte entfernt`, () => (karteSchreiben(`karte/objekte`, null), karteSchreiben(`karte/zuege`, null)), Object.values(k.objekte ?? {}).some(Boolean) || Object.values(k.zuege ?? {}).some(Boolean)],
+            [`objekte`, `Alle Objekte löschen`, `Ja, alle Objekte löschen`, `Alle Objekte entfernt`, () => karteTun([[`karte/objekte`, null], [`karte/zuege`, null]]), Object.values(k.objekte ?? {}).some(Boolean) || Object.values(k.zuege ?? {}).some(Boolean)],
+            [`striche`, `Alle Linien löschen`, `Ja, alle Linien löschen`, `Alle Linien gelöscht`, () => setze(`striche`, null), Object.values(k.striche ?? {}).some(Boolean)],
             // 1.81: Karte beenden löscht alles – deshalb ebenfalls mit Rückfrage
             [`ende`, `Karte beenden (für alle)`, `Ja, Karte für alle beenden`, `Karte beendet`, () => karteBeenden(), !0, `color:var(--bad)`],
           ].map(([key, n, ja, ok, tun, moeglich, stil]) =>
@@ -1166,6 +1441,7 @@ function KarteEinstellungen({ k }) {
               ? jsx(`div`, {
                   class: `karte-frage`,
                   children: [
+                    key === `ende` && jsx(`button`, { class: `btn klein grow`, onClick: () => karteMerken().then(() => karteBeenden()).then(() => zeigeMeldung(`Karte gespeichert und beendet`, !1, `info`), () => zeigeMeldung(`Die Karte ließ sich auf diesem Gerät nicht speichern und bleibt offen.`, !1)), children: `Speichern und beenden` }),
                     jsx(`button`, { class: `btn klein grow`, style: `background:#b3261e;color:#fff`, onClick: () => (tun(), setAllesWeg(null), zeigeMeldung(ok, !1, `info`)), children: ja }),
                     jsx(`button`, { class: `btn ton klein`, onClick: () => setAllesWeg(null), children: `Abbrechen` }),
                   ],

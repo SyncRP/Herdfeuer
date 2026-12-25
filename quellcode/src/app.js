@@ -27,6 +27,7 @@ import { SCHIRM } from './daten/meisterschirm.js';
 import { WESEN } from './daten/bestiarium.js';
 // Rechenkern (seit 1.93.3 in src/kern/)
 import * as gegnerKern from './kern/gegner.js';
+import { KartenEntfernung } from './seiten/kartenwerk.js';
 import { ZielWahl, angriffMelden, gegnerMR, zielFrisch, zielGegner, zielOffen } from './seiten/heldangriff.js';
 const { zauberAufGegner } = gegnerKern;
 import * as aktionenKern from './kern/aktionen.js';
@@ -165,6 +166,8 @@ import {
   wmVoraussetzungen,
   fkReichweiten,
   fkEntfIndex,
+  fkSchritt,
+  kartenFk,
   fkLadezeit,
 } from './kern/kampf.js';
 import {
@@ -9556,6 +9559,7 @@ function HauptApp() {
           jsx(MeisterPost, {}),
           // 1.151: alle Abfragen im Kampf an einer Stelle, die beim Scrollen oben bleibt
           jsx(KampfAbfragen, {}),
+          jsx(KartenEntfernung, {}),
           jsx(StartWahl, {}),
           !n.ers.fertig &&
             offeneSicht.value !== `ers` &&
@@ -10250,6 +10254,8 @@ var Rm = document.getElementById(`app`);
     // 1.98: Waffenmeister
     fkReichweiten,
     fkEntfIndex,
+    fkSchritt,
+    kartenFk,
     fkLadezeit,
     schildPA: (h) => ei(h, berechneWerte(h)),
     wmPunkte,

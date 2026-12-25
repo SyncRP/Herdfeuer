@@ -2004,10 +2004,16 @@ function fkReichweiten(h, w = fkAktuelleWaffe(h)) {
   geschossRegel(w)?.reichHalb && (f /= 2);
   return z.slice(0, 5).map((x) => Math.round(x * f));
 }
+// 1.153: Entfernung von der Karte (setzt die Oberfläche ein), sonst die eingetragene
+const kartenFk = { lies: () => null };
+function fkSchritt(h) {
+  let k = kartenFk.lies();
+  return k && k.held === h.id && k.n > 0 && k.n !== k.hand ? k.n : Number(h.kampf.fkm.schritt) || 0;
+}
 function fkEntfIndex(h, notiz) {
   let t = h.kampf.fkm;
   if (t.maxEntf) return 0;
-  let s = Number(t.schritt) || 0, rw = s > 0 ? fkReichweiten(h) : null;
+  let s = fkSchritt(h), rw = s > 0 ? fkReichweiten(h) : null;
   if (!rw) return ni(jn.entf, t.entf);
   let i = rw.findIndex((x) => s <= x), aus = i < 0;
   i < 0 && (i = 4);
@@ -2050,6 +2056,8 @@ export {
   GESCHOSS_WERTE,
   fkAktuelleWaffe,
   fkEntfIndex,
+  fkSchritt,
+  kartenFk,
   fkLadezeit,
   fkReichweiten,
   WM_PUNKTE,

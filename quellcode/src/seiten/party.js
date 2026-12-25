@@ -170,6 +170,7 @@ import {
   SitzungsProtokoll,
   SzenenKlaenge,
   WesenWahl,
+  begleiterMitEffekten,
   istW20Wurf,
   meisterRechtPruefen,
   wurfStatistik,
@@ -230,8 +231,10 @@ function partyStatus(e, t) {
     // 1.151: in welcher Kampfrunde der eigene Zug schon beendet ist
     zug: e.kampf?.kr?.zug ?? null,
     mr: t.mr ?? null,
+    // 1.153: Bewegungsweite auf der Karte
+    gs: t.gs ?? null,
     klasse: heldKlasse(e, t),
-    ...((e.begleiter ?? []).some((b) => !b.versteckt) ? { begleiter: e.begleiter.filter((b) => !b.versteckt).map((b) => ({ id: b.id, n: b.name, art: b.art, lep: b.lep, lepMax: b.lepMax, at: b.at?.[0]?.at ?? null, pa: b.pa ?? null, rs: b.rs ?? null, mr: Number.parseInt(b.mr) || 0, ...(b.wunden ? { wunden: b.wunden } : {}), ...(b.kampf === !1 ? { nk: !0 } : {}), ...(b.kini ? { ini: b.kini.v, kampfT: b.kini.t } : {}) })) } : {}),
+    ...((e.begleiter ?? []).some((b) => !b.versteckt) ? { begleiter: e.begleiter.filter((b) => !b.versteckt).map((b) => ({ id: b.id, n: b.name, art: b.art, lep: b.lep, lepMax: b.lepMax, at: b.at?.[0]?.at ?? null, pa: b.pa ?? null, rs: b.rs ?? null, mr: Number.parseInt(b.mr) || 0, ...(b.gs ? { gs: String(begleiterMitEffekten(b).gs) } : {}), ...(b.wunden ? { wunden: b.wunden } : {}), ...(b.kampf === !1 ? { nk: !0 } : {}), ...(b.kini ? { ini: b.kini.v, kampfT: b.kini.t } : {}) })) } : {}),
     ...(e.verw?.partyWerte ? { details: heldDetails(e) } : {}),
     ...(e.bildMini
       ? {
@@ -3367,7 +3370,7 @@ function tischReiterListe(t, e, meister) {
     gs = tischGesehen.value;
   return [
     [`kampf`, `Kampf`, Icon.schwert, !!t?.kampf?.aktiv],
-    ...(meister || t?.karte?.aktiv ? [[`karte`, `Karte`, TISCH_HEX, !!t?.karte?.aktiv && neu.karte > (gs.karte || 0)]] : []),
+    ...(meister || (t?.karte?.aktiv && !t.karte.verdeckt) ? [[`karte`, `Karte`, TISCH_HEX, !!t?.karte?.aktiv && neu.karte > (gs.karte || 0)]] : []),
     [`gruppe`, `Gruppe`, Icon.gruppe, !1],
     [`kalender`, `Kalender`, TISCH_KAL, !1],
     ...(meister ? [[`meister`, `Aktionen`, Icon.stern, !1], [`chronik`, `Protokoll`, TISCH_CHRONIK, !1], [`schirm`, `Schirm`, TISCH_SCHIRM, !1]] : []),
@@ -3504,6 +3507,19 @@ function ZweiSpalten({ schluessel, tabs, links: vorgabe, setLinks, standard, art
   useEffect(() => {
     sp.links && sp.links !== links && merke({});
   }, [links]);
+  // 1.153: Mausrad neben den Spalten (Rand, Kopfzeile, Teiler) bewegt die nähere Spalte
+  useEffect(() => {
+    if (!zwei) return;
+    let f = (e) => {
+      if (e.defaultPrevented || e.ctrlKey || !e.deltaY || !feld.current) return;
+      if (e.target.closest?.(`.m-spalte, .sheet, .scrim, .schublade, .hex-voll, .bild-ansicht, .kampf-abfragen, .wurfleiste, .update-hinweis, [role=dialog], textarea, select`) || document.documentElement.classList.contains(`scroll-gesperrt`)) return;
+      let t = feld.current.querySelector(`.m-teiler`)?.getBoundingClientRect(),
+        l = feld.current.querySelectorAll(`:scope > .m-spalte`),
+        s = l[t && e.clientX > t.left + t.width / 2 ? 1 : 0];
+      s?.scrollBy({ top: e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? s.clientHeight : 1) });
+    };
+    return (addEventListener(`wheel`, f, { passive: !0 }), () => removeEventListener(`wheel`, f));
+  }, [zwei]);
   let sym = (kinder) => jsx(`svg`, { class: `i`, viewBox: `0 0 24 24`, "aria-hidden": `true`, children: kinder }),
     knoepfe = [
       zwei && typeof sp.breite == `number` && Math.abs(sp.breite - auto) > 0.01 && jsx(`button`, { class: `icon-btn`, title: `Breite automatisch`, "aria-label": `Breite automatisch`, onClick: () => merke({ breite: null }), children: sym(jsx(`path`, { d: `M12 4v16M2 12h7M6 9l3 3-3 3M22 12h-7M18 9l-3 3 3 3` })) }),

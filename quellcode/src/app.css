@@ -2680,7 +2680,7 @@ body:has(.m-spalten) .topbar { max-width: none; padding-inline: max(24px, calc(5
 .ers-kopf .ers-titel { flex: 1 1 100%; margin: 0; font-size: var(--fs-titel); }
 .ers-kopf .ers-bilanz { flex: 1 1 100%; margin-top: 6px; gap: 6px; }
 .ers-kopf .ers-bilanz > * { flex-direction: row; display: flex; justify-content: center; align-items: baseline; gap: 6px; padding: 5px 6px; min-height: 34px; }
-@media (max-width: 999px) { .hex-karte:not(.hex-voll) .hex-svg { height: 39vh; } }
+
 
 /* 1.150: Knöpfe „Kacheln“ – eine Form, neutrale Flächen; Gold gefüllt nur die Hauptaktion, Gold getönt nur die Auswahl */
 :root { --knopf: color-mix(in srgb, var(--surface2) 97%, var(--text)); --knopf-r: 14px; --wahl: color-mix(in srgb, var(--accent) 24%, var(--surface)); --wahl-text: var(--text); }
@@ -2845,3 +2845,91 @@ svg.i.zi { width: 1.2em; height: 1.2em; vertical-align: -.22em; flex: none; disp
 svg.i.voll { fill: currentColor; }
 .hud-skull svg.i.zi, .gegner-punkt svg.i.zi { width: 1.35em; height: 1.35em; vertical-align: 0; }
 .btn > svg.i.zi:first-child:not(:last-child), .btn > svg.i.zi:last-child:not(:first-child) { margin-inline: .1em; }
+
+/* 1.153: Karte – Werkzeuge liegen auf der Karte: am Laptop links am Rand, am Handy unten */
+.hex-karte { padding: 10px; }
+@media (max-width: 599px) { .hex-karte { padding: 8px 5px 5px; } }
+.m-spalten.eine:has(.hex-karte) { max-width: 1500px; }
+.hex-karte .kw-kopf { align-items: center; gap: 6px; margin-bottom: 8px; padding-inline: 4px; }
+.hex-karte .kw-kopf .zoom-knopf { width: 42px; height: 42px; min-height: 0; padding: 0; display: grid; place-items: center; flex: none; }
+.kw-verdeckt { order: 1; align-items: center; gap: 10px; margin-bottom: 8px; padding: 6px 6px 6px 12px; border-radius: 10px; background: var(--surface2); }
+.hex-karte .hex-buehne { container: karte / inline-size; }
+.hex-karte:not(.hex-voll) .hex-svg { height: var(--kh, 60vh); }
+.m-spalten:not(.eine) .m-spalte div:not(.hex-voll) > .hex-buehne .hex-svg { height: max(400px, calc(var(--sp) - 150px)); }
+.kw-bedienung { position: absolute; left: 6px; right: 6px; bottom: 6px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+.kw-bedienung > * { pointer-events: auto; background: color-mix(in srgb, var(--surface) 95%, transparent); border-radius: 12px; box-shadow: 0 2px 10px #0007; }
+.hex-buehne .hex-modi { display: flex; flex-wrap: nowrap; gap: 0; min-width: min(100%, 230px); margin: 0 auto; padding: 3px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.hex-buehne .hex-modi:has(> :nth-child(8)) { width: 100%; }
+.hex-buehne .hex-modus { flex: 1 1 auto; min-width: 0; height: 48px; padding: 0 1px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0; border-radius: 9px; background: none; color: var(--text); font-size: 10px; line-height: 1.1; }
+.hex-buehne .hex-modus svg.i { width: 21px; height: 21px; }
+.hex-buehne .hex-modus.an { background: var(--wahl); color: var(--wahl-text); }
+.hex-buehne .hex-modus::after { inset: 0; }
+.hex-buehne :is(.hex-modus, .kw-punkt, .kw-verlauf button, .hex-zoom button):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.kw-auswahl { padding: 8px; display: grid; gap: 8px; min-width: 0; max-height: 210px; overflow: auto; overscroll-behavior: contain; }
+.kw-auswahl .hex-palette { margin: 0; padding-bottom: 4px; }
+.kw-auswahl .hex-palette-titel { align-self: center; }
+.kw-auswahl .hex-objpalette { min-width: 0; }
+.kw-auswahl .chips { margin: 0 !important; max-height: 92px; overflow-y: auto; }
+.kw-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.kw-gruppe { display: flex; align-items: center; gap: 4px; }
+.kw-gruppe .marken-farbe { width: 30px; height: 30px; margin: 3px; }
+.kw-seg { flex: none; }
+.kw-seg button { padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.kw-gruppe:has(.kw-punkt) { gap: 0; }
+.kw-punkt { width: 38px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 9px; background: none; }
+.kw-punkt i { display: block; border-radius: 50%; background: var(--text); }
+.kw-punkt.an { background: var(--wahl); }
+.hex-buehne .hex-zoom { left: auto; right: 8px; top: 8px; bottom: auto; gap: 4px; }
+.hex-buehne .kw-verlauf ~ .hex-zoom { top: 58px; }
+.kw-verlauf { position: absolute; right: 8px; top: 8px; display: flex; gap: 4px; }
+.kw-verlauf button, .hex-buehne .hex-zoom button { width: 42px; height: 42px; display: grid; place-items: center; border: 0; border-radius: 12px; background: #0d0e11e6; color: #fff; }
+.kw-verlauf button:disabled { color: #ffffff59; }
+.kw-verlauf svg.i.zi { width: 22px; height: 22px; }
+.kw-oben { position: absolute; left: 8px; right: 104px; top: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; }
+.kw-oben .hex-zug b { overflow: hidden; text-overflow: ellipsis; }
+.kw-oben .hex-zug { max-width: 100%; white-space: nowrap; margin: 0; background: #0d0e11e6; color: #fff; }
+.kw-oben .hex-hinweis { position: static; transform: none; }
+.kw-reichweite { fill: #ffd54a; fill-opacity: .2; stroke: #ffd54a; stroke-opacity: .35; stroke-width: .04; pointer-events: none; }
+.kw-nebelflaeche { fill: #0b0c0f; pointer-events: none; }
+.kw-nebelflaeche.meister { opacity: .62; }
+.kw-radierer { fill: #ffffff40; stroke: #fff; stroke-width: .06; pointer-events: none; }
+.kw-aus { opacity: .4; }
+.hex-mass { pointer-events: none; }
+.hex-mass .kw-mass-feld { fill: #0d0e11e6; }
+.hex-mass .kw-mass-text { fill: #fff; font-weight: 700; }
+.kw-karten { display: grid; gap: 6px; justify-items: start; }
+.kw-karte { width: 100%; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+@container karte (min-width: 560px) {
+  .kw-bedienung { top: 6px; flex-direction: row-reverse; align-items: flex-end; justify-content: flex-end; gap: 8px; }
+  .hex-buehne .hex-modi { flex-direction: column; margin: 0; min-width: 0; width: 66px !important; flex: none; align-self: flex-start; max-height: 100%; overflow: hidden auto; }
+  .hex-buehne .hex-modus { flex: 0 0 48px; width: 60px; font-size: 11px; }
+  .kw-auswahl { flex: 0 1 auto; }
+  .kw-oben { left: 82px; }
+}
+@container karte (min-width: 1000px) {
+  .kw-bedienung { right: auto; align-items: flex-start; }
+  .kw-auswahl { width: 292px; max-height: 100%; }
+  .kw-auswahl .hex-palette { flex-wrap: wrap; overflow: visible; }
+  .kw-auswahl .hex-palette-titel { flex-basis: 100%; }
+  .kw-auswahl .chips { max-height: none; }
+  .kw-oben { left: 382px; }
+}
+.hex-karte.hex-voll { display: flex; padding: calc(8px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom)); overflow: hidden; }
+.hex-karte.hex-voll .hex-buehne { flex: 1; min-height: 0; }
+.hex-karte.hex-voll .hex-svg { height: 100%; }
+/* Am Handy stehen die Notizen im Kartenkopf statt als Knopf über der Karte */
+.kw-notiz { display: none !important; }
+@media (max-width: 999px) {
+  body:has(.hex-karte) .wurf-pille { display: none; }
+  .hex-karte .kw-kopf .kw-notiz { display: grid !important; }
+}
+.hex-voll .kw-kopf .kw-notiz { display: none !important; }
+/* schmale Karte: Zoom in einer Zeile, damit die Auswahl ihn nicht verdeckt */
+@container karte (max-width: 559px) {
+  .hex-buehne .hex-zoom { display: flex; flex-direction: row; top: 58px; }
+  .kw-auswahl { max-height: min(210px, calc(var(--kh, 400px) - 170px)); }
+}
+.hex-gel.leer span { color: #222; }
+.hex-einst .karte-aufraeumen { display: flex; flex-wrap: wrap; }
+.hex-einst > .btn.block { width: auto; justify-self: start; margin-inline: 0; }
+.karte-frage { flex-wrap: wrap; flex-basis: 100%; }

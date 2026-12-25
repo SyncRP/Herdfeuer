@@ -3,6 +3,7 @@ import { Fragment, jsx, partyDaten, partyServer, partySitzung, signal, useEffect
 import { gegnerWesen } from '../kern/gegner.js';
 import { wesenZahl } from '../kern/wesen.js';
 import { meisterKampf } from './kampf.js';
+import { zielSchritt } from './kartenwerk.js';
 
 // kampfZiel: Kennung des Gegners, „-“ = bewusst ohne Ziel, leer = noch nicht gewählt
 const kampfZiel = signal(``),
@@ -34,7 +35,7 @@ function ZielWahl({ held, onWahl, noetig = !0 }) {
   return jsx(Fragment, { children: [
     jsx(`label`, { class: `fl` + (w || !noetig ? `` : ` ziel-frage`), children: w ? `Ziel` : noetig ? `Wen greifst du an?` : `Ziel (falls nötig)` }),
     jsx(`div`, { class: `chips`, children: [
-      ...l.map(([id, g]) => jsx(`button`, { type: `button`, class: `chip` + (w === id ? ` on` : ``), "aria-pressed": w === id, onClick: () => ((kampfZiel.value = id), onWahl?.(g)), children: g.name }, id)),
+      ...l.map(([id, g]) => jsx(`button`, { type: `button`, class: `chip` + (w === id ? ` on` : ``), "aria-pressed": w === id, onClick: () => ((kampfZiel.value = id), onWahl?.(g)), children: [g.name, (() => { let n = zielSchritt(held, id); return n && jsx(`span`, { class: `muted`, children: ` · ${n} Schritt` }); })()] }, id)),
       jsx(`button`, { type: `button`, class: `chip` + (w === `-` ? ` on` : ``), "aria-pressed": w === `-`, onClick: () => ((kampfZiel.value = `-`), onWahl?.(null)), children: `ohne Ziel` }, `-`),
     ] }),
   ] });
