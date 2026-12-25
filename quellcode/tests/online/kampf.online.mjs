@@ -155,6 +155,35 @@ test('Der Wolf greift an: Abwehr beim Spieler, Schaden vom Meister', async () =>
   await warteBis(async () => !(await akt()), 'Angriff erledigt');
 });
 
+test('Abgewehrt und alte Angriffe: die Meldung bleibt nicht stehen', async () => {
+  const sp = S.page, pfad = `parties/${code}/aktionen/${heldId}`, post = sp.locator('.angriff-post');
+  const k = await kampf(), basis = { art: 'angriff', von: 'Wolf', n: 'Biss', tp: '1W6' };
+  // Rest aus einem früheren Kampf: wird nicht gezeigt; der neue Angriff schon
+  await admin('PUT', `${pfad}/alt1`, { ...basis, n: 'Altbiss', t: k.lage.t - 60000 });
+  await admin('PUT', `${pfad}/neu1`, { ...basis, t: Date.now() });
+  await post.getByText('Wolf greift dich an: Biss').waitFor();
+  assert.equal(await post.count(), 1, 'alter Angriff wird nicht gezeigt');
+  // abgewehrt, der Meister tippt nichts an: verschwindet von selbst
+  await admin('PUT', `${pfad}/neu1/abwehr`, { art: 'PA', ok: true, text: 'Parade', t: Date.now() });
+  await post.getByText('Abgewehrt.', { exact: true }).waitFor();
+  await S.foto('5d-abgewehrt');
+  await post.waitFor({ state: 'detached', timeout: 8000 });
+  // nach dem Neuladen ebenfalls nicht wieder da
+  await sp.reload();
+  await sp.waitForTimeout(6000);
+  assert.equal(await post.count(), 0, 'nach dem Neuladen weg');
+  // nicht abgewehrt: ausblenden, der Eintrag bleibt für den Schaden des Meisters
+  await admin('PUT', `${pfad}/neu2`, { ...basis, t: Date.now(), abwehr: { art: 'PA', ok: false, text: 'Parade', t: Date.now() } });
+  await post.getByRole('button', { name: 'Ausblenden' }).click();
+  await post.waitFor({ state: 'detached' });
+  assert.ok(await admin('GET', `${pfad}/neu2`));
+  await admin('DELETE', `${pfad}/neu2`);
+  // Zugwechsel: der Meister räumt Abgewehrtes und Altes beim Server weg
+  await admin('PUT', `parties/${code}/kampf/dran`, k.dran === heldId ? gegnerId : heldId);
+  await warteBis(async () => !(await admin('GET', pfad)), 'Angriffe weggeräumt');
+  await admin('PUT', `parties/${code}/kampf/dran`, k.dran);
+});
+
 test('Treffer am Wolf: SP, Wunde und INI-Abzug wie nach Regel', async () => {
   const mp = M.page;
   const w = M.wolf;

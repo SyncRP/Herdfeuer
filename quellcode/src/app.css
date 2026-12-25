@@ -2636,6 +2636,7 @@ body:has(.m-spalten) .topbar { max-width: none; padding-inline: max(24px, calc(5
 .faehigkeiten li { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); }
 .faehigkeiten li:first-child { border-top: 0; }
 .angriff-post { position: sticky; top: calc(env(safe-area-inset-top) + 62px); z-index: 19; margin: 0 0 10px; padding: 12px; border-radius: 14px; border: 2px solid var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--surface)); }
+.angriff-post.ok { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, var(--surface)); }
 .angriff-knoepfe { gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .angriff-knoepfe .btn { flex: 1 1 auto; }
 /* 1.142: Karte zuerst, Auswahl darunter als wischbare Zeile */
