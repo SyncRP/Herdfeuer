@@ -944,9 +944,14 @@ function LaufendeEffekte() {
         h.kampf.effekte = fn([...(h.kampf.effekte ?? [])]).filter((x) => x.rest > 0);
       }, log);
   return jsx(`div`, {
-    class: `card`,
+    class: `card bereich` + (neuAuf || eff.length ? ` auf` : ``),
     children: [
-      jsx(`div`, { class: `row`, children: [jsx(`b`, { class: `grow`, children: [`Laufende Effekte`, jsx(InfoI, { text: `Zauber, Tränke oder Zustände mit Dauer. Effekte in KR zählen mit jeder neuen Kampfrunde automatisch herunter.` })] }), !eff.length && jsx(`span`, { class: `small muted`, children: `keine` }), jsx(`button`, { class: `btn txt`, "aria-expanded": neuAuf, onClick: () => setNeuAuf(!neuAuf), children: neuAuf ? `Schließen` : `+ Effekt` })] }),
+      // 1.150.1: die ganze Zeile öffnet die Eingabe, wie bei den anderen Zeilen mit Pfeil
+      jsx(`div`, { class: `bereich-kopf`, children: jsx(`button`, { type: `button`, class: `klapp`, "aria-expanded": neuAuf, onClick: () => setNeuAuf(!neuAuf), children: [
+        jsx(`h2`, { children: [`Laufende Effekte`, jsx(InfoI, { text: `Zauber, Tränke oder Zustände mit Dauer. Effekte in KR zählen mit jeder neuen Kampfrunde automatisch herunter.` })] }),
+        jsx(`span`, { class: `grow kurz`, children: neuAuf ? `Neuer Effekt` : eff.length ? `Effekt hinzufügen` : `keine` }),
+        jsx(`span`, { class: `pf` + (neuAuf ? ` auf` : ``), "aria-hidden": `true`, children: Icon.pfeil }),
+      ] }) }),
       eff.map((x, i) =>
         jsx(`div`, {
           class: `eff-zeile` + (x.rest <= 1 ? ` endet` : ``),

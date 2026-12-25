@@ -3486,9 +3486,13 @@ function ZweiSpalten({ schluessel, tabs, links: vorgabe, setLinks, standard, art
     return () => (removeEventListener(`resize`, mess), ob.disconnect());
   });
   useEffect(() => {
-    geteilt.value = zwei;
-    return () => (geteilt.value = !1);
-  }, [zwei]);
+    // 1.150.1: nach jedem Aufbau abgleichen, sonst blieb die untere Leiste gelegentlich stehen
+    geteilt.value !== zwei && (geteilt.value = zwei);
+  });
+  useEffect(() => {
+    let uhr = setTimeout(() => (geteilt.value = !!document.querySelector(`.m-spalten:not(.eine)`)), 600);
+    return () => (clearTimeout(uhr), (geteilt.value = !1));
+  }, []);
   useEffect(() => {
     sp.links && sp.links !== links && merke({});
   }, [links]);

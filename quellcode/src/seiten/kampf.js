@@ -245,8 +245,8 @@ function KampfAktion({ onAktion: e }) {
       !bAkt && mArten.length > 0 && jsx(`div`, { class: `aktion-art`, children: jsx(G, { value: mag, options: [[``, `Waffen`], ...mArten], onChange: (v) => (setMag(v), setAlleM(!1)) }) }),
       bAkt ? null : mag
         ? jsx(Fragment, { children: [
-            jsx(`div`, { class: `aktionen`, children: (alleM ? mListe : mListe.slice(0, 8)).map(([x, w]) => jsx(`button`, { class: `akt`, onClick: () => probeOeffnen(mag, x), children: [jsx(`span`, { children: x }), w != null && jsx(`b`, { children: w })] }, x)) }),
-            mListe.length > 8 && jsx(`button`, { class: `btn txt block`, onClick: () => setAlleM(!alleM), children: alleM ? `Weniger zeigen` : `Alle ${mListe.length} zeigen` }),
+            jsx(`div`, { class: `aktionen zauber`, children: (alleM ? mListe : mListe.slice(0, 8)).map(([x, w]) => jsx(`button`, { class: `akt`, onClick: () => probeOeffnen(mag, x), children: [jsx(`span`, { children: x }), w != null && jsx(`b`, { children: w })] }, x)) }),
+            mListe.length > 8 && jsx(`button`, { class: `btn txt block mit-pfeil`, "aria-expanded": alleM, onClick: () => setAlleM(!alleM), children: [alleM ? `Weniger zeigen` : `Alle ${mListe.length} zeigen`, jsx(`span`, { class: `pf` + (alleM ? ` auf` : ``), "aria-hidden": `true`, children: Icon.pfeil })] }),
           ] })
         : m
         ? jsx(`div`, {
@@ -1295,11 +1295,11 @@ function Gl() {
       laeuft && !mk && jsx(`button`, { class: `btn ton block`, style: `margin-top:10px`, onClick: c, children: `Kampf beenden` }),
       laeuft &&
         jsx(`button`, {
-          class: `btn txt block`,
+          class: `btn txt block mit-pfeil`,
           style: `margin-top:4px`,
           "aria-expanded": mehr,
           onClick: () => setMehrAuf(!mehrAuf),
-          children: mehr ? `Weniger` : `Initiative, Atem holen und mehr`,
+          children: [mehr ? `Weniger` : `Initiative, Atem holen und mehr`, jsx(`span`, { class: `pf` + (mehr ? ` auf` : ``), "aria-hidden": `true`, children: Icon.pfeil })],
         }),
       mehr &&
       jsx(`div`, {
@@ -1522,12 +1522,11 @@ function Kl() {
   return jsx(Fragment, {
     children: [
       jsx(`button`, {
-        class: `btn block ton`,
-        style: `margin:4px 0 12px`,
+        class: `btn ton kachel`,
         onClick: () => {
           (f(null), n(!0));
         },
-        children: [jsx(Zeichen, { z: `herzbruch` }), `Treffer erhalten …`],
+        children: kachel(`herzbruch`, `Treffer erhalten`),
       }),
       jsx(Sheet, {
         open: t,
@@ -4018,17 +4017,13 @@ function KampfSeite() {
       jsx(KampfAktion, {
         onAktion: n,
       }),
-      jsx(Kl, {}),
+      // 1.150.1: Kacheln lösen etwas aus, Zeilen mit Pfeil klappen auf
+      jsx(`div`, { class: `aktionen`, style: `margin:10px 0`, children: [
+        jsx(Kl, {}),
+        jsx(`button`, { class: `btn ton kachel`, onClick: () => ((offeneSicht.value = `ausr`), window.scrollTo(0, 0)), children: kachel(`ruestung`, `Waffen und Rüstung bearbeiten`) }),
+      ] }),
       jsx(LaufendeEffekte, {}),
       jsx(au, {}),
-      jsx(`button`, {
-        class: `btn ton block`,
-        style: `margin:4px 0 12px`,
-        onClick: () => {
-          ((offeneSicht.value = `ausr`), window.scrollTo(0, 0));
-        },
-        children: [jsx(Zeichen, { z: `ruestung` }), `Waffen, Rüstung und Kampftalente bearbeiten`],
-      }),
       jsx(KampfProbe, {
         anf: t,
         onClose: () => n(null),

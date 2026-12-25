@@ -2680,13 +2680,17 @@ body:has(.m-spalten) .topbar { max-width: none; padding-inline: max(24px, calc(5
 .btn.ton { background: var(--knopf); box-shadow: none; }
 .btn.ton:active { background: color-mix(in srgb, var(--knopf) 85%, var(--text)); }
 .btn.ton:disabled { background: var(--knopf); box-shadow: none; }
-.btn.kachel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: 66px; padding: 8px 6px; font-size: var(--fs-klein); line-height: 1.2; text-align: center; overflow-wrap: break-word; }
+.btn.kachel { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; min-width: 0; min-height: 66px; padding: 10px 6px 8px; font-size: var(--fs-klein); line-height: 1.2; text-align: center; overflow-wrap: break-word; }
 .btn.kachel svg.i { width: 22px; height: 22px; flex: none; }
 .btn.ton.kachel svg.i { color: var(--accent); }
 .aktionen:has(> .kachel) { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
-.akt { flex-direction: column-reverse; justify-content: center; gap: 2px; min-height: 66px; padding: 8px 6px; border-radius: var(--knopf-r); background: var(--knopf); text-align: center; }
-.akt span { font-size: var(--fs-klein); line-height: 1.2; overflow-wrap: anywhere; }
-.akt b { line-height: 1.15; }
+.akt { flex-direction: column; justify-content: flex-start; gap: 2px; min-height: 66px; padding: 9px 6px 8px; border-radius: var(--knopf-r); background: var(--knopf); text-align: center; }
+.akt span { font-size: var(--fs-klein); line-height: 1.2; max-width: 100%; overflow-wrap: break-word; hyphens: auto; }
+.akt b { order: -1; line-height: 1.15; }
+.aktionen.zauber { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)) !important; grid-auto-rows: 1fr; }
+.btn.mit-pfeil { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.btn.mit-pfeil .pf { display: grid; transform: rotate(90deg); transition: transform .15s; }
+.btn.mit-pfeil .pf.auf { transform: rotate(-90deg); }
 .akt:active, .chip:active { background: color-mix(in srgb, var(--knopf) 85%, var(--text)); }
 .aktionen:has(> .akt) { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
 .chip { border-color: transparent; border-radius: 12px; background: var(--knopf); }
@@ -2699,9 +2703,15 @@ body:has(.m-spalten) .topbar { max-width: none; padding-inline: max(24px, calc(5
 .btn.block > svg.i.zi:first-child { width: 20px; height: 20px; margin: 0 8px 0 0; vertical-align: -4px; }
 .btn.ton.block > svg.i.zi:first-child { color: var(--accent); }
 .btn.start-login > span > svg.i { margin: 0; }
-/* direkt auf dem Hintergrundbild: Kartenfarbe, damit sie sich abheben */
-main .btn.ton:not(.card *, .sheet *, .list *, .kachel), main .seg:not(.card *, .sheet *, .list *, .seiten-reiter *) { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
-main .btn.ton.kachel:not(.card *, .sheet *, .list *) { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+/* direkt auf dem Hintergrundbild: kräftiger als eine Karte, damit Knöpfe nicht wie aufklappbare Zeilen aussehen */
+main .btn.ton:not(.card *, .sheet *, .list *) { background: color-mix(in srgb, var(--surface2) 90%, var(--text)); }
+main .seg:not(.card *, .sheet *, .list *, .seiten-reiter *) { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+:root[data-theme="light"] main .btn.ton:not(.card *, .sheet *, .list *) { background: var(--surface); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--line) 85%, var(--text)); }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) main .btn.ton:not(.card *, .sheet *, .list *) { background: var(--surface); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--line) 85%, var(--text)); } }
+/* aufklappbare Zeilen überall gleich hoch */
+.card > .klapp { min-height: 44px; }
+.card.bereich:not(.auf), .card:has(> .klapp:only-child) { padding-top: 4px; padding-bottom: 4px; }
+.card.bereich.auf, .card:has(> .klapp:not(:only-child)) { padding-top: 4px; }
 /* reine Anzeigen sehen nicht wie Knöpfe aus */
 .chip:not(button) { background: none; border-color: var(--line); }
 .hud-chip, .check-punkt { border-radius: 12px; border-color: transparent; background: var(--knopf); }

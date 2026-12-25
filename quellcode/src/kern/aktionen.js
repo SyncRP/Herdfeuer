@@ -112,4 +112,4 @@ export function zauberAktionen(zd, mod = null, anzahl = {}) {
   return Math.min(2, Math.max(1, n + (mod?.akt ?? 0)));
 }
 /** Läuft für den Helden gerade eine Kampfrunde? */
-export const imKampf = (h) => h.kampf.kr.ini !== null && h.kampf.kr.nr > 0;
+export const imKampf = (h) => h.kampf.kr.ini !== null;
