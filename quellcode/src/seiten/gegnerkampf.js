@@ -1,4 +1,5 @@
 // Herdfeuer – Meister im Kampf (seit 1.142): Kampf eröffnen, Gegner angreifen lassen, Abwehr, Zauber, Fähigkeiten
+import { kachel } from '../zeichen.js';
 import { Fragment, aktHeld, jsx, letzterWurf, partyDaten, partyServer, partySitzung, signal, useEffect, useState, zeigeMeldung } from '../app.js';
 import { elementFolge, gegnerEig, gegnerProbe, gegnerAbwehr, gegnerAngriffe, gegnerEffekt, gegnerRS, gegnerRunde, trefferAuf, gegnerAttacke, gegnerEigenschaften, gegnerFaehigkeiten, gegnerSchaden, gegnerWesen, gegnerZauber, wundAbzug, zauberFinden } from '../kern/gegner.js';
 import { RechenSchritte } from '../kern/proben.js';
@@ -298,8 +299,8 @@ function GegnerAktion({ id, g, mit: helden, k, onTreffer }) {
         : jsx(SchadenSenden, { an: ziel ? [ziel] : ids.filter((i) => !mit[i].begl), mit, vor: senden, fertig: () => setSenden(null) }),
     ] });
   let sendeKnoepfe = (vor = {}) => jsx(`div`, { class: `aktionen`, style: `margin-top:12px`, children: [
-    jsx(`button`, { class: `btn ton`, onClick: () => setSenden({ art: `schaden`, ...vor }), children: `Schaden / Zustand` }),
-    jsx(`button`, { class: `btn ton`, onClick: () => setSenden({ art: `probe` }), children: `Probe anfordern` }),
+    jsx(`button`, { class: `btn ton kachel`, onClick: () => setSenden({ art: `schaden`, ...vor }), children: kachel(`herzbruch`, `Schaden / Zustand`) }),
+    jsx(`button`, { class: `btn ton kachel`, onClick: () => setSenden({ art: `probe` }), children: kachel(`🎲`, `Probe anfordern`) }),
   ] });
   return jsx(Fragment, { children: [
     jsx(`h3`, { children: g.name }),

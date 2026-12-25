@@ -37,9 +37,27 @@ const K = (x, y, r, voll) => ({ x, y, r, voll }),
     '✓': [`M5 12.5l4.5 4.5L19.5 7`],
     '✕': [`M6 6l12 12M18 6L6 18`],
     '✗': [`M6 6l12 12M18 6L6 18`],
+    // 1.150: Symbole der Knopf-Kacheln
+    herzbruch: [`M12 20.5C6 16 3.5 12.8 3.5 9A4.5 4.5 0 0 1 12 6.8 4.5 4.5 0 0 1 20.5 9c0 3.8-2.5 7-8.5 11.5zM12 6.8l-2 3.7 3.5 2-2 3.5`],
+    wind: [`M3 9h11a3 3 0 1 0-3-3M3 13h15.5a2.8 2.8 0 1 1-2.8 2.8M3 17h7.5a2 2 0 1 1-2 2`],
+    flasche: [`M10 3h4M10.5 3v6L5.5 18a2 2 0 0 0 1.8 3h9.4a2 2 0 0 0 1.8-3l-5-9V3M7.8 14.5h8.4`],
+    muenzen: [E(9, 7, 5.5, 2.8), `M3.5 7v5c0 1.5 2.5 2.8 5.5 2.8M14.5 7v2.5`, E(15, 13.5, 5.5, 2.8), `M9.5 13.5v4c0 1.5 2.5 2.8 5.5 2.8s5.5-1.3 5.5-2.8v-4`],
+    pflaster: [`M4.7 13.5l8.8-8.8a4 4 0 0 1 5.8 5.8l-8.8 8.8a4 4 0 0 1-5.8-5.8zM8.5 9.7l5.8 5.8M12 10.7v.01M13.3 12v.01M10.7 12v.01M12 13.3v.01`],
+    lanze: [`M3 21L17 7M14 4.5L20.5 3.5 19.5 10zM5 15l4 4`],
+    sturm: [`M4 12h11M11 6.5l6 5.5-6 5.5M20.5 5v14M4 7.5h3M4 16.5h3`],
+    sturz: [K(16.5, 5.5, 2.2), `M4 20.5h16M13.5 8.5L8.5 12l3 3-3.5 3M13.5 8.5l1 4 4 1`],
+    fahne: [`M6 21V4M6 4.5c4-2 7 2 12 0v8.5c-5 2-8-2-12 0`],
+    sonne: [K(12, 12, 4), `M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4`],
+    bett: [`M3 19v-13M3 16h18v3M21 16v-3a3 3 0 0 0-3-3h-7v6`, K(7, 11.5, 1.8)],
+    bild: [R(3, 5, 18, 14, 2), K(8.5, 10, 1.5), `M4 17.5l5-4 3 2.5 4-4.5 5 5`],
+    auffuellen: [`M12 20.5C6 16 3.5 12.8 3.5 9A4.5 4.5 0 0 1 12 6.8 4.5 4.5 0 0 1 20.5 9c0 3.8-2.5 7-8.5 11.5zM12 10v6M9 13h6`],
+    schild: [`M12 3l7.5 2.5V11c0 4.5-3 8-7.5 10-4.5-2-7.5-5.5-7.5-10V5.5z`],
+    hand: [`M8 12.5V6.3a1.5 1.5 0 0 1 3 0V11M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11V6a1.5 1.5 0 0 1 3 0v7.5c0 4.5-2 7.5-5.5 7.5-3 0-4.3-1.5-7-6a1.5 1.5 0 0 1 2.5-1.7l1 1.2`],
+    umhang: [`M9 4h6l4.5 15.5c-2.5 1.5-5 .5-7.5 1.5-2.5-1-5 0-7.5-1.5zM9 4c0 2 1.3 3 3 3s3-1 3-3M12 7v13.5`],
+    ruestung: [`M8 4L4 6.5l1.5 5L7 11v9h10v-9l1.5.5 1.5-5L16 4c-.5 2-2 3-4 3S8.5 6 8 4zM12 11v5`],
   },
   WORTE = { '✓': `ja`, '✗': `nein`, '★': `Favorit` },
-  SUCHE = new RegExp(`(${Object.keys(ZEICHEN).join(`|`)})\uFE0F?`, `u`);
+  SUCHE = new RegExp(`(${Object.keys(ZEICHEN).filter((k) => !/^[a-z]/.test(k)).join(`|`)})\uFE0F?`, `u`);
 
 function Zeichen({ z, gross, wort }) {
   return jsx(`svg`, { class: (gross ? `i` : `i zi`) + (z === `★` ? ` voll` : ``), viewBox: `0 0 24 24`, ...(wort ? { role: `img`, "aria-label": wort } : { "aria-hidden": `true` }), children: ZEICHEN[z].map((f, i) =>
@@ -54,4 +72,6 @@ function mz(text) {
   let teile = text.split(SUCHE).filter((x) => x !== ``);
   return teile.map((x, i) => (ZEICHEN[x] ? jsx(Zeichen, { z: x, wort: teile.length === 1 ? WORTE[x] : void 0 }, i) : x));
 }
-export { Zeichen, mz };
+/** 1.150: Inhalt einer Knopf-Kachel – Symbol über dem Text (Klasse „btn kachel“) */
+const kachel = (z, text) => [jsx(Zeichen, { z, gross: !0 }), jsx(`span`, { children: text })];
+export { Zeichen, kachel, mz };

@@ -1,5 +1,5 @@
 // Herdfeuer – Oberfläche: party (seit 1.93.4 aus app.js ausgelagert)
-import { mz } from '../zeichen.js';
+import { kachel, mz } from '../zeichen.js';
 import {
   AV_FEIERTAGE,
   AV_MONATE,
@@ -2752,14 +2752,14 @@ function MeisterKarte({ mitglieder: mit }) {
       jsx(`div`, {
         class: `meister-tasten`,
         children: [
-          [`Belohnung`, setBel, !ids.length],
-          [`Bild teilen`, setBild, !1],
-          [`Schaden / Zustand`, setSch, !ids.length],
-          [`Probe anfordern`, setPro, !ids.length],
+          [`🎁`, `Belohnung`, setBel, !ids.length],
+          [`bild`, `Bild teilen`, setBild, !1],
+          [`herzbruch`, `Schaden / Zustand`, setSch, !ids.length],
+          [`🎲`, `Probe anfordern`, setPro, !ids.length],
           // 1.77: alle Meister-Aktionen in einem kompakten Raster
-          [mz(`🌙 Nachtruhe`), setNacht, !ids.length],
-          [`Alles auffüllen`, setVoll, !ids.length],
-        ].map(([t, f, d]) => jsx(`button`, { class: `btn ton klein`, disabled: d, onClick: () => (setAus(vorwahl(f)), f(!0)), children: t }, t)),
+          [`🌙`, `Nachtruhe`, setNacht, !ids.length],
+          [`auffuellen`, `Alles auffüllen`, setVoll, !ids.length],
+        ].map(([z, t, f, d]) => jsx(`button`, { class: `btn ton kachel`, disabled: d, onClick: () => (setAus(vorwahl(f)), f(!0)), children: kachel(z, t) }, t)),
       }),
       jsx(Sheet, {
         open: voll,

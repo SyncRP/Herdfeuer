@@ -1,5 +1,5 @@
 // Herdfeuer – Oberfläche: kampf (seit 1.93.4 aus app.js ausgelagert)
-import { mz } from '../zeichen.js';
+import { Zeichen, kachel, mz } from '../zeichen.js';
 import { istMetall } from '../kern/repraesentation.js';
 import { BegleiterAktionen, beglKampfId, begleiterIniSetzen, kampfBegleiter } from './begleiterkampf.js';
 import { AngriffStand, ZielWahl, angriffLoeschen, angriffMelden, angriffStand, schadenMelden, zielGegner } from './heldangriff.js';
@@ -1307,33 +1307,33 @@ function Gl() {
         style: `margin-top:4px`,
         children: [
           jsx(`button`, {
-            class: `btn ton`,
+            class: `btn ton kachel`,
             onClick: a,
-            children: `INI neu würfeln`,
+            children: kachel(`🎲`, `INI neu würfeln`),
           }),
           // 1.148.3: selten gebraucht, deshalb nicht mehr oben auf der Karte
-          laeuft && jsx(`button`, { class: `btn ton`, onClick: s, children: `Atem holen` }),
+          laeuft && jsx(`button`, { class: `btn ton kachel`, onClick: s, children: kachel(`wind`, `Atem holen`) }),
           regelAn(e, `Taktik`) &&
             e.talente.Kriegskunst &&
             jsx(`button`, {
-              class: `btn ton`,
+              class: `btn ton kachel`,
               onClick: () => u(!0),
-              children: `Taktik …`,
+              children: kachel(`♟`, `Taktik …`),
             }),
           regelAn(e, `Selbstbeh`) &&
             regelAn(e, `Wunden`) &&
             e.wunden.some((e) => e > 0) &&
             jsx(`button`, {
-              class: `btn ton`,
+              class: `btn ton kachel`,
               onClick: () => h(() => Ti(e)),
-              children: `Wunden ignorieren`,
+              children: kachel(`pflaster`, `Wunden ignorieren`),
             }),
           regelAn(e, `Stilwechsel`) &&
             _?.talent2 &&
             jsx(`button`, {
-              class: `btn ton`,
+              class: `btn ton kachel`,
               onClick: () => h(() => Di(e, _.id)),
-              children: `Kampfstil wechseln`,
+              children: kachel(`⇄`, `Kampfstil wechseln`),
             }),
         ],
       }),
@@ -1527,7 +1527,7 @@ function Kl() {
         onClick: () => {
           (f(null), n(!0));
         },
-        children: `Treffer erhalten …`,
+        children: [jsx(Zeichen, { z: `herzbruch` }), `Treffer erhalten …`],
       }),
       jsx(Sheet, {
         open: t,
@@ -1766,7 +1766,7 @@ function MantelBereich({ zurFinte }) {
           class: `btn ton block`,
           style: `margin-top:8px`,
           onClick: () => (heldAendern((h) => { h.kampf.ks.mantelFinte = !0; }), zurFinte()),
-          children: `Mantel vorschnellen lassen (Finte)`,
+          children: [jsx(Zeichen, { z: `umhang` }), `Mantel vorschnellen lassen (Finte)`],
         }),
       t.mantel &&
         jsx(Fragment, {
@@ -1785,7 +1785,7 @@ function MantelBereich({ zurFinte }) {
                   (setErg(r), (letzterWurf.value = r));
                 } catch (x) { setMsg(x.message); }
               },
-              children: `Mantel werfen (Raufen-AT)`,
+              children: [jsx(Zeichen, { z: `umhang` }), `Mantel werfen (Raufen-AT)`],
             }),
           ],
         }),
@@ -3708,23 +3708,23 @@ function au() {
         style: `margin-top:14px`,
         children: [
           jsx(`button`, {
-            class: `btn`,
+            class: `btn kachel`,
             onClick: () => b(0, `Reiten-Probe`),
-            children: `Reiten-Probe`,
+            children: kachel(`🎲`, `Reiten-Probe`),
           }),
           jsx(`button`, {
-            class: `btn ton`,
+            class: `btn ton kachel`,
             onClick: () => b(6, `Berittener Sturmangriff`),
-            children: `Sturmangriff`,
+            children: kachel(`sturm`, `Sturmangriff`),
           }),
           e.kampf.talente.Lanzenreiten &&
             jsx(`button`, {
-              class: `btn ton`,
+              class: `btn ton kachel`,
               onClick: () => o(!0),
-              children: `Lanzengang …`,
+              children: kachel(`lanze`, `Lanzengang …`),
             }),
           jsx(`button`, {
-            class: `btn ton`,
+            class: `btn ton kachel`,
             onClick: () => {
               let wu = [Y(6), Y(6)], e = wu[0] + wu[1] + 4,
                 t = `Sturz vom Pferd: ${e} SP(A) (2W6+4); mit gelungener Körperbeherrschung nur 1W6+4. Danach am Boden.`;
@@ -3745,7 +3745,7 @@ function au() {
                   },
                 ));
             },
-            children: `Sturz`,
+            children: kachel(`sturz`, `Sturz`),
           }),
         ],
       }),
@@ -4027,7 +4027,7 @@ function KampfSeite() {
         onClick: () => {
           ((offeneSicht.value = `ausr`), window.scrollTo(0, 0));
         },
-        children: `Waffen, Rüstung und Kampftalente bearbeiten`,
+        children: [jsx(Zeichen, { z: `ruestung` }), `Waffen, Rüstung und Kampftalente bearbeiten`],
       }),
       jsx(KampfProbe, {
         anf: t,

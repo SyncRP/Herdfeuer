@@ -1,4 +1,4 @@
-import { mz } from '../zeichen.js';
+import { kachel, mz } from '../zeichen.js';
 import { traegtMetall } from '../kern/repraesentation.js';
 import { berufVon } from '../daten/handwerker.js';
 // Herdfeuer – Oberfläche: held (seit 1.93.4 aus app.js ausgelagert)
@@ -3128,21 +3128,21 @@ function _c() {
             style: `margin-top:10px`,
             children: [
               jsx(`button`, {
-                class: `btn`,
+                class: `btn kachel`,
                 onClick: () => {
                   (o(`ein`), m(``), u(1), f(``));
                 },
-                children: `Einnehmen`,
+                children: kachel(`muenzen`, `Einnehmen`),
               }),
               jsx(`button`, {
-                class: `btn ton`,
+                class: `btn ton kachel`,
                 onClick: () => {
                   (o(`aus`), m(``), u(1), f(``), setKauf(null), setMenge(1), setInsInv(!0));
                 },
-                children: `Ausgeben`,
+                children: kachel(`muenzen`, `Ausgeben`),
               }),
               jsx(`button`, {
-                class: `btn ton`,
+                class: `btn ton kachel`,
                 onClick: () =>
                   heldAendern(
                     (e) => {
@@ -3153,7 +3153,7 @@ function _c() {
                       text: `Gewechselt (${x(y / 100)} S gesamt)`,
                     },
                   ),
-                children: `Wechseln`,
+                children: kachel(`⇄`, `Wechseln`),
               }),
             ],
           }),
@@ -4434,7 +4434,7 @@ function bc({ zeige: e }) {
         style: `margin-top:12px`,
         children: [
           jsx(`button`, {
-            class: `btn`,
+            class: `btn kachel`,
             onClick: () => {
               let r = ts(t);
               r <= 0
@@ -4457,18 +4457,18 @@ function bc({ zeige: e }) {
                     schritte: [],
                   }));
             },
-            children: `Reisetag buchen`,
+            children: kachel(`sonne`, `Reisetag buchen`),
           }),
           jsx(`button`, {
-            class: `btn ton`,
+            class: `btn ton kachel`,
             onClick: () => {
               let n = rs(t);
               (e(n.erg), fc(n.erg, `Zustände`, n.h));
             },
-            children: `Tag beenden`,
+            children: kachel(`🌙`, `Tag beenden`),
           }),
           jsx(`button`, {
-            class: `btn ton`,
+            class: `btn ton kachel`,
             onClick: () => {
               try {
                 let n = is(t);
@@ -4477,7 +4477,7 @@ function bc({ zeige: e }) {
                 o(e.message);
               }
             },
-            children: `Ruhetag`,
+            children: kachel(`bett`, `Ruhetag`),
           }),
         ],
       }),
@@ -4686,14 +4686,14 @@ function Sc({ zeige: e }) {
         style: `margin-top:12px`,
         children: [
           jsx(`button`, {
-            class: `btn`,
+            class: `btn kachel`,
             onClick: () => a(!1),
-            children: `Neuen Tag würfeln`,
+            children: kachel(`🎲`, `Neuen Tag würfeln`),
           }),
           jsx(`button`, {
-            class: `btn ton`,
+            class: `btn ton kachel`,
             onClick: () => a(!0),
-            children: `Folgetag`,
+            children: kachel(`📅`, `Folgetag`),
           }),
         ],
       }),
@@ -5899,19 +5899,19 @@ function Oc() {
         class: `aktionen`,
         children: [
           jsx(`button`, {
-            class: `btn`,
+            class: `btn kachel`,
             onClick: () => i(`erh`),
-            children: `Erholung`,
+            children: kachel(`bett`, `Erholung`),
           }),
           jsx(`button`, {
-            class: `btn ton`,
+            class: `btn ton kachel`,
             onClick: () => i(`gef`),
-            children: `Gefahren`,
+            children: kachel(`⚠`, `Gefahren`),
           }),
           jsx(`button`, {
-            class: `btn ton`,
+            class: `btn ton kachel`,
             onClick: () => i(`alch`),
-            children: `Elixier brauen`,
+            children: kachel(`flasche`, `Elixier brauen`),
           }),
         ],
       }),
