@@ -3908,14 +3908,14 @@ const SYMBOL_Y = { schaden: 54, aup: 50, lep: 49 },
   symbolForm = ([t, p], i) => jsx(t, { ...p, children: p.children?.map(symbolForm) }, i),
   /** Schaden an LeP oder Ausdauer: TP, SP bzw. TP(A), SP(A) */
   schadenSymbol = (wert, lbl) => ({ art: /\(A\)|^AuP/.test(lbl) ? `aup` : `schaden`, wert, lbl });
-function SymbolBild({ art, wert, lbl }) {
+function SymbolBild({ art, wert, lbl, ohneText }) {
   let f = SYMBOLE[art] ?? SYMBOLE.schaden;
   return jsx(`div`, { class: `w20 w-form w-symbol s-${art}`, children: [
     jsx(`svg`, { class: `w-umriss`, viewBox: `0 0 100 104`, role: `img`, "aria-label": [wert, lbl].filter((x) => x != null).join(` `), children: [
       ...f.map(symbolForm),
       wert != null && jsx(`text`, { class: `zahl`, x: 50, y: SYMBOL_Y[art] ?? 52, dy: `.355em`, style: String(wert).length > 2 ? `font-size:27px` : void 0, "text-anchor": `middle`, children: wert }),
     ] }),
-    lbl && jsx(`small`, { class: `w-lbl`, children: lbl }),
+    lbl && !ohneText && jsx(`small`, { class: `w-lbl`, children: lbl }),
   ] });
 }
 // 1.141: Rechenweg zuerst zugeklappt; „offen“ nur dort, wo er ausdrücklich verlangt wurde
@@ -3949,7 +3949,7 @@ function WurfErgebnis({ e, kompakt: t = !1, offen = !1, symbole }) {
             },
             t,
           ),
-        ), (symbole ?? e.symbole)?.length > 0 && e.wuerfel.length > 2 && jsx(`i`, { class: `umbruch` }), ...(symbole ?? e.symbole ?? []).map((x, i) => jsx(SymbolBild, x, `s` + i))],
+        ), (symbole ?? e.symbole)?.length > 0 && e.wuerfel.length > 2 && jsx(`i`, { class: `umbruch` }), ...(symbole ?? e.symbole ?? []).map((x, i) => jsx(SymbolBild, { ...x, ohneText: x.lbl !== `TP extra` }, `s` + i))],
       }),
       jsx(`div`, {
         class: `ergebnis ` + (e.ok ? `ok` : `bad`) + ` ` + _a,
@@ -4180,7 +4180,7 @@ function HeilWirkung({ k, zfw, h, p = 0, bezahlt = !1, fenster = !1 }) {
     fest == null && !bezahlt && fenster && (wirkungKostenNeu.value = { asp: Math.max(mind, asp) });
   }, [asp]);
   return jsx(`div`, { class: `katalog-wirkung`, children: [
-    lep > 0 && jsx(`div`, { class: `wuerfel mit-symbol`, children: jsx(SymbolBild, { art: `heil`, wert: lep, lbl: `LeP` }) }),
+    lep > 0 && jsx(`div`, { class: `wuerfel mit-symbol`, children: jsx(SymbolBild, { art: `heil`, wert: lep, lbl: `LeP`, ohneText: !0 }) }),
     fest != null ? jsx(`div`, { class: `small`, style: `margin-top:8px`, children: [jsx(`b`, { children: `Heilung: ` }), `${lep} LeP`] }) : jsx(`div`, { class: `small`, style: `margin-top:8px`, children: [jsx(`b`, { children: `Heilung: ` }), `${faktor === 1 ? `1 LeP je AsP` : faktor < 1 ? `1 LeP je ${Math.round(1 / faktor)} AsP` : `${faktor} LeP je AsP`}${k.heil.max ? `, höchstens ${maxLep} LeP (ZfW ${zfw})` : ``}`] }),
     fest == null && arten.length > 1 && jsx(`select`, { class: `f`, style: `margin-top:6px`, value: art, onChange: (e) => setArt(Number(e.target.value)), children: arten.map((a, i) => jsx(`option`, { value: i, children: a[0] }, i)) }),
     fest == null && jsx(`div`, { class: `row`, style: `gap:8px;align-items:center;margin-top:6px`, children: [jsx(`span`, { class: `small grow`, children: `Eingesetzte AsP → ${lep} LeP` }), jsx(Zaehler, { value: asp, min: 1, max: 99, onChange: setAsp })] }),

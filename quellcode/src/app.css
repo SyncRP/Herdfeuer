@@ -2694,3 +2694,7 @@ body:has(.m-spalten) .topbar { max-width: none; padding-inline: max(24px, calc(5
 .hud-port.begl .hud-skull { font-size: var(--fs-titel); }
 .begl-kampf { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 .w-symbol .zahl { paint-order: stroke; stroke: var(--flaeche); stroke-width: 7px; stroke-linejoin: round; }
+/* 1.145.1: Würfel und Symbole auf einer Mittellinie, auch wenn eins beschriftet ist */
+.wuerfel.mit-symbol { align-items: center; }
+.wuerfel.mit-symbol .w20:has(.w-lbl) { margin-bottom: 0; }
+.wuerfel.mit-symbol:has(.w-lbl) { row-gap: 28px; margin-bottom: 28px; }
