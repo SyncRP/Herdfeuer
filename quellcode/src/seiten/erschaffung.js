@@ -1,3 +1,4 @@
+import { mz } from '../zeichen.js';
 import { HANDWERK_BERUFE, berufVon } from '../daten/handwerker.js';
 import { SPEZ_WDS } from '../daten/talente.js';
 // Herdfeuer – Oberfläche: erschaffung (seit 1.93.4 aus app.js ausgelagert)
@@ -1339,7 +1340,7 @@ function StartWaffen({ text: e }) {
                   },
                   { art: `Ausrüstung`, text: `${e.name} aus dem Arsenal (Startausrüstung)` },
                 ),
-              children: [r(e) ? `✓ ` : `+ `, e.name],
+              children: [r(e) ? mz(`✓ `) : `+ `, e.name],
             },
             e.name,
           ),
@@ -1585,7 +1586,7 @@ function ErsSchrittLeiste({ schritte: s, aktuell: l, springe: d }) {
           disabled: i > u,
           "aria-current": i === u ? `step` : void 0,
           onClick: () => d(k),
-          children: [jsx(`span`, { class: `nr`, children: i < u ? `✓` : i + 1 }), ERSCHAFFUNG_KURZ[k] ?? ERSCHAFFUNG_TITEL[k] ?? sc[k - 1]],
+          children: [jsx(`span`, { class: `nr`, children: i < u ? mz(`✓`) : i + 1 }), ERSCHAFFUNG_KURZ[k] ?? ERSCHAFFUNG_TITEL[k] ?? sc[k - 1]],
         }),
       }, k),
     ),

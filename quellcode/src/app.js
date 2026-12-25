@@ -1,5 +1,6 @@
 const __APP_VERSION__ = `1.15.1`;
 // Spieldaten (seit 1.94 in src/daten/)
+import { Zeichen, mz } from './zeichen.js';
 import { VN_PROBEN } from './daten/vnproben.js';
 import { schutzgeist } from './kern/schutzgeist.js';
 import { SchutzgeistBlock, ZauberHalten, ZauberUnterbrechen } from './seiten/zauberhilfe.js';
@@ -2250,7 +2251,7 @@ function sicherungPlanen() {
         e > sicherungStand.value &&
           Date.now() - sicherungStand.value > 18e5 &&
           (await sicherungAnlegen(),
-          zeigeMeldung(`Automatisch gesichert ✓`, !1));
+          zeigeMeldung(`Automatisch gesichert`, !1));
       } catch (e) {
         console.error(e);
       }
@@ -3420,7 +3421,7 @@ function Eo() {
                 ? `Favorit entfernen`
                 : `Als Favorit anheften`,
               onClick: () => favUmschalten(k, A),
-              children: favIst(t, k, A) ? `★` : `☆`,
+              children: favIst(t, k, A) ? mz(`★`) : mz(`☆`),
             }),
         ],
       }),
@@ -5761,8 +5762,8 @@ var $l = () => ({
 
 
 var cu = {
-    ok: `✓`,
-    fehler: `✗`,
+    ok: mz(`✓`),
+    fehler: mz(`✗`),
     offen: `!`,
     frage: `?`,
     info: `·`,
@@ -8421,6 +8422,7 @@ var tischReiter = signal(``),
   },
   TISCH_CHRONIK = jsx(`svg`, { class: `i`, viewBox: `0 0 24 24`, children: [jsx(`path`, { d: `M7 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7M7 3a3 3 0 0 0-3 3v1h3M7 3v18M7 21a3 3 0 0 1-3-3v-1h3M11 8h5M11 12h5M11 16h3` })] }),
   TISCH_KAL = jsx(`svg`, { class: `i`, viewBox: `0 0 24 24`, children: [jsx(`path`, { d: `M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 9h16M8 3v4M16 3v4` })] }),
+  TISCH_SCHIRM = jsx(`svg`, { class: `i`, viewBox: `0 0 24 24`, children: [jsx(`path`, { d: `M2.5 7l6-2.5v13l-6 2.5zM8.5 4.5h7v13h-7M15.5 4.5l6 2.5v13l-6-2.5M11 8.5h2M11 11.5h2` })] }),
   TISCH_HEX = jsx(`svg`, { class: `i`, viewBox: `0 0 24 24`, children: [jsx(`path`, { d: `M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z` }), jsx(`path`, { d: `M12 8.5l3 1.75v3.5L12 15.5l-3-1.75v-3.5z` })] });
 
 var Ff = [`Talent`, `Kampftalent`, `Zauber`, `Eigenschaft`, `Liturgiekenntnis`],
@@ -9022,23 +9024,27 @@ var notizOffen = signal(!1);
 
 
 
+// 1.148: eigene Symbole statt doppelt belegter
+var ICON_ZUSTAND = jsx(`svg`, { class: `i`, viewBox: `0 0 24 24`, children: [jsx(`path`, { d: `M12 20.5C5 15.5 3 12 3 8.5A4.7 4.7 0 0 1 12 6.3a4.7 4.7 0 0 1 9 2.2c0 3.5-2 7-9 12zM5 12h4l1.5-2.5 2.5 5 1.5-2.5H19` })] }),
+  ICON_KAEFER = jsx(`svg`, { class: `i`, viewBox: `0 0 24 24`, children: [jsx(`ellipse`, { cx: 12, cy: 14, rx: 5, ry: 6.5 }), jsx(`path`, { d: `M12 7.5v13M8.5 9a3.5 3.5 0 0 1 7 0M9 4.5l1.3 1.5M15 4.5L13.7 6M7 12L3.5 10M7 15H3M7.5 18L4 20.5M17 12l3.5-2M17 15h4M16.5 18l3.5 2.5` })] }),
+  ICON_PFOTE = jsx(Zeichen, { z: `🐾`, gross: !0 });
 var SICHT_ICONS = {
   ers: Icon.flamme,
   vn: Icon.liste,
   sf: Icon.stern,
   inv: Icon.tasche,
-  begl: Icon.gruppe,
-  zus: Icon.sonne,
+  begl: ICON_PFOTE,
+  zus: ICON_ZUSTAND,
   party: Icon.gruppe,
   konto: Icon.wolke,
   helden: Icon.held,
   druck: Icon.drucker,
   hilfe: Icon.hilfe,
-  fehler: Icon.liste,
+  fehler: ICON_KAEFER,
   ausr: Icon.schwert,
   opt: Icon.regler,
   ansicht: Icon.auge,
-  prot: Icon.buch,
+  prot: TISCH_CHRONIK,
 };
 
 var am = [`Spielabend`, `Person`, `Ort`, `Hinweis`, `Beute`, `Sonstiges`],
@@ -9138,11 +9144,11 @@ var vm = computed(() =>
 
 var Sm = {
     inv: Icon.tasche,
-    zus: Icon.wolken,
+    zus: ICON_ZUSTAND,
     vn: Icon.liste,
     sf: Icon.stern,
     party: Icon.gruppe,
-    prot: Icon.uhr,
+    prot: TISCH_CHRONIK,
   },
   Cm = localStorage.getItem(`dsa41.tab`),
   aktiverReiter = signal(Df || Cm === `mehr` ? `held` : Cm || `tisch`),
@@ -9306,16 +9312,15 @@ var KLANG_PUFFER = {};
 
 
 var KLANG_SZENEN = [
-  klangDateiSzene(`feuer`, `Lagerfeuer`, `🔥`, `klaenge/feuer.mp3`),
-  klangDateiSzene(`regen`, `Regen`, `🌧`, `klaenge/regen.mp3`),
-  klangDateiSzene(`wind`, `Wind`, `🌬`, `klaenge/wind.mp3`),
-  klangDateiSzene(`taverne`, `Taverne`, `🍺`, `klaenge/taverne.mp3`),
-  klangDateiSzene(`dorf`, `Dorf / Stadt`, `🏘`, `klaenge/dorf.mp3`),
-  klangDateiSzene(`kriegstrommeln`, `Kriegstrommeln`, `🥁`, `klaenge/kriegstrommeln.mp3`),
+  klangDateiSzene(`feuer`, `Lagerfeuer`, `klaenge/feuer.mp3`),
+  klangDateiSzene(`regen`, `Regen`, `klaenge/regen.mp3`),
+  klangDateiSzene(`wind`, `Wind`, `klaenge/wind.mp3`),
+  klangDateiSzene(`taverne`, `Taverne`, `klaenge/taverne.mp3`),
+  klangDateiSzene(`dorf`, `Dorf / Stadt`, `klaenge/dorf.mp3`),
+  klangDateiSzene(`kriegstrommeln`, `Kriegstrommeln`, `klaenge/kriegstrommeln.mp3`),
   {
     id: `trommeln`,
     name: `Tuzak tu Tuzak`,
-    zeichen: `🪘`,
     start(out) {
       let muster = [1, 0, 2, 0, 1, 1, 2, 0],
         i = 0,
@@ -9326,8 +9331,8 @@ var KLANG_SZENEN = [
       return () => clearInterval(id);
     },
   },
-  klangDateiSzene(`kampf`, `Kampf`, `⚔`, `klaenge/kampf.mp3`),
-  klangDateiSzene(`hoehle`, `Höhle`, `🕳`, `klaenge/hoehle.mp3`),
+  klangDateiSzene(`kampf`, `Kampf`, `klaenge/kampf.mp3`),
+  klangDateiSzene(`hoehle`, `Höhle`, `klaenge/hoehle.mp3`),
 ];
 
 
@@ -9670,7 +9675,7 @@ function HauptApp() {
             role: meldungAktuell.value.art === `fehler` ? `alert` : `status`,
             children: [
               jsx(`span`, {
-                children: meldungAktuell.value.text,
+                children: mz(meldungAktuell.value.text),
               }),
               meldungAktuell.value.undo &&
                 jsx(`button`, {
@@ -9682,7 +9687,7 @@ function HauptApp() {
                 onClick: () => {
                   meldungAktuell.value = null;
                 },
-                children: `✕`,
+                children: mz(`✕`),
               }),
             ],
           },
@@ -9726,12 +9731,12 @@ function HauptApp() {
                     }),
                     e.id === n.id &&
                       jsx(`span`, {
-                        children: `✓`,
+                        children: mz(`✓`),
                       }),
                   ],
                 },
               ),
-              jsx(`button`, { class: `icon-btn held-weg`, "aria-label": `${e.name || `Held`} löschen`, title: `Held löschen`, onClick: () => (sheetSchliessen(), setTimeout(() => (heldLoeschenId.value = e.id), 60)), children: `🗑` }),
+              jsx(`button`, { class: `icon-btn held-weg`, "aria-label": `${e.name || `Held`} löschen`, title: `Held löschen`, onClick: () => (sheetSchliessen(), setTimeout(() => (heldLoeschenId.value = e.id), 60)), children: mz(`🗑`) }),
               ] }, e.id),
             ),
           }),
@@ -10048,7 +10053,7 @@ function MenueFuss({ modus, onModus, zu }) {
   return jsx(`div`, {
     class: `sb-fuss`,
     children: [
-      jsx(`button`, { class: `sb-fuss-knopf`, onClick: onModus, children: [jsx(`span`, { "aria-hidden": `true`, children: `⇄` }), modus] }),
+      jsx(`button`, { class: `sb-fuss-knopf`, onClick: onModus, children: [jsx(`span`, { "aria-hidden": `true`, children: mz(`⇄`) }), modus] }),
       jsx(`button`, {
         class: `sb-fuss-knopf`,
         onClick: () => {
@@ -10511,6 +10516,7 @@ export {
   TISCH_CHRONIK,
   TISCH_HEX,
   TISCH_KAL,
+  TISCH_SCHIRM,
   TRAENKE,
   TRANK_ICON,
   TRANK_QUAL,

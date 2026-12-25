@@ -132,7 +132,7 @@ test('Spieler markiert ein geteiltes Bild, der Meister sieht die Markierung', as
   const bildId = Object.keys(bilder)[0];
   const rahmen = sp.locator('.bild-rahmen', { hasText: 'Gruftplan' });
   await rahmen.waitFor();
-  await rahmen.getByRole('button', { name: '✏️ Markieren' }).click();
+  await rahmen.getByRole('button', { name: 'Markieren' }).click();
   const box = await rahmen.locator('svg.bild-marken').boundingBox();
   await sp.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3);
   await sp.mouse.down();
@@ -145,7 +145,7 @@ test('Spieler markiert ein geteiltes Bild, der Meister sieht die Markierung', as
   await S.foto('2-markiert');
   // Meister: geteiltes Bild öffnen (Stift zeigt: es gibt Markierungen) und Markierung des Spielers sehen
   await M.foto('2-bilderliste');
-  await mp.getByRole('button', { name: 'Ansehen ✏️' }).click();
+  await mp.getByRole('button', { name: 'Ansehen' }).click();
   await M.page.locator('.marken-name', { hasText: 'Alrik' }).first().waitFor({ timeout: 15000 }).catch(async () => {
     await M.foto('2-bild-meister');
     throw new Error('Meister sieht die Markierung nicht (siehe Foto)');

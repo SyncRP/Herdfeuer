@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: karte (seit 1.93.4 aus app.js ausgelagert)
+import { mz } from '../zeichen.js';
 import {
   FARB_NAMEN,
   Fragment,
@@ -710,7 +711,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
       }
     },
     knopf = (m, l, t) =>
-      jsx(`button`, { class: `hex-modus` + (modus === m ? ` an` : ``), title: t || l, onClick: () => ((karteModus.value = m), setWahl(null), m !== `messen` && setMass(null)), children: l }, m),
+      jsx(`button`, { class: `hex-modus` + (modus === m ? ` an` : ``), title: t || [l].flat().filter((x) => typeof x == `string`).join(``).trim(), onClick: () => ((karteModus.value = m), setWahl(null), m !== `messen` && setMass(null)), children: l }, m),
     eigen = s.heldId ? marker[s.heldId] : null,
     striche = Object.entries(k.striche ?? {}).sort((a, b) => (a[1].t || 0) - (b[1].t || 0)),
     belegt = (cr) => Object.values(marker).some((m) => m && m.c === cr[0] && m.r === cr[1]) || Object.values(gegner).some((g) => g && g.c === cr[0] && g.r === cr[1]),
@@ -764,14 +765,14 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
               jsx(`div`, { class: `small muted`, children: `${k.spalten}×${k.zeilen} Felder · 1 Feld = 1 Schritt` }),
             ],
           }),
-          jsx(`button`, { class: `btn ton zoom-knopf`, "aria-label": voll ? `Vollbild beenden` : `Vollbild`, onClick: () => setVoll(!voll), children: voll ? `✕` : `⛶` }),
+          jsx(`button`, { class: `btn ton zoom-knopf`, "aria-label": voll ? `Vollbild beenden` : `Vollbild`, onClick: () => setVoll(!voll), children: voll ? mz(`✕`) : mz(`⛶`) }),
         ],
       }),
       jsx(`div`, {
         class: `hex-modi`,
         children: meister
-          ? [knopf(`bewegen`, `✋ Schieben`), knopf(`figuren`, `♟ Figuren`), knopf(`felder`, `⬢ Gelände`), knopf(`objekte`, `🚪 Objekte`), knopf(`freihand`, `✏️ Zeichnen`), knopf(`ping`, `📍 Ping`), knopf(`messen`, `📏 Messen`)]
-          : [knopf(`marker`, `♟ Marker`, `Tippe ein Feld, um deinen Marker dorthin zu setzen`), knopf(`ping`, `📍 Ping`), knopf(`messen`, `📏 Messen`), knopf(`bewegen`, `✋ Schieben`)],
+          ? [knopf(`bewegen`, mz(`✋ Schieben`)), knopf(`figuren`, mz(`♟ Figuren`)), knopf(`felder`, mz(`⬢ Gelände`)), knopf(`objekte`, mz(`🚪 Objekte`)), knopf(`freihand`, mz(`✏️ Zeichnen`)), knopf(`ping`, mz(`📍 Ping`)), knopf(`messen`, mz(`📏 Messen`))]
+          : [knopf(`marker`, mz(`♟ Marker`), `Tippe ein Feld, um deinen Marker dorthin zu setzen`), knopf(`ping`, mz(`📍 Ping`)), knopf(`messen`, mz(`📏 Messen`)), knopf(`bewegen`, mz(`✋ Schieben`))],
       }),
       meister &&
         modus === `felder` &&
@@ -827,7 +828,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
                   style: `gap:6px;margin:6px 0`,
                   children: [
                     jsx(`span`, { class: `small grow`, children: `Ziehen oder Zielfeld antippen zum Verschieben.` }),
-                    jsx(`button`, { class: `btn ton`, onClick: () => karteSchreiben(`karte/objekte/${objWahl}/dreh`, ((objekte[objWahl].dreh || 0) + 30) % 360), children: `↻ Drehen` }),
+                    jsx(`button`, { class: `btn ton`, onClick: () => karteSchreiben(`karte/objekte/${objWahl}/dreh`, ((objekte[objWahl].dreh || 0) + 30) % 360), children: mz(`↻ Drehen`) }),
                     jsx(`button`, { class: `btn ton`, onClick: () => (karteSchreiben(`karte/objekte/${objWahl}`, null), setObjWahl(null)), children: `Entfernen` }),
                   ],
                 })
@@ -860,7 +861,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
                 jsx(`b`, { children: Math.round(stift.d * 20) }),
               ],
             }),
-            striche.length > 0 && jsx(`button`, { class: `btn ton`, onClick: () => karteSchreiben(`karte/striche/${striche[striche.length - 1][0]}`, null), children: `↶ Letzten Strich` }),
+            striche.length > 0 && jsx(`button`, { class: `btn ton`, onClick: () => karteSchreiben(`karte/striche/${striche[striche.length - 1][0]}`, null), children: mz(`↶ Letzten Strich`) }),
             striche.length > 0 && jsx(`button`, { class: `btn ton`, onClick: () => karteSchreiben(`karte/striche`, null), children: `Alle Striche löschen` }),
           ],
         }),
@@ -883,7 +884,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
                 style: `margin:6px 0 0`,
                 role: `group`,
                 "aria-label": `Wen setzen`,
-                children: [jsx(`button`, { class: `chip` + (!setzeWen ? ` on` : ``), onClick: () => setSetzeWen(null), children: mitglieder?.[s.heldId]?.held ?? `Held` }), ...meineBegl.map((b) => jsx(`button`, { class: `chip` + (setzeWen === b.id ? ` on` : ``), onClick: () => setSetzeWen(b.id), children: `🐾 ${b.n}` }, b.id))],
+                children: [jsx(`button`, { class: `chip` + (!setzeWen ? ` on` : ``), onClick: () => setSetzeWen(null), children: mitglieder?.[s.heldId]?.held ?? `Held` }), ...meineBegl.map((b) => jsx(`button`, { class: `chip` + (setzeWen === b.id ? ` on` : ``), onClick: () => setSetzeWen(b.id), children: mz(`🐾 ${b.n}`) }, b.id))],
               }),
             jsx(`div`, { class: `small muted`, style: `margin:6px 2px`, children: setzeWen ? `Tippe ein Feld, um ${meineBegl.find((b) => b.id === setzeWen)?.n ?? `den Begleiter`} zu setzen.` : eigen ? `Tippe ein Feld, um deinen Marker zu verschieben.` : `Tippe ein Feld, um deinen Marker zu setzen.` }),
           ],
@@ -1006,7 +1007,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
               jsx(`button`, { "aria-label": `vergrößern`, onClick: () => zoomen(1.4), children: `+` }),
               jsx(`button`, { "aria-label": `verkleinern`, onClick: () => zoomen(1 / 1.4), children: `−` }),
               jsx(`button`, { "aria-label": `ganze Karte`, title: `ganze Karte`, onClick: () => setView(ganz), children: `⤢` }),
-              eigen && jsx(`button`, { "aria-label": `zu meinem Marker`, title: `zu meinem Marker`, onClick: () => setView(hexStartAnsicht(welt, eigen)), children: `◎` }),
+              eigen && jsx(`button`, { "aria-label": `zu meinem Marker`, title: `zu meinem Marker`, onClick: () => setView(hexStartAnsicht(welt, eigen)), children: mz(`◎`) }),
             ],
           }),
         ],

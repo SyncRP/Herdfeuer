@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: kampf (seit 1.93.4 aus app.js ausgelagert)
+import { mz } from '../zeichen.js';
 import { istMetall } from '../kern/repraesentation.js';
 import { BegleiterAktionen, beglKampfId, begleiterIniSetzen, kampfBegleiter } from './begleiterkampf.js';
 import { AngriffStand, ZielWahl, angriffLoeschen, angriffMelden, angriffStand, schadenMelden, zielGegner } from './heldangriff.js';
@@ -1599,7 +1600,7 @@ function Kl() {
                             jsx(`button`, {
                               class: `chip` + (s === null ? ` on` : ``),
                               onClick: () => c(null),
-                              children: `🎲 W20`,
+                              children: mz(`🎲 W20`),
                             }),
                             ZONEN.map((e, t) =>
                               jsx(
@@ -2134,7 +2135,7 @@ function Ql() {
                               ? ` · AT ${e.atA} / PA ${e.paA}`
                               : ``,
                             e.ebe ? ` · eBE ${e.ebe}` : ``,
-                            e.hinweis ? ` · ⚠ ${e.hinweis}` : ``,
+                            e.hinweis ? mz(` · ⚠ ${e.hinweis}`) : ``,
                           ],
                         }),
                       ],
@@ -3892,7 +3893,7 @@ function ou() {
       (t.sonder ?? []).map((x, i) => jsx(`div`, { class: `row wm-zeile`, children: [
         jsx(`input`, { class: `f grow`, value: x.t, placeholder: `z. B. verringerte Patzerchance`, onInput: (ev) => n((w) => { w.sonder[i] = { ...w.sonder[i], t: ev.target.value }; }) }),
         jsx(Zaehler, { value: x.p || 2, min: 2, max: 5, onChange: (v) => n((w) => { w.sonder[i] = { ...w.sonder[i], p: v }; }) }),
-        jsx(`button`, { class: `btn txt`, "aria-label": `entfernen`, onClick: () => n((w) => { w.sonder.splice(i, 1); }), children: `✕` }),
+        jsx(`button`, { class: `btn txt`, "aria-label": `entfernen`, onClick: () => n((w) => { w.sonder.splice(i, 1); }), children: mz(`✕`) }),
       ] }, i)),
       jsx(`button`, { class: `btn txt`, onClick: () => n((w) => { w.sonder = [...(w.sonder ?? []), { t: ``, p: 2 }]; }), children: `+ Besonderer Vorteil` }),
       pk.grenze.length > 0 && jsx(`ul`, { class: `ers-problemliste`, children: pk.grenze.map((g) => jsx(`li`, { class: `fehler`, children: g }, g)) }),
@@ -3902,7 +3903,7 @@ function ou() {
         jsx(`select`, { class: `f`, style: `width:auto`, value: ei, "aria-label": `Eigenschaft ${k + 1}`, onChange: (x) => n((w) => { let l = [...(w.eig ?? [[``, 0], [``, 0]])]; l[k] = [x.target.value, l[k]?.[1] || 16]; w.eig = l; }), children: [jsx(`option`, { value: ``, children: `Eigenschaft` }), ...[`MU`, `IN`, `FF`, `GE`, `KK`].map((x) => jsx(`option`, { value: x, children: x }, x))] }),
         jsx(Zaehler, { value: wv || 0, min: 0, max: 21, onChange: (v) => n((w) => { let l = [...(w.eig ?? [[``, 0], [``, 0]])]; l[k] = [l[k]?.[0] ?? ``, v]; w.eig = l; }) }),
       ] }, k); }) }),
-      jsx(`div`, { class: `wm-vs`, children: vs.map(([l, ok]) => jsx(`div`, { style: `color:${ok ? `var(--ok)` : `var(--bad)`}`, children: [ok ? `✓ ` : `✗ `, l] }, l)) }),
+      jsx(`div`, { class: `wm-vs`, children: vs.map(([l, ok]) => jsx(`div`, { style: `color:${ok ? `var(--ok)` : `var(--bad)`}`, children: [ok ? mz(`✓ `) : mz(`✗ `), l] }, l)) }),
     ],
   });
 }
@@ -3929,7 +3930,7 @@ function WmSchildKarte() {
         jsx(`li`, { children: `Ansagen (Meisterparade) auf Schildparaden, auch bei zwei Schildparaden in einer KR.` }),
         jsx(`li`, { children: `Gilt für alle Schilde (auch Schild-Parierwaffen); kein TaW 18 nötig.` }),
       ] }),
-      jsx(`div`, { class: `wm-vs`, children: vs.map(([l, ok]) => jsx(`div`, { style: `color:${ok ? `var(--ok)` : `var(--bad)`}`, children: [ok ? `✓ ` : `✗ `, l] }, l)) }),
+      jsx(`div`, { class: `wm-vs`, children: vs.map(([l, ok]) => jsx(`div`, { style: `color:${ok ? `var(--ok)` : `var(--bad)`}`, children: [ok ? mz(`✓ `) : mz(`✗ `), l] }, l)) }),
     ],
   });
 }
@@ -4111,7 +4112,7 @@ function pu() {
           onClick: () => setAuf(!auf),
           children: [
             jsx(`span`, { children: i ? `Fehler` : `Offen` }),
-            jsx(`b`, { style: { color: i ? `var(--bad)` : pr.length ? `var(--warn)` : `var(--ok)` }, children: pr.length ? [pr.length, ` ▾`] : `keine ✓` }),
+            jsx(`b`, { style: { color: i ? `var(--bad)` : pr.length ? `var(--warn)` : `var(--ok)` }, children: pr.length ? [pr.length, ` ▾`] : mz(`keine ✓`) }),
           ],
         }),
       ],

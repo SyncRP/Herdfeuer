@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: konto (seit 1.93.4 aus app.js ausgelagert)
+import { mz } from '../zeichen.js';
 import { RITUALE } from '../daten/rituale.js';
 import {
   Dd,
@@ -705,7 +706,7 @@ function xp() {
                               (await _p(e.t), await u());
                             });
                         },
-                        children: `✕`,
+                        children: mz(`✕`),
                       }),
                     ],
                   },
@@ -1289,7 +1290,7 @@ function Hp() {
                               jsx(`div`, {
                                 class: `small`,
                                 style: `margin:2px 0`,
-                                children: [`Voraussetzungen (WdS): `, _p.map(([e, t], n) => jsx(`span`, { style: `color:${t ? `var(--ok)` : `var(--bad)`}`, children: [n ? `, ` : ``, t ? `✓ ` : `✗ `, e] }, n))],
+                                children: [`Voraussetzungen (WdS): `, _p.map(([e, t], n) => jsx(`span`, { style: `color:${t ? `var(--ok)` : `var(--bad)`}`, children: [n ? `, ` : ``, t ? mz(`✓ `) : mz(`✗ `), e] }, n))],
                               }),
                             jsx(`div`, {
                               class: `small muted`,

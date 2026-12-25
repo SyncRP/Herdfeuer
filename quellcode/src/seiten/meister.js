@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: meister (seit 1.93.4 aus app.js ausgelagert)
+import { mz } from '../zeichen.js';
 import { effektText } from '../kern/magie.js';
 import { beglOffen } from './begleiterkampf.js';
 import { kampfGegner } from './heldangriff.js';
@@ -264,7 +265,7 @@ function Kalender() {
             ...ereig(vj, vm, wahl).map(([id, e]) =>
               jsx(`div`, {
                 class: `kal-eintrag ev`,
-                children: [jsx(`span`, { class: `grow`, children: e.text }), meister && jsx(`button`, { class: `btn txt`, "aria-label": `Ereignis löschen`, onClick: () => kalenderSetzen(`ereignisse/${id}`, null), children: `✕` })],
+                children: [jsx(`span`, { class: `grow`, children: e.text }), meister && jsx(`button`, { class: `btn txt`, "aria-label": `Ereignis löschen`, onClick: () => kalenderSetzen(`ereignisse/${id}`, null), children: mz(`✕`) })],
               }, id),
             ),
             !avFeiertage(k, vj, vm, wahl).length && !ereig(vj, vm, wahl).length && jsx(`div`, { class: `small muted`, children: `Kein Feiertag, kein Ereignis.` }),
@@ -522,7 +523,7 @@ function NscKarte() {
           jsx(`select`, { class: `f`, style: `flex:1 1 0;min-width:0;width:auto`, "aria-label": `Geschlecht`, value: gs, onChange: (e) => setGs(e.target.value), children: [[``, `m/w zufällig`], [`m`, `männlich`], [`w`, `weiblich`]].map(([v, l]) => jsx(`option`, { value: v, children: l }, v)) }),
         ],
       }),
-      jsx(`button`, { class: `btn block`, style: `margin-top:8px`, onClick: () => setAkt(nscErzeugen({ herkunft: her, geschlecht: gs })), children: `🎲 NSC würfeln` }),
+      jsx(`button`, { class: `btn block`, style: `margin-top:8px`, onClick: () => setAkt(nscErzeugen({ herkunft: her, geschlecht: gs })), children: mz(`🎲 NSC würfeln`) }),
       liste.length > 0 &&
         jsx(`div`, {
           class: `list`,
@@ -773,7 +774,7 @@ function MeisterApp() {
                   children: [
                     jsx(Avatar, { bild: MEISTER_PORTRAIT, name: `Meister`, groesse: 44 }),
                     jsx(`div`, { class: `grow`, children: [jsx(`div`, { class: `t`, children: s ? d?.info?.name || `Party ${s.code}` : `Keine Party geöffnet` }), jsx(`div`, { class: `small muted`, children: s ? `Party wechseln oder gründen` : `Party gründen oder öffnen` })] }),
-                    jsx(`span`, { class: `sb-wechsel`, "aria-hidden": `true`, children: `⇄` }),
+                    jsx(`span`, { class: `sb-wechsel`, "aria-hidden": `true`, children: mz(`⇄`) }),
                   ],
                 }),
                 weitere.length > 0 && jsx(`div`, { class: `sb-gruppe`, children: `Am Spieltisch` }),
@@ -806,7 +807,7 @@ function MeldungZeile() {
         children: [
           jsx(`span`, { children: m.text }),
           m.undo && jsx(`button`, { onClick: xr, children: `Rückgängig` }),
-          jsx(`button`, { "aria-label": `schließen`, onClick: () => (meldungAktuell.value = null), children: `✕` }),
+          jsx(`button`, { "aria-label": `schließen`, onClick: () => (meldungAktuell.value = null), children: mz(`✕`) }),
         ],
       }, m.id)
     : null;
@@ -874,7 +875,7 @@ function SchnellMagie() {
       children: [
         jsx(`span`, { class: `sm-energie`, children: [hatAsp && jsx(`span`, { children: [`AsP `, jsx(`b`, { children: t.asp }), `/${t.aspMax}`] }), hatKap && jsx(`span`, { children: [`KaP `, jsx(`b`, { children: t.kap }), `/${t.kapMax}`] })] }),
         jsx(`div`, { class: `sm-favs`, children: fav.map((f, i) => jsx(`button`, { class: `chip`, title: `${f.n}: ${f.kosten} ${f.lit ? `KaP` : `AsP`} abziehen`, onClick: () => wirken(f), children: [f.n, jsx(`b`, { children: ` −${f.kosten}` })] }, f.n + i)) }),
-        jsx(`button`, { class: `btn txt`, onClick: () => setAuf(!0), children: fav.length ? `Ändern` : `☆ Favoriten` }),
+        jsx(`button`, { class: `btn txt`, onClick: () => setAuf(!0), children: fav.length ? `Ändern` : mz(`☆ Favoriten`) }),
       ],
     }),
     jsx(Sheet, { open: auf, onClose: () => setAuf(!1), children: auf && jsx(`div`, {
@@ -896,7 +897,7 @@ function SchnellMagie() {
             jsx(`span`, { class: `grow`, children: [jsx(`b`, { children: f.n }), jsx(`span`, { class: `small muted`, style: `display:block`, children: f.lit ? `Liturgie` : `Zauber` })] }),
             jsx(Zaehler, { value: f.kosten, min: 0, max: 99, onChange: (v) => setFav((l) => ((l[i] = { ...l[i], kosten: v }), l)) }),
             jsx(`button`, { class: `btn`, onClick: () => wirken(f), children: `−${f.kosten} ${f.lit ? `KaP` : `AsP`}` }),
-            jsx(`button`, { class: `btn txt`, "aria-label": `${f.n} aus den Favoriten entfernen`, onClick: () => setFav((l) => (l.splice(i, 1), l)), children: `✕` }),
+            jsx(`button`, { class: `btn txt`, "aria-label": `${f.n} aus den Favoriten entfernen`, onClick: () => setFav((l) => (l.splice(i, 1), l)), children: mz(`✕`) }),
           ],
         }, f.n + i),
       ),
@@ -952,7 +953,7 @@ function LaufendeEffekte() {
           children: [
             jsx(`span`, { class: `grow`, children: [jsx(`b`, { children: x.name }), jsx(`span`, { class: `small muted`, style: `display:block`, children: [`noch ${x.rest} ${x.einheit}`, effektKurz(x) ? ` · ${effektKurz(x)}` : ``] }), x.hinweis && jsx(`span`, { class: `small muted`, style: `display:block`, children: x.hinweis })] }),
             jsx(`button`, { class: `btn ton`, onClick: () => setEff((l) => ((l[i] = { ...l[i], rest: l[i].rest - 1 }), l), { art: `Effekt`, text: `${x.name}: noch ${x.rest - 1} ${x.einheit}` }), children: `−1` }),
-            jsx(`button`, { class: `btn txt`, "aria-label": `${x.name} beenden`, onClick: () => setEff((l) => (l.splice(i, 1), l), { art: `Effekt`, text: `${x.name} beendet` }), children: `✕` }),
+            jsx(`button`, { class: `btn txt`, "aria-label": `${x.name} beenden`, onClick: () => setEff((l) => (l.splice(i, 1), l), { art: `Effekt`, text: `${x.name} beendet` }), children: mz(`✕`) }),
           ],
         }, x.id),
       ),
@@ -1192,7 +1193,7 @@ function SitzungsProtokoll() {
       jsx(G, { value: alle ? `alle` : `heute`, options: [[`heute`, `Heute`], [`alle`, `Alle Sitzungen`]], onChange: (v) => setAlle(v === `alle`) }),
       sicht.length === 0
         ? jsx(`div`, { class: `small muted`, style: `margin-top:10px`, children: `Noch nichts passiert. Sobald die Runde spielt, erscheinen hier die Ereignisse.` })
-        : jsx(`ol`, { class: `sitzung-liste`, children: sicht.slice(0, 120).map((e, i) => jsx(`li`, { children: [jsx(`time`, { children: zeit(e.t) }), jsx(`span`, { children: e.text })] }, e.t + `-` + i)) }),
+        : jsx(`ol`, { class: `sitzung-liste`, children: sicht.slice(0, 120).map((e, i) => jsx(`li`, { children: [jsx(`time`, { children: zeit(e.t) }), jsx(`span`, { children: mz(e.text) })] }, e.t + `-` + i)) }),
       jsx(`div`, {
         class: `row`,
         style: `gap:8px;margin-top:10px`,
@@ -1341,11 +1342,10 @@ function klangPuffer(datei) {
     }));
 }
 
-function klangDateiSzene(id, name, zeichen, datei) {
+function klangDateiSzene(id, name, datei) {
   return {
     id,
     name,
-    zeichen,
     datei,
     start(out) {
       let src = null,
@@ -1481,7 +1481,7 @@ function SzenenKlaenge() {
           jsx(`div`, {
             class: `klang-kachel` + (akt[k.id] ? ` an` : ``),
             children: [
-              jsx(`button`, { class: `klang-knopf`, "aria-pressed": !!akt[k.id], onClick: () => klangUmschalten(k.id), children: [jsx(`span`, { class: `klang-zeichen`, "aria-hidden": `true`, children: k.zeichen }), jsx(`span`, { children: k.name })] }),
+              jsx(`button`, { class: `klang-knopf`, "aria-pressed": !!akt[k.id], onClick: () => klangUmschalten(k.id), children: [jsx(`span`, { children: k.name })] }),
               jsx(KlangRegler, { id: k.id, label: k.name }),
             ],
           }, k.id),
@@ -1502,7 +1502,7 @@ function SzenenKlaenge() {
                 (KLANG.audios[f.id]?.pause(), delete KLANG.audios[f.id]);
                 (await klangDb_(`readwrite`, (s) => s.delete(f.id)), klangDateienLaden());
               },
-              children: `✕`,
+              children: mz(`✕`),
             }),
           ],
         }, f.id),
@@ -1739,7 +1739,7 @@ function BegleiterKarte({ b: b0, i, setze, loesche }) {
       effL.length > 0 && jsx(`div`, { class: `begl-effekte small`, children: effL.map((x) => jsx(`div`, { class: `row`, style: `gap:6px;align-items:center`, children: [
         jsx(`span`, { class: `grow`, children: [jsx(`b`, { children: x.name }), ` · noch ${x.rest} ${x.einheit}`, effektText(x) ? ` · ${effektText(x)}` : ``] }),
         jsx(`button`, { class: `btn txt`, "aria-label": `${x.name}: eine Einheit weniger`, onClick: () => s((y) => ({ effekte: (y.effekte ?? []).map((z) => (z.id === x.id ? { ...z, rest: z.rest - 1 } : z)).filter((z) => z.rest > 0) })), children: `−1` }),
-        jsx(`button`, { class: `btn txt`, "aria-label": `${x.name} beenden`, onClick: () => s((y) => ({ effekte: (y.effekte ?? []).filter((z) => z.id !== x.id) })), children: `✕` }),
+        jsx(`button`, { class: `btn txt`, "aria-label": `${x.name} beenden`, onClick: () => s((y) => ({ effekte: (y.effekte ?? []).filter((z) => z.id !== x.id) })), children: mz(`✕`) }),
       ] }, x.id)) }),
       jsx(`div`, { class: `wesen-werte`, children: [[`INI`, b.ini], [`PA`, b.pa], [`RS`, b.rs], [`MR`, b.mr], [`GS`, b.gs]].filter(([, v]) => v !== `` && v != null).map(([k, v]) => jsx(`span`, { children: [jsx(`small`, { children: k }), jsx(`b`, { children: String(v) })] }, k)) }),
       jsx(`div`, {
@@ -1766,7 +1766,7 @@ function BegleiterKarte({ b: b0, i, setze, loesche }) {
                   jsx(`input`, { class: `f`, value: a.n, "aria-label": `Name des Angriffs`, onInput: (e) => s((x) => ({ at: x.at.map((y, k) => (k === j ? { ...y, n: e.target.value } : y)) })) }),
                   jsx(`input`, { class: `f`, type: `number`, value: a.at, "aria-label": `AT`, onInput: (e) => s((x) => ({ at: x.at.map((y, k) => (k === j ? { ...y, at: +e.target.value || 0 } : y)) })) }),
                   jsx(`input`, { class: `f`, value: a.tp, "aria-label": `TP`, onInput: (e) => s((x) => ({ at: x.at.map((y, k) => (k === j ? { ...y, tp: e.target.value } : y)) })) }),
-                  jsx(`button`, { class: `btn txt`, "aria-label": `Angriff entfernen`, onClick: () => s((x) => ({ at: x.at.filter((_, k) => k !== j) })), children: `✕` }),
+                  jsx(`button`, { class: `btn txt`, "aria-label": `Angriff entfernen`, onClick: () => s((x) => ({ at: x.at.filter((_, k) => k !== j) })), children: mz(`✕`) }),
                 ],
               }, j),
             ),
@@ -1830,7 +1830,7 @@ function BegleiterParty({ m }) {
     children: l.map((b, i) =>
       jsx(`div`, {
         class: `begl-chip`,
-        children: [jsx(`span`, { "aria-hidden": `true`, children: `🐾` }), jsx(`b`, { children: b.n }), jsx(`span`, { class: `small muted`, children: `LeP ${b.lep}/${b.lepMax}${b.at ? ` · AT ${b.at}` : ``}${b.pa != null ? ` · PA ${b.pa}` : ``}` })],
+        children: [jsx(`span`, { "aria-hidden": `true`, children: mz(`🐾`) }), jsx(`b`, { children: b.n }), jsx(`span`, { class: `small muted`, children: `LeP ${b.lep}/${b.lepMax}${b.at ? ` · AT ${b.at}` : ``}${b.pa != null ? ` · PA ${b.pa}` : ``}` })],
       }, i),
     ),
   });

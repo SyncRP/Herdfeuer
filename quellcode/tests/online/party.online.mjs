@@ -147,7 +147,7 @@ test('Verdeckter Wurf: kommt nur beim Meister an', async () => {
   const offen = Object.values((await party('wuerfe')) ?? {});
   assert.ok(!offen.some((w) => /Sinnenschärfe/.test(JSON.stringify(w))), 'nicht in den offenen Würfen');
   await reiter(M, 'Würfe');
-  await M.page.getByText(/🔒/).first().waitFor();
+  await M.page.locator('.zi').first().waitFor();
   await M.foto('6-verdeckt');
 });
 

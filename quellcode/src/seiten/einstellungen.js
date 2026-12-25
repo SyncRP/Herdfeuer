@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: einstellungen (seit 1.93.4 aus app.js ausgelagert)
+import { mz } from '../zeichen.js';
 import {
   DarstellungKarte,
   Er,
@@ -152,8 +153,8 @@ function RegelAuswahl() {
                 class: `hinweis`,
                 style: `margin-top:10px`,
                 children: pr
-                  ? `🔒 Dein Held spielt in der Party „${partyDaten.value?.info?.name ?? partySitzung.value.code}“. Die Regeln legt der Meister fest – sie werden automatisch übernommen.`
-                  : `🔒 Dein Held spielt in der Party „${partyDaten.value?.info?.name ?? partySitzung.value.code}“. Die Regeln legt der Meister fest; er hat noch keine veröffentlicht.`,
+                  ? mz(`🔒 Dein Held spielt in der Party „${partyDaten.value?.info?.name ?? partySitzung.value.code}“. Die Regeln legt der Meister fest – sie werden automatisch übernommen.`)
+                  : mz(`🔒 Dein Held spielt in der Party „${partyDaten.value?.info?.name ?? partySitzung.value.code}“. Die Regeln legt der Meister fest; er hat noch keine veröffentlicht.`),
               }),
             !gesp &&
             r > 0 &&
@@ -327,7 +328,7 @@ function AutoSicherungen() {
             class: `small`,
             style: `color:var(--ok)`,
             children: sicherungStand.value
-              ? `✓ ${new Date(sicherungStand.value).toLocaleString(`de-DE`, { day: `2-digit`, month: `2-digit`, hour: `2-digit`, minute: `2-digit` })}`
+              ? mz(`✓ ${new Date(sicherungStand.value).toLocaleString(`de-DE`, { day: `2-digit`, month: `2-digit`, hour: `2-digit`, minute: `2-digit` })}`)
               : `–`,
           }),
         ],
@@ -345,7 +346,7 @@ function AutoSicherungen() {
             class: `btn ton grow`,
             onClick: async () => (
               await sicherungAnlegen(`von Hand`),
-              zeigeMeldung(`Gesichert ✓`, !1),
+              zeigeMeldung(`Gesichert`, !1),
               o()
             ),
             children: `Jetzt sichern`,
@@ -688,7 +689,7 @@ function ZusatzSicht() {
             onClick: () => {
               ((offeneSicht.value = null), window.scrollTo(0, 0));
             },
-            children: e === `ers` ? `✕ Später weitermachen` : `‹ Zurück`,
+            children: e === `ers` ? mz(`✕ Später weitermachen`) : `‹ Zurück`,
           }),
           e !== `ers` &&
             jsx(`div`, {
@@ -1355,7 +1356,7 @@ function Schublade({
                   jsx(`div`, { class: `small muted`, children: `Held wechseln` }),
                 ],
               }),
-              jsx(`span`, { class: `sb-wechsel`, "aria-hidden": `true`, children: `⇄` }),
+              jsx(`span`, { class: `sb-wechsel`, "aria-hidden": `true`, children: mz(`⇄`) }),
             ],
           }),
           (!s.ers.fertig || _bel > 0) &&

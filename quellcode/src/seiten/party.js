@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: party (seit 1.93.4 aus app.js ausgelagert)
+import { mz } from '../zeichen.js';
 import {
   AV_FEIERTAGE,
   AV_MONATE,
@@ -25,6 +26,7 @@ import {
   TISCH_CHRONIK,
   TISCH_HEX,
   TISCH_KAL,
+  TISCH_SCHIRM,
   Ud,
   WUERFE_MAX,
   Xd,
@@ -816,7 +818,7 @@ function Zd({ text: e, label: t }) {
         (r(!0), setTimeout(() => r(!1), 1500));
       });
     },
-    children: n ? `Kopiert ✓` : t,
+    children: n ? mz(`Kopiert ✓`) : t,
   });
 }
 
@@ -863,7 +865,7 @@ function $d({ open: e, onClose: t, onFertig: n }) {
                     ? `opacity:.7`
                     : ``,
               onClick: () => i(t),
-              children: [t < r ? `✓ ` : `${t + 1}. `, e],
+              children: [t < r ? mz(`✓ `) : `${t + 1}. `, e],
             },
             e,
           ),
@@ -1179,7 +1181,7 @@ function $d({ open: e, onClose: t, onFertig: n }) {
                       children: [
                         jsx(`span`, {
                           style: `color:var(--${e.ok ? `ok` : `bad`});font-weight:700;width:22px`,
-                          children: e.ok ? `✓` : `✗`,
+                          children: e.ok ? mz(`✓`) : mz(`✗`),
                         }),
                         jsx(`div`, {
                           class: `grow`,
@@ -2254,7 +2256,7 @@ function WuerfeKarte() {
                     jsx(`span`, {
                       class: `grow`,
                       children: [
-                        jsx(`b`, { children: [t.verdeckt ? `🔒 ` : ``, t.von] }),
+                        jsx(`b`, { children: [t.verdeckt ? mz(`🔒 `) : ``, t.von] }),
                         jsx(`div`, { class: `small`, children: t.text || t.titel }),
                       ],
                     }),
@@ -2426,14 +2428,14 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
         children: [
           !g.aus && jsx(`button`, { class: `btn ton`, onClick: () => setAktion(id), children: `Aktion` }),
           jsx(`button`, { class: `btn ton`, onClick: () => setTreffer({ id, g, tp: 0, rs: !0 }), children: `Treffer` }),
-          jsx(`button`, { class: `btn txt`, "aria-label": `${g.name} bearbeiten`, onClick: () => setNeu({ id, ...g }), children: `✎` }),
+          jsx(`button`, { class: `btn txt`, "aria-label": `${g.name} bearbeiten`, onClick: () => setNeu({ id, ...g }), children: mz(`✎`) }),
         ],
       }),
     // 1.143: Zauberwirkungen am Gegner; der Meister kann sie vorzeitig beenden
     wirkungen = (id, g) =>
       Object.values(g.effekte ?? {}).filter(Boolean).map((x, i, l) => jsx(`span`, { class: `gegner-wirkung small`, children: [
         `${x.name}: ${[effektKurz(x), restText(x.rest)].filter(Boolean).join(`, `)}`,
-        meister && jsx(`button`, { class: `btn txt`, "aria-label": `${x.name} beenden`, onClick: () => kampfSetzen(`kampf/gegner/${id}/effekte`, l.length > 1 ? l.filter((_, j) => j !== i) : null).catch(mm()), children: `✕` }),
+        meister && jsx(`button`, { class: `btn txt`, "aria-label": `${x.name} beenden`, onClick: () => kampfSetzen(`kampf/gegner/${id}/effekte`, l.length > 1 ? l.filter((_, j) => j !== i) : null).catch(mm()), children: mz(`✕`) }),
       ] }, x.name)),
     werte = (g) => {
       let f = gegnerEffektiv(g);
@@ -2479,7 +2481,7 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
                   jsx(`span`, { class: `nr`, children: k?.aktiv && i === dranIdx ? `▶` : i + 1 }),
                   e.art === `held`
                     ? jsx(Avatar, { bild: e.m.bild || portraitPfad(e.m.klasse, e.m.geschlecht), name: e.name, groesse: 32 })
-                    : jsx(`span`, { class: `gegner-punkt`, children: e.art === `begl` ? `🐾` : `☠` }),
+                    : jsx(`span`, { class: `gegner-punkt`, children: e.art === `begl` ? mz(`🐾`) : mz(`☠`) }),
                   jsx(`span`, { class: `grow`, children: [e.name, e.art === `begl` && jsx(`span`, { class: `small muted`, style: `display:block`, children: [e.m.held, `LeP ${e.b.lep}/${e.b.lepMax}`].join(` · `) }), meister && e.art === `gegner` && jsx(`span`, { class: `small muted`, style: `display:block`, children: werte(e.g) }), e.art === `gegner` && wirkungen(e.id, e.g)] }),
                   jsx(`b`, { children: [`INI `, e.ini] }),
                   // 1.142: Aktionen des Gegners direkt in der Reihenfolge
@@ -2744,7 +2746,7 @@ function MeisterKarte({ mitglieder: mit }) {
           [`Schaden / Zustand`, setSch, !ids.length],
           [`Probe anfordern`, setPro, !ids.length],
           // 1.77: alle Meister-Aktionen in einem kompakten Raster
-          [`🌙 Nachtruhe`, setNacht, !ids.length],
+          [mz(`🌙 Nachtruhe`), setNacht, !ids.length],
           [`Alles auffüllen`, setVoll, !ids.length],
         ].map(([t, f, d]) => jsx(`button`, { class: `btn ton klein`, disabled: d, onClick: () => (setAus(vorwahl(f)), f(!0)), children: t }, t)),
       }),
@@ -2783,7 +2785,7 @@ function MeisterKarte({ mitglieder: mit }) {
           nacht &&
           jsx(Fragment, {
             children: [
-              jsx(`h3`, { children: [`🌙 Nachtruhe ansetzen`, jsx(InfoI, { text: `Jeder gewählte Held würfelt auf seinem Gerät nach WdS: LeP 1W6 (+1 bei KO-Probe), Zauberer AsP 1W6 (+1 bei IN-Probe), Geweihte KaP nur mit Expertenregel. Schlafplatz, Wetter und Wache legst du hier fest.` })] }),
+              jsx(`h3`, { children: [mz(`🌙 Nachtruhe ansetzen`), jsx(InfoI, { text: `Jeder gewählte Held würfelt auf seinem Gerät nach WdS: LeP 1W6 (+1 bei KO-Probe), Zauberer AsP 1W6 (+1 bei IN-Probe), Geweihte KaP nur mit Expertenregel. Schlafplatz, Wetter und Wache legst du hier fest.` })] }),
               empf(`Wer schläft`),
               jsx(Q, { l: `Schlafplatz, Wetter, Wache (−8 bis +2)`, v: nUmst, set: setNUmst, min: -8, max: 2 }),
               jsx(`label`, { class: `fl`, children: `Besonderer Raum` }),
@@ -3060,7 +3062,7 @@ function MeisterPost() {
                 },
                 children: a.art === `rast` ? `Würfeln` : `Übernehmen`,
               }),
-              jsx(`button`, { class: `btn txt`, onClick: () => weg(id), children: `✕` }),
+              jsx(`button`, { class: `btn txt`, onClick: () => weg(id), children: mz(`✕`) }),
             ],
           },
           id,
@@ -3349,7 +3351,7 @@ function tischReiterListe(t, e, meister) {
     ...(meister || t?.karte?.aktiv ? [[`karte`, `Karte`, TISCH_HEX, !!t?.karte?.aktiv && neu.karte > (gs.karte || 0)]] : []),
     [`gruppe`, `Gruppe`, Icon.gruppe, !1],
     [`kalender`, `Kalender`, TISCH_KAL, !1],
-    ...(meister ? [[`meister`, `Aktionen`, Icon.stern, !1], [`chronik`, `Protokoll`, TISCH_CHRONIK, !1], [`schirm`, `Schirm`, Icon.buch, !1]] : []),
+    ...(meister ? [[`meister`, `Aktionen`, Icon.stern, !1], [`chronik`, `Protokoll`, TISCH_CHRONIK, !1], [`schirm`, `Schirm`, TISCH_SCHIRM, !1]] : []),
     [`wuerfe`, `Würfe`, Icon.wuerfel, neu.wuerfe > (gs.wuerfe || 0)],
   ].sort((x, y) => reiterRang(t, x[0]) - reiterRang(t, y[0]));
 }
@@ -3762,7 +3764,7 @@ function PartyVerbunden() {
                           ref: (el) => el && !el.dataset.f && ((el.dataset.f = 1), el.focus()),
                         }),
                         jsx(`button`, { class: `btn`, disabled: !_nameNeu.trim(), onClick: _nameSpeichern, children: `Speichern` }),
-                        jsx(`button`, { class: `btn ton`, onClick: () => _setNameEdit(!1), children: `✕` }),
+                        jsx(`button`, { class: `btn ton`, onClick: () => _setNameEdit(!1), children: mz(`✕`) }),
                       ],
                     })
                   : jsx(`b`, {
@@ -3783,7 +3785,7 @@ function PartyVerbunden() {
               ],
             }),
             e.rolle === `meister` && !_nameEdit &&
-              jsx(`button`, { class: `btn ton`, style: `padding:6px 12px`, "aria-label": `Name der Party ändern`, onClick: () => (_setNameNeu(t?.info?.name ?? ``), _setNameEdit(!0)), children: `✎ Umbenennen` }),
+              jsx(`button`, { class: `btn ton`, style: `padding:6px 12px`, "aria-label": `Name der Party ändern`, onClick: () => (_setNameNeu(t?.info?.name ?? ``), _setNameEdit(!0)), children: mz(`✎ Umbenennen`) }),
             ],
           }),
           jsx(`div`, {
@@ -4332,7 +4334,7 @@ function MeisterCheckliste({ spieler, onEinladen }) {
         class: `checkliste-punkte`,
         children: punkte.map(([t, ok, hilfe, tun]) =>
           ok
-            ? jsx(`span`, { class: `check-punkt ok`, children: [`✓ `, t] }, t)
+            ? jsx(`span`, { class: `check-punkt ok`, children: [mz(`✓ `), t] }, t)
             : jsx(`button`, { class: `check-punkt`, onClick: () => (tun(), window.scrollTo(0, 0)), title: hilfe, children: [`○ `, t] }, t),
         ),
       }),

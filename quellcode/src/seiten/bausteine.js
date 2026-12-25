@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: bausteine (seit 1.93.4 aus app.js ausgelagert)
+import { mz } from '../zeichen.js';
 import { bundPunkte, folgeZuschlag, nachteilProbe, patzerAnpassen, repEigenschaften, repProbe, spontanRep, traegtMetall, zauberRep } from '../kern/repraesentation.js';
 import { auPJeWunde, falscheHand, waffenLaenge, zoneMitSchild } from '../kern/manoever.js';
 import { ritualVon } from '../daten/rituale.js';
@@ -461,7 +462,7 @@ function Lr({
                       }),
                       e.name === t &&
                         jsx(`span`, {
-                          children: `✓`,
+                          children: mz(`✓`),
                         }),
                     ],
                   },
@@ -4023,7 +4024,7 @@ function EffektWerte({ mods: m = {}, onChange: set }) {
         jsx(`div`, { class: `row eff-wert`, children: [
           jsx(`span`, { class: `grow`, children: l }),
           jsx(Zaehler, { value: Number(m[k]) || 0, min: -20, max: 20, onChange: (v) => set({ ...m, [k]: v }) }),
-          jsx(`button`, { class: `btn txt`, "aria-label": `${l} entfernen`, onClick: () => { let n = { ...m }; delete n[k]; set(n); }, children: `✕` }),
+          jsx(`button`, { class: `btn txt`, "aria-label": `${l} entfernen`, onClick: () => { let n = { ...m }; delete n[k]; set(n); }, children: mz(`✕`) }),
         ] }, k),
       ),
       frei.length > 0 &&
@@ -4088,7 +4089,7 @@ function KatalogWirkung({ wk, zfw, bezahlt = !1, fenster = !1 }) {
     text = effektText(k),
     begl = h.begleiter ?? [],
     knopf = (id, label, fn) =>
-      jsx(`button`, { class: `btn ton`, style: `margin:6px 6px 0 0`, disabled: fertig.includes(id), onClick: () => (fn(), setFertig([...fertig, id])), children: fertig.includes(id) ? `${label} ✓` : label }, id);
+      jsx(`button`, { class: `btn ton`, style: `margin:6px 6px 0 0`, disabled: fertig.includes(id), onClick: () => (fn(), setFertig([...fertig, id])), children: fertig.includes(id) ? mz(`${label} ✓`) : label }, id);
   return jsx(`div`, {
     class: `katalog-wirkung`,
     children: [
@@ -4156,7 +4157,7 @@ function BegleiterWirkung({ k, h, p = 0, name }) {
   return jsx(`div`, { class: `katalog-wirkung`, children: [
     jsx(`div`, { class: `small`, style: `margin-top:8px`, children: [jsx(`b`, { children: `Erschafft: ` }), `${n} × ${b.name}${dauer ? ` für ${dauer}` : ``}`] }),
     k.hinweis && jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: k.hinweis }),
-    jsx(`button`, { class: `btn ton`, style: `margin-top:6px`, disabled: fertig, onClick: anlegen, children: fertig ? `Als Begleiter angelegt ✓` : n > 1 ? `${n} Begleiter anlegen` : `Als Begleiter anlegen` }),
+    jsx(`button`, { class: `btn ton`, style: `margin-top:6px`, disabled: fertig, onClick: anlegen, children: fertig ? mz(`Als Begleiter angelegt ✓`) : n > 1 ? `${n} Begleiter anlegen` : `Als Begleiter anlegen` }),
   ] });
 }
 
@@ -4175,7 +4176,7 @@ function HeilWirkung({ k, zfw, h, p = 0, bezahlt = !1, fenster = !1 }) {
     aspKosten = fest == null && !bezahlt && !fenster ? asp : 0,
     begl = h.begleiter ?? [],
     werte = berechneWerte(h),
-    knopf = (id, label, fn) => jsx(`button`, { class: `btn ton`, style: `margin:6px 6px 0 0`, disabled: fertig.includes(id) || !lep, onClick: () => (fn(), setFertig([...fertig, id])), children: fertig.includes(id) ? `${label} ✓` : label }, id);
+    knopf = (id, label, fn) => jsx(`button`, { class: `btn ton`, style: `margin:6px 6px 0 0`, disabled: fertig.includes(id) || !lep, onClick: () => (fn(), setFertig([...fertig, id])), children: fertig.includes(id) ? mz(`${label} ✓`) : label }, id);
   useEffect(() => {
     fest == null && !bezahlt && fenster && (wirkungKostenNeu.value = { asp: Math.max(mind, asp) });
   }, [asp]);
@@ -4268,7 +4269,7 @@ function WirkungBlock({ w }) {
           heldAendern((t) => { t.kampf.effekte = [...(t.kampf.effekte ?? []), { id: Kn(), name: wk.name, rest: d.rest, einheit: d.einheit, mods: wk.mods }]; }, { art: `Effekt`, text: `${wk.name}: ${d.rest} ${d.einheit} (${effektKurz({ mods: wk.mods })})` });
           setGestartet(!0);
         },
-        children: gestartet ? `Als Effekt gestartet ✓` : `Als laufenden Effekt starten (${effektKurz({ mods: wk.mods })})`,
+        children: gestartet ? mz(`Als Effekt gestartet ✓`) : `Als laufenden Effekt starten (${effektKurz({ mods: wk.mods })})`,
       }),
     ],
   });

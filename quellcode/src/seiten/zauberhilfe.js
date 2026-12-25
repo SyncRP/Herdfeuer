@@ -1,4 +1,5 @@
 // Herdfeuer – Bausteine rund ums Zaubern und Beschwören (seit 1.137)
+import { mz } from '../zeichen.js';
 import { Fragment, aktHeld, heldAendern, heldWerte, jsx, letzterWurf, useState } from '../app.js';
 import { P, Rn, runden, zauberDaten } from '../kern/werte.js';
 import { gesenkt, istPatzer, schutzgeist } from '../kern/schutzgeist.js';
@@ -122,7 +123,7 @@ function BindungsKarte() {
       ...g.map((d) => jsx(`div`, { class: `row`, style: `margin-top:10px;align-items:center`, children: [
         jsx(`span`, { class: `grow`, children: d.name }),
         jsx(`button`, { class: `btn ton`, onClick: () => { let r, w = Math.random(); r = nachtBindung(structuredClone(e), d.id, q, () => w); r.ok && heldAendern((h) => { nachtBindung(h, d.id, q, () => w); }, { art: `AsP`, text: r.text }); setMsg(r.text); }, children: `Nacht bezahlen` }),
-        jsx(`button`, { class: `btn txt`, 'aria-label': `${d.name} entlassen`, onClick: () => heldAendern((h) => { h.magie.gebunden = h.magie.gebunden.filter((x) => x.id !== d.id); }, { art: `Magie`, text: `${d.name}: Bindung beendet` }), children: `✕` }),
+        jsx(`button`, { class: `btn txt`, 'aria-label': `${d.name} entlassen`, onClick: () => heldAendern((h) => { h.magie.gebunden = h.magie.gebunden.filter((x) => x.id !== d.id); }, { art: `Magie`, text: `${d.name}: Bindung beendet` }), children: mz(`✕`) }),
       ] }, d.id)),
       msg && jsx(`div`, { class: `hinweis`, children: msg }),
     ] }),

@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: status (seit 1.93.4 aus app.js ausgelagert)
+import { mz } from '../zeichen.js';
 import { EFFEKT_KATALOG } from '../daten/effektkatalog.js';
 import { ZAUBER_DATEN } from '../daten/zauber.js';
 import { RITUALE, ritualVon, ritualKosten, ritualWerte, ritualKenntnis } from '../daten/rituale.js';
@@ -1339,12 +1340,12 @@ function HudProben() {
         children: `Eigenschaften`,
       }),
       jsx(EigenschaftsTasten, {}),
-      y(`★ Favoriten`, s),
+      y(mz(`★ Favoriten`), s),
       s.length === 0 &&
         jsx(`div`, {
           class: `small muted`,
           style: `margin-top:6px`,
-          children: `Tipp: In jeder Probe mit ☆ als Favorit anheften.`,
+          children: mz(`Tipp: In jeder Probe mit ☆ als Favorit anheften.`),
         }),
       y(`Häufig`, d),
       y(`Zauber`, m),
@@ -2668,7 +2669,7 @@ function il() {
           spielerGebunden(e)
             ? jsx(Fragment, {
                 children: [
-                  jsx(`div`, { class: `row`, style: `margin-top:10px`, children: [jsx(`span`, { class: `grow`, children: `AP gesamt 🔒` }), jsx(`span`, { class: `wert`, children: e.ap.gesamt })] }),
+                  jsx(`div`, { class: `row`, style: `margin-top:10px`, children: [jsx(`span`, { class: `grow`, children: mz(`AP gesamt 🔒`) }), jsx(`span`, { class: `wert`, children: e.ap.gesamt })] }),
                   jsx(`div`, { class: `small muted`, children: `In der Party vergibt der Meister die AP (Belohnung).` }),
                 ],
               })
@@ -3015,7 +3016,7 @@ function RitualWirkung({ k, p = 0, w = 0 }) {
     [fertig, setFertig] = useState([]),
     effekte = (k.eff ?? [k.n]).filter((n) => EFFEKT_KATALOG[n]);
   if (!k.lep && !effekte.length) return null;
-  let heilen = (id, name, fn) => jsx(`button`, { class: `btn ton`, style: `margin:6px 6px 0 0`, disabled: fertig.includes(id) || lep <= 0, onClick: () => { heldAendern(fn, { art: `LeP`, text: `${k.n}: ${name} +${lep} LeP` }); setFertig([...fertig, id]); }, children: fertig.includes(id) ? `${name} ✓` : `${name} +${lep} LeP` }, id);
+  let heilen = (id, name, fn) => jsx(`button`, { class: `btn ton`, style: `margin:6px 6px 0 0`, disabled: fertig.includes(id) || lep <= 0, onClick: () => { heldAendern(fn, { art: `LeP`, text: `${k.n}: ${name} +${lep} LeP` }); setFertig([...fertig, id]); }, children: fertig.includes(id) ? mz(`${name} ✓`) : `${name} +${lep} LeP` }, id);
   return jsx(`div`, { class: `wirkung-block`, style: `margin-top:10px`, children: [
     ...effekte.map((n) => jsx(KatalogWirkung, { wk: { name: n, p, k: `RkP*` }, zfw: w }, n)),
     k.lep && jsx(`div`, { children: [
@@ -3054,7 +3055,7 @@ function OdunWirkung({ k, p, teile }) {
   return jsx(`div`, { class: `wirkung-block`, style: `margin-top:10px`, children: jsx(`div`, { class: `katalog-wirkung`, children: [
     jsx(`div`, { class: `small`, children: [jsx(`b`, { children: `Auf Werte: ` }), text || `keine festen Werte`, ` · ${x.rest} ${x.einheit}`] }),
     x.hinweis && jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: x.hinweis }),
-    jsx(`button`, { class: `btn ton`, style: `margin-top:6px`, disabled: fertig, onClick: () => { heldAendern((t) => { t.kampf.effekte = [...(t.kampf.effekte ?? []), { id: Rn(), ...x }]; }, { art: `Effekt`, text: `${x.name}: ${text}` }); setFertig(!0); }, children: fertig ? `Effekt läuft ✓` : `Effekt starten` }),
+    jsx(`button`, { class: `btn ton`, style: `margin-top:6px`, disabled: fertig, onClick: () => { heldAendern((t) => { t.kampf.effekte = [...(t.kampf.effekte ?? []), { id: Rn(), ...x }]; }, { art: `Effekt`, text: `${x.name}: ${text}` }); setFertig(!0); }, children: fertig ? mz(`Effekt läuft ✓`) : `Effekt starten` }),
   ] }) });
 }
 function OdunWahl({ k, wahl, setWahl }) {

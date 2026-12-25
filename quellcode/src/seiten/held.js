@@ -1,3 +1,4 @@
+import { mz } from '../zeichen.js';
 import { traegtMetall } from '../kern/repraesentation.js';
 import { berufVon } from '../daten/handwerker.js';
 // Herdfeuer – Oberfläche: held (seit 1.93.4 aus app.js ausgelagert)
@@ -3935,12 +3936,12 @@ function ErholungSheet({ open: e, onClose: t, start: _start }) {
       }),
       i === `nacht` &&
         !nachtErlaubt &&
-        jsx(`div`, { class: `hinweis`, style: `margin-top:10px`, children: S ? `🌙 Nachtruhe gewürfelt.` : `🌙 Die Nachtruhe setzt der Meister für die Party an. Sobald er sie ausruft, würfelst du hier.` }),
+        jsx(`div`, { class: `hinweis`, style: `margin-top:10px`, children: S ? mz(`🌙 Nachtruhe gewürfelt.`) : mz(`🌙 Die Nachtruhe setzt der Meister für die Party an. Sobald er sie ausruft, würfelst du hier.`) }),
       i === `nacht` &&
         nachtErlaubt &&
         jsx(Fragment, {
           children: [
-            auftrag && jsx(`div`, { class: `hinweis`, style: `margin-top:10px`, children: [`🌙 Der Meister hat die Nachtruhe angesetzt`, auftrag.umst ? ` (Umstände ${mitVorzeichen(auftrag.umst)})` : ``, `, ${auftrag.stunden} Stunden Schlaf.`] }),
+            auftrag && jsx(`div`, { class: `hinweis`, style: `margin-top:10px`, children: [mz(`🌙 Der Meister hat die Nachtruhe angesetzt`), auftrag.umst ? ` (Umstände ${mitVorzeichen(auftrag.umst)})` : ``, `, ${auftrag.stunden} Stunden Schlaf.`] }),
             jsx(`div`, {
               class: `nacht-wuerfe`,
               children: [

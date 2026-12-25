@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: talente (seit 1.93.4 aus app.js ausgelagert)
+import { mz } from '../zeichen.js';
 import { fallenOffen } from '../app.js';
 import {
   Al,
@@ -870,7 +871,7 @@ function Cl() {
                             })
                           : jsx(`div`, {
                               class: `small muted`,
-                              children: `Gottheit über ✎ bei der Liturgiekenntnis wählen: zeigt Mirakel+/−, primäre Segnung und filtert die Liturgien der Kirche.`,
+                              children: mz(`Gottheit über ✎ bei der Liturgiekenntnis wählen: zeigt Mirakel+/−, primäre Segnung und filtert die Liturgien der Kirche.`),
                             }),
                         regelAn(e, `Entrueck`) &&
                           jsx(`div`, {
@@ -965,7 +966,7 @@ function Cl() {
                                     class: `t`,
                                     children: [
                                       n.name,
-                                      ea(e, n.name) ? ` ★` : ``,
+                                      ea(e, n.name) ? mz(` ★`) : ``,
                                     ],
                                   }),
                                   jsx(`div`, {
@@ -1065,7 +1066,7 @@ function Cl() {
                     jsx(`div`, {
                       class: `small muted`,
                       style: `margin:8px 4px`,
-                      children: `Nicht gelernte Liturgie antippen = erlernen (Mirakelprobe, AP). Der Schalter hakt ohne Probe an. ★ = primäre Segnung.`,
+                      children: mz(`Nicht gelernte Liturgie antippen = erlernen (Mirakelprobe, AP). Der Schalter hakt ohne Probe an. ★ = primäre Segnung.`),
                     }),
                 ],
               }),
@@ -1231,7 +1232,7 @@ function Tl({
                 {
                   class: `chip` + (l === e ? ` on` : ``),
                   onClick: () => u(e === l ? `` : e),
-                  children: [e, o.includes(e) ? ` ✓` : ``],
+                  children: [e, o.includes(e) ? mz(` ✓`) : ``],
                 },
                 e,
               ),

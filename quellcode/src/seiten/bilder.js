@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: bilder (seit 1.93.4 aus app.js ausgelagert)
+import { mz } from '../zeichen.js';
 import {
   FARB_NAMEN,
   Fragment,
@@ -68,7 +69,7 @@ function BilderMeister({ ids, wahl, mitglieder, offen, setOffen, ohneKnopf = !1,
                       jsx(`button`, {
                         class: `btn ton`,
                         onClick: () => setAnsehen(id),
-                        children: Object.keys(markenVon(partyDaten.value, id)).length ? `Ansehen ✏️` : `Ansehen`,
+                        children: Object.keys(markenVon(partyDaten.value, id)).length ? mz(`Ansehen ✏️`) : `Ansehen`,
                       }),
                       jsx(`button`, {
                         class: `btn ton`,
@@ -285,7 +286,7 @@ function MarkenLeiste({ id, malen, setMalen, meister }) {
             jsx(`button`, {
               class: `btn ton` + (malen ? ` marken-an` : ``),
               onClick: () => setMalen(!malen),
-              children: malen ? `✏️ Markieren: an` : `✏️ Markieren`,
+              children: malen ? mz(`✏️ Markieren: an`) : mz(`✏️ Markieren`),
             }),
             Object.keys(meine).length > 0 &&
               jsx(`button`, {
@@ -295,7 +296,7 @@ function MarkenLeiste({ id, malen, setMalen, meister }) {
                   let k = Object.entries(meine).sort((a, b) => (b[1].t || 0) - (a[1].t || 0))[0]?.[0];
                   k && weg(`bildmarken/${id}/${s.heldId}/${k}`);
                 },
-                children: `↶ Zurück`,
+                children: mz(`↶ Zurück`),
               }),
             Object.keys(meine).length > 0 &&
               jsx(`button`, { class: `btn ton`, onClick: () => weg(`bildmarken/${id}/${s.heldId}`), children: `Meine löschen` }),
@@ -369,7 +370,7 @@ function BildMeisterAnsicht({ id, onClose }) {
             jsx(`b`, { class: `grow`, children: b.titel || `Bild` }),
             jsx(`button`, { class: `btn ton zoom-knopf`, "aria-label": `verkleinern`, onClick: () => setZoom(Math.max(1, zoom / 1.5)), children: `−` }),
             jsx(`button`, { class: `btn ton zoom-knopf`, "aria-label": `vergrößern`, onClick: () => setZoom(Math.min(5, zoom * 1.5)), children: `+` }),
-            jsx(`button`, { class: `btn ton zoom-knopf`, "aria-label": `Bild schließen`, onClick: onClose, children: `✕` }),
+            jsx(`button`, { class: `btn ton zoom-knopf`, "aria-label": `Bild schließen`, onClick: onClose, children: mz(`✕`) }),
           ],
         }),
         jsx(`div`, { class: `bild-zoom`, onDblClick: () => setZoom(zoom > 1 ? 1 : 2.5), children: jsx(BildMitMarken, { id, b, zoom, malen: !1 }) }),
@@ -425,7 +426,7 @@ function BildBubble() {
               class: `btn ton zoom-knopf`,
               "aria-label": `Bild schließen`,
               onClick: () => ((bildGesehen.value = liste[0][0]), (bildZu.value = !0), setZoom(1)),
-              children: `✕`,
+              children: mz(`✕`),
             }),
           ],
         }),

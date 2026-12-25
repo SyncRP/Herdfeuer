@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: start (seit 1.93.4 aus app.js ausgelagert)
+import { mz } from '../zeichen.js';
 import {
   Af,
   BILD_MAX,
@@ -147,7 +148,7 @@ function StartWahl() {
             jsx(`label`, {
               class: `btn txt block`,
               style: `display:block;text-align:center;position:relative;margin-top:6px`,
-              children: [seiten.length ? `📷 Seite ${seiten.length + 1} fotografieren` : `📷 Foto aufnehmen`, jsx(`input`, { type: `file`, accept: `image/*`, capture: `environment`, style: `display:none`, disabled: !!lauf, onChange: (e) => (e.target.files?.[0] && setSeiten([...seiten, e.target.files[0]]), (e.target.value = ``)) })],
+              children: [seiten.length ? mz(`📷 Seite ${seiten.length + 1} fotografieren`) : mz(`📷 Foto aufnehmen`), jsx(`input`, { type: `file`, accept: `image/*`, capture: `environment`, style: `display:none`, disabled: !!lauf, onChange: (e) => (e.target.files?.[0] && setSeiten([...seiten, e.target.files[0]]), (e.target.value = ``)) })],
             }),
             seiten.length > 0 &&
               jsx(`div`, {
@@ -232,7 +233,7 @@ function TischHud({ mitglieder: mit, eigeneId: eig }) {
               jsx(`div`, {
                 class: `hud-bild`,
                 children: [
-                  g || bg ? jsx(`span`, { class: `hud-skull`, children: bg ? `🐾` : `☠` }) : jsx(Avatar, { bild: e.m.bild || portraitPfad(e.m.klasse, e.m.geschlecht), name: e.name, groesse: 52 }),
+                  g || bg ? jsx(`span`, { class: `hud-skull`, children: bg ? mz(`🐾`) : mz(`☠`) }) : jsx(Avatar, { bild: e.m.bild || portraitPfad(e.m.klasse, e.m.geschlecht), name: e.name, groesse: 52 }),
                   k?.aktiv && typeof e.ini == `number` && jsx(`span`, { class: `hud-ini`, children: e.ini }),
                 ],
               }),
@@ -437,7 +438,7 @@ function Lf({ open: e, an: t, onClose: n, empf: _empf }) {
                   u((e) => {
                     e.items.splice(t, 1);
                   }),
-                children: `✕`,
+                children: mz(`✕`),
               }),
             ],
           },
@@ -511,7 +512,7 @@ function Lf({ open: e, an: t, onClose: n, empf: _empf }) {
                       u((e) => {
                         e.se.splice(t, 1);
                       }),
-                    children: `✕`,
+                    children: mz(`✕`),
                   }),
                 ],
               }),
@@ -582,7 +583,7 @@ function Rf({ onOeffnen: e }) {
         style: `display:block;width:100%;text-align:left;border:0;margin:0 0 10px`,
         onClick: e,
         children: [
-          `🎁 `,
+          mz(`🎁 `),
           t === 1 ? `Eine Belohnung` : `${t} Belohnungen`,
           ` vom Meister – ansehen`,
         ],
@@ -922,7 +923,7 @@ function EinrichtungsAssistent({ onFertig }) {
       jsx(`ol`, {
         class: `einricht-schritte`,
         children: EINRICHT_SCHRITTE.map((t, i) =>
-          jsx(`li`, { children: jsx(`button`, { class: (i === nr ? `an` : ``) + (erledigt[i] ? ` ok` : ``), onClick: () => setNr(i), "aria-current": i === nr ? `step` : void 0, children: [jsx(`span`, { children: erledigt[i] ? `✓` : i + 1 }), t] }) }, t),
+          jsx(`li`, { children: jsx(`button`, { class: (i === nr ? `an` : ``) + (erledigt[i] ? ` ok` : ``), onClick: () => setNr(i), "aria-current": i === nr ? `step` : void 0, children: [jsx(`span`, { children: erledigt[i] ? mz(`✓`) : i + 1 }), t] }) }, t),
         ),
       }),
       nr === 0 &&
@@ -931,7 +932,7 @@ function EinrichtungsAssistent({ onFertig }) {
             jsx(`b`, { children: `1. Online-Speicher einrichten` }),
             jsx(`p`, { class: `small`, children: `Damit deine Spieler mit ihren eigenen Handys mitspielen, braucht die Runde einen kostenlosen Online-Speicher (Google Firebase). Das machst du einmalig, ca. 10 Minuten – der Assistent erklärt jeden Klick.` }),
             k
-              ? jsx(`div`, { class: `einricht-ok`, children: [`✓ Eingerichtet: Projekt `, jsx(`b`, { children: k.projectId })] })
+              ? jsx(`div`, { class: `einricht-ok`, children: [mz(`✓ Eingerichtet: Projekt `), jsx(`b`, { children: k.projectId })] })
               : jsx(`div`, { class: `hinweis`, children: `Noch kein Online-Speicher eingetragen. Ohne ihn funktioniert die Party nur auf diesem Gerät (zum Ausprobieren reicht das).` }),
             jsx($d, { open: server, onClose: () => setServer(!1), onFertig: () => (setServer(!1), weiter()) }),
           ],
@@ -948,7 +949,7 @@ function EinrichtungsAssistent({ onFertig }) {
             !k
               ? jsx(`div`, { class: `hinweis`, children: `Anmelden geht erst mit eingerichtetem Online-Speicher (Schritt 1).` })
               : a && !a.anonym
-                ? jsx(`div`, { class: `einricht-ok`, children: [`✓ Angemeldet als `, jsx(`b`, { children: a.name || a.email })] })
+                ? jsx(`div`, { class: `einricht-ok`, children: [mz(`✓ Angemeldet als `), jsx(`b`, { children: a.name || a.email })] })
                 : jsx(StartAnmeldung, { kompakt: !0 }),
           ],
           [jsx(`button`, { class: `btn ton grow`, onClick: () => setNr(0), children: `Zurück` }), jsx(`button`, { class: `btn grow`, onClick: weiter, children: a && !a.anonym ? `Weiter` : `Überspringen` })],
@@ -958,7 +959,7 @@ function EinrichtungsAssistent({ onFertig }) {
           s
             ? [
                 jsx(`b`, { children: `3. Party gründen` }),
-                jsx(`div`, { class: `einricht-ok`, children: [`✓ Party „`, d?.info?.name || s.code, `“ ist geöffnet – Code `, jsx(`b`, { style: `letter-spacing:.12em`, children: s.code })] }),
+                jsx(`div`, { class: `einricht-ok`, children: [mz(`✓ Party „`), d?.info?.name || s.code, `“ ist geöffnet – Code `, jsx(`b`, { style: `letter-spacing:.12em`, children: s.code })] }),
                 jsx(`p`, { class: `small muted`, children: `Für eine weitere Party öffne im Menü „Mehr“ die Party-Seite.` }),
               ]
             : [
