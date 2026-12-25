@@ -1307,8 +1307,10 @@ function Gl() {
           style: `margin-top:10px`,
           children: mk.dran === `ini` ? `Warte, bis alle ihre Initiative gewürfelt haben.` : `Runden und Kampfende gibt der Meister vor.`,
         }),
-      laeuft && !mk && jsx(`button`, { class: `btn block`, style: `margin-top:12px`, onClick: o, children: `Nächste Kampfrunde` }),
-      laeuft && !mk && jsx(`button`, { class: `btn ton block`, style: `margin-top:10px`, onClick: c, children: `Kampf beenden` }),
+      laeuft && !mk && jsx(`div`, { class: `runden-knoepfe`, children: [
+        jsx(`button`, { class: `btn ton`, onClick: c, children: `Kampf beenden` }),
+        jsx(`button`, { class: `btn mit-weiter`, onClick: o, children: [`Nächste Runde`, jsx(Zeichen, { z: `weiter` })] }),
+      ] }),
       laeuft &&
         jsx(`button`, {
           class: `btn txt block mit-pfeil`,
@@ -2404,7 +2406,7 @@ function nu() {
               }),
             children: jsx(`span`, {
               class: `grow t`,
-              style: `color:var(--accent)`,
+              style: `color:var(--text);font-weight:600`,
               children: `+ Nahkampfwaffe aus dem Arsenal`,
             }),
           }),
@@ -2466,7 +2468,7 @@ function nu() {
               }),
             children: jsx(`span`, {
               class: `grow t`,
-              style: `color:var(--accent)`,
+              style: `color:var(--text);font-weight:600`,
               children: `+ Fernkampfwaffe aus dem Arsenal`,
             }),
           }),
@@ -3162,7 +3164,7 @@ function ru() {
               }),
             children: jsx(`span`, {
               class: `grow t`,
-              style: `color:var(--accent)`,
+              style: `color:var(--text);font-weight:600`,
               children: `+ Rüstungsteil aus dem Arsenal`,
             }),
           }),

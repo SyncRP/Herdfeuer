@@ -603,7 +603,7 @@ function ProbenListe() {
               onClick: () => i(!0),
               children: jsx(`span`, {
                 class: `grow`,
-                style: `color:var(--accent)`,
+                style: `color:var(--text);font-weight:600`,
                 children: [`Alle `, o.length, ` Talente zeigen`],
               }),
             }),
@@ -3595,7 +3595,7 @@ function pl() {
             },
             children: jsx(`span`, {
               class: `grow t`,
-              style: `color:var(--accent)`,
+              style: `color:var(--text);font-weight:600`,
               children: `+ Ritualkenntnis`,
             }),
           }),
@@ -4667,7 +4667,7 @@ function _l() {
             },
             children: jsx(`span`, {
               class: `grow t`,
-              style: `color:var(--accent)`,
+              style: `color:var(--text);font-weight:600`,
               children: `+ Ritual`,
             }),
           }),
@@ -5525,7 +5525,7 @@ function bl() {
             },
             children: jsx(`span`, {
               class: `grow t`,
-              style: `color:var(--accent)`,
+              style: `color:var(--text);font-weight:600`,
               children: `+ Artefakt eintragen`,
             }),
           }),

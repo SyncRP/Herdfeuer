@@ -1,5 +1,5 @@
 // Herdfeuer – Oberfläche: party (seit 1.93.4 aus app.js ausgelagert)
-import { kachel, mz } from '../zeichen.js';
+import { Zeichen, kachel, mz } from '../zeichen.js';
 import {
   AV_FEIERTAGE,
   AV_MONATE,
@@ -2450,6 +2450,10 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
     neueRunde = () => partyServer.value.ergaenzen(s.code, `kampf`, { dran: reihe[0].id, kr: (k.kr || 1) + 1 }).catch(mm()),
     weiter = () => zugBeenden().catch(mm()),
     gegner = Object.entries(k?.gegner ?? {}).filter(([, g]) => g),
+    iniAlle = async () => {
+      for (let [id, g] of gegner) g && !g.aus && (await kampfSetzen(`kampf/gegner/${id}`, { ...g, ini: gegnerIniWurf(g) }));
+      zeigeMeldung(`INI für alle Gegner gewürfelt`, !1, `ok`);
+    },
     ausserhalb = gegner.filter(([id]) => !reihe.some((e) => e.id === id)),
     lt = k?.aktiv ? lageText(k.lage) : ``,
     knoepfe = (id, g) =>
@@ -2479,13 +2483,10 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
         style: `align-items:center`,
         children: [
           jsx(`b`, { class: `grow`, children: k?.aktiv ? `Kampf – KR ${k.kr || 1}` : `Kein Kampf` }),
-          meister &&
-            jsx(`button`, {
-              // 1.81: „Kampf starten“ ist die Hauptaktion (gelb gefüllt)
-              class: k?.aktiv ? `btn ton` : `btn`,
-              onClick: () => (k?.aktiv ? kampfBeenden(k).catch(mm()) : setStart(!0)),
-              children: k?.aktiv ? `Kampf beenden` : `Kampf starten`,
-            }),
+          // 1.152: selten Gebrauchtes als runde Symbole im Kopf, die Hauptaktion steht bei der Figur
+          meister && gegner.length > 0 && jsx(`button`, { type: `button`, class: `btn rund`, "aria-label": `INI für alle Gegner würfeln`, title: `INI für alle Gegner würfeln`, onClick: iniAlle, children: jsx(Zeichen, { z: `🎲`, gross: !0 }) }),
+          meister && k?.aktiv && jsx(`button`, { type: `button`, class: `btn rund`, "aria-label": `Bedingungen`, title: `Bedingungen`, onClick: () => setStart(!0), children: Icon.regler }),
+          meister && !k?.aktiv && jsx(`button`, { class: `btn`, onClick: () => setStart(!0), children: `Kampf starten` }),
         ],
       }),
       !k?.aktiv && jsx(`div`, {
@@ -2493,7 +2494,7 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
         style: `margin:2px 0 8px`,
         children: meister ? `Lege zuerst die Gegner an. Beim Start bestimmst du die Bedingungen, dann würfeln alle Spieler ihre Initiative.` : `Sobald der Meister den Kampf startet, würfelst du deine Initiative.`,
       }),
-      k?.aktiv && (lt || meister) && jsx(`div`, { class: `row lage-info`, children: [jsx(`span`, { class: `small muted grow`, children: lt || `Normale Bedingungen` }), meister && jsx(`button`, { class: `btn txt`, onClick: () => setStart(!0), children: `Bedingungen` })] }),
+      k?.aktiv && (lt || meister) && jsx(`div`, { class: `row lage-info`, children: [jsx(`span`, { class: `small muted grow`, children: lt || `Normale Bedingungen` })] }),
       iniPhase && jsx(`div`, { class: `hinweis`, role: `status`, children: [
         fehlt.length ? `Initiative fehlt noch: ${fehlt.map((id) => mit[id]?.held || `?`).join(`, `)}` : `Alle haben gewürfelt.`,
         meister && reihe.length > 0 && jsx(`button`, { class: `btn ton block`, style: `margin-top:8px`, onClick: () => partyServer.value.ergaenzen(s.code, `kampf`, { dran: reihe[0].id }).catch(mm()), children: `Ohne Warten beginnen` }),
@@ -2506,7 +2507,7 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
             jsx(
               `li`,
               {
-                class: (e.id === eig || e.besitzer === eig ? `eigen` : ``) + (k?.aktiv && i === dranIdx ? ` dran` : war.has(e.id) ? ` fertig` : ``) + (e.art === `gegner` ? ` gegner` : ``),
+                class: (eig && (e.id === eig || e.besitzer === eig) ? `eigen` : ``) + (k?.aktiv && i === dranIdx ? ` dran` : war.has(e.id) ? ` fertig` : ``) + (e.art === `gegner` ? ` gegner` : ``),
                 children: [
                   jsx(`span`, { class: `nr`, children: k?.aktiv && i === dranIdx ? `▶` : war.has(e.id) ? mz(`✓`) : i + 1 }),
                   e.art === `held`
@@ -2514,45 +2515,28 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
                     : jsx(`span`, { class: `gegner-punkt`, children: e.art === `begl` ? mz(`🐾`) : mz(`☠`) }),
                   jsx(`span`, { class: `grow`, children: [e.name, e.art === `begl` && jsx(`span`, { class: `small muted`, style: `display:block`, children: [e.m.held, `LeP ${e.b.lep}/${e.b.lepMax}`].join(` · `) }), meister && e.art === `gegner` && jsx(`span`, { class: `small muted`, style: `display:block`, children: werte(e.g) }), e.art === `gegner` && wirkungen(e.id, e.g)] }),
                   jsx(`b`, { children: [`INI `, e.ini] }),
-                  // 1.142: Aktionen des Gegners direkt in der Reihenfolge
-                  meister && e.art === `gegner` && knoepfe(e.id, e.g),
+                  // 1.142: Aktionen des Gegners direkt in der Reihenfolge; 1.152: der Zug endet dort, wo die Figur steht
+                  meister && (e.art === `gegner` || (k?.aktiv && i === dranIdx && !letzter)) && jsx(`div`, { class: `figur-knoepfe`, children: [
+                    e.art === `gegner` && knoepfe(e.id, e.g),
+                    k?.aktiv && i === dranIdx && !letzter && jsx(`button`, { class: `btn zug-ende mit-weiter`, "aria-label": `Zug von ${e.name} beenden`, onClick: weiter, children: [`Zug beenden`, jsx(Zeichen, { z: `weiter` })] }),
+                  ] }),
                 ],
               },
               e.art + e.id,
             ),
           ),
         }),
-      meister && k?.aktiv && !iniPhase && reihe.length > 0 &&
-        jsx(`div`, { class: `runden-knoepfe`, children: [
-          !letzter && jsx(`button`, { class: `btn grow`, onClick: weiter, children: dranIdx < 0 ? `Weiter ›` : reihe[dranIdx]?.art === `gegner` ? `Zug von ${reihe[dranIdx].name} beenden ›` : `Zug beenden (${reihe[dranIdx]?.name ?? `–`}) ›` }),
-          jsx(`button`, { class: letzter ? `btn grow` : `btn ton`, onClick: neueRunde, children: letzter ? `Nächste Kampfrunde (KR ${(k.kr || 1) + 1}) ›` : `Nächste KR` }),
-        ] }),
       !meister && ende && jsx(`div`, { class: `small muted`, role: `status`, style: `margin-top:8px`, children: `Alle waren dran – der Meister startet die nächste Kampfrunde.` }),
       meister && ausserhalb.length > 0 && jsx(Fragment, { children: [
         jsx(`div`, { class: `hud-unter`, style: `margin-top:14px`, children: `Außer Gefecht oder ohne Initiative` }),
         ausserhalb.map(([id, g]) => jsx(`div`, { class: `gegner-zeile` + (g.aus ? ` aus` : ``), children: [jsx(`div`, { class: `grow`, children: [jsx(`b`, { children: g.name }), jsx(`div`, { class: `small muted`, children: werte(g) })] }), knoepfe(id, g)] }, id)),
       ] }),
-      meister &&
-        jsx(`div`, {
-          class: `row`,
-          style: `gap:8px;margin-top:12px`,
-          children: [
-            jsx(`button`, {
-              class: `btn ton grow`,
-              onClick: () => setNeu({ id: null, name: ``, lepMax: 30, at: 12, pa: 8, rs: 1, ws: 6, iniBasis: 10, iniWurf: `1W6`, ini: null, tp: `1W6+4`, notiz: ``, anzahl: 1 }),
-              children: `Gegner hinzufügen`,
-            }),
-            gegner.length > 0 &&
-              jsx(`button`, {
-                class: `btn ton`,
-                onClick: async () => {
-                  for (let [id, g] of gegner) g && !g.aus && (await kampfSetzen(`kampf/gegner/${id}`, { ...g, ini: gegnerIniWurf(g) }));
-                  zeigeMeldung(`INI für alle Gegner gewürfelt`, !1, `ok`);
-                },
-                children: `INI würfeln`,
-              }),
-          ],
-        }),
+      meister && jsx(`button`, { type: `button`, class: `gegner-neu`, onClick: () => setNeu({ id: null, name: ``, lepMax: 30, at: 12, pa: 8, rs: 1, ws: 6, iniBasis: 10, iniWurf: `1W6`, ini: null, tp: `1W6+4`, notiz: ``, anzahl: 1 }), children: [Icon.plus, `Gegner hinzufügen`] }),
+      meister && k?.aktiv && jsx(`div`, { class: `runden-knoepfe`, children: [
+        jsx(`button`, { class: `btn ton`, onClick: () => kampfBeenden(k).catch(mm()), children: `Kampf beenden` }),
+        !iniPhase && reihe.length > 0 && dranIdx < 0 && !letzter && jsx(`button`, { class: `btn mit-weiter`, onClick: weiter, children: [`Weiter`, jsx(Zeichen, { z: `weiter` })] }),
+        !iniPhase && reihe.length > 0 && jsx(`button`, { class: letzter ? `btn mit-weiter` : `btn ton`, "aria-label": letzter ? `Nächste Kampfrunde (KR ${(k.kr || 1) + 1})` : `Nächste KR`, onClick: neueRunde, children: [letzter ? `Kampfrunde ${(k.kr || 1) + 1}` : `Nächste KR`, letzter && jsx(Zeichen, { z: `weiter` })] }),
+      ] }),
       jsx(Sheet, { open: start, onClose: () => setStart(!1), children: start && jsx(KampfStart, { mit, k, fertig: () => setStart(!1) }) }),
       jsx(Sheet, {
         open: !!(aktion && k?.gegner?.[aktion]),

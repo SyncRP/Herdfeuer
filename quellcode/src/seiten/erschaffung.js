@@ -1069,7 +1069,7 @@ function vu() {
             },
             children: jsx(`span`, {
               class: `grow t`,
-              style: `color:var(--accent)`,
+              style: `color:var(--text);font-weight:600`,
               children: `+ Paketzeile`,
             }),
           }),

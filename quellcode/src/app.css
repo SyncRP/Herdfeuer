@@ -2683,7 +2683,7 @@ body:has(.m-spalten) .topbar { max-width: none; padding-inline: max(24px, calc(5
 @media (max-width: 999px) { .hex-karte:not(.hex-voll) .hex-svg { height: 39vh; } }
 
 /* 1.150: Knöpfe „Kacheln“ – eine Form, neutrale Flächen; Gold gefüllt nur die Hauptaktion, Gold getönt nur die Auswahl */
-:root { --knopf: color-mix(in srgb, var(--surface2) 97%, var(--text)); --knopf-r: 14px; --wahl: color-mix(in srgb, var(--accent) 24%, var(--surface)); --wahl-text: color-mix(in srgb, var(--accent) 72%, var(--text)); }
+:root { --knopf: color-mix(in srgb, var(--surface2) 97%, var(--text)); --knopf-r: 14px; --wahl: color-mix(in srgb, var(--accent) 24%, var(--surface)); --wahl-text: var(--text); }
 :root[data-theme="dark"] { --knopf: color-mix(in srgb, var(--surface2) 94%, var(--text)); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --knopf: color-mix(in srgb, var(--surface2) 94%, var(--text)); } }
 .hex-modus { border-color: transparent; border-radius: 12px; background: var(--knopf); }
@@ -2730,6 +2730,45 @@ main .seg:not(.card *, .sheet *, .list *, .seiten-reiter *) { background: var(--
 .hud-chip b { border-radius: 8px; }
 .fig .zone-allg, .zone-pkt.zone-allg, .alle-wunden { border-radius: 12px !important; }
 .akt:focus-visible, .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* 1.152: helle Hauptaktion statt Gold, Knöpfe nur so breit wie ihr Text, keine goldene Schrift.
+   Am Handy bleiben die Knöpfe in Fenstern breit, dort trifft sie der Daumen. */
+:root { --haupt: #2b2822; --haupt-text: #fff; }
+:root[data-theme="dark"] { --haupt: #f1ede4; --haupt-text: #1a1916; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --haupt: #f1ede4; --haupt-text: #1a1916; } }
+.btn:not(.ton, .txt, .rund) { background: var(--haupt); color: var(--haupt-text); }
+.btn:not(.ton, .txt, .rund):active { background: color-mix(in srgb, var(--haupt) 85%, var(--bg)); }
+.btn { border-radius: 12px; }
+.btn.mit-weiter { display: inline-flex; align-items: center; gap: 8px; }
+.btn.mit-weiter > svg.i.zi { width: 18px; height: 18px; margin: 0; }
+.btn.txt[style*="padding-left:0"] { text-decoration: none; }
+.btn.txt { color: var(--text); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--text) 35%, transparent); text-decoration-thickness: 1.5px; text-underline-offset: 5px; }
+.btn.txt:active { text-decoration-color: currentColor; }
+.btn.txt.mit-pfeil, .btn.txt:has(> svg:only-child) { text-decoration: none; }
+.btn.rund { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: var(--knopf); color: var(--text); }
+.btn.rund:active { background: color-mix(in srgb, var(--knopf) 85%, var(--text)); }
+.btn.block { display: flex; align-items: center; justify-content: center; width: fit-content; max-width: 100%; margin-left: auto; padding: 10px 18px; }
+.btn.block.txt { margin-left: 0; padding-left: 2px; }
+.btn.block:disabled { opacity: .45; }
+.row > .btn.grow { flex: 0 1 auto; }
+.row:has(> .btn.grow):not(:has(> :not(.btn))) { justify-content: flex-end; }
+.start-seite .btn.block, .btn.block.start-login { width: 100%; }
+@media (max-width: 699px) {
+  .sheet .btn.block:not(.txt), .sheet.voll .btn.block:not(.txt) { width: 100%; }
+  .sheet .row > .btn.grow { flex: 1; }
+}
+.runden-knoepfe { justify-content: flex-end; margin-top: 12px; }
+.runden-knoepfe > .btn.ton:first-child:not(:only-child) { margin-right: auto; }
+.gegner-neu { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 8px; border: 0; border-top: 1px dashed color-mix(in srgb, var(--text) 30%, transparent); background: none; color: var(--muted); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.gegner-neu:hover, .gegner-neu:active { color: var(--text); }
+.gegner-neu:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 10px; }
+.zugfolge li { flex-wrap: wrap; }
+.figur-knoepfe { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-left: 34px; }
+.zugfolge .gegner-knoepfe { flex-basis: auto; padding-left: 0; }
+.gegner-knoepfe .btn.ton { padding: 6px 14px; }
+.zug-ende { margin-left: auto; }
+.ziel-frage, .ers-erkl summary, .ers-hilfe summary, .wurf-statistik summary, .spielkarte-klapp .klapp-hinweis, .wiki-link { color: var(--text); }
+:root[data-theme="dark"] .meldung button, .meldung button { color: inherit; text-decoration: underline; text-underline-offset: 4px; }
 
 /* 1.143: Ergebnis-Symbole im Stil der Würfel */
 .w20.w-symbol { width: 78px; height: 81px; --flaeche: var(--surface2); }

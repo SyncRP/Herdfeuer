@@ -3293,7 +3293,7 @@ function _c() {
             },
             children: jsx(`span`, {
               class: `grow t`,
-              style: `color:var(--accent)`,
+              style: `color:var(--text);font-weight:600`,
               children: `+ Gegenstand`,
             }),
           }),
@@ -4974,7 +4974,7 @@ function wc() {
             },
             children: jsx(`span`, {
               class: `grow t`,
-              style: `color:var(--accent)`,
+              style: `color:var(--text);font-weight:600`,
               children: `+ Eintrag`,
             }),
           }),

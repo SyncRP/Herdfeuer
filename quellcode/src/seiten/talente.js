@@ -1251,7 +1251,7 @@ function Tl({
                 children: [
                   jsx(`div`, {
                     class: `t`,
-                    style: `color:var(--accent)`,
+                    style: `color:var(--text);font-weight:600`,
                     children: a,
                   }),
                   jsx(`div`, {
