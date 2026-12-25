@@ -748,7 +748,7 @@ function StartAnmeldung({ kompakt = !1 } = {}) {
               !kompakt && jsx(`div`, { class: `start-trenner`, children: jsx(`span`, { children: `Anmelden (freiwillig)` }) }),
               !kompakt && jsx(`div`, { class: `small muted`, style: `margin:-2px 0 4px`, children: `Eine Anmeldung ist nicht nötig – alles wird auf diesem Gerät gespeichert. Mit Konto werden deine Helden zusätzlich online gesichert und lassen sich auf ein anderes Gerät übertragen.` }),
 
-              jsx(`button`, { class: `btn ton block start-login`, onClick: () => setKonto(!0), children: [jsx(`span`, { "aria-hidden": `true`, style: `font-size:var(--fs-titel)`, children: `✉` }), `Mit E-Mail anmelden`] }),
+              jsx(`button`, { class: `btn ton block start-login`, onClick: () => setKonto(!0), children: [jsx(`span`, { "aria-hidden": `true`, style: `font-size:var(--fs-titel)`, children: mz(`✉`) }), `Mit E-Mail anmelden`] }),
               !firebaseKonfig.value &&
                 jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `Für die Anmeldung braucht die App einen Online-Speicher (Firebase). Den richtet einmal jemand aus der Runde ein – am einfachsten den QR-Code des Meisters scannen.` }),
             ],

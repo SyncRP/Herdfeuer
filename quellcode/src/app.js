@@ -9027,9 +9027,11 @@ var notizOffen = signal(!1);
 // 1.148: eigene Symbole statt doppelt belegter
 var ICON_ZUSTAND = jsx(`svg`, { class: `i`, viewBox: `0 0 24 24`, children: [jsx(`path`, { d: `M12 20.5C5 15.5 3 12 3 8.5A4.7 4.7 0 0 1 12 6.3a4.7 4.7 0 0 1 9 2.2c0 3.5-2 7-9 12zM5 12h4l1.5-2.5 2.5 5 1.5-2.5H19` })] }),
   ICON_KAEFER = jsx(`svg`, { class: `i`, viewBox: `0 0 24 24`, children: [jsx(`ellipse`, { cx: 12, cy: 14, rx: 5, ry: 6.5 }), jsx(`path`, { d: `M12 7.5v13M8.5 9a3.5 3.5 0 0 1 7 0M9 4.5l1.3 1.5M15 4.5L13.7 6M7 12L3.5 10M7 15H3M7.5 18L4 20.5M17 12l3.5-2M17 15h4M16.5 18l3.5 2.5` })] }),
+  ICON_FEUERBALL = jsx(`svg`, { class: `i`, viewBox: `0 0 24 24`, children: [jsx(`circle`, { cx: 8, cy: 16, r: 5 }), jsx(`path`, { d: `M4.2 12.7C7 9 10 9.5 12 5c.5 2 .2 3 0 4 2.5-1 5-3.5 8.5-6.5C19 6 17.5 8.5 15.5 11c1.5-.2 2.5-.5 4-.5-3 2-4 5-7 8M6 17.5a2.5 2.5 0 0 0 2 1.3` })] }),
+  ICON_FEDER = jsx(`svg`, { class: `i`, viewBox: `0 0 24 24`, children: jsx(`path`, { d: `M4 4h9M4 4v16h13v-6M7 9h4M7 13h2.5M21 3c-5 .5-8.5 4-9 9.5l-1.5 3.5M21 3c.3 5-2.5 8.5-8.2 9.5` }) }),
   ICON_PFOTE = jsx(Zeichen, { z: `🐾`, gross: !0 });
 var SICHT_ICONS = {
-  ers: Icon.flamme,
+  ers: ICON_FEDER,
   vn: Icon.liste,
   sf: Icon.stern,
   inv: Icon.tasche,
@@ -9431,7 +9433,7 @@ function HauptApp() {
       spiel: [`spiel`, `Spieltisch`, Icon.flamme],
       kampf: [`kampf`, `Kampf`, Icon.schwert],
       tal: [`tal`, `Talente`, Icon.buch],
-      magie: [`magie`, u ? `Liturgien` : `Magie`, u ? Icon.sonne : Icon.stern],
+      magie: [`magie`, u ? `Liturgien` : `Magie`, u ? Icon.sonne : ICON_FEUERBALL],
       held: [`held`, `Charakter`, Icon.held],
       notiz: [`notiz`, `Notizen`, Icon.notiz],
       einst: [`einst`, `Einstellungen`, Icon.regler],
