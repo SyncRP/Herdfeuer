@@ -9558,7 +9558,7 @@ function HauptApp() {
                       links: h,
                       standard: [`tisch`, `kampf`],
                       setLinks: (x) => x !== h && Tm(x),
-                      leiste: (seite, t, waehle) => jsx(`div`, { class: `tisch-reiter`, role: `tablist`, children: m.map(([k, l, ic]) => jsx(`button`, { role: `tab`, class: t === k ? `on` : ``, "aria-selected": t === k, onClick: () => waehle(k), children: [ic, l] }, k)) }),
+                      leiste: (seite, t, waehle) => jsx(`div`, { class: `tisch-reiter`, role: `tablist`, children: m.map(([k, l, ic]) => jsx(`button`, { role: `tab`, class: t === k ? `on` : ``, "aria-selected": t === k, title: l, onClick: () => waehle(k), children: [ic, jsx(`span`, { children: l })] }, k)) }),
                       inhalt: (t) => jsx(SeitenInhalt, { h: t }, t),
                     })
                   : jsx(SeitenInhalt, { h }),

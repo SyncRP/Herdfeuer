@@ -1,0 +1,54 @@
+// Geteilte Ansicht am Laptop (seit 1.146): Ziehen, Einrasten, volle Breite, kein Querscrollen – beim Meister und beim Spieler.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { admin, leeren } from './hilfe.mjs';
+import { appStarten } from './browser.mjs';
+import { meisterGruendet, spielerTrittBei } from './ablauf.mjs';
+
+let app, M, S;
+before(async () => {
+  await leeren();
+  app = await appStarten();
+  M = await app.geraet('sp-meister');
+  S = await app.geraet('sp-spieler', true);
+  const code = await meisterGruendet(app, M);
+  await spielerTrittBei(app, S, code);
+  await admin('PUT', `parties/${code}/kampf`, { aktiv: true, kr: 1, gegner: { g1: { name: 'Räuber', lep: 30, lepMax: 30, at: 12, pa: 10, ini: 11, rs: 3 } } });
+  for (const g of [M, S]) {
+    await g.page.setViewportSize({ width: 1366, height: 768 });
+    await g.page.keyboard.press('Escape');
+  }
+  await M.page.locator('nav').getByText('Spieltisch', { exact: true }).first().click();
+  await S.page.locator('nav.bottom').getByText('Status', { exact: true }).click();
+});
+after(async () => app?.beenden());
+
+for (const wer of ['Meister', 'Spieler'])
+  test(`${wer}: Teiler ziehen, einrasten und zurücksetzen`, async () => {
+    const p = (wer === 'Meister' ? M : S).page;
+    const lage = () => p.evaluate(() => {
+      const f = document.querySelector('.m-spalten').getBoundingClientRect(), s = [...document.querySelectorAll('.m-spalte')], r = s.map((x) => x.getBoundingClientRect());
+      return { anteil: r[0].width / (f.width - 18), rest: Math.round(f.right - r[1].right), quer: s.map((x) => x.scrollLeft + (getComputedStyle(x).overflowX === 'hidden' ? 0 : x.scrollWidth - x.clientWidth)), schmal: Math.round(r[0].width), seite: document.documentElement.scrollHeight - innerHeight };
+    });
+    const zieh = async (x) => {
+      const t = await p.locator('.m-teiler').boundingBox(), f = await p.locator('.m-spalten').boundingBox();
+      await p.mouse.move(t.x + 9, t.y + 200);
+      await p.mouse.down();
+      await p.mouse.move(f.x + f.width * x, t.y + 200, { steps: 6 });
+      await p.mouse.up();
+      await p.waitForTimeout(150);
+      return lage();
+    };
+    await p.locator('.m-teiler').waitFor();
+    const halb = await zieh(0.505);
+    assert.ok(Math.abs(halb.anteil - 0.5) < 0.003, 'rastet bei der Hälfte ein: ' + halb.anteil);
+    const links = await zieh(0.1);
+    assert.ok(links.schmal >= 330, 'bleibt lesbar breit: ' + links.schmal);
+    assert.equal(links.rest, 0, 'die rechte Spalte füllt den Platz');
+    assert.deepEqual(links.quer, [0, 0]);
+    assert.ok(links.seite <= 0, 'die Seite selbst scrollt nicht');
+    await p.locator('.m-teiler').dblclick();
+    assert.equal(await p.evaluate((k) => JSON.parse(localStorage[k]).breite, `dsa41.${wer.toLowerCase()}.spalten`), null);
+  });
+
+test('keine Fehler', () => assert.deepEqual([...M.fehler, ...S.fehler], []));

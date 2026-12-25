@@ -3239,6 +3239,7 @@ function TischReiterLeiste({ tabs, tab, meister, d, code, setTab = (x) => (tisch
             "data-reiter": x,
             class: (tab === x ? `on` : ``) + (zug?.id === x ? ` zieht` : ``),
             "aria-selected": tab === x,
+            title: l,
             onClick: () => !frei && setTab(x),
             onPointerDown: frei
               ? (ev) => {
@@ -3408,7 +3409,9 @@ function useBreit(px) {
 /** 1.143: gemeinsame Mechanik für Meister und Spieler. `links` = gewählte Seite oder null (dann die gemerkte), `leiste(seite, tab, waehle)` und `inhalt(tab)` liefern den Aufbau. */
 function ZweiSpalten({ schluessel, tabs, links: vorgabe, setLinks, standard, art = ``, leiste, inhalt }) {
   let [sp, setSp] = useState(() => spaltenLesen(schluessel)),
-    [zug, setZug] = useState(null),
+    [zieht, setZieht] = useState(!1),
+    zug = useRef(null),
+    rahmen = useRef(0),
     [hoehe, setHoehe] = useState(560),
     feld = useRef(null),
     gibt = (x) => tabs.some(([k]) => k === x),
@@ -3416,7 +3419,8 @@ function ZweiSpalten({ schluessel, tabs, links: vorgabe, setLinks, standard, art
     // kommt die rechte Seite nach links, rückt die bisherige linke nach rechts
     rechts = gibt(sp.rechts) && sp.rechts !== links ? sp.rechts : sp.rechts === links && gibt(sp.links) && sp.links !== links ? sp.links : standard.find((x) => x !== links && gibt(x)) ?? tabs.find(([k]) => k !== links)?.[0],
     zwei = sp.zwei !== !1,
-    anteil = zug ?? (typeof sp.breite == `number` ? spaltenGrenze(sp.breite) : spaltenAnteil(links, rechts)),
+    auto = spaltenAnteil(links, rechts),
+    anteil = zug.current ?? (typeof sp.breite == `number` ? spaltenGrenze(sp.breite) : auto),
     merke = (x) => {
       let n = { ...sp, links, rechts, ...x };
       setSp(n);
@@ -3431,14 +3435,32 @@ function ZweiSpalten({ schluessel, tabs, links: vorgabe, setLinks, standard, art
       merke(n);
     },
     beiX = (x) => {
-      let r = feld.current.getBoundingClientRect();
-      return spaltenGrenze((x - r.left) / r.width);
-    };
+      let r = feld.current.getBoundingClientRect(),
+        w = Math.min(0.5, 360 / r.width),
+        a = Math.min(1 - w, Math.max(w, spaltenGrenze((x - r.left) / r.width)));
+      // rastet bei Drittel, Hälfte und der automatischen Breite leicht ein
+      return [1 / 3, 0.5, 2 / 3, auto].find((z) => z >= w && z <= 1 - w && Math.abs(z - a) * r.width < 14) ?? a;
+    },
+    raster = (a) => `minmax(min(360px, 48%), ${a * 100}fr) 18px minmax(min(360px, 48%), ${100 - a * 100}fr)`,
+    // 1.146: Beim Ziehen ändert sich nur das Raster, die Seiten werden nicht neu aufgebaut
+    ziehen = (x) => {
+      zug.current = beiX(x);
+      rahmen.current ||= requestAnimationFrame(() => {
+        rahmen.current = 0;
+        zug.current != null && feld.current && (feld.current.style.gridTemplateColumns = raster(zug.current));
+      });
+    },
+    schluss = (breite) => {
+      cancelAnimationFrame(rahmen.current);
+      (rahmen.current = 0), (zug.current = null), setZieht(!1);
+      breite === void 0 ? feld.current && (feld.current.style.gridTemplateColumns = raster(anteilFest())) : merke({ breite });
+    },
+    anteilFest = () => (typeof sp.breite == `number` ? spaltenGrenze(sp.breite) : auto);
   useEffect(() => {
     let mess = () => {
       let r = feld.current?.getBoundingClientRect();
       if (!r) return;
-      let h = Math.max(380, Math.round(window.innerHeight - (r.top + window.scrollY) - 82));
+      let h = Math.max(380, Math.round(window.innerHeight - (r.top + window.scrollY) - ((document.querySelector(`nav.bottom`)?.offsetHeight || 70) + 8)));
       setHoehe((a) => (Math.abs(a - h) > 2 ? h : a));
     };
     mess();
@@ -3451,33 +3473,32 @@ function ZweiSpalten({ schluessel, tabs, links: vorgabe, setLinks, standard, art
   useEffect(() => {
     sp.links && sp.links !== links && merke({});
   }, [links]);
-  let spalte = (seite, t) =>
+  let sym = (kinder) => jsx(`svg`, { class: `i`, viewBox: `0 0 24 24`, "aria-hidden": `true`, children: kinder }),
+    knoepfe = [
+      zwei && typeof sp.breite == `number` && Math.abs(sp.breite - auto) > 0.01 && jsx(`button`, { class: `icon-btn`, title: `Breite automatisch`, "aria-label": `Breite automatisch`, onClick: () => merke({ breite: null }), children: sym(jsx(`path`, { d: `M12 4v16M2 12h7M6 9l3 3-3 3M22 12h-7M18 9l-3 3 3 3` })) }),
+      jsx(`button`, {
+        class: `icon-btn spalten-knopf`,
+        title: zwei ? `Nur eine Spalte zeigen` : `Zwei Spalten zeigen`,
+        "aria-label": zwei ? `Nur eine Spalte zeigen` : `Zwei Spalten zeigen`,
+        onClick: () => merke({ zwei: !zwei }),
+        children: sym([jsx(`rect`, { x: 3, y: 4, width: 18, height: 16, rx: 2.5 }), !zwei && jsx(`path`, { d: `M12 4v16` })]),
+      }),
+    ],
+    spalte = (seite, t) =>
     jsx(`section`, {
       class: `m-spalte`,
+      onScroll: (ev) => ev.currentTarget.classList.toggle(`gescrollt`, ev.currentTarget.scrollTop > 4),
       "aria-label": seite === `links` ? `Linke Spalte` : `Rechte Spalte`,
       children: [
-        leiste(seite, t, (x) => waehle(seite, x)),
+        jsx(`div`, { class: `sp-kopf`, children: [jsx(`div`, { class: `sp-reiter`, children: leiste(seite, t, (x) => waehle(seite, x)) }), (seite === `rechts` || !zwei) && knoepfe] }),
         inhalt(t),
       ],
     }, seite);
   return jsx(Fragment, { children: [
     jsx(`div`, {
-      class: `m-spalten-kopf ${art}`,
-      children: [
-        zwei && typeof sp.breite == `number` && jsx(`button`, { class: `btn txt`, onClick: () => merke({ breite: null }), children: `Breite automatisch` }),
-        jsx(`button`, {
-          class: `icon-btn spalten-knopf`,
-          title: zwei ? `Nur eine Spalte zeigen` : `Zwei Spalten zeigen`,
-          "aria-label": zwei ? `Nur eine Spalte zeigen` : `Zwei Spalten zeigen`,
-          onClick: () => merke({ zwei: !zwei }),
-          children: jsx(`svg`, { class: `i`, viewBox: `0 0 24 24`, "aria-hidden": `true`, children: [jsx(`rect`, { x: 3, y: 4, width: 18, height: 16, rx: 2.5 }), !zwei && jsx(`path`, { d: `M12 4v16` })] }),
-        }),
-      ],
-    }),
-    jsx(`div`, {
       ref: feld,
-      class: `m-spalten` + (zwei ? `` : ` eine`) + (zug != null ? ` zieht` : ``),
-      style: zwei ? { gridTemplateColumns: `minmax(0, ${anteil}fr) 18px minmax(0, ${Math.round((1 - anteil) * 100) / 100}fr)`, height: `${hoehe}px`, "--sp": `${hoehe}px` } : void 0,
+      class: `m-spalten` + (zwei ? `` : ` eine`) + (zieht ? ` zieht` : ``) + ` ${art}`,
+      style: zwei ? { gridTemplateColumns: raster(anteil), height: `${hoehe}px`, "--sp": `${hoehe}px` } : void 0,
       children: [
         spalte(`links`, links),
         zwei &&
@@ -3491,15 +3512,15 @@ function ZweiSpalten({ schluessel, tabs, links: vorgabe, setLinks, standard, art
             "aria-valuemin": 25,
             "aria-valuemax": 75,
             title: `Ziehen: Breite ändern. Doppelklick: automatisch.`,
-            onPointerDown: (ev) => (ev.preventDefault(), ev.currentTarget.setPointerCapture?.(ev.pointerId), setZug(anteil)),
-            onPointerMove: (ev) => zug != null && setZug(beiX(ev.clientX)),
+            onPointerDown: (ev) => (ev.preventDefault(), ev.currentTarget.focus({ preventScroll: !0 }), ev.currentTarget.setPointerCapture?.(ev.pointerId), (zug.current = anteil), setZieht(!0)),
+            onPointerMove: (ev) => zug.current != null && ziehen(ev.clientX),
             onPointerUp: (ev) => {
-              if (zug == null) return;
-              let n = beiX(ev.clientX);
-              setZug(null);
-              Math.abs(n - (typeof sp.breite == `number` ? sp.breite : spaltenAnteil(links, rechts))) > 0.015 && merke({ breite: Math.round(n * 1000) / 1000 });
+              if (zug.current == null) return;
+              let n = beiX(ev.clientX),
+                war = anteilFest();
+              schluss(Math.abs(n - war) < 0.004 ? void 0 : Math.abs(n - auto) < 0.001 ? null : Math.round(n * 1000) / 1000);
             },
-            onPointerCancel: () => setZug(null),
+            onPointerCancel: () => schluss(),
             onDblClick: () => merke({ breite: null }),
             onKeyDown: (ev) => {
               let r = { ArrowLeft: -0.03, ArrowRight: 0.03 }[ev.key];

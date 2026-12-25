@@ -2590,11 +2590,10 @@ nav.bottom .ic { position: relative; }
 /* 1.141: Meister am Laptop – zwei Spalten */
 main:has(.m-spalten) { max-width: min(1800px, 97vw); }
 body:has(.m-spalten) .topbar { max-width: none; padding-inline: max(24px, calc(50vw - 884px)); }
-.m-spalten-kopf { display: flex; justify-content: flex-end; width: fit-content; margin: -48px 0 4px auto; position: relative; }
 .m-spalten { display: grid; align-items: stretch; }
 .m-spalten.eine { display: block; max-width: 900px; margin: 0 auto; }
 .m-spalten.zieht { cursor: col-resize; user-select: none; }
-.m-spalte { min-width: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-bottom: 12px; }
+.m-spalte { min-width: 0; overflow-y: auto; overscroll-behavior: contain; overflow-x: hidden; scrollbar-gutter: stable; padding-right: 6px; padding-bottom: 72px; }
 .m-spalten.eine .m-spalte { overflow: visible; }
 .m-teiler { cursor: col-resize; touch-action: none; display: grid; place-items: center; border-radius: 9px; }
 .m-teiler::before { content: ""; width: 4px; height: 72px; border-radius: 2px; background: color-mix(in srgb, var(--muted) 55%, transparent); transition: background .15s, height .15s; }
@@ -2683,7 +2682,6 @@ body:has(.m-spalten) .topbar { max-width: none; padding-inline: max(24px, calc(5
 .chips + .muted { margin-top: 8px; }
 .wuerfel.mit-symbol { margin-bottom: 14px; }
 /* 1.143: zwei Spalten beim Spieler */
-.m-spalten-kopf.spieler { margin: -6px 0 2px auto; }
 .m-spalte .m-spalte, .m-spalte section { min-width: 0; }
 .wuerfel .umbruch { flex-basis: 100%; height: 0; }
 .angriff-stand { border-left: 4px solid var(--warn); }
@@ -2698,3 +2696,31 @@ body:has(.m-spalten) .topbar { max-width: none; padding-inline: max(24px, calc(5
 .wuerfel.mit-symbol { align-items: center; }
 .wuerfel.mit-symbol .w20:has(.w-lbl) { margin-bottom: 0; }
 .wuerfel.mit-symbol:has(.w-lbl) { row-gap: 28px; margin-bottom: 28px; }
+/* 1.146: geteilte Ansicht ruhiger */
+.m-spalten.eine .m-spalte { padding: 0; }
+main:has(.m-spalten:not(.eine)) { padding-bottom: 0; }
+.m-spalte::-webkit-scrollbar { width: 8px; height: 0; }
+.m-spalte::-webkit-scrollbar-track, .m-spalte::-webkit-scrollbar-button { background: transparent; height: 0; }
+.m-spalte::-webkit-scrollbar-thumb { border-radius: 4px; background: color-mix(in srgb, var(--muted) 28%, transparent); }
+.m-spalte:hover::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--muted) 55%, transparent); }
+@supports not selector(::-webkit-scrollbar) { .m-spalte { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 40%, transparent) transparent; } }
+.sp-kopf { display: flex; align-items: center; gap: 6px; position: sticky; top: 0; z-index: 30; margin-bottom: 10px; }
+.sp-reiter { flex: 1; min-width: 0; container-type: inline-size; }
+.sp-reiter .tisch-reiter { position: static; margin: 0; }
+.sp-reiter .tisch-reiter button { flex: 1 1 0; min-width: 0; }
+.sp-reiter .tisch-reiter button > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-kopf .icon-btn { flex: none; background: var(--surface2); }
+/* schmale Spalte: nur der aktive Reiter behält seinen Namen, alle bleiben sichtbar */
+@container (max-width: 580px) {
+  .sp-reiter .tisch-reiter button:not(.on) > span:last-child:not(.tr-ic) { display: none; }
+  .sp-reiter .tisch-reiter button.on { flex: 1.8 1 0; }
+}
+.m-spalten:not(.eine) .hud-mitte:not(.ohne-figur) { grid-template-columns: min(44%, 220px) minmax(0, 1fr); }
+.m-spalten:not(.eine) .char-reiter { margin-inline: 0; padding-inline: 0; }
+.m-teiler:focus-visible { outline: none; }
+.m-teiler:focus-visible::before { background: var(--accent); height: 120px; }
+.m-spalten.zieht .m-spalte { pointer-events: none; }
+.sp-reiter .tisch-reiter button { justify-content: center; }
+.m-spalten:not(.eine) .sp-kopf { margin-bottom: 4px; padding-bottom: 6px; }
+.m-spalten:not(.eine) .gescrollt .sp-kopf { background: linear-gradient(var(--bg) 85%, transparent); }
+.m-spalten:not(.eine) .m-spalte :is(.nz-leiste, .nz-reiter, .zug-banner) { top: 70px; }
