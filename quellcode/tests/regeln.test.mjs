@@ -1934,3 +1934,11 @@ test('1.144: Elementare Nebenwirkungen auf Gegner und Begleiter in der Zugfolge'
   assert.deepEqual(r.reihe, [['h~b1', 'g', 'h'], ['g', 'h'], ['g', 'h'], ['g', 'h'], ['g', 'h', 'h~b1']]); // Gleichstand: Held vor Begleiter
   assert.deepEqual(r.wolf, [5, 1]);
 });
+
+test('1.145: Symbole für Schaden, Ausdauer und Heilung', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer;
+    return [H.schadenSymbol(5, 'TP').art, H.schadenSymbol(5, 'SP').art, H.schadenSymbol(5, 'TP(A)').art, H.schadenSymbol(5, 'SP(A)').art];
+  });
+  assert.deepEqual(r, ['schaden', 'schaden', 'aup', 'aup']);
+});

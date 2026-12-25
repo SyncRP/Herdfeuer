@@ -2,7 +2,7 @@
 import { Fragment, aktHeld, heldAendern, jsx, letzterWurf, partyServer, partySitzung, signal, useEffect, useState } from '../app.js';
 import { gegnerAbwehr, gegnerAttacke, gegnerSchaden, gegnerWesen, tpZerlegen, trefferAuf } from '../kern/gegner.js';
 import { wesenZuGegner } from '../kern/wesen.js';
-import { G, ModWahl, SchalterFeld, Sheet, WurfErgebnis } from './bausteine.js';
+import { G, ModWahl, SchalterFeld, Sheet, WurfErgebnis, schadenSymbol } from './bausteine.js';
 import { Q } from './held.js';
 import { AngriffStand, ZielWahl, angriffLoeschen, angriffMelden, angriffStand, schadenMelden, zielGegner } from './heldangriff.js';
 import { Wl, meisterKampf } from './kampf.js';
@@ -91,7 +91,7 @@ function BegleiterWurfFenster({ o }) {
       try {
         let r = gegnerSchaden(tp, { krit: erg.krit, plus: ansage === `Wuchtschlag` ? x : 0 }),
           art = a.tpA ? `TP(A)` : a.sp ? `SP` : `TP`,
-          e = { titel: `${b.name}: Schaden`, ok: !0, text: `${a.n}: ${r.tp} ${art}`, wuerfel: r.wuerfel.map((w) => (typeof w == `object` ? w : { w, s: 6 })), symbole: [{ art: `schaden`, wert: r.tp, lbl: art }], schritte: r.schritte };
+          e = { titel: `${b.name}: Schaden`, ok: !0, text: `${a.n}: ${r.tp} ${art}`, wuerfel: r.wuerfel.map((w) => (typeof w == `object` ? w : { w, s: 6 })), symbole: [schadenSymbol(r.tp, art)], schritte: r.schritte };
         (setSch(e), (letzterWurf.value = e), setFehler(``));
         hid && schadenMelden(hid, { tp: r.tp, tpA: !!a.tpA, sp: !!a.sp, t: Date.now() });
       } catch (e) {

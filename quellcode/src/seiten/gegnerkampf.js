@@ -3,7 +3,7 @@ import { Fragment, aktHeld, jsx, letzterWurf, partyDaten, partyServer, partySitz
 import { elementFolge, gegnerEig, gegnerProbe, gegnerAbwehr, gegnerAngriffe, gegnerEffekt, gegnerRS, gegnerRunde, trefferAuf, gegnerAttacke, gegnerEigenschaften, gegnerFaehigkeiten, gegnerSchaden, gegnerWesen, gegnerZauber, wundAbzug, zauberFinden } from '../kern/gegner.js';
 import { RechenSchritte } from '../kern/proben.js';
 import { EIGENSCHAFTEN, zauberDaten } from '../kern/werte.js';
-import { G, ModWahl, SchalterFeld, Sheet, SymbolBild, WurfErgebnis, probe3W20 } from './bausteine.js';
+import { G, ModWahl, SchalterFeld, Sheet, SymbolBild, schadenSymbol, WurfErgebnis, probe3W20 } from './bausteine.js';
 import { Q } from './held.js';
 import { KampfProbe, Wl, gefuehrteWaffe } from './kampf.js';
 import { begleiterGegner, beglKampfId, beglTeilen } from './begleiterkampf.js';
@@ -190,7 +190,7 @@ function HeldAngriff({ h, id, a, k }) {
     erg && ab && jsx(WurfErgebnis, { e: erg, kompakt: !0 }),
     (a.zauber || a.schaden || (ab && !ab.ok)) && jsx(Fragment, { children: [
       v && jsx(`div`, { class: `wuerfel`, children: [
-        jsx(SymbolBild, { art: `schaden`, wert: v.sp, lbl: a.schaden?.tpA ? `SP(A)` : `SP` }),
+        jsx(SymbolBild, schadenSymbol(v.sp, a.schaden?.tpA ? `SP(A)` : `SP`)),
         v.wunden > 0 && jsx(SymbolBild, { art: `wunde`, wert: v.wunden, lbl: v.wunden === 1 ? `Wunde` : `Wunden` }),
         jsx(SymbolBild, { art: `lep`, wert: v.lep, lbl: `LeP übrig` }),
       ] }),

@@ -871,6 +871,7 @@ function Jo(e, t, n = Math.random) {
         ok: !0,
         text: `Nachtruhe: ${h}`,
         wuerfel: wl,
+        symbole: zugewinn(i, r, [`lep`, `asp`, `kap`]),
         schritte: a.schritte,
       },
       h: r,
@@ -878,6 +879,11 @@ function Jo(e, t, n = Math.random) {
   );
 }
 
+/** 1.145: Symbole für zurückgewonnene Energie; vorher = Werte, nachher = Held */
+function zugewinn(vorher, held, arten) {
+  let n = berechneWerte(held);
+  return arten.map((k) => ({ art: k === `lep` ? `heil` : k, wert: n[k] - vorher[k], lbl: { lep: `LeP`, aup: `AuP`, asp: `AsP`, kap: `KaP` }[k] })).filter((x) => x.wert > 0);
+}
 function Yo(e, t = Math.random) {
   let n = structuredClone(e),
     r = berechneWerte(n),
@@ -895,6 +901,7 @@ function Yo(e, t = Math.random) {
         titel: `Verschnaufpause (AuP)`,
         ok: !0,
         text: `Verschnaufpause: AuP +${o}`,
+        symbole: zugewinn(r, n, [`aup`]),
         wuerfel: a.map((e) => ({
           w: e,
           s: 6,
@@ -3690,6 +3697,7 @@ function trankTrinken(e, t, n = Math.random) {
       ok: t.qual !== `M`,
       text: `${t.name ?? (a ? `${a.n} (${t.qual})` : `Trank`)}: ${p}`,
       wuerfel: f.map((e) => ({ w: e, s: 6 })),
+      symbole: zugewinn(l, r, [`lep`, `aup`, `asp`, `kap`]),
       schritte: i.schritte,
     },
     h: r,

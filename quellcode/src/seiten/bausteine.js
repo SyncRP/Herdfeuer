@@ -1537,7 +1537,7 @@ function vi(e, t, n, r = Math.random) {
       ok: !0,
       // die gefallenen Würfel; feste TP ohne Würfel als Summe
       wuerfel: wu.length ? wu : [{ w: m, s: 0 }],
-      symbole: [{ art: `schaden`, wert: m, lbl: t.tpA ? `TP(A)` : `TP` }, ...(extra ? [{ art: `schaden`, wert: extra.summe, lbl: `TP extra` }] : [])],
+      symbole: [schadenSymbol(m, t.tpA ? `TP(A)` : `TP`), ...(extra ? [{ art: `schaden`, wert: extra.summe, lbl: `TP extra` }] : [])],
       schritte: a.schritte,
       punkte: m,
       text: `Schaden ${c} (${n.ausdruck}${t.kritisch ? `, KRITISCH` : ``}): ${m}${t.tpA ? ` TP(A) – gehen gegen die Ausdauer des Gegners (RS zählt)` : ` TP`}${extra ? ` + ${extra.summe} TP ${o.w.tpExtraName ?? `extra`} (separat)` : ``}`,
@@ -1577,7 +1577,7 @@ function yi(e, t, n = Math.random) {
     }
     return {
       titel: `Ausdauerschaden`,
-      symbole: [{ art: `schaden`, wert: a, lbl: `SP(A)` }, ...(wd ? [{ art: `wunde`, wert: wd, lbl: wd === 1 ? `Wunde` : `Wunden` }] : [])],
+      symbole: [schadenSymbol(a, `SP(A)`), ...(wd ? [{ art: `wunde`, wert: wd, lbl: wd === 1 ? `Wunde` : `Wunden` }] : [])],
       ok: !0,
       wuerfel: [
         {
@@ -3894,19 +3894,26 @@ function WuerfelBild({ x, w20 }) {
       ] });
 }
 // 1.143: Ergebnis auf einen Blick – Symbole im Stil der Würfel; Zahl steht in der Mitte
+// 1.145: vom User ausgewählt – Bruchherz (TP), Blitz (Ausdauer), Kristall (AsP), Strahlenkranz (KaP), Pflaster (Wunden), Heilkreuz; ganzes Herz = LeP übrig
 const SYMBOLE = {
-  schaden: [[`polygon`, { class: `rand`, points: `50.0,2.0 59.6,16.3 75.0,8.7 76.2,25.8 93.3,27.0 85.7,42.4 100.0,52.0 85.7,61.6 93.3,77.0 76.2,78.2 75.0,95.3 59.6,87.7 50.0,102.0 40.4,87.7 25.0,95.3 23.8,78.2 6.7,77.0 14.3,61.6 0.0,52.0 14.3,42.4 6.7,27.0 23.8,25.8 25.0,8.7 40.4,16.3` }]],
-  wunde: [[`path`, { class: `rand`, d: `M50 3C62 24 86 44 86 68A36 35 0 0 1 14 68C14 44 38 24 50 3Z` }]],
-  asp: [[`path`, { class: `rand`, d: `M50 1 69 33 99 52 69 71 50 103 31 71 1 52 31 33Z` }]],
-  kap: [[`path`, { class: `kante stark`, d: `M50 2V14M50 90V102M0 52H12M88 52H100M15 17 23 25M77 79 85 87M85 17 77 25M23 79 15 87` }], [`circle`, { class: `rand`, cx: 50, cy: 52, r: 33 }]],
+  schaden: [[`path`, { class: `rand`, d: `M44 24C41 14 34 9 26 9C13 9 1 19 1 37C1 59 15 77 44 99L52 88 41 78 47 70M44 24 52 31 42 38` }], [`path`, { class: `rand`, d: `M56 20C60 12 66 7 74 7C87 7 99 17 99 35C99 57 86 75 58 95L64 85 54 76M56 20 63 27 54 34` }]],
+  aup: [[`path`, { class: `rand`, d: `M62 2 10 58H40L32 102 90 42H58Z` }]],
+  asp: [[`path`, { class: `rand`, d: `M50 2 88 26V78L50 102 12 78V26Z` }], [`path`, { class: `kante`, d: `M12 26 34 30 50 2 66 30 88 26M34 30H66M12 78 34 74 50 102 66 74 88 78M34 74H66` }]],
+  kap: [[`path`, { class: `kante stark`, d: `M44.8 17.4L50.0 1.0L55.2 17.4M64.9 16.0L66.5 12.3M70.8 23.8L86.1 15.9L78.2 31.2M86.0 37.1L89.7 35.5M84.6 46.8L101.0 52.0L84.6 57.2M86.0 66.9L89.7 68.5M78.2 72.8L86.1 88.1L70.8 80.2M64.9 88.0L66.5 91.7M55.2 86.6L50.0 103.0L44.8 86.6M35.1 88.0L33.5 91.7M29.2 80.2L13.9 88.1L21.8 72.8M14.0 66.9L10.3 68.5M15.4 57.2L-1.0 52.0L15.4 46.8M14.0 37.1L10.3 35.5M21.8 31.2L13.9 15.9L29.2 23.8M35.1 16.0L33.5 12.3` }], [`circle`, { class: `rand`, cx: 50, cy: 52, r: 32 }]],
+  wunde: [[`g`, { transform: `rotate(-35 50 52)`, children: [[`path`, { class: `rand`, d: `M24 28H76A24 24 0 0 1 76 76H24A24 24 0 0 1 24 28Z` }], [`path`, { class: `kante`, d: `M26 28V76M74 28V76` }], [`circle`, { class: `kante stark`, cx: 13, cy: 45, r: 1 }], [`circle`, { class: `kante stark`, cx: 13, cy: 59, r: 1 }], [`circle`, { class: `kante stark`, cx: 87, cy: 45, r: 1 }], [`circle`, { class: `kante stark`, cx: 87, cy: 59, r: 1 }]] }]],
+  heil: [[`path`, { class: `rand`, d: `M30 4H70V32H98V72H70V100H30V72H2V32H30Z` }]],
   lep: [[`path`, { class: `rand`, d: `M50 98C20 76 5 58 5 36C5 18 18 8 30 8C40 8 47 14 50 22C53 14 60 8 70 8C82 8 95 18 95 36C95 58 80 76 50 98Z` }]],
 };
+const SYMBOL_Y = { schaden: 54, aup: 50, lep: 49 },
+  symbolForm = ([t, p], i) => jsx(t, { ...p, children: p.children?.map(symbolForm) }, i),
+  /** Schaden an LeP oder Ausdauer: TP, SP bzw. TP(A), SP(A) */
+  schadenSymbol = (wert, lbl) => ({ art: /\(A\)|^AuP/.test(lbl) ? `aup` : `schaden`, wert, lbl });
 function SymbolBild({ art, wert, lbl }) {
   let f = SYMBOLE[art] ?? SYMBOLE.schaden;
   return jsx(`div`, { class: `w20 w-form w-symbol s-${art}`, children: [
     jsx(`svg`, { class: `w-umriss`, viewBox: `0 0 100 104`, role: `img`, "aria-label": [wert, lbl].filter((x) => x != null).join(` `), children: [
-      ...f.map(([t, p], i) => jsx(t, p, i)),
-      wert != null && jsx(`text`, { class: `zahl`, x: 50, y: art === `wunde` ? 66 : art === `lep` ? 49 : 52, dy: `.355em`, style: String(wert).length > 2 ? `font-size:27px` : void 0, "text-anchor": `middle`, children: wert }),
+      ...f.map(symbolForm),
+      wert != null && jsx(`text`, { class: `zahl`, x: 50, y: SYMBOL_Y[art] ?? 52, dy: `.355em`, style: String(wert).length > 2 ? `font-size:27px` : void 0, "text-anchor": `middle`, children: wert }),
     ] }),
     lbl && jsx(`small`, { class: `w-lbl`, children: lbl }),
   ] });
@@ -4055,7 +4062,7 @@ function wirkungDauer(wk) {
   return { rest: m ? Number(m[1]) * (/woche/i.test(m[2]) ? 7 : 1) : Math.max(1, wk.p), einheit };
 }
 // 1.105: Wirkung auf Werte aus dem Katalog – auf den Helden oder einen Begleiter anwenden
-function KatalogWirkung({ wk, zfw, bezahlt = !1 }) {
+function KatalogWirkung({ wk, zfw, bezahlt = !1, fenster = !1 }) {
   let h = aktHeld.value,
     [eig, setEig] = useState(`KK`),
     [x, setX] = useState(1),
@@ -4074,7 +4081,7 @@ function KatalogWirkung({ wk, zfw, bezahlt = !1 }) {
   if (!k) return null;
   let summeV = Object.values(vert).reduce((a, b) => a + b, 0), restV = (k.maxWahl ?? 0) - summeV;
   if (k.wahl?.art === `verteilen`) for (let [n, v] of Object.entries(vert)) v && (k.mods[n] = (k.mods[n] ?? 0) + v);
-  if (k.heil) return jsx(HeilWirkung, { k, zfw, h, p: wk.p, bezahlt });
+  if (k.heil) return jsx(HeilWirkung, { k, zfw, h, p: wk.p, bezahlt, fenster });
   if (k.begleiter) return jsx(BegleiterWirkung, { k, h, p: wk.p, name: wk.name });
   let d = wirkungDauer(k.dauer ? { wd: k.dauer, k: wk.k, p: wk.p } : wk),
     eintrag = () => ({ id: Kn(), name: k.name, rest: d.rest, einheit: d.einheit, mods: k.mods, x2: k.x2, halb: k.halb, sf: k.sf, flags: k.flags, rsSetzen: k.rsSetzen, hinweis: k.hinweis }),
@@ -4154,7 +4161,7 @@ function BegleiterWirkung({ k, h, p = 0, name }) {
 }
 
 // 1.106: Heilzauber – eingesetzte AsP in LeP umrechnen und auf Held oder Begleiter anwenden
-function HeilWirkung({ k, zfw, h, p = 0, bezahlt = !1 }) {
+function HeilWirkung({ k, zfw, h, p = 0, bezahlt = !1, fenster = !1 }) {
   let arten = k.heil.arten ?? [[`Wunden`, k.heil.proAsp ?? 1]],
     [art, setArt] = useState(0),
     [asp, setAsp] = useState(Math.min(10, h.energie?.asp ?? 10)),
@@ -4163,11 +4170,17 @@ function HeilWirkung({ k, zfw, h, p = 0, bezahlt = !1 }) {
     maxLep = k.heil.max ? effektFormel(k.heil.max, { w: zfw }) : 999,
     fest = k.heil.fest ? effektFormel(k.heil.fest, { p, w: zfw }) : k.heil.wunde ? 0 : null,
     lep = fest ?? Math.min(maxLep, Math.floor(asp * faktor)),
-    aspKosten = fest == null && !bezahlt ? asp : 0,
+    // 1.145: Im Zauberfenster laufen die Kosten allein über „Fertig“, sonst würden sie doppelt abgezogen
+    mind = Number(/min\.?\s*(\d+)/.exec(zauberDaten.get(k.name)?.kosten ?? ``)?.[1]) || 0,
+    aspKosten = fest == null && !bezahlt && !fenster ? asp : 0,
     begl = h.begleiter ?? [],
     werte = berechneWerte(h),
     knopf = (id, label, fn) => jsx(`button`, { class: `btn ton`, style: `margin:6px 6px 0 0`, disabled: fertig.includes(id) || !lep, onClick: () => (fn(), setFertig([...fertig, id])), children: fertig.includes(id) ? `${label} ✓` : label }, id);
+  useEffect(() => {
+    fest == null && !bezahlt && fenster && (wirkungKostenNeu.value = { asp: Math.max(mind, asp) });
+  }, [asp]);
   return jsx(`div`, { class: `katalog-wirkung`, children: [
+    lep > 0 && jsx(`div`, { class: `wuerfel mit-symbol`, children: jsx(SymbolBild, { art: `heil`, wert: lep, lbl: `LeP` }) }),
     fest != null ? jsx(`div`, { class: `small`, style: `margin-top:8px`, children: [jsx(`b`, { children: `Heilung: ` }), `${lep} LeP`] }) : jsx(`div`, { class: `small`, style: `margin-top:8px`, children: [jsx(`b`, { children: `Heilung: ` }), `${faktor === 1 ? `1 LeP je AsP` : faktor < 1 ? `1 LeP je ${Math.round(1 / faktor)} AsP` : `${faktor} LeP je AsP`}${k.heil.max ? `, höchstens ${maxLep} LeP (ZfW ${zfw})` : ``}`] }),
     fest == null && arten.length > 1 && jsx(`select`, { class: `f`, style: `margin-top:6px`, value: art, onChange: (e) => setArt(Number(e.target.value)), children: arten.map((a, i) => jsx(`option`, { value: i, children: a[0] }, i)) }),
     fest == null && jsx(`div`, { class: `row`, style: `gap:8px;align-items:center;margin-top:6px`, children: [jsx(`span`, { class: `small grow`, children: `Eingesetzte AsP → ${lep} LeP` }), jsx(Zaehler, { value: asp, min: 1, max: 99, onChange: setAsp })] }),
@@ -4179,7 +4192,7 @@ function HeilWirkung({ k, zfw, h, p = 0, bezahlt = !1 }) {
     !k.heil.wunde && jsx(`div`, { children: [
       k.ziel !== `fremd` && knopf(`ich`, `${h.name || `Mich`} heilen (+${lep} LeP${aspKosten ? `, −${aspKosten} AsP` : ``})`, () => heldAendern((t) => { J(t, `lep`, Math.min(lep, Math.max(0, werte.lepMax - werte.lep))); aspKosten && J(t, `asp`, -aspKosten); }, { art: `Heilung`, text: `${k.name}: +${lep} LeP${aspKosten ? `, −${aspKosten} AsP` : ``}` })),
       k.ziel !== `selbst` && begl.map((b) => knopf(b.id, `${b.name} heilen (+${lep} LeP)`, () => heldAendern((t) => { let z = (t.begleiter ?? []).find((y) => y.id === b.id); z && (z.lep = Math.min(z.lepMax ?? 999, (z.lep ?? z.lepMax ?? 0) + lep)); aspKosten && J(t, `asp`, -aspKosten); }, { art: `Heilung`, text: `${k.name} auf ${b.name}: +${lep} LeP${aspKosten ? `, −${aspKosten} AsP` : ``}` }))),
-      k.ziel === `fremd` && !begl.length && jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: `Heilt andere: LeP beim Ziel eintragen, die AsP zieht der Kostenknopf ab.` }),
+      k.ziel === `fremd` && !begl.length && jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: `Heilt andere: LeP beim Ziel eintragen, die AsP zieht „Fertig“ ab.` }),
     ] }),
   ] });
 }
@@ -4245,7 +4258,7 @@ function WirkungBlock({ w }) {
         jsx(Zaehler, { value: anzahl, min: 1, max: w.sonder.max ? w.sonder.max(zfw) : Math.max(1, zfw), onChange: setAnzahl }),
         jsx(`button`, { class: `btn ton`, onClick: () => { let n = { ...wirkungAuswerten(``, { k: w.k, p: w.p, w: zfw, name: w.name, anzahl }), name: w.name, wd: w.wd }; n.kosten = kostenAuswerten(``, n); w.kosten = n.kosten; w.schaden = n.schaden; w.neben = n.neben; w.teile = n.teile; setWk(n); wirkungKostenNeu.value = n.kosten; }, children: w.sonder.knopf ?? `Schaden würfeln` }),
       ] }),
-      wk.katalog && h && jsx(KatalogWirkung, { wk, zfw: wk.wert || zfw }),
+      wk.katalog && h && jsx(KatalogWirkung, { wk, zfw: wk.wert || zfw, fenster: !0 }),
       !wk.katalog && mods && h && jsx(`button`, {
         class: `btn ton`,
         style: `margin-top:8px`,
@@ -4270,6 +4283,7 @@ export {
   WirkungBlock,
   wirkungDauer,
   SymbolBild,
+  schadenSymbol,
   wirkungKurz,
   EffektWerte,
   effektKurz,

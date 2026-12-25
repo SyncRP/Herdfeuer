@@ -99,7 +99,13 @@ test('Aquafaxius: KK- und KO-Probe des Räubers', async () => {
   await sp.waitForTimeout(700);
   assert.equal(await fenster.getByText('wird mit „Fertig“ abgezogen').count(), 0);
   await S.foto('6-zauber');
-  await fenster.getByRole('button', { name: /^Fertig/ }).click();
+  // weniger Würfel: Die neuen Kosten auf dem Knopf müssen genau abgezogen werden
+  for (let i = 0; i < 3; i++) await fenster.locator('.wirkung-block').getByRole('button', { name: 'weniger', exact: true }).click();
+  await fenster.getByRole('button', { name: 'Schaden würfeln', exact: true }).click();
+  const fertig = fenster.getByRole('button', { name: /^Fertig \(−14 AsP\)$/ });
+  await fertig.waitFor();
+  await fertig.click();
+  assert.equal(await sp.evaluate(() => { const H = __herdfeuer, h = JSON.parse(localStorage.getItem('dsa41.helden.v1'))[0], w = H.berechneWerte(h); return w.aspMax - w.asp; }), 14);
   const karte = mp.locator('.offener-angriff.held', { hasText: 'Aquafaxius' });
   await wuerfel(M, 0.9);
   await karte.getByRole('button', { name: /^KO-Probe/ }).click();

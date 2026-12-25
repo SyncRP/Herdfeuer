@@ -290,6 +290,7 @@ import {
   istIkosaeder,
   VNWahl,
   wirkungDauer,
+  schadenSymbol,
 } from './seiten/bausteine.js';
 import {
   Do,
@@ -3311,8 +3312,9 @@ function Eo() {
                           let e = k === `zau` ? `asp` : `kap`,
                             n = k === `zau` && _?.ok && wirkungKostenNeu.value?.asp != null ? kostenRep(t, A, wirkungKostenNeu.value.asp, !0, Ie, repOpt) : y,
                             r = ``;
-                          if (k === `zau` && y > 0) {
-                            let e = ja(t, y);
+                          if (k === `zau` && n > 0) {
+                            // 1.145: angezeigte Kosten buchen (Heilung, neu gewürfelter Schaden), nicht die ursprünglichen
+                            let e = ja(t, n);
                             ((n = e.kosten),
                               (r = e.text
                                 ? `Zaubern auf Kraftlinie / im Nodix (WdZ S. 368)${e.text} – abgebucht: ${n} AsP`
@@ -3371,8 +3373,8 @@ function Eo() {
     sch = wk?.schaden?.filter((q) => /^(TP|SP)/.test(q.art)) ?? [],
     symbole = magisch
       ? [
-          ...sch.map((q) => ({ art: `schaden`, wert: q.wert, lbl: q.art })),
-          ...(wk?.schaden ?? []).filter((q) => q.art === `LeP`).map((q) => ({ art: `lep`, wert: q.wert, lbl: `LeP` })),
+          ...sch.map((q) => schadenSymbol(q.wert, q.art)),
+          ...(EFFEKT_KATALOG[A]?.heil ? [] : (wk?.schaden ?? []).filter((q) => q.art === `LeP` || q.art === `AuP`)).map((q) => ({ art: q.art === `AuP` ? `aup` : A === `Schwarz und Rot` ? `schaden` : `heil`, wert: q.wert, lbl: q.art })),
           ...(kostenJetzt > 0 ? [{ art: k === `zau` ? `asp` : `kap`, wert: kostenJetzt, lbl: k === `zau` ? `AsP` : `KaP` }] : []),
         ]
       : void 0,
@@ -10217,6 +10219,7 @@ var Rm = document.getElementById(`app`);
     spaltenAnteil,
     // 1.142: Gegner und Kampfbedingungen
     ...gegnerKern,
+    schadenSymbol,
     begl: beglKern,
     lageUebernehmen,
     lageLoesen,
