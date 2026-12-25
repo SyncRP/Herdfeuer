@@ -51,4 +51,21 @@ for (const wer of ['Meister', 'Spieler'])
     assert.equal(await p.evaluate((k) => JSON.parse(localStorage[k]).breite, `dsa41.${wer.toLowerCase()}.spalten`), null);
   });
 
+test('Ohne untere Leiste: „Mehr“ steht oben und öffnet das Menü; einspaltig ist die Leiste wieder da', async () => {
+  for (const p of [M.page, S.page]) {
+    assert.equal(await p.locator('nav.bottom').isVisible(), false);
+    await p.locator('.kopf-mehr').click();
+    await p.locator('.schublade').waitFor();
+    await p.getByRole('button', { name: 'Menü schließen' }).click();
+    await p.locator('.schublade').waitFor({ state: 'detached' });
+    await p.getByRole('button', { name: 'Nur eine Spalte zeigen' }).click();
+    await p.locator('nav.bottom').waitFor();
+    assert.equal(await p.locator('.kopf-mehr').count(), 0);
+    await p.getByRole('button', { name: 'Zwei Spalten zeigen' }).click();
+    await p.locator('.kopf-mehr').waitFor();
+  }
+  await M.foto('laptop');
+  await S.foto('laptop');
+});
+
 test('keine Fehler', () => assert.deepEqual([...M.fehler, ...S.fehler], []));

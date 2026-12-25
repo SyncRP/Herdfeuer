@@ -854,7 +854,7 @@ function NotizPille() {
   }, []);
   return jsx(`button`, {
     class: `wurf-pille notiz-pille`,
-    style: unten > 0 ? { bottom: `${unten}px` } : unten === -1 ? { bottom: `calc(76px + env(safe-area-inset-bottom))` } : undefined,
+    style: unten > 0 ? { bottom: `${unten}px` } : unten === -1 ? { bottom: `calc(var(--pille-unten, 76px) + env(safe-area-inset-bottom))` } : undefined,
     title: `Notizen`,
     onClick: () => (notizOffen.value = !0),
     "aria-label": `Notizen öffnen`,

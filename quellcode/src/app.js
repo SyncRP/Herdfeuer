@@ -370,6 +370,7 @@ import {
   spaltenAnteil,
   useBreit,
   ZweiSpalten,
+  geteilt,
 } from './seiten/party.js';
 import {
   HeldLoeschenDialog,
@@ -9504,6 +9505,7 @@ function HauptApp() {
                   jsx(`span`, { class: `kopf-lbl`, children: sicherungStand.value ? `Gesichert` : `Sichern` }),
                 ],
               }),
+              geteilt.value && jsx(`button`, { class: `icon-btn kopf-mehr`, "aria-label": `Mehr: alle weiteren Bereiche`, onClick: () => o(!0), children: [Icon.burger, (d > 0 || !n.ers.fertig) && jsx(`span`, { class: `badge`, "aria-label": `${d} Belohnungen`, children: d || `!` }), jsx(`span`, { class: `kopf-lbl`, children: `Mehr` })] }),
             ],
           }),
         ],
@@ -9570,7 +9572,7 @@ function HauptApp() {
       jsx(BegleiterIniWache, {}),
       jsx(BegleiterWurf, {}),
       jsx(`nav`, {
-        class: `bottom` + (_sicht.length + 1 > 6 ? ` viele` : ``) + (offeneSicht.value === `ers` ? ` im-assistent` : ``),
+        class: `bottom` + (geteilt.value ? ` weg` : ``) + (_sicht.length + 1 > 6 ? ` viele` : ``) + (offeneSicht.value === `ers` ? ` im-assistent` : ``),
         ref: s,
         children: [
           ..._sicht.map((_x) =>

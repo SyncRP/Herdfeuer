@@ -2724,3 +2724,9 @@ main:has(.m-spalten:not(.eine)) { padding-bottom: 0; }
 .m-spalten:not(.eine) .sp-kopf { margin-bottom: 4px; padding-bottom: 6px; }
 .m-spalten:not(.eine) .gescrollt .sp-kopf { background: linear-gradient(var(--bg) 85%, transparent); }
 .m-spalten:not(.eine) .m-spalte :is(.nz-leiste, .nz-reiter, .zug-banner) { top: 70px; }
+/* 1.147: zwei Spalten ohne untere Leiste */
+nav.bottom.weg { display: none; }
+.kopf-mehr { position: relative; }
+.kopf-mehr .badge { position: absolute; top: 0; right: 4px; min-width: 16px; padding: 1px 4px; border-radius: 9px; background: var(--bad); color: #fff; font-size: var(--fs-mini); line-height: 1.2; }
+body:has(nav.bottom.weg) .wurf-pille { bottom: 14px; }
+body:has(nav.bottom.weg) { --pille-unten: 14px; }

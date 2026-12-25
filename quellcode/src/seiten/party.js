@@ -3406,6 +3406,8 @@ function useBreit(px) {
   }, [q]);
   return b;
 }
+/** 1.147: Zwei Spalten offen – dann entfällt die untere Leiste, „Mehr“ steht oben. */
+const geteilt = signal(!1);
 /** 1.143: gemeinsame Mechanik für Meister und Spieler. `links` = gewählte Seite oder null (dann die gemerkte), `leiste(seite, tab, waehle)` und `inhalt(tab)` liefern den Aufbau. */
 function ZweiSpalten({ schluessel, tabs, links: vorgabe, setLinks, standard, art = ``, leiste, inhalt }) {
   let [sp, setSp] = useState(() => spaltenLesen(schluessel)),
@@ -3460,7 +3462,7 @@ function ZweiSpalten({ schluessel, tabs, links: vorgabe, setLinks, standard, art
     let mess = () => {
       let r = feld.current?.getBoundingClientRect();
       if (!r) return;
-      let h = Math.max(380, Math.round(window.innerHeight - (r.top + window.scrollY) - ((document.querySelector(`nav.bottom`)?.offsetHeight || 70) + 8)));
+      let h = Math.max(380, Math.round(window.innerHeight - (r.top + window.scrollY) - 10));
       setHoehe((a) => (Math.abs(a - h) > 2 ? h : a));
     };
     mess();
@@ -3470,6 +3472,10 @@ function ZweiSpalten({ schluessel, tabs, links: vorgabe, setLinks, standard, art
     feld.current?.closest(`main`) && ob.observe(feld.current.closest(`main`));
     return () => (removeEventListener(`resize`, mess), ob.disconnect());
   });
+  useEffect(() => {
+    geteilt.value = zwei;
+    return () => (geteilt.value = !1);
+  }, [zwei]);
   useEffect(() => {
     sp.links && sp.links !== links && merke({});
   }, [links]);
@@ -4650,6 +4656,7 @@ export {
   tischReiterListe,
   useBreit,
   ZweiSpalten,
+  geteilt,
   Spieltisch,
   avTagIndex,
   avWochentag,

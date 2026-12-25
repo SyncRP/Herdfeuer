@@ -128,7 +128,7 @@ import {
 import {
   meisterNotizSetzen,
 } from './notizen.js';
-import {
+import { geteilt,
   Cd,
   PartySeite,
   Spieltisch,
@@ -695,8 +695,7 @@ function MeisterApp() {
           }),
           jsx(`div`, {
             class: `kopf-knoepfe`,
-            children: [
-            ],
+            children: geteilt.value && jsx(`button`, { class: `icon-btn kopf-mehr`, "aria-label": `Mehr`, onClick: () => (meisterMenue.value = !0), children: [Icon.burger, jsx(`span`, { class: `kopf-lbl`, children: `Mehr` })] }),
           }),
         ],
       }),
@@ -739,7 +738,7 @@ function MeisterApp() {
         ],
       }),
       jsx(`nav`, {
-        class: `bottom`,
+        class: `bottom` + (geteilt.value ? ` weg` : ``),
         "aria-label": `Meister-Bereiche`,
         children: [
           ...reiter.map(([k, l, ic, punkt]) => {
