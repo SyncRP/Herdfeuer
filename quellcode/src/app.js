@@ -29,6 +29,8 @@ import { WESEN } from './daten/bestiarium.js';
 import * as gegnerKern from './kern/gegner.js';
 import { ZielWahl, angriffMelden, gegnerMR, zielGegner } from './seiten/heldangriff.js';
 const { zauberAufGegner } = gegnerKern;
+import * as aktionenKern from './kern/aktionen.js';
+import { handlungBuchen, imKampf, zauberAktionen } from './kern/aktionen.js';
 import { AngriffPost, iniFehlt } from './seiten/gegnerkampf.js';
 import * as beglKern from './seiten/begleiterkampf.js';
 const { BegleiterIniWache, BegleiterWurf } = beglKern;
@@ -3308,6 +3310,7 @@ function Eo() {
     Le = ba(t, n, k === `zau`);
   // 1.143: Kosten laufen über „Fertig“, ein eigener Knopf entfällt
   let kostenJetzt = k === `zau` && _?.ok && wirkungKostenNeu.value?.asp != null && !x ? kostenRep(t, A, wirkungKostenNeu.value.asp, !0, Ie, repOpt) : y,
+    zauberDauerAkt = () => zauberAktionen(zauberDaten.get(A)?.zd, Ie, Ie ? T.anzahl : {}),
     magisch = !!_ && (k === `zau` || (k === `lit` && !!A)),
     buchen = () => {
 
@@ -3329,6 +3332,7 @@ function Eo() {
                             (heldAendern(
                               (t) => {
                                 na(t, n, e);
+                                imKampf(t) && handlungBuchen(t, 2);
                               },
                               {
                                 art: `KaP`,
@@ -3347,6 +3351,8 @@ function Eo() {
                                 // 1.135: Verbotene Pforten – fehlende AsP aus LeP 1:1, dazu 1W3 LeP und 1 Erschöpfung (WdZ S. 33)
                                 // 1.136: Bezahlung mit LeP (Borbaradianer, je 2 AsP 1 LeP) oder aus dem Blutvorrat
                                 let ganz = n;
+                                // 1.149: Zaubern verbraucht Aktionen der Kampfrunde
+                                k === `zau` && imKampf(t) && handlungBuchen(t, zauberDauerAkt());
                                 k === `zau` && repOpt.blut && (n = blutZahlen(t, n));
                                 k === `zau` && repOpt.lepZahlen && n > 0 && (J(t, `lep`, -runden(n / 2)), (n = 0));
                                 let vp = k === `zau` && repOpt.pforten ? Math.max(0, n - berechneWerte(t).asp) : 0;
@@ -3381,7 +3387,7 @@ function Eo() {
         ]
       : void 0,
     fertig = () => {
-      magisch && !x && kostenJetzt > 0 && buchen();
+      magisch && !x && (kostenJetzt > 0 ? buchen() : imKampf(t) && heldAendern((h) => handlungBuchen(h, k === `zau` ? zauberDauerAkt() : 2), { art: `Kampf`, text: `${Te}: Aktion verbraucht` }));
       if (zg) {
         let s0 = sch[0],
           elem = wk?.element ?? wk?.sonder?.element ?? ``,
@@ -10223,6 +10229,8 @@ var Rm = document.getElementById(`app`);
 // Test-Schnittstelle (nur mit ?test in der Adresse)
 /[?&]test\b/.test(location.search) &&
   (globalThis.__herdfeuer = {
+    // 1.149: Aktionen je Kampfrunde
+    ...aktionenKern,
     // 1.141: Kampfrunde vom Meister, Spalten am Laptop
     rundeFolgen,
     spaltenAnteil,

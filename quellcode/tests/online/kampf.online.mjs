@@ -101,8 +101,14 @@ test('Züge weitergeben, neue Kampfrunde', async () => {
   }
   assert.equal(k.dran, heldId);
   const banner = sp.locator('.zug-banner');
-  await banner.getByText('Kampfrunde 1').waitFor();
+  await banner.getByText('KR 1').waitFor();
   await S.foto('3-dran');
+  // 1.149: offene Aktionen, Nächster in der Reihe, Antippen öffnet den Kampf am Spieltisch
+  await banner.getByText('2 von 2 Aktionen offen').waitFor();
+  await banner.getByText(/^Danach/).waitFor();
+  await sp.locator('nav.bottom').getByText('Talente', { exact: true }).click();
+  await banner.getByRole('button', { name: /zum Kampf am Spieltisch/ }).click();
+  await sp.getByText('Kampf – KR 1').waitFor();
   // Der Held zählt die Kampfrunde des Meisters mit und kann sie nicht selbst weiterschalten
   const nr = () => sp.evaluate(() => JSON.parse(localStorage.getItem('dsa41.helden.v1'))[0].kampf.kr.nr);
   await warteBis(async () => (await nr()) === 1, 'KR 1 beim Helden');

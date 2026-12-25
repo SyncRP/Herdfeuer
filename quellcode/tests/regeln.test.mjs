@@ -1942,3 +1942,34 @@ test('1.145: Symbole für Schaden, Ausdauer und Heilung', async () => {
   });
   assert.deepEqual(r, ['schaden', 'schaden', 'aup', 'aup']);
 });
+
+test('Aktionen je Kampfrunde: Soll, Verbrauch und Zusatzaktionen (WdS S. 53f., 71f.)', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, held = (sf = [], k = {}) => { const h = H.neuerHeld('A'); h.sf = Object.fromEntries(sf.map((x) => [x, {}])); Object.assign(h.kampf, { neben: 'keine', nebenName: '', nk: [{ talent: 'Schwerter' }, { talent: 'Dolche' }] }, k); h.kampf.kr = { ...h.kampf.kr, nr: 1, akt: 0, ini: 10, amBoden: 0, ...(k.kr ?? {}) }; return h; };
+    const nach = (h, ...arten) => (arten.forEach((a) => H.aktionBuchen(h, a)), H.aktionenStand(h, 'Schwerter')), kurz = (s) => [s.soll, s.offen, s.zuviel, s.plaetze.filter((p) => p.weg).map((p) => p.k).join('+')];
+    const alt = held(); alt.kampf.kr.akt = 1;
+    const frei = held(); H.aktionBuchen(frei, 'at'); H.aktionUmschalten(frei, H.aktionenStand(frei).plaetze[0]);
+    return {
+      leer: kurz(nach(held())), at: kurz(nach(held(), 'at')), zwei: kurz(nach(held(), 'at', 'at')), drei: kurz(nach(held(), 'at', 'pa', 'pa')),
+      schild: kurz(nach(held(['Schildkampf II'], { neben: 'Schild' }), 'pa', 'pa')), schildAt: kurz(nach(held(['Schildkampf II'], { neben: 'Schild' }), 'at', 'at', 'at')),
+      turm: nach(held(['Schildkampf II'], { neben: 'Schild', nebenName: 'Turmschild' })).soll,
+      links: kurz(nach(held(['Parierwaffen II', 'Tod von Links'], { neben: 'Parierwaffe' }), 'at', 'plus')),
+      bk: nach(held(['Beidhändiger Kampf II'])).soll, bkZwei: H.aktionenStand(held(['Beidhändiger Kampf II']), 'Zweihandschwerter/-säbel').soll,
+      aw: kurz(nach(held(['Schildkampf II'], { neben: 'Schild' }), 'aw', 'aw')),
+      ini: nach(held([], { kr: { nr: 1, akt: 0, ini: -1, amBoden: 0 } })).plaetze.map((p) => p.k), alt: kurz(H.aktionenStand(alt)), frei: kurz(H.aktionenStand(frei)),
+      frei2: (() => { const h = held(); ['pa', 'pa'].forEach((a) => H.aktionBuchen(h, a)); H.aktionUmschalten(h, H.aktionenStand(h).plaetze[1]); return kurz(H.aktionenStand(h)); })(),
+      sturm: (() => { const h = held(); H.probeBuchen(h, 'AT', 10, 'Sturmangriff'); return kurz(H.aktionenStand(h)); })(),
+      doppel: (() => { const h = held(['Beidhändiger Kampf II']); for (let i = 0; i < 2; i++) H.probeBuchen(h, 'AT', 15, 'Doppelangriff', { teile: 2 }); return kurz(H.aktionenStand(h, 'Schwerter')); })(),
+      glueck: (() => { const h = held(); H.probeBuchen(h, 'PA', 0, '', { frei: true }); return kurz(H.aktionenStand(h)); })(),
+      langIni: (() => { const h = held([], { kr: { ini: -1 } }); H.handlungBuchen(h, 2); return kurz(H.aktionenStand(h)); })(),
+      langNach: (() => { const h = held(); H.aktionBuchen(h, 'at'); H.handlungBuchen(h, 2); return kurz(H.aktionenStand(h)); })(),
+      art: [H.probenAktion('AT', 0, 'Passierschlag'), H.probenAktion('AT', 18, 'umgewandelte Abwehraktion'), H.probenAktion('PA', 13), H.probenAktion('FK', 0)],
+      zd: [H.zauberAktionen('5 Akt'), H.zauberAktionen('1 Akt'), H.zauberAktionen('2 Akt', null, { 1: 1 }), H.zauberAktionen('1 SR')],
+    };
+  });
+  assert.deepEqual(r, {
+    leer: [2, 2, 0, ''], at: [2, 1, 0, 'at'], zwei: [2, 0, 0, 'at+pa'], drei: [2, 0, 1, 'at+pa'],
+    schild: [3, 1, 0, 'pa+plus'], schildAt: [3, 1, 1, 'at+pa'], turm: 2, links: [3, 1, 0, 'at+plus'], bk: 3, bkZwei: 2, aw: [3, 1, 0, 'at+pa'],
+    ini: ['pa'], alt: [2, 1, 0, 'at'], frei: [2, 2, 0, ''], frei2: [2, 1, 0, 'at'], sturm: [2, 0, 0, 'at+pa'], doppel: [2, 1, 0, 'at'], glueck: [2, 2, 0, ''], langIni: [1, 0, 0, 'pa'], langNach: [2, 0, 0, 'at+pa'], art: ['', 'pa', 'plus', 'at'], zd: [2, 1, 1, 2],
+  });
+});

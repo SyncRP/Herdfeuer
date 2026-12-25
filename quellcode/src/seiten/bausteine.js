@@ -83,6 +83,7 @@ import {
   munitionAbziehen,
   geschossName,
 } from '../kern/kampf.js';
+import { aktionBuchen, probeBuchen } from '../kern/aktionen.js';
 import {
   $i,
   Bi,
@@ -1293,7 +1294,7 @@ function gi(e, t, n = Math.random) {
           text: `Fernkampf vom Pferd: Reiten-Probe misslungen – die Schuss-Aktion ist verloren (kein Sturz). ${o.text}`,
           wuerfel: o.wuerfel,
           schritte: i.schritte,
-          aenderung: () => {},
+          aenderung: (h) => aktionBuchen(h, `at`),
         };
     }
   }
@@ -1349,7 +1350,7 @@ function gi(e, t, n = Math.random) {
       ? ((ae = !0),
         (ie = ` – KRITISCHER TREFFER: Gegner wehrt nur mit halbem PA-/Ausweichen-Wert ab; TP werden verdoppelt; bei überschrittener Wundschwelle eine Wunde zusätzlich.`),
         i.z(`Kritischer Treffer (1 bestätigt)`, `TP ×2`))
-      : (ie = ` – GLÜCKLICHE PARADE: zählt als freie Aktion (Abwehr nicht verbraucht).`)
+      : (ie = u === `AW` && !b ? ` – GLÜCKLICHES AUSWEICHEN: kein INI-Verlust.` : ` – GLÜCKLICHE PARADE: zählt als freie Aktion (Abwehr nicht verbraucht).`)
     : D.typ === 1 && (oe === `AT` || oe === `FK`)
       ? (ie = ` – Glückliche Attacke: auf jeden Fall ein Treffer; Gegner wehrt nur mit halbem PA-/Ausweichen-Wert ab.`)
       : D.typ === -1 && (ie = ` – ` + ui(oe === `FK` ? `FK` : `NK`, i, n, e, oe !== `FK` && !c?.w && /raufen|ringen/i.test(d)));
@@ -1365,7 +1366,7 @@ function gi(e, t, n = Math.random) {
       ce && (se = ` – AuP −${ce} (${e.join(`, `)})`));
   }
   let amN = D.ok ? 0 : ansageMalus(e, y),
-    awI = u !== `AW` ? 0 : (t.aw?.art ?? 1) === 2 ? (D.ok ? 0 : 2) : (t.aw?.art ?? 1) === 1 ? 4 : 0;
+    awI = u !== `AW` || (D.typ === 2 && !b) ? 0 : (t.aw?.art ?? 1) === 2 ? (D.ok ? 0 : 2) : (t.aw?.art ?? 1) === 1 ? 4 : 0;
   let le = `${g}: ${D.text}${ie}${D.ok || !y.name ? y.effekt : ` – ${y.name} misslungen`}${amN ? `: nächste Aktion +${amN} erschwert` : ``}${awI ? ` – INI −${awI}${awI === 4 ? `, danach Aktion Position nötig` : ``}` : ``}${se}${ne ? ` – Reiten-Probe gelungen` : ``}`,
     ue = regelAn(e, `Abwarten`) && e.kampf.kr.abwarten;
   (ue &&
@@ -1381,7 +1382,7 @@ function gi(e, t, n = Math.random) {
     v.push((e) => {
       if (
         (ue && (e.kampf.kr.abwarten = !1),
-        u !== `FK` && e.kampf.kr.akt++,
+        probeBuchen(e, u, t.man, y.name, { frei: D.typ === 2 && (u === `PA` || (u === `AW` && !!b)), teile: y.teile }),
         ce && (J(e, `aup`, -ce), (e.kampf.kr.aup += ce)),
         te && ((e.kampf.mpBonus = 0), (e.kampf.mpNurAT = !1)),
         // 1.134: Ausweichen kostet Initiative (WdS S. 67)
@@ -1914,7 +1915,7 @@ function Ei(e, t, n = Math.random) {
       titel: `Aktion Taktik`,
       text: `Taktik${t.aufheben ? ` (Überzahl aufheben, +${i})` : ``}: ${o}${e.kampf.kr.taktik ? ` – Hinweis: in diesem Kampf wurde Taktik bereits eingesetzt (einmal pro Kampf)` : ``}. ${a.text}`,
       aenderung: (e) => {
-        ((e.kampf.kr.taktik = !0), e.kampf.kr.akt++);
+        ((e.kampf.kr.taktik = !0), aktionBuchen(e, `x`));
       },
     }
   );
@@ -1989,7 +1990,7 @@ function Ni(e, t, n = Math.random) {
       })),
       schritte: i.schritte,
       aenderung: (e) => {
-        e.kampf.kr.akt++;
+        p.typ === 2 && t.art === `PA` || aktionBuchen(e, t.art === `PA` ? `pa` : `at`);
         e.kampf.ansageMalus = p.ok ? 0 : u ? ansageMalus(e, { name: l.name, erschw: u + l.erschw }) : 0;
         bgn && e.magie.blutgeist?.einmal && Object.assign(e.magie.blutgeist, { at: 0, pa: 0, einmal: !1 });
       },

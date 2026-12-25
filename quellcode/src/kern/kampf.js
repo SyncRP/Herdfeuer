@@ -2,6 +2,7 @@
 import { Mn, P, _n, berechneWerte, jn, kn, regelAn, sfDaten, vnWirkungS, effektiveBE, runden } from './werte.js';
 import { RechenSchritte, Y, mitVorzeichen } from './proben.js';
 import { ARSENAL_DATEN } from '../daten/arsenal.js';
+import { aktionBuchen, aktionenLeeren, handlungBuchen } from './aktionen.js';
 import { ZONEN_WAHL, ZONEN_ZUSCHLAG, aufspalten, falscheHand, grosserSchild, manoeverSperre, umwandelnFrei, zonenAbwehr } from './manoever.js';
 
 var Wr = (e, t) =>
@@ -1125,6 +1126,7 @@ function hi(e, t, n, r, i, a, o) {
         ((s.erschw = 2),
           (s.schwierig = !0),
           (s.name = `Doppelangriff`),
+          (s.teile = 2),
           o.z(`Doppelangriff: jede der beiden Attacken`, `−2`),
           (s.effekt = ` – Doppelangriff: zweite Attacke (+2) einzeln würfeln; der Gegner braucht zwei Paraden. Patzt eine Attacke, misslingt auch die andere`));
         break;
@@ -1170,6 +1172,7 @@ function hi(e, t, n, r, i, a, o) {
         let w = aufspalten(a.wert, n, v, !0);
         s.erschw = a.wert - w;
         s.name = `Klingensturm`;
+        s.teile = n;
         o.z(`Klingensturm: AT ${a.wert} auf ${n} Gegner`, mitVorzeichen(-s.erschw));
         s.effekt = v ? ` – Klingensturm: dieser Angriff mit AT ${w}, für den zweiten Gegner bleiben ${a.wert + 4 - w}` : ` – Klingensturm: jeden Angriff einzeln mit AT ${w} würfeln`;
         break;
@@ -1319,6 +1322,7 @@ function hi(e, t, n, r, i, a, o) {
           uz = regelAn(e, `Ueberzahl`) ? Math.min(2, Math.max(0, -(e.kampf.ks.ueberzahl ?? 0))) : 0;
         s.erschw = a.wert - w - uz;
         s.name = `Klingenwand`;
+        s.teile = n;
         o.z(`Klingenwand: PA ${a.wert} auf ${n} Gegner`, mitVorzeichen(-(a.wert - w)));
         uz && o.z(`Überzahl-Abzug entfällt`, mitVorzeichen(uz));
         s.effekt = v ? ` – Klingenwand: diese Parade mit PA ${w}, für den zweiten Gegner bleiben ${a.wert + 4 - w}` : ` – Klingenwand: jede Parade einzeln mit PA ${w} würfeln`;
@@ -1536,7 +1540,7 @@ function rundeFolgen(e, soll, t = Math.random) {
     return {
       text: `Kampfrunde ${soll}`,
       aenderung: (h) => {
-        ((h.kampf.kr.nr = soll), (h.kampf.kr.akt = 0), (h.kampf.kr.aup = 0));
+        ((h.kampf.kr.nr = soll), aktionenLeeren(h), (h.kampf.kr.aup = 0));
       },
     };
   return neueKampfrunde(e, t);
@@ -1585,7 +1589,7 @@ function neueKampfrunde(e, t = Math.random) {
       ((e.kampf.effekte = (e.kampf.effekte ?? []).map((x) => (x.einheit === `KR` ? { ...x, rest: x.rest - 1 } : x)).filter((x) => x.rest > 0)),
         (e.begleiter ?? []).forEach((b) => b.effekte?.length && (b.effekte = b.effekte.map((x) => (x.einheit === `KR` ? { ...x, rest: x.rest - 1 } : x)).filter((x) => x.rest > 0))),
         e.kampf.kr.nr++,
-        (e.kampf.kr.akt = 0),
+        aktionenLeeren(e),
         (e.kampf.kr.aup = 0),
         e.kampf.kr.amBoden > 0 && e.kampf.kr.amBoden--,
         a(e));
@@ -1646,7 +1650,7 @@ function Di(e, t) {
     text: `Aktion Position: ${n.name} wird jetzt mit ${n.talent2} statt ${n.talent} geführt`,
     aenderung: (e) => {
       let n = e.kampf.nk.find((e) => e.id === t);
-      (([n.talent, n.talent2] = [n.talent2, n.talent]), e.kampf.kr.akt++);
+      (([n.talent, n.talent2] = [n.talent2, n.talent]), aktionBuchen(e, `x`));
     },
   };
 }
@@ -1655,7 +1659,7 @@ function atemHolen(e) {
   return {
     text: `Atem holen (zwei Aktionen, gleichzeitig Orientieren möglich): AuP +${t.eig.KO}, Erschöpfung +1`,
     aenderung: (e) => {
-      (J(e, `aup`, t.eig.KO, !0), e.erschoepfung++, (e.kampf.kr.akt += 2));
+      (J(e, `aup`, t.eig.KO, !0), e.erschoepfung++, handlungBuchen(e, 2));
     },
   };
 }

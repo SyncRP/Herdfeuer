@@ -79,6 +79,7 @@ import {
   td,
   tischGesehen,
   tischGesehenSetzen,
+  Tm,
   tischReiter,
   ud,
   ul,
@@ -140,6 +141,7 @@ import {
 } from './bausteine.js';
 import { gegnerEffekt } from '../kern/gegner.js';
 import { beglKampfId, beglTeilen, beglZugEnde, begleiterTreffer } from './begleiterkampf.js';
+import { heldAktionen } from './kampf.js';
 import { GegnerAktion, KampfStart, OffeneAngriffe, effektKurz, iniFehlt, kampfBeenden, lageText, restText } from './gegnerkampf.js';
 import {
   BilderMeister,
@@ -2391,10 +2393,19 @@ function ZugBanner() {
   if (!s || s.rolle === `meister` || !k?.aktiv || beglTeilen(k.dran)[0] !== s.heldId) return null;
   let bid = beglTeilen(k.dran)[1],
     bn = bid && (Object.values(partyDaten.value?.mitglieder?.[s.heldId]?.begleiter ?? {}).find((b) => b?.id === bid)?.n ?? `Dein Begleiter`);
+  let h = aktHeld.value,
+    a = !bn && h?.id === s.heldId ? heldAktionen(h) : null,
+    reihe = kampfReihe(partyDaten.value?.mitglieder, k),
+    danach = reihe[reihe.findIndex((x) => x.id === k.dran) + 1]?.name;
   return jsx(`div`, {
     class: `zug-banner`,
     children: [
-      jsx(`div`, { class: `grow`, children: [jsx(`b`, { children: bn ? `${bn} ist dran` : `Du bist dran` }), jsx(`div`, { class: `small`, children: `Kampfrunde ${k.kr || 1} – nach ${bn ? `der` : `deiner`} Aktion den Zug beenden.` })] }),
+      // 1.149: Antippen führt zum Kampf am Spieltisch
+      jsx(`button`, { type: `button`, class: `grow zug-info`, "aria-label": `${bn ? `${bn} ist dran` : `Du bist dran`} – zum Kampf am Spieltisch`, onClick: () => (Tm(`spiel`), (tischReiter.value = `kampf`)), children: [
+        jsx(`b`, { children: bn ? `${bn} ist dran` : `Du bist dran` }),
+        jsx(`span`, { class: `small`, children: [`KR ${k.kr || 1}`, a && `${a.offen} von ${a.soll} Aktionen offen`].filter(Boolean).join(` · `) }),
+        jsx(`span`, { class: `small`, children: danach ? `Danach: ${danach}` : `Danach endet die Kampfrunde` }),
+      ] }),
       jsx(`button`, { class: `btn`, onClick: () => zugBeenden().catch(mm()), children: `Zug beenden` }),
     ],
   });

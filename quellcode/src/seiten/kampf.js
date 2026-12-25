@@ -68,6 +68,7 @@ import {
   fkAktuelleWaffe,
   fkLadezeit,
 } from '../kern/kampf.js';
+import { aktionUmschalten, aktionenStand } from '../kern/aktionen.js';
 import {
   RechenSchritte,
   Y,
@@ -1135,12 +1136,30 @@ function KampfRuf() {
   ] });
 }
 
+/** Zustehende und verbrauchte Aktionen dieser Kampfrunde */
+function heldAktionen(h) {
+  return aktionenStand(h, nkTalent(h));
+}
+function nkTalent(h) {
+  let w = gefuehrteWaffe(h);
+  return w?.typ === `nk` ? (h.kampf.nk.find((x) => x.id === w.id)?.talent ?? ``) : ``;
+}
+function AktionsPlaetze({ h, stand }) {
+  return jsx(`div`, { style: `margin-top:12px`, children: [
+    jsx(`div`, { class: `akt-plaetze`, role: `group`, "aria-label": `Aktionen dieser Kampfrunde`, children: stand.plaetze.map((p) =>
+      jsx(`button`, { type: `button`, class: `akt-platz` + (p.weg ? ` weg` : ``), "aria-pressed": p.weg, onClick: () => heldAendern((x) => aktionUmschalten(x, p, nkTalent(x)), { art: `Kampf`, text: `Aktion ${p.n} ${p.weg ? `wieder frei` : `verbraucht`}` }), children: [jsx(`b`, { children: p.n }), jsx(`span`, { children: p.weg ? `verbraucht` : `offen` })] }, p.k)) }),
+    stand.zuviel > 0 && jsx(`div`, { class: `small warn-text`, style: `margin-top:6px`, children: `${stand.zuviel === 1 ? `Eine Aktion` : `${stand.zuviel} Aktionen`} mehr, als dir in dieser Kampfrunde zustehen.` }),
+    stand.grund && jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: stand.grund }),
+  ] });
+}
+
 function Gl() {
   let e = aktHeld.value,
     t = e.kampf.kr,
     [n, r] = useState(null),
     i = gefuehrteWaffe(e),
     mk = meisterKampf(e),
+    stand = heldAktionen(e),
     laeuft = t.ini !== null || (t.nr || 0) > 0,
     [mehrAuf, setMehrAuf] = useState(!1),
     mehr = laeuft && (mehrAuf || t.abwarten || (!mk && !!t.ueberr)),
@@ -1242,7 +1261,7 @@ function Gl() {
         children: [
           [`KR`, t.nr || `–`],
           [`INI`, t.ini ?? `–`],
-          [`Aktionen`, t.akt],
+          [`Offene Aktionen`, `${stand.offen} von ${stand.soll}`],
           [`AuP verbraucht`, t.aup],
         ].map(([e, t]) =>
           jsx(
@@ -1264,6 +1283,7 @@ function Gl() {
           ),
         ),
       }),
+      laeuft && jsx(AktionsPlaetze, { h: e, stand }),
       laeuft &&
         mk &&
         jsx(`div`, {
@@ -4113,6 +4133,7 @@ function pu() {
 
 export {
   KampfRuf,
+  heldAktionen,
   KampfrundenAbgleich,
   iniGesperrt,
   meisterKampf,
