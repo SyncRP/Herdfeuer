@@ -198,7 +198,7 @@ test('Alrik greift den Wolf an: Ziel, Parade beim Meister, Schaden landet beim W
   const karte = mp.locator('.offener-angriff.held');
   await M.foto('6c-abwehr');
   await karte.getByRole('button', { name: 'Parade', exact: true }).click();
-  await sp.getByText('wehrt nicht ab – würfle deinen Schaden').waitFor();
+  await sp.getByText('wehrt nicht ab – würfle den Schaden').waitFor();
   await sp.locator('.sheet').getByRole('button', { name: /TP würfeln|Schaden/ }).first().click();
   await S.foto('6d-schaden');
   const vor = (await kampf()).gegner[gegnerId];

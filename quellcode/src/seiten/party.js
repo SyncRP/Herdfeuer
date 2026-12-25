@@ -137,6 +137,7 @@ import {
   VNWahl,
 } from './bausteine.js';
 import { gegnerEffekt } from '../kern/gegner.js';
+import { beglKampfId, beglTeilen, beglZugEnde, begleiterTreffer } from './begleiterkampf.js';
 import { GegnerAktion, KampfStart, OffeneAngriffe, effektKurz, iniFehlt, kampfBeenden, lageText, restText } from './gegnerkampf.js';
 import {
   BilderMeister,
@@ -224,7 +225,7 @@ function partyStatus(e, t) {
     kampfT: e.kampf?.lage?.t ?? null,
     mr: t.mr ?? null,
     klasse: heldKlasse(e, t),
-    ...((e.begleiter ?? []).some((b) => !b.versteckt) ? { begleiter: e.begleiter.filter((b) => !b.versteckt).map((b) => ({ id: b.id, n: b.name, art: b.art, lep: b.lep, lepMax: b.lepMax, at: b.at?.[0]?.at ?? null, pa: b.pa ?? null, rs: b.rs ?? null })) } : {}),
+    ...((e.begleiter ?? []).some((b) => !b.versteckt) ? { begleiter: e.begleiter.filter((b) => !b.versteckt).map((b) => ({ id: b.id, n: b.name, art: b.art, lep: b.lep, lepMax: b.lepMax, at: b.at?.[0]?.at ?? null, pa: b.pa ?? null, rs: b.rs ?? null, mr: Number.parseInt(b.mr) || 0, ...(b.wunden ? { wunden: b.wunden } : {}), ...(b.kampf === !1 ? { nk: !0 } : {}), ...(b.kini ? { ini: b.kini.v, kampfT: b.kini.t } : {}) })) } : {}),
     ...(e.verw?.partyWerte ? { details: heldDetails(e) } : {}),
     ...(e.bildMini
       ? {
@@ -2308,7 +2309,7 @@ function gegnerEffektiv(g) {
     rs: Math.max(0, (zahl(g?.rs) || 0) + gegnerEffekt(g, `rs`)),
     gsMod: -w,
     // 1.89: Wesen ohne Abzüge durch niedrige LE werden nicht kampfunfähig
-    kampfunfaehig: !g?.nieLE && !g?.aus && lep > 0 && lep <= 5,
+    kampfunfaehig: Object.values(g?.effekte ?? {}).some((x) => x?.kampfunf) || !g?.nieLE && !g?.aus && lep > 0 && lep <= 5,
   };
 }
 
@@ -2327,9 +2328,17 @@ function kampfReihe(mitglieder, kampf) {
       // alte Initiative eines früheren Kampfs zählt nicht
       !(kampf?.aktiv && kampf.lage && ((m.kampfT !== void 0 && m.kampfT !== kampf.lage.t) || kampf.lage.helden?.[id] === `nicht`)) &&
       r.push({ id, art: `held`, name: m.held, ini: m.ini, m });
+  // 1.144: Begleiter kämpfen mit eigener Initiative mit, wenn sie nicht ausgenommen sind
+  if (kampf?.aktiv)
+    for (let [hid, m] of Object.entries(mitglieder ?? {}))
+      for (let b of Object.values(m?.begleiter ?? {})) {
+        let id = b && beglKampfId(hid, b.id);
+        b && !b.nk && b.lep > 0 && typeof b.ini == `number` && b.kampfT === (kampf.lage?.t ?? 0) && kampf.lage?.helden?.[hid] !== `nicht` && kampf.lage?.helden?.[id] !== `nicht` &&
+          r.push({ id, art: `begl`, name: b.n, ini: b.ini - 2 * (b.wunden || 0), besitzer: hid, b, m });
+      }
   for (let [id, g] of Object.entries(kampf?.gegner ?? {}))
     g && typeof g.ini == `number` && !g.aus && r.push({ id, art: `gegner`, name: g.name, ini: gegnerEffektiv(g).ini, g });
-  return r.sort((a, b) => b.ini - a.ini || (a.art === b.art ? 0 : a.art === `held` ? -1 : 1) || a.name.localeCompare(b.name));
+  return r.sort((a, b) => b.ini - a.ini || [`held`, `begl`, `gegner`].indexOf(a.art) - [`held`, `begl`, `gegner`].indexOf(b.art) || a.name.localeCompare(b.name));
 }
 
 async function kampfSetzen(pfad, wert) {
@@ -2361,7 +2370,8 @@ async function zugBeenden() {
     d = partyDaten.value,
     k = d?.kampf;
   if (!s || !k?.aktiv) throw Error(`Kein laufender Kampf.`);
-  if (s.rolle !== `meister` && k.dran !== s.heldId) throw Error(`Du bist gerade nicht dran.`);
+  if (s.rolle !== `meister` && beglTeilen(k.dran)[0] !== s.heldId) throw Error(`Du bist gerade nicht dran.`);
+  if (s.rolle !== `meister` && k.dran !== s.heldId) return beglZugEnde(k.dran);
   let n = zugNaechster(d.mitglieder, k, s.rolle !== `meister`);
   if (!n) return;
   try {
@@ -2376,11 +2386,13 @@ async function zugBeenden() {
 function ZugBanner() {
   let s = partySitzung.value,
     k = partyDaten.value?.kampf;
-  if (!s || s.rolle === `meister` || !k?.aktiv || k.dran !== s.heldId) return null;
+  if (!s || s.rolle === `meister` || !k?.aktiv || beglTeilen(k.dran)[0] !== s.heldId) return null;
+  let bid = beglTeilen(k.dran)[1],
+    bn = bid && (Object.values(partyDaten.value?.mitglieder?.[s.heldId]?.begleiter ?? {}).find((b) => b?.id === bid)?.n ?? `Dein Begleiter`);
   return jsx(`div`, {
     class: `zug-banner`,
     children: [
-      jsx(`div`, { class: `grow`, children: [jsx(`b`, { children: `Du bist dran` }), jsx(`div`, { class: `small`, children: `Kampfrunde ${k.kr || 1} – nach deiner Aktion den Zug beenden.` })] }),
+      jsx(`div`, { class: `grow`, children: [jsx(`b`, { children: bn ? `${bn} ist dran` : `Du bist dran` }), jsx(`div`, { class: `small`, children: `Kampfrunde ${k.kr || 1} – nach ${bn ? `der` : `deiner`} Aktion den Zug beenden.` })] }),
       jsx(`button`, { class: `btn`, onClick: () => zugBeenden().catch(mm()), children: `Zug beenden` }),
     ],
   });
@@ -2462,13 +2474,13 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
             jsx(
               `li`,
               {
-                class: (e.id === eig ? `eigen` : ``) + (k?.aktiv && i === dranIdx ? ` dran` : ``) + (e.art === `gegner` ? ` gegner` : ``),
+                class: (e.id === eig || e.besitzer === eig ? `eigen` : ``) + (k?.aktiv && i === dranIdx ? ` dran` : ``) + (e.art === `gegner` ? ` gegner` : ``),
                 children: [
                   jsx(`span`, { class: `nr`, children: k?.aktiv && i === dranIdx ? `▶` : i + 1 }),
                   e.art === `held`
                     ? jsx(Avatar, { bild: e.m.bild || portraitPfad(e.m.klasse, e.m.geschlecht), name: e.name, groesse: 32 })
-                    : jsx(`span`, { class: `gegner-punkt`, children: `☠` }),
-                  jsx(`span`, { class: `grow`, children: [e.name, meister && e.art === `gegner` && jsx(`span`, { class: `small muted`, style: `display:block`, children: werte(e.g) }), e.art === `gegner` && wirkungen(e.id, e.g)] }),
+                    : jsx(`span`, { class: `gegner-punkt`, children: e.art === `begl` ? `🐾` : `☠` }),
+                  jsx(`span`, { class: `grow`, children: [e.name, e.art === `begl` && jsx(`span`, { class: `small muted`, style: `display:block`, children: [e.m.held, `LeP ${e.b.lep}/${e.b.lepMax}`].join(` · `) }), meister && e.art === `gegner` && jsx(`span`, { class: `small muted`, style: `display:block`, children: werte(e.g) }), e.art === `gegner` && wirkungen(e.id, e.g)] }),
                   jsx(`b`, { children: [`INI `, e.ini] }),
                   // 1.142: Aktionen des Gegners direkt in der Reihenfolge
                   meister && e.art === `gegner` && knoepfe(e.id, e.g),
@@ -2891,7 +2903,10 @@ function SchadenSenden({ an, mit, fertig, empf, vor = {} }) {
           try {
             let id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
               d = art === `schaden` ? { art, tp, tpA, rs, zone, text, t: Date.now() } : { art, name: name.trim(), zart, wirkung: wirk, text, t: Date.now() };
-            for (let h of an) await kampfSetzen(`aktionen/${h}/${id}`, d);
+            for (let h of an) {
+              let [hid, bid] = beglTeilen(h);
+              await kampfSetzen(`aktionen/${hid}/${id}${bid ?? ``}`, bid ? { ...d, begl: bid, beglName: mit[h]?.held ?? `Begleiter` } : d);
+            }
             (zeigeMeldung(`Gesendet ${anHelden(an.length)}`, !1), fertig());
           } catch (e) {
             zeigeMeldung(e.message, !1);
@@ -2976,7 +2991,7 @@ function MeisterPost() {
     h = aktHeld.value;
   if (!s || s.rolle === `meister` || !s.heldId || !d) return null;
   // Angriffe von Gegnern zeigt AngriffPost
-  let akt = Object.entries(d.aktionen?.[s.heldId] ?? {}).filter(([, a]) => a?.art && a.art !== `angriff` && a.art !== `heldAngriff`),
+  let akt = Object.entries(d.aktionen?.[s.heldId] ?? {}).filter(([, a]) => a?.art && ![`angriff`, `heldAngriff`, `zugEnde`].includes(a.art)),
     anf = Object.entries(d.anfragen ?? {}).filter(([, a]) => a && (!a.an || a.an.includes(s.heldId)) && !a.antworten?.[s.heldId]);
   if (!akt.length && !anf.length) return null;
   let richtig = h?.id === s.heldId,
@@ -3002,8 +3017,8 @@ function MeisterPost() {
                         : a.art === `auffuellen`
                         ? `Alles auffüllen: LeP, AuP, AsP, KaP voll${a.wunden ? `, Wunden geheilt` : ``}`
                         : a.art === `schaden`
-                        ? `Treffer: ${a.tp} ${a.tpA ? `TP(A)` : `TP`}${a.zone >= 0 ? ` · ${ZONEN[a.zone]}` : ``}${a.rs ? `` : ` · ohne RS`}`
-                        : `Zustand: ${a.name}${a.wirkung ? ` (${a.wirkung})` : ``}`,
+                        ? `${a.beglName ? `${a.beglName}: ` : ``}Treffer: ${a.tp} ${a.tpA ? `TP(A)` : `TP`}${a.zone >= 0 ? ` · ${ZONEN[a.zone]}` : ``}${a.rs ? `` : ` · ohne RS`}`
+                        : `${a.beglName ? `${a.beglName}: ` : ``}Zustand: ${a.name}${a.wirkung ? ` (${a.wirkung})` : ``}`,
                   }),
                   a.text && jsx(`div`, { class: `small muted`, children: a.text }),
                 ],
@@ -3022,7 +3037,12 @@ function MeisterPost() {
                         },
                         { art: `Tracker`, text: `Vom Meister: alles aufgefüllt${a.wunden ? `, Wunden entfernt` : ``}` },
                       );
-                    else if (a.art === `schaden`) {
+                    else if (a.begl) {
+                      let b = (h.begleiter ?? []).find((x) => x.id === a.begl),
+                        text = b ? (a.art === `schaden` ? begleiterTreffer(structuredClone(b), a) : `${b.name}: ${a.name}`) : `Diesen Begleiter gibt es nicht mehr.`;
+                      b && heldAendern((e) => { let z = e.begleiter.find((x) => x.id === a.begl); a.art === `schaden` ? begleiterTreffer(z, a) : (z.notiz = [z.notiz, `${a.name}${a.wirkung ? ` (${a.wirkung})` : ``}`].filter(Boolean).join(` · `)); }, { art: `Begleiter`, text: `Vom Meister: ${text}` });
+                      zeigeMeldung(text, !1);
+                    } else if (a.art === `schaden`) {
                       let t = yi(h, { tp: a.tp, tpA: !!a.tpA, zone: a.zone >= 0 ? a.zone : regelAn(h, `Zonen`) ? null : 7, rsAbziehen: !!a.rs, art: a.trArt ?? ``, ignorieren: !1 }),
                         n = [];
                       (heldAendern((e) => { n = t.aenderung(e); }, { art: `Schaden`, text: `Vom Meister: ${t.text}` }), (letzterWurf.value = t));

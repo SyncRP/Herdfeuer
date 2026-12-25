@@ -1,0 +1,153 @@
+// Herdfeuer – Begleiter im Kampf (seit 1.144): eigene Initiative, Angriff auf Gegner des Meisters, Abwehr und Treffer
+import { Fragment, aktHeld, heldAendern, jsx, letzterWurf, partyServer, partySitzung, signal, useEffect, useState } from '../app.js';
+import { gegnerAbwehr, gegnerAttacke, gegnerSchaden, gegnerWesen, tpZerlegen, trefferAuf } from '../kern/gegner.js';
+import { wesenZuGegner } from '../kern/wesen.js';
+import { G, ModWahl, SchalterFeld, Sheet, WurfErgebnis } from './bausteine.js';
+import { Q } from './held.js';
+import { AngriffStand, ZielWahl, angriffLoeschen, angriffMelden, angriffStand, schadenMelden, zielGegner } from './heldangriff.js';
+import { Wl, meisterKampf } from './kampf.js';
+import { begleiterIniWert, begleiterMitEffekten } from './meister.js';
+
+const beglKampfId = (h, b) => `${h}~${b}`,
+  /** „held~begleiter“ → [held, begleiter]; bei Helden ist der zweite Teil leer */
+  beglTeilen = (id) => String(id ?? ``).split(`~`),
+  beglOffen = signal(null);
+
+/** Begleiter, die mitkämpfen: nicht abgemeldet, für die Gruppe sichtbar, am Leben und vom Meister nicht ausgenommen */
+function kampfBegleiter(h) {
+  let aus = meisterKampf(h)?.lage?.helden ?? {};
+  return (h?.begleiter ?? []).filter((b) => b.kampf !== !1 && !b.versteckt && b.lep > 0 && aus[beglKampfId(h.id, b.id)] !== `nicht`);
+}
+/** Kampfwerte eines Begleiters in der Form eines Gegners; Wundregel aus dem Bestiarium */
+function begleiterGegner(b0) {
+  let b = begleiterMitEffekten(b0),
+    w = gegnerWesen({ wesen: b.wesen, name: b.name }),
+    r = w ? wesenZuGegner(w) : { wr: `keine` };
+  return { name: b.name, wesen: b.wesen, lep: b.lep, lepMax: b.lepMax, pa: Number(b.pa) || 0, rs: Number(b.rs) || 0, ko: r.ko, ws: r.ws, wr: r.wr, nieLE: r.nieLE, wunden: 0 };
+}
+/** Initiative für alle mitkämpfenden Begleiter ohne gültigen Wurf; ändert den übergebenen Helden */
+function begleiterIniSetzen(h, t = meisterKampf(h)?.lage?.t ?? 0) {
+  let l = kampfBegleiter(h).filter((b) => b.kini?.t !== t);
+  for (let b of l) b.kini = { v: begleiterIniWert(begleiterMitEffekten(b)).summe, t };
+  return l.map((b) => `${b.name} INI ${b.kini.v}`).join(`, `);
+}
+/** Treffer des Meisters auf einen Begleiter */
+function begleiterTreffer(b, a) {
+  let r = trefferAuf(begleiterGegner(b), { tp: a.tp, sp: !a.rs, tpA: !!a.tpA, krit: a.trArt === `krit` });
+  b.lep = r.lep;
+  b.wunden = (b.wunden || 0) + r.wunden;
+  return `${b.name}: ${r.sp} SP${r.wunden ? `, ${r.wunden === 1 ? `1 Wunde` : `${r.wunden} Wunden`}` : ``}, LeP ${r.lep}/${b.lepMax}${r.lep <= 0 ? ` – außer Gefecht` : ``}`;
+}
+
+/** Würfelt fehlende Initiative nach (z. B. später dazugekommen) und räumt sie nach dem Kampf weg. */
+function BegleiterIniWache() {
+  let h = aktHeld.value,
+    k = h && meisterKampf(h),
+    t = k?.lage?.t ?? 0,
+    an = !!h && h.kampf?.kr?.ini != null && (!k || k.aktiv),
+    fehlt = an ? kampfBegleiter(h).filter((b) => b.kini?.t !== t).map((b) => b.id).join() : ``,
+    alt = !!h && h.kampf?.kr?.ini == null && (h.begleiter ?? []).some((b) => b.kini);
+  useEffect(() => {
+    if (fehlt) {
+      let text = ``;
+      heldAendern((x) => { text = begleiterIniSetzen(x, t); }, { art: `Initiative`, text: `Begleiter würfeln Initiative` });
+    } else alt && heldAendern((x) => (x.begleiter ?? []).forEach((b) => delete b.kini));
+  }, [fehlt, alt, t, h?.id]);
+  return null;
+}
+
+/** Wurffenster: Angriff oder Parade eines Begleiters */
+function BegleiterWurf() {
+  let o = beglOffen.value;
+  return o && jsx(BegleiterWurfFenster, { o }, `${o.id}-${o.nr}`);
+}
+function BegleiterWurfFenster({ o }) {
+  let h = aktHeld.value,
+    b0 = (h?.begleiter ?? []).find((x) => x.id === o.id),
+    b = b0 && begleiterMitEffekten(b0),
+    a0 = b?.at?.[o.nr],
+    a = a0 && { n: a0.n, at: Number(a0.at) || 0, ...tpZerlegen(a0.tp) },
+    [mod, setMod] = useState(0),
+    [ansage, setAnsage] = useState(``),
+    [x, setX] = useState(2),
+    [ueberr, setUeberr] = useState(!1),
+    [halb, setHalb] = useState(!1),
+    [erg, setErg] = useState(null),
+    [hid, setHid] = useState(null),
+    [zielName, setZielName] = useState(``),
+    [ohne, setOhne] = useState(!1),
+    [tp, setTp] = useState(a?.tp ?? ``),
+    [sch, setSch] = useState(null),
+    [fehler, setFehler] = useState(``),
+    zu = () => (beglOffen.value = null);
+  if (!b) return null;
+  let wuerfeln = () => {
+      let r = a ? gegnerAttacke({ name: b.name }, a, { mod, ansage, x, ueberrascht: ueberr }) : gegnerAbwehr(begleiterGegner(b0), { mod, halb });
+      (setErg(r), (letzterWurf.value = r));
+      let z = a && r.ok ? zielGegner(h) : null;
+      z && (setZielName(z.name), setHid(angriffMelden(h, { von: b.name, n: a.n, krit: !!r.krit, halb: !!r.gluck, finte: ansage === `Finte` ? x : 0, text: a.zusatz ? `Zusatz: ${a.zusatz}` : `` })));
+    },
+    schaden = () => {
+      try {
+        let r = gegnerSchaden(tp, { krit: erg.krit, plus: ansage === `Wuchtschlag` ? x : 0 }),
+          art = a.tpA ? `TP(A)` : a.sp ? `SP` : `TP`,
+          e = { titel: `${b.name}: Schaden`, ok: !0, text: `${a.n}: ${r.tp} ${art}`, wuerfel: r.wuerfel.map((w) => (typeof w == `object` ? w : { w, s: 6 })), symbole: [{ art: `schaden`, wert: r.tp, lbl: art }], schritte: r.schritte };
+        (setSch(e), (letzterWurf.value = e), setFehler(``));
+        hid && schadenMelden(hid, { tp: r.tp, tpA: !!a.tpA, sp: !!a.sp, t: Date.now() });
+      } catch (e) {
+        setFehler(e.message);
+      }
+    },
+    stand = angriffStand(hid);
+  return jsx(Sheet, { open: !0, onClose: zu, children: [
+    jsx(`h3`, { children: `${b.name} – ${a ? a.n : `Parade`}` }),
+    jsx(`div`, { class: `small muted`, children: a ? [`AT ${a.at}`, a0.tp && `TP ${a0.tp}`].filter(Boolean).join(` · `) : `PA ${b.pa}` }),
+    !erg && jsx(Fragment, { children: [
+      a && jsx(ZielWahl, { held: h }),
+      a && jsx(Fragment, { children: [
+        jsx(`label`, { class: `fl`, children: `Ansage` }),
+        jsx(G, { value: ansage, options: [[``, `keine`], [`Finte`, `Finte`], [`Wuchtschlag`, `Wuchtschlag`]], onChange: setAnsage }),
+        ansage && jsx(Q, { l: ansage === `Finte` ? `Attacke und Abwehr erschwert um` : `Attacke erschwert, TP erhöht um`, v: x, set: setX, min: 1, max: 20 }),
+        jsx(Wl, { t: `Ziel ist überrumpelt`, s: `Attacke um 5 erleichtert`, children: jsx(SchalterFeld, { checked: ueberr, onChange: setUeberr, label: `Ziel überrumpelt` }) }),
+      ] }),
+      !a && jsx(Wl, { t: `Glückliche Attacke des Gegners`, s: `Abwehr nur mit halbem Wert`, children: jsx(SchalterFeld, { checked: halb, onChange: setHalb, label: `halber Wert` }) }),
+      jsx(ModWahl, { value: mod, onChange: setMod }),
+      jsx(`button`, { class: `btn block`, style: `margin-top:14px`, onClick: wuerfeln, children: `Würfeln` }),
+    ] }),
+    erg && jsx(Fragment, { children: [
+      jsx(WurfErgebnis, { e: erg }),
+      hid && jsx(AngriffStand, { id: hid, name: zielName }),
+      hid && !stand?.abwehr && !ohne && !sch && jsx(`button`, { class: `btn txt`, onClick: () => setOhne(!0), children: `Nicht warten, Schaden würfeln` }),
+      a && erg.ok && !sch && (!hid || ohne || stand?.abwehr?.ok === !1) && jsx(`div`, { class: `row`, style: `gap:8px;margin-top:12px`, children: [
+        jsx(`input`, { class: `f`, style: `width:120px;flex:none`, value: tp, placeholder: `1W6+4`, "aria-label": `Schaden des Angriffs`, onInput: (e) => setTp(e.target.value) }),
+        jsx(`button`, { class: `btn grow`, disabled: !String(tp).trim(), onClick: schaden, children: `Schaden auswürfeln` }),
+      ] }),
+      fehler && jsx(`div`, { class: `hinweis`, role: `alert`, children: fehler }),
+      sch && jsx(`div`, { class: `card`, style: `margin-top:12px`, children: [jsx(WurfErgebnis, { e: sch, kompakt: !0 }), hid && jsx(`div`, { class: `small muted`, children: `An den Meister geschickt – er trägt den Schaden bei ${zielName} ein.` })] }),
+      jsx(`div`, { class: `row`, style: `margin-top:14px;gap:10px`, children: [
+        jsx(`button`, { class: `btn ton grow`, onClick: () => (hid && !stand?.schaden && angriffLoeschen(hid), setHid(null), setErg(null), setSch(null), setOhne(!1)), children: `Nochmal` }),
+        jsx(`button`, { class: `btn grow`, onClick: zu, children: `Fertig` }),
+      ] }),
+    ] }),
+  ] });
+}
+
+/** Aktionsfeld auf der Kampf-Seite für einen Begleiter */
+function BegleiterAktionen({ b: b0 }) {
+  let b = begleiterMitEffekten(b0);
+  return jsx(Fragment, { children: [
+    jsx(`div`, { class: `small muted`, style: `margin:10px 0 8px`, children: [`LeP ${b.lep}/${b.lepMax}`, b0.kini && `INI ${b0.kini.v - 2 * (b0.wunden || 0)}`, `RS ${b.rs || 0}`, b0.wunden > 0 && `${b0.wunden === 1 ? `1 Wunde` : `${b0.wunden} Wunden`}`].filter(Boolean).join(` · `) }),
+    jsx(`div`, { class: `aktionen`, children: [
+      ...(b.at ?? []).map((a, nr) => jsx(`button`, { class: `akt`, onClick: () => (beglOffen.value = { id: b.id, nr }), children: [jsx(`span`, { children: a.n }), jsx(`b`, { children: a.at })] }, nr)),
+      Number(b.pa) > 0 && jsx(`button`, { class: `akt`, onClick: () => (beglOffen.value = { id: b.id, nr: -1 }), children: [jsx(`span`, { children: `Parade` }), jsx(`b`, { children: b.pa })] }),
+    ] }),
+  ] });
+}
+
+/** Zugende eines Begleiters: Die Zugreihe darf nur der Meister weiterstellen, sein Gerät erledigt die Bitte. */
+function beglZugEnde(dran) {
+  let s = partySitzung.value;
+  return partyServer.value.setzen(s.code, `aktionen/${s.heldId}/zugEnde`, { art: `zugEnde`, dran, t: Date.now() });
+}
+
+export { BegleiterAktionen, BegleiterIniWache, BegleiterWurf, begleiterGegner, begleiterIniSetzen, begleiterTreffer, beglKampfId, beglOffen, beglTeilen, beglZugEnde, kampfBegleiter };

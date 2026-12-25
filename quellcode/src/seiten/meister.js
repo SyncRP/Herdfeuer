@@ -1,5 +1,7 @@
 // Herdfeuer – Oberfläche: meister (seit 1.93.4 aus app.js ausgelagert)
 import { effektText } from '../kern/magie.js';
+import { beglOffen } from './begleiterkampf.js';
+import { kampfGegner } from './heldangriff.js';
 import { HeldAngriffRuf, KampfStartWache } from './gegnerkampf.js';
 import {
   AV_MONATE,
@@ -1652,8 +1654,10 @@ function begleiterEff(b, k) {
   return (b.effekte ?? []).filter((x) => x.rest > 0).reduce((s, x) => s + (Number(x.mods?.[k]) || 0), 0);
 }
 function begleiterMitEffekten(b) {
-  if (!(b.effekte ?? []).some((x) => x.rest > 0)) return b;
-  let at = begleiterEff(b, `at`), pa = begleiterEff(b, `pa`), rs = begleiterEff(b, `rs`), tp = begleiterEff(b, `tp`), gs = begleiterEff(b, `gs`), mr = begleiterEff(b, `mr`),
+  // 1.144: Wunden wirken wie bei Gegnern, je −2 auf AT und PA (INI rechnet die Zugfolge)
+  let wu = 2 * (b.wunden || 0);
+  if (!wu && !(b.effekte ?? []).some((x) => x.rest > 0)) return b;
+  let at = begleiterEff(b, `at`) - wu, pa = begleiterEff(b, `pa`) - wu, rs = begleiterEff(b, `rs`), tp = begleiterEff(b, `tp`), gs = begleiterEff(b, `gs`), mr = begleiterEff(b, `mr`),
     x2 = (k) => (b.effekte ?? []).some((x) => x.rest > 0 && x.x2?.includes(k)),
     zahl = (v, d) => (d && v !== `` && v != null && Number.isFinite(Number(v)) ? Number(v) + d : v),
     tpPlus = (t, d) => {
@@ -1691,13 +1695,18 @@ function begleiterParade(b) {
   begleiterWurf(b, `Parade (PA ${b.pa})`, bs.patzer ? `Patzer` : bs.gluck ? `Glückliche Parade` : ok ? `pariert` : `nicht pariert`, [w], [[`W20`, `${w} gegen PA ${b.pa}`], ...best]);
 }
 
-function begleiterIni(b) {
+/** INI-Wurf eines Begleiters ohne Anzeige */
+function begleiterIniWert(b) {
   let r = _i(String(b.ini || `0`).replace(/^(\d+)\s*\+\s*/, ``)),
     basis = wesenZahl(b.ini),
     hatW = /W/i.test(b.ini || ``),
     eff = begleiterEff(b, `ini`),
     sum = (hatW ? basis + r.summe : basis) + eff;
-  begleiterWurf(b, `Initiative`, `INI ${sum}`, [], [[`INI ${b.ini}`, hatW ? `${basis} + ${r.txt}${eff ? ` ${eff > 0 ? `+` : `−`} ${Math.abs(eff)} (Effekte)` : ``} = ${sum}` : String(sum)]]);
+  return { summe: sum, zeile: [`INI ${b.ini}`, hatW ? `${basis} + ${r.txt}${eff ? ` ${eff > 0 ? `+` : `−`} ${Math.abs(eff)} (Effekte)` : ``} = ${sum}` : String(sum)] };
+}
+function begleiterIni(b) {
+  let r = begleiterIniWert(b);
+  begleiterWurf(b, `Initiative`, `INI ${r.summe}`, [], [r.zeile]);
 }
 
 function BegleiterKarte({ b: b0, i, setze, loesche }) {
@@ -1737,11 +1746,13 @@ function BegleiterKarte({ b: b0, i, setze, loesche }) {
       jsx(`div`, {
         class: `begl-aktionen`,
         children: [
-          ...(b.at ?? []).map((a, j) => jsx(`button`, { class: `btn`, onClick: () => begleiterAngriff(b, a), children: [`⚔ ${a.n}`, jsx(`small`, { children: ` AT ${a.at} · ${a.tp}` })] }, j)),
-          b.pa > 0 && jsx(`button`, { class: `btn ton`, onClick: () => begleiterParade(b), children: `🛡 Parade ${b.pa}` }),
+          ...(b.at ?? []).map((a, j) => jsx(`button`, { class: `btn`, onClick: () => (kampfGegner(aktHeld.value).length ? (beglOffen.value = { id: b.id, nr: j }) : begleiterAngriff(b, a)), children: [a.n, jsx(`small`, { children: ` AT ${a.at} · ${a.tp}` })] }, j)),
+          b.pa > 0 && jsx(`button`, { class: `btn ton`, onClick: () => begleiterParade(b), children: `Parade ${b.pa}` }),
           b.ini && jsx(`button`, { class: `btn ton`, onClick: () => begleiterIni(b), children: `INI würfeln` }),
         ],
       }),
+      b0.wunden > 0 && jsx(`div`, { class: `row`, style: `margin-top:8px;align-items:center`, children: [jsx(`span`, { class: `grow small`, children: `${b0.wunden === 1 ? `1 Wunde` : `${b0.wunden} Wunden`}: AT, PA und INI −${2 * b0.wunden}` }), jsx(`button`, { class: `btn txt`, onClick: () => s((x) => ({ wunden: Math.max(0, (x.wunden || 0) - 1) })), children: `Wunde heilen` })] }),
+      jsx(`div`, { class: `begl-kampf`, children: [jsx(`span`, { class: `grow`, children: [`Kämpft mit`, b0.versteckt && b0.kampf !== !1 && jsx(`div`, { class: `small muted`, children: `Erst möglich, wenn er für die Gruppe sichtbar ist.` })] }), jsx(SchalterFeld, { label: `${b.name} kämpft mit`, checked: b0.kampf !== !1, onChange: (v) => s(() => ({ kampf: v })) })] }),
       b.notiz && !bearb && jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: b.notiz }),
       bearb &&
         jsx(`div`, {
@@ -2012,6 +2023,8 @@ export {
   begleiterAngriff,
   begleiterParade,
   begleiterIni,
+  begleiterIniWert,
+  begleiterMitEffekten,
   BegleiterKarte,
   BegleiterSeite,
   BegleiterParty,

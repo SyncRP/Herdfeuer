@@ -29,6 +29,8 @@ import * as gegnerKern from './kern/gegner.js';
 import { ZielWahl, angriffMelden, gegnerMR, zielGegner } from './seiten/heldangriff.js';
 const { zauberAufGegner } = gegnerKern;
 import { AngriffPost, iniFehlt } from './seiten/gegnerkampf.js';
+import * as beglKern from './seiten/begleiterkampf.js';
+const { BegleiterIniWache, BegleiterWurf } = beglKern;
 import {
   $t,
   An,
@@ -3378,10 +3380,12 @@ function Eo() {
       magisch && !x && kostenJetzt > 0 && buchen();
       if (zg) {
         let s0 = sch[0],
-          eff = zauberAufGegner(A, { p: wk?.p ?? _.punkte ?? 0, tp: s0?.wert ?? 0, element: wk?.sonder?.element ?? ``, mods: wk?.mods ?? {}, dauer: wk ? wirkungDauer(wk) : null });
+          elem = wk?.element ?? wk?.sonder?.element ?? ``,
+          eff = zauberAufGegner(A, { p: wk?.p ?? _.punkte ?? 0, tp: s0?.wert ?? 0, element: elem, mods: wk?.mods ?? {}, dauer: wk ? wirkungDauer(wk) : null });
         angriffMelden(t, {
           n: A,
           zauber: !0,
+          ...(elem ? { element: elem, p: wk?.p ?? 0 } : {}),
           ...(s0 ? { schaden: { tp: s0.wert, tpA: /\(A\)/.test(s0.art), sp: /^SP/.test(s0.art) } } : {}),
           eff,
           text: [wk?.teile?.map((q) => q.t ?? q.wert).join(``), wk?.neben].filter(Boolean).join(` `).slice(0, 400),
@@ -4118,7 +4122,6 @@ function Eo() {
                         onChange: (v) => ((wirkungKostenNeu.value = null), b(v)),
                         min: 0,
                       }),
-                      jsx(`span`, { class: `grow small muted`, children: x ? `abgezogen` : `wird mit „Fertig“ abgezogen` }),
                     ],
                   }),
                   ie &&
@@ -8695,7 +8698,7 @@ var wp = [
     ],
     [
       `Kampf`,
-      `In einer Party startet der Meister den Kampf, legt die Bedingungen fest und zählt die Kampfrunden; du würfelst dann nur deine Initiative. Greift dich ein Gegner an, erscheint oben eine Meldung mit Parade und Ausweichen. Unter „Aktion“ wählst du dein Ziel: Trifft deine Attacke, wehrt der Meister für den Gegner ab, danach würfelst du den Schaden und er trägt ihn ein. „Zauber“ und „Liturgien“ stehen dort neben den Waffen und wirken ebenso auf das Ziel. Ohne Party beginnst du den Kampf hier selbst. Darunter Waffe wählen und Attacke, Parade oder Ausweichen würfeln – angeboten werden nur Manöver, die dein Held beherrscht. „Treffer erhalten …“ zieht Schaden ab und trägt Wunden ein. Ganz unten bearbeitest du Kampftalente, Waffen und Rüstung – Waffen, Rüstungen, Schilde und Parierwaffen wählst du direkt aus dem Aventurischen Arsenal, die Werte werden eingetragen.`,
+      `In einer Party startet der Meister den Kampf, legt die Bedingungen fest und zählt die Kampfrunden; du würfelst dann nur deine Initiative. Greift dich ein Gegner an, erscheint oben eine Meldung mit Parade und Ausweichen. Unter „Aktion“ wählst du dein Ziel: Trifft deine Attacke, wehrt der Meister für den Gegner ab, danach würfelst du den Schaden und er trägt ihn ein. „Zauber“ und „Liturgien“ stehen dort neben den Waffen und wirken ebenso auf das Ziel. Begleiter kämpfen mit eigener Initiative mit und lassen sich als Ziel wählen; der Schalter „Kämpft mit“ beim Begleiter nimmt sie aus. Ohne Party beginnst du den Kampf hier selbst. Darunter Waffe wählen und Attacke, Parade oder Ausweichen würfeln – angeboten werden nur Manöver, die dein Held beherrscht. „Treffer erhalten …“ zieht Schaden ab und trägt Wunden ein. Ganz unten bearbeitest du Kampftalente, Waffen und Rüstung – Waffen, Rüstungen, Schilde und Parierwaffen wählst du direkt aus dem Aventurischen Arsenal, die Werte werden eingetragen.`,
     ],
     [
       `Talente`,
@@ -9562,6 +9565,8 @@ function HauptApp() {
       }),
       jsx(xm, {}),
       jsx(KampfrundenAbgleich, {}),
+      jsx(BegleiterIniWache, {}),
+      jsx(BegleiterWurf, {}),
       jsx(`nav`, {
         class: `bottom` + (_sicht.length + 1 > 6 ? ` viele` : ``) + (offeneSicht.value === `ers` ? ` im-assistent` : ``),
         ref: s,
@@ -10212,6 +10217,7 @@ var Rm = document.getElementById(`app`);
     spaltenAnteil,
     // 1.142: Gegner und Kampfbedingungen
     ...gegnerKern,
+    begl: beglKern,
     lageUebernehmen,
     lageLoesen,
     iniFehlt,

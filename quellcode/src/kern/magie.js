@@ -1003,6 +1003,7 @@ export {
   effektText,
   effektFormel,
   kostenAuswerten,
+  ELEMENT_NEBEN,
   WIRKUNG_SONDER,
   wirkungAuswerten,
   wa,

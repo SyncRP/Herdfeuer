@@ -2,7 +2,6 @@
 import { Fragment, jsx, partyDaten, partyServer, partySitzung, signal, useEffect, useRef, zeigeMeldung } from '../app.js';
 import { gegnerWesen } from '../kern/gegner.js';
 import { wesenZahl } from '../kern/wesen.js';
-import { SymbolBild } from './bausteine.js';
 import { meisterKampf } from './kampf.js';
 
 const kampfZiel = signal(``),
@@ -58,7 +57,7 @@ function AngriffStand({ id, name }) {
   let ab = (a ?? alt.current)?.abwehr;
   if (!a && alt.current && !ab) return jsx(`div`, { class: `angriff-stand`, role: `status`, children: `Der Meister hat den Angriff abgeschlossen.` });
   return jsx(`div`, { class: `angriff-stand` + (ab ? (ab.ok ? ` bad` : ` ok`) : ``), role: `status`, children: ab
-    ? [jsx(SymbolBild, { art: ab.art === `AW` ? `aw` : `pa`, lbl: ab.art === `keine` ? `keine Abwehr` : ab.ok ? (ab.art === `AW` ? `Ausgewichen` : `Pariert`) : `Nicht abgewehrt` }), jsx(`div`, { class: `grow`, children: ab.ok ? `${name} wehrt deinen Angriff ab.` : `${name} wehrt nicht ab – würfle deinen Schaden.` })]
+    ? (ab.ok ? `${name} ${ab.art === `AW` ? `weicht dem Angriff aus` : `pariert den Angriff`}.` : `${name} wehrt nicht ab – würfle den Schaden.`)
     : `Warte auf die Abwehr von ${name} …` });
 }
 

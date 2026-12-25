@@ -1,5 +1,6 @@
 // Herdfeuer – Oberfläche: kampf (seit 1.93.4 aus app.js ausgelagert)
 import { istMetall } from '../kern/repraesentation.js';
+import { BegleiterAktionen, beglKampfId, begleiterIniSetzen, kampfBegleiter } from './begleiterkampf.js';
 import { AngriffStand, ZielWahl, angriffLoeschen, angriffMelden, angriffStand, schadenMelden, zielGegner } from './heldangriff.js';
 import {
   $l,
@@ -220,16 +221,27 @@ function KampfAktion({ onAktion: e }) {
     [mag, setMag] = useState(``),
     [alleM, setAlleM] = useState(!1),
     mArten = [n.aspMax > 0 && Object.keys(t.zauber ?? {}).length > 0 && [`zau`, `Zauber`], n.kapMax > 0 && Object.keys(t.liturgien ?? {}).length > 0 && [`lit`, `Liturgien`]].filter(Boolean),
-    mListe = mag ? kampfMagie(t, mag) : [];
+    mListe = mag ? kampfMagie(t, mag) : [],
+    // 1.144: Held oder Begleiter handelt; wer am Zug ist, ist vorgewählt
+    begl = kampfBegleiter(t),
+    dran = meisterKampf(t)?.dran,
+    [wer, setWer] = useState(``),
+    bAkt = begl.find((x) => x.id === wer);
+  useEffect(() => {
+    let b = begl.find((x) => beglKampfId(t.id, x.id) === dran);
+    b ? setWer(b.id) : dran === t.id && setWer(``);
+  }, [dran]);
   return jsx(`div`, {
     class: `card`,
     children: [
       jsx(`h2`, {
         children: `Aktion`,
       }),
+      begl.length > 0 && jsx(`div`, { class: `chips`, style: `margin-bottom:4px`, children: [[``, t.name || `Held`], ...begl.map((x) => [x.id, x.name])].map(([id, n]) => jsx(`button`, { type: `button`, class: `chip` + ((bAkt?.id ?? ``) === id ? ` on` : ``), "aria-pressed": (bAkt?.id ?? ``) === id, onClick: () => setWer(id), children: n }, id)) }),
       jsx(ZielWahl, { held: t }),
-      mArten.length > 0 && jsx(`div`, { class: `aktion-art`, children: jsx(G, { value: mag, options: [[``, `Waffen`], ...mArten], onChange: (v) => (setMag(v), setAlleM(!1)) }) }),
-      mag
+      bAkt && jsx(BegleiterAktionen, { b: bAkt }),
+      !bAkt && mArten.length > 0 && jsx(`div`, { class: `aktion-art`, children: jsx(G, { value: mag, options: [[``, `Waffen`], ...mArten], onChange: (v) => (setMag(v), setAlleM(!1)) }) }),
+      bAkt ? null : mag
         ? jsx(Fragment, { children: [
             jsx(`div`, { class: `aktionen`, children: (alleM ? mListe : mListe.slice(0, 8)).map(([x, w]) => jsx(`button`, { class: `akt`, onClick: () => probeOeffnen(mag, x), children: [jsx(`span`, { children: x }), w != null && jsx(`b`, { children: w })] }, x)) }),
             mListe.length > 8 && jsx(`button`, { class: `btn txt block`, onClick: () => setAlleM(!alleM), children: alleM ? `Weniger zeigen` : `Alle ${mListe.length} zeigen` }),
@@ -264,7 +276,7 @@ function KampfAktion({ onAktion: e }) {
                       {
                         class: `chip` + (o?.id === e.w.id ? ` on` : ``),
                         onClick: () => s(e.w.id),
-                        children: [`🏹 `, e.w.name || `Fernkampf`],
+                        children: e.w.name || `Fernkampf`,
                       },
                       e.w.id,
                     ),
@@ -1077,7 +1089,8 @@ function iniWuerfeln(h) {
   if (iniGesperrt(h)) return null;
   let w = gefuehrteWaffe(h),
     t = initiativeWurf(h, w?.typ === `nk` ? w.id : null);
-  (heldAendern(t.aenderung, { art: `Initiative`, text: t.text }), (letzterWurf.value = t));
+  // 1.144: Begleiter würfeln gleich mit, damit die Zugfolge vollständig ist
+  (heldAendern((x) => (t.aenderung(x), begleiterIniSetzen(x)), { art: `Initiative`, text: t.text }), (letzterWurf.value = t));
   return t;
 }
 function KampfrundenAbgleich() {

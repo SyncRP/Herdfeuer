@@ -1906,3 +1906,31 @@ test('1.143: Treffer und Zauberwirkung auf Gegner (RS, Wunden, TP(A), Dauer)', a
   assert.deepEqual(r.pa, [true, false]);
   assert.deepEqual(r.runde, [null, [4], [1], []]);
 });
+
+test('1.144: Elementare Nebenwirkungen auf Gegner und Begleiter in der Zugfolge', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, g = { name: 'Räuber', lep: 30, lepMax: 30, at: 12, pa: 10, ini: 11, rs: 0, ko: 12, ws: 6, wr: 'held', wunden: 0 };
+    const e = (el, tp, p) => { const x = H.elementFolge(el, tp, p); return [x.eff, x.proben.map((q) => [q.eig, q.mod, q.folge.name, q.folge.rest])]; };
+    const wolf = { id: 'b1', n: 'Wolf', lep: 20, lepMax: 20, ini: 14, kampfT: 5 }, held = { held: 'Alrik', ini: 10, kampfT: 5, begleiter: [wolf] };
+    const reihe = (m, k = {}) => H.kampfReihe({ h: m }, { aktiv: true, lage: { t: 5, ...k }, gegner: { g } }).map((x) => x.id);
+    const b = { id: 'b1', name: 'Wolf', wesen: 'Wolf', lep: 20, lepMax: 20, at: [{ n: 'Biss', at: 12, tp: '1W6+2' }], pa: 6, rs: 2 };
+    H.begl.begleiterTreffer(b, { tp: 17, rs: true });
+    return {
+      el: { Eis: e('Eis', 23, 5), Erz: e('Erz', 23, 5), Luft: e('Luft', 23, 5), Wasser: e('Wasser', 23, 5), Humus: e('Humus', 23, 5), Feuer: e('Feuer', 23, 5) },
+      frigi: H.zauberAufGegner('Frigifaxius', { p: 4, tp: 23, element: 'Eis' }),
+      erz: [H.trefferAuf(g, { tp: 5 }).wunden, H.trefferAuf(g, { tp: 5, erz: true }).wunden, H.trefferAuf(g, { tp: 11, erz: true }).wunden],
+      eig: [H.gegnerEig(g, 'KO'), H.gegnerEig({ ...g, effekte: [{ eig: { n: 'KO', w: -2 } }] }, 'KO')],
+      probe: [H.gegnerProbe(12, 2, () => 0.45).ok, H.gegnerProbe(12, 2, () => 0.5).ok],
+      reihe: [reihe(held), reihe({ ...held, begleiter: [{ ...wolf, nk: true }] }), reihe({ ...held, begleiter: [{ ...wolf, lep: 0 }] }), reihe(held, { helden: { 'h~b1': 'nicht' } }), reihe({ ...held, begleiter: [{ ...wolf, wunden: 2 }] })],
+      wolf: [b.lep, b.wunden],
+    };
+  });
+  const boden = (m) => ['KK', m, 'am Boden', 1];
+  assert.deepEqual(r.el, { Eis: [{ ersch: 2, kr: 999 }, []], Erz: [{}, [boden(4)]], Luft: [{ ersch: 2, kr: 999 }, [boden(2)]], Wasser: [{}, [boden(2), ['KO', 2, 'kampfunfähig', 5]]], Humus: [{ eig: { n: 'KK', w: -2 }, kr: 500 }, []], Feuer: [{ rs: -2, kr: 999 }, []] });
+  assert.deepEqual([r.frigi.ersch, r.frigi.rest], [2, 999]);
+  assert.deepEqual(r.erz, [0, 1, 2]);
+  assert.deepEqual(r.eig, [12, 10]);
+  assert.deepEqual(r.probe, [true, false]);
+  assert.deepEqual(r.reihe, [['h~b1', 'g', 'h'], ['g', 'h'], ['g', 'h'], ['g', 'h'], ['g', 'h', 'h~b1']]); // Gleichstand: Held vor Begleiter
+  assert.deepEqual(r.wolf, [5, 1]);
+});

@@ -219,19 +219,20 @@ function TischHud({ mitglieder: mit, eigeneId: eig }) {
       ...reihe.map((e, i) => {
         let dran = k?.aktiv && e.id === k.dran,
           g = e.art === `gegner`,
-          lep = g ? anteil(e.g.lep ?? e.g.lepMax, e.g.lepMax) : anteil(e.m.lep, e.m.lepMax),
-          aup = g ? null : anteil(e.m.aup, e.m.aupMax);
+          bg = e.art === `begl`,
+          lep = bg ? anteil(e.b.lep, e.b.lepMax) : g ? anteil(e.g.lep ?? e.g.lepMax, e.g.lepMax) : anteil(e.m.lep, e.m.lepMax),
+          aup = g || bg ? null : anteil(e.m.aup, e.m.aupMax);
         return jsx(
-          g ? `div` : `button`,
+          g || bg ? `div` : `button`,
           {
-            class: `hud-port` + (dran ? ` dran` : ``) + (g ? ` gegner` : ``) + (e.id === eig ? ` eigen` : ``) + (lep <= 0.25 && (g ? e.g.lepMax : e.m.lepMax) ? ` kritisch` : ``),
+            class: `hud-port` + (dran ? ` dran` : ``) + (g ? ` gegner` : ``) + (bg ? ` begl` : ``) + (e.id === eig ? ` eigen` : ``) + (lep <= 0.25 && (g ? e.g.lepMax : bg ? e.b.lepMax : e.m.lepMax) ? ` kritisch` : ``),
             title: `${e.name}${k?.aktiv && typeof e.ini == `number` ? ` · INI ${e.ini}` : ``}`,
-            ...(g ? {} : { type: `button`, "aria-label": `${e.name}: Werte anzeigen`, onClick: () => setSel(e.id) }),
+            ...(g || bg ? {} : { type: `button`, "aria-label": `${e.name}: Werte anzeigen`, onClick: () => setSel(e.id) }),
             children: [
               jsx(`div`, {
                 class: `hud-bild`,
                 children: [
-                  g ? jsx(`span`, { class: `hud-skull`, children: `☠` }) : jsx(Avatar, { bild: e.m.bild || portraitPfad(e.m.klasse, e.m.geschlecht), name: e.name, groesse: 52 }),
+                  g || bg ? jsx(`span`, { class: `hud-skull`, children: bg ? `🐾` : `☠` }) : jsx(Avatar, { bild: e.m.bild || portraitPfad(e.m.klasse, e.m.geschlecht), name: e.name, groesse: 52 }),
                   k?.aktiv && typeof e.ini == `number` && jsx(`span`, { class: `hud-ini`, children: e.ini }),
                 ],
               }),

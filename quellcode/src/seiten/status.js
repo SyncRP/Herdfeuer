@@ -3357,7 +3357,6 @@ function fl({ r: e, onClose: t }) {
                           onChange: d,
                           min: 0,
                         }),
-                        jsx(`span`, { class: `grow small muted`, children: f ? `abgezogen` : `wird mit „Fertig“ abgezogen` }),
                       ],
                     }),
                     e.katalog && ritualVon(e.name)?.t === `Vertrautenzauber` && jsx(`div`, { children: [

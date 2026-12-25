@@ -498,7 +498,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
     beglName = (h, b) => (mitglieder?.[h]?.begleiter ?? []).find((x) => x.id === b)?.n ?? `Begleiter`,
     kampfK = d?.kampf,
     dranArt = kampfK?.aktiv && kampfK.dran ? (mitglieder?.[kampfK.dran] ? `held` : kampfK.gegner?.[kampfK.dran] ? `gegner` : null) : null,
-    dranName = dranArt === `held` ? mitglieder[kampfK.dran]?.held : dranArt === `gegner` ? kampfK.gegner[kampfK.dran]?.name : null,
+    dranName = dranArt === `held` ? mitglieder[kampfK.dran]?.held : dranArt === `gegner` ? kampfK.gegner[kampfK.dran]?.name : kampfK?.aktiv && /~/.test(kampfK.dran ?? ``) ? beglName(...kampfK.dran.split(`~`)) : null,
     gegner = k.gegner ?? {},
     pings = d?.kartepings ?? {},
     felder = k.felder ?? {},

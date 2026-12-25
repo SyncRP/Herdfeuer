@@ -103,6 +103,7 @@ import {
   qi,
 } from '../kern/liturgie.js';
 import {
+  ELEMENT_NEBEN,
   Aa,
   Pa,
   co,
@@ -1400,7 +1401,6 @@ function gi(e, t, n = Math.random) {
     wuerfel: D.wu.map((e) => ({
       w: e,
     })),
-    symbole: [aktionsSymbol(u.toLowerCase(), { ok: D.ok, krit: ae, patzer: D.typ === -1 })],
     schritte: i.schritte,
     patzer: D.typ === -1,
     kritisch: ae,
@@ -3895,30 +3895,21 @@ function WuerfelBild({ x, w20 }) {
 }
 // 1.143: Ergebnis auf einen Blick – Symbole im Stil der Würfel; Zahl steht in der Mitte
 const SYMBOLE = {
-  schaden: [[`polygon`, { class: `rand`, points: `50,2 60,19 77,10 77,29 96,31 85,47 99,60 81,67 85,86 67,83 60,101 48,87 33,99 29,81 10,83 17,65 2,55 17,44 7,27 26,27 29,8 43,20` }]],
+  schaden: [[`polygon`, { class: `rand`, points: `50.0,2.0 59.6,16.3 75.0,8.7 76.2,25.8 93.3,27.0 85.7,42.4 100.0,52.0 85.7,61.6 93.3,77.0 76.2,78.2 75.0,95.3 59.6,87.7 50.0,102.0 40.4,87.7 25.0,95.3 23.8,78.2 6.7,77.0 14.3,61.6 0.0,52.0 14.3,42.4 6.7,27.0 23.8,25.8 25.0,8.7 40.4,16.3` }]],
   wunde: [[`path`, { class: `rand`, d: `M50 3C62 24 86 44 86 68A36 35 0 0 1 14 68C14 44 38 24 50 3Z` }]],
-  asp: [[`path`, { class: `rand`, d: `M50 1 65 35 99 52 65 69 50 103 35 69 1 52 35 35Z` }]],
+  asp: [[`path`, { class: `rand`, d: `M50 1 69 33 99 52 69 71 50 103 31 71 1 52 31 33Z` }]],
   kap: [[`path`, { class: `kante stark`, d: `M50 2V14M50 90V102M0 52H12M88 52H100M15 17 23 25M77 79 85 87M85 17 77 25M23 79 15 87` }], [`circle`, { class: `rand`, cx: 50, cy: 52, r: 33 }]],
   lep: [[`path`, { class: `rand`, d: `M50 98C20 76 5 58 5 36C5 18 18 8 30 8C40 8 47 14 50 22C53 14 60 8 70 8C82 8 95 18 95 36C95 58 80 76 50 98Z` }]],
-  at: [[`path`, { class: `klinge`, d: `M8 6 18 6 72 66 62 76 8 16ZM92 6 82 6 28 66 38 76 92 16Z` }], [`path`, { class: `kante stark`, d: `M55 84 80 59M69 72 88 92M45 84 20 59M31 72 12 92` }]],
-  fk: [[`path`, { class: `kante stark`, d: `M26 6C84 14 90 78 30 100M26 6 30 100` }], [`path`, { class: `kante stark`, d: `M6 54H92M92 54 78 45M92 54 78 63M6 54 14 46M6 54 14 62` }]],
-  pa: [[`path`, { class: `rand`, d: `M50 4C62 13 76 17 92 17C93 58 80 86 50 101C20 86 7 58 8 17C24 17 38 13 50 4Z` }], [`path`, { class: `kante`, d: `M50 4V101M9 46H91` }]],
-  aw: [[`circle`, { class: `rand`, cx: 62, cy: 16, r: 11 }], [`path`, { class: `kante stark`, d: `M58 32 44 58 62 72 56 98M44 58 24 74 8 72M56 38 78 52 92 44M54 38 34 36 22 48` }]],
 };
 function SymbolBild({ art, wert, lbl }) {
   let f = SYMBOLE[art] ?? SYMBOLE.schaden;
   return jsx(`div`, { class: `w20 w-form w-symbol s-${art}`, children: [
     jsx(`svg`, { class: `w-umriss`, viewBox: `0 0 100 104`, role: `img`, "aria-label": [wert, lbl].filter((x) => x != null).join(` `), children: [
       ...f.map(([t, p], i) => jsx(t, p, i)),
-      wert != null && jsx(`text`, { class: `zahl`, x: 50, y: art === `wunde` ? 66 : art === `lep` ? 46 : 52, dy: `.355em`, "text-anchor": `middle`, children: wert }),
+      wert != null && jsx(`text`, { class: `zahl`, x: 50, y: art === `wunde` ? 66 : art === `lep` ? 49 : 52, dy: `.355em`, style: String(wert).length > 2 ? `font-size:27px` : void 0, "text-anchor": `middle`, children: wert }),
     ] }),
     lbl && jsx(`small`, { class: `w-lbl`, children: lbl }),
   ] });
-}
-/** Symbol zu Attacke, Parade, Ausweichen oder Schuss mit dem Ergebnis in Worten */
-function aktionsSymbol(art, r) {
-  let l = { at: [`Treffer`, `Daneben`], fk: [`Treffer`, `Daneben`], pa: [`Pariert`, `Nicht pariert`], aw: [`Ausgewichen`, `Getroffen`] }[art];
-  return { art, lbl: r.patzer ? `Patzer` : r.krit && (art === `at` || art === `fk`) ? `Kritisch` : l[r.ok ? 0 : 1] };
 }
 // 1.141: Rechenweg zuerst zugeklappt; „offen“ nur dort, wo er ausdrücklich verlangt wurde
 function WurfErgebnis({ e, kompakt: t = !1, offen = !1, symbole }) {
@@ -3937,7 +3928,8 @@ function WurfErgebnis({ e, kompakt: t = !1, offen = !1, symbole }) {
         }),
       jsx(`div`, {
         class: `wuerfel` + ((symbole ?? e.symbole)?.length ? ` mit-symbol` : ``),
-        children: [...(symbole ?? e.symbole ?? []).map((s, i) => jsx(SymbolBild, s, `s` + i)), (symbole ?? e.symbole)?.length > 0 && e.wuerfel.length > 2 && jsx(`i`, { class: `umbruch` }), ...e.wuerfel.filter((x) => !(x.s === 0 && (symbole ?? e.symbole)?.length)).map((e, t) =>
+        // 1.144: erst die Würfel, dann Schaden, Wunden und Kosten
+        children: [...e.wuerfel.filter((x) => !(x.s === 0 && (symbole ?? e.symbole)?.length)).map((e, t) =>
           jsx(
             `div`,
             {
@@ -3950,7 +3942,7 @@ function WurfErgebnis({ e, kompakt: t = !1, offen = !1, symbole }) {
             },
             t,
           ),
-        )],
+        ), (symbole ?? e.symbole)?.length > 0 && e.wuerfel.length > 2 && jsx(`i`, { class: `umbruch` }), ...(symbole ?? e.symbole ?? []).map((x, i) => jsx(SymbolBild, x, `s` + i))],
       }),
       jsx(`div`, {
         class: `ergebnis ` + (e.ok ? `ok` : `bad`) + ` ` + _a,
@@ -4242,6 +4234,10 @@ function WirkungBlock({ w }) {
       jsx(`div`, { class: `wirkung-text`, children: wk.teile.map((x, i) => (x.t !== void 0 ? x.t : jsx(`b`, { class: `wirkung-wert` + (x.art ? ` art` : ``), title: `${x.expr}${x.wuerfel?.length ? ` – Würfel ${x.wuerfel.join(`, `)}` : ``}`, children: [x.wert, x.wuerfel?.length ? jsx(`small`, { children: [` (${x.expr}: ${x.wuerfel.join(`+`)})`] }) : null] }, i))) }),
       jsx(BeschwoerungWahl, { name: w.name, p: wk.p }),
       wk.abstand && jsx(`div`, { class: `wirkung-abstand`, children: [jsx(`div`, { class: `small muted`, children: `Schaden nach Abstand vom Zentrum (LC S. 124):` }), jsx(`div`, { class: `row`, style: `gap:6px;flex-wrap:wrap`, children: wk.abstand.map((a) => jsx(`span`, { class: `chip`, children: [a.schritt === 1 ? `bis 1 Schritt` : `${a.schritt} Schritt`, `: `, jsx(`b`, { children: [a.tp, ` TP`] })] }, a.schritt)) })] }),
+      w.name === `Zorn der Elemente` && jsx(Fragment, { children: [
+        jsx(`label`, { class: `fl`, children: `Element` }),
+        jsx(`div`, { class: `chips`, children: Object.keys(ELEMENT_NEBEN).map((x) => jsx(`button`, { type: `button`, class: `chip` + (wk.element === x ? ` on` : ``), "aria-pressed": wk.element === x, onClick: () => ((w.element = x), (w.neben = ELEMENT_NEBEN[x](w.schaden[0]?.wert ?? 0)), setWk({ ...wk, element: x, neben: w.neben })), children: x }, x)) }),
+      ] }),
       wk.neben && jsx(`div`, { class: `small`, style: `margin-top:6px`, children: [jsx(`b`, { children: `Elementare Nebenwirkung (LC S. 123): ` }), wk.neben] }),
       wk.kosten && jsx(`div`, { class: `small`, style: `margin-top:6px`, children: [jsx(`b`, { children: `Kosten: ` }), wk.kosten.zeilen.join(`, `), w.name === `Fulminictus Donnerkeil` ? ` (höchstens so viele SP, wie AsP vorhanden sind)` : ``, wk.kosten.lep || wk.kosten.ersch ? ` – LeP und Erschöpfung werden mit dem AsP-Abzug unten abgebucht.` : ``] }),
       w.sonder?.anzahl && jsx(`div`, { class: `small`, style: `margin-top:8px`, children: w.sonder.einsatz ? w.sonder.einsatz(zfw) : `Eingesetzte Würfel (vor der Probe angesagt, höchstens ZfW ${zfw}):` }),
@@ -4274,7 +4270,6 @@ export {
   WirkungBlock,
   wirkungDauer,
   SymbolBild,
-  aktionsSymbol,
   wirkungKurz,
   EffektWerte,
   effektKurz,

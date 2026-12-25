@@ -1583,6 +1583,7 @@ function neueKampfrunde(e, t = Math.random) {
     text: i,
     aenderung: (e) => {
       ((e.kampf.effekte = (e.kampf.effekte ?? []).map((x) => (x.einheit === `KR` ? { ...x, rest: x.rest - 1 } : x)).filter((x) => x.rest > 0)),
+        (e.begleiter ?? []).forEach((b) => b.effekte?.length && (b.effekte = b.effekte.map((x) => (x.einheit === `KR` ? { ...x, rest: x.rest - 1 } : x)).filter((x) => x.rest > 0))),
         e.kampf.kr.nr++,
         (e.kampf.kr.akt = 0),
         (e.kampf.kr.aup = 0),
