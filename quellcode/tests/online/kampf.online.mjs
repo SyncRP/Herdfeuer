@@ -25,7 +25,7 @@ after(async () => {
 test('Meister legt einen Wolf aus dem Bestiarium an', async () => {
   const p = M.page;
   await reiter(M, 'Kampf');
-  await p.getByRole('button', { name: '+ Gegner / NSC' }).click();
+  await p.getByRole('button', { name: 'Gegner hinzufügen' }).click();
   await p.getByRole('button', { name: /^Aus dem Bestiarium wählen/ }).click();
   await p.getByPlaceholder('Suchen, z. B. Wolf, Shruuf, Dschinn …').fill('Wolf');
   await p.locator('.wesen-kopf', { has: p.locator('b', { hasText: /^Wolf$/ }) }).first().click();

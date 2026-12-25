@@ -2540,7 +2540,7 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
             jsx(`button`, {
               class: `btn ton grow`,
               onClick: () => setNeu({ id: null, name: ``, lepMax: 30, at: 12, pa: 8, rs: 1, ws: 6, iniBasis: 10, iniWurf: `1W6`, ini: null, tp: `1W6+4`, notiz: ``, anzahl: 1 }),
-              children: `+ Gegner / NSC`,
+              children: `Gegner hinzufügen`,
             }),
             gegner.length > 0 &&
               jsx(`button`, {
