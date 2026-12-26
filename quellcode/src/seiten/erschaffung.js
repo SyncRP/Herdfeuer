@@ -1,3 +1,4 @@
+import { _n } from '../kern/werte.js';
 import { mz } from '../zeichen.js';
 import { HANDWERK_BERUFE, berufVon } from '../daten/handwerker.js';
 import { SPEZ_WDS } from '../daten/talente.js';
@@ -365,6 +366,7 @@ function Prof2Wahl() {
           class: `small prof2-summe`,
           children: art === `frei` ? `Kostet ${w.gp} GP · ${w.ap} AP zusätzlich für Talente (von Hand).` : [`Kostet ${w.gp} GP (${art === `breit` ? `7` : `3`} + GP der Profession) · ${w.ap} AP zusätzlich für Talente · bis zu ${w.akt} Talente neu aktivieren.`],
         }),
+      p.art && jsx(`div`, { class: `small muted`, children: `LeP, AuP, MR und INI sowie Vor-/Nachteile und verbilligte SF der zweiten Profession rechnet die App nicht mit. Trage sie nach WdH selbst ein.` }),
       hinweis.map((t) => jsx(`div`, { class: `small prof2-warn`, children: t }, t)),
     ],
   });
@@ -893,6 +895,7 @@ function _u() {
             style: `margin-top:10px`,
             disabled: !n.zeilen.length,
             onClick: () => {
+              if (e.ers.startGebucht && !confirm(`Die Startwerte sind schon eingetragen. Noch einmal eintragen zählt Geld und Begabungen doppelt. Trotzdem?`)) return;
               let t = tc(e);
               (heldAendern(
                 (e) => {
@@ -931,6 +934,22 @@ function wdhVorschlag(e) {
   return t ? (t[e] ?? t[PROF_FIX[e]] ?? null) : null;
 }
 
+/** 1.156: gebuchte Zeilen der alten Profession wieder abziehen */
+function paketZurueck(h) {
+  for (let z of h.ers.pakete.filter((x) => x.quelle === `Profession` && x.gebucht)) {
+    let n = String(z.name).trim().toLowerCase(),
+      ziel = z.art === `Kampftalent` ? h.kampf.talente : z.art === `Zauber` ? h.zauber : z.art === `SF` ? h.sf : h.talente,
+      k = Object.keys(ziel ?? {}).find((x) => x.toLowerCase() === n),
+      feld = z.art === `Zauber` ? `zfw` : `taw`;
+    if (!k) continue;
+    if (z.art === `SF`) { ziel[k].bez === `frei` && delete ziel[k]; continue; }
+    let x = ziel[k];
+    ((x[feld] = (x[feld] ?? 0) - z.wert), (x.pk = (x.pk ?? 0) - z.wert));
+    z.art === `Kampftalent` && (x.at = Math.max(0, Math.min(x[feld], (x.at ?? 0) - (_n.get(k)?.art === `NK` ? Math.floor((z.wert + 1) / 2) : 0))));
+    x.pk <= 0 && x[feld] <= 0 && delete ziel[k];
+  }
+  h.ers.pakete = h.ers.pakete.filter((x) => x.quelle !== `Profession`);
+}
 function wdhZeilenUebernehmen(e, t) {
   let n = e.ers.pakete.filter((e) => e.quelle !== `Profession` || e.gebucht);
   for (let [e, r, i, a] of t.z)
@@ -977,6 +996,10 @@ function WdhPaketKarte() {
             jsx(`div`, { class: `small`, style: `margin-bottom:6px`, children: [
               `Rasse: `, e.rasse ? (_ra ? `${_ra.z.length} Zeilen (${_ra.q})` : _rk ? `keine Talentänderungen bzw. kein Vorschlag` : `…`) : `–`, ` · Kultur: `,
               e.kultur ? (_ku ? `${_ku.z.length} Zeilen (${_ku.q})` : _rk ? `noch kein Vorschlag – bitte von Hand eintragen` : `…`) : `–`] }),
+            e.ers.wdhProf && e.ers.wdhProf !== e.profession && e.ers.pakete.some((x) => x.quelle === `Profession` && x.gebucht) && jsx(`div`, { class: `hinweis`, children: [
+              `Gebucht ist noch das Paket von „${e.ers.wdhProf}“. `,
+              jsx(`button`, { class: `btn ton`, style: `margin-top:8px`, onClick: () => heldAendern((h) => (paketZurueck(h), wdhZeilenUebernehmen(h, t)), { art: `Erschaffung`, text: `Paket ${e.ers.wdhProf} zurückgenommen` }), children: `Zurücknehmen und ${e.profession} laden` }),
+            ] }),
             jsx(`div`, { children: [jsx(`b`, { children: `Profession vorausgewählt` }), ` · `, t.q] }),
             jsx(`div`, {
               class: `small muted`,

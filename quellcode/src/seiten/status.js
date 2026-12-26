@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: status (seit 1.93.4 aus app.js ausgelagert)
+import { zeigeMeldung } from '../app.js';
 import { ZielSenden } from './zielsenden.js';
 import { mz } from '../zeichen.js';
 import { EFFEKT_KATALOG } from '../daten/effektkatalog.js';
@@ -202,7 +203,8 @@ function EnergieKarte({ trank: _trank } = {}) {
     c = (e, t) =>
       heldAendern(
         (n) => {
-          n.energie[e] = s(e) + t;
+          // 1.156: nie über das Maximum, Verluste wirken wie im Kampf
+          t < 0 ? J(n, e, Math.max(t, e === `lep` ? t : -s(e)), !0) : (n.energie[e] = Math.max(s(e), Math.min(o(e), s(e) + t)));
         },
         {
           art: e
@@ -380,6 +382,7 @@ function WundenKarte() {
             : `#c81e28`,
     c = (e) => (e === 0 ? `var(--muted)` : e === 1 ? `#1b1d23` : `#fff`),
     l = (e, t) =>
+      aktHeld.value.wunden[e] + t < 0 || (e < 7 && aktHeld.value.wunden[e] + t > 3) ? zeigeMeldung(t < 0 ? `Dort ist keine Wunde.` : `Höchstens drei Wunden je Zone (WdS S. 108).`, !1) :
       heldAendern(
         (n) => {
           n.wunden[e] = Math.max(0, n.wunden[e] + t);
@@ -1107,7 +1110,7 @@ function HudWerte() {
     ],
     pw = p.filter(([k]) => (istFK ? k !== `AT` && k !== `PA` : k !== `FK`)),
     m = [
-      [`RS`, ruestungWerte(e.kampf).grs],
+      [`RS`, ruestungWerte(e.kampf, regelAn(e, `Zonen`)).grs],
       [`WS`, String(t.ws).replace(`.`, `,`)],
       [`MR`, t.mr],
       [`GS`, t.gs],
@@ -1424,7 +1427,7 @@ function KampfwerteKarte() {
       [`PA`, a?.pa ?? t.paBasis],
       [`FK`, o?.fk ?? t.fkBasis],
       [`Ausw.`, t.ausweichen],
-      [`RS`, ruestungWerte(e.kampf).grs],
+      [`RS`, ruestungWerte(e.kampf, regelAn(e, `Zonen`)).grs],
       [`WS`, String(t.ws).replace(`.`, `,`)],
       [`MR`, t.mr],
     ];
@@ -3161,7 +3164,11 @@ function fl({ r: e, onClose: t }) {
   return jsx(Sheet, {
     open: !0,
     onClose: () => {
-      (a(0), s(null), l(``), p(!1), h(!1), t());
+      (a(0), s(null), l(``), p(!1), h(!1));
+      // ein abgebrochener neuer Eintrag bleibt nicht leer stehen
+      let leer = aktHeld.value.magie.rituale.find((x) => x.id === e.id && !x.name?.trim());
+      leer && heldAendern((n) => (n.magie.rituale = n.magie.rituale.filter((x) => x.id !== e.id)));
+      t();
     },
     children: [
       jsx(`h3`, {
@@ -3779,6 +3786,7 @@ function ml({ open: e, onClose: t }) {
                 v: h,
                 set: l,
                 min: 0,
+                max: Math.max(0, heldWerte.value.lep - 1),
               }),
               !P(n, `Astrale Meditation`) &&
                 jsx(`div`, {
@@ -4823,7 +4831,10 @@ function vl({ af: e, onClose: t }) {
   return jsx(Sheet, {
     open: !0,
     onClose: () => {
-      (c(``), u(!1), o(null), t());
+      (c(``), u(!1), o(null));
+      let leer = aktHeld.value.magie.artefakte.find((x) => x.id === e.id && !x.name?.trim());
+      leer && heldAendern((n) => (n.magie.artefakte = n.magie.artefakte.filter((x) => x.id !== e.id)));
+      t();
     },
     children: [
       jsx(`h3`, {
@@ -5590,6 +5601,7 @@ function schnellSchritt(e, t, n) {
     let n = { stufen: 1, verschiebung: a.vorschlag, seEinsatz: 0, lern: 0, lehren: 10 },
       o = Fo(r, i, a, n);
     if (o.fehler) return o.fehler;
+    if (a.unfaehig && !r.ers.fertig) return `Unfähigkeit: bei der Erschaffung nicht steigerbar (WdH).`;
     let s = Js(r, i);
     if (o.kosten > s) return `Nicht genug ${r.ers.fertig ? `AP` : `Talent-AP`} (${s}).`;
     heldAendern((e) => Io(e, a, o, n, Math.floor((o.neu - (a.wert ?? 0) + 1) / 2)), {

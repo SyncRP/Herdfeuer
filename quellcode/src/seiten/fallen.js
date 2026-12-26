@@ -44,7 +44,7 @@ function fallenSuchMods(e, w) {
   w.schwach && z.push([`Eingeschränkter Sinn`, 5]);
   if (w.angst) for (let a of [`Dunkelangst`, `Raumangst`]) e.vn?.[a]?.stufe && z.push([`${a} (halber Wert)`, runden(e.vn[a].stufe / 2)]);
   w.hilfe && z.push([`Hilfsmittel`, -w.hilfe]);
-  w.sonst && z.push([`Sonstiges`, w.sonst]);
+  w.sonst && z.push([`Modifikator (eingegeben)`, w.sonst]);
   return z;
 }
 var summe = (z) => z.reduce((s, x) => s + x[1], 0);
@@ -116,7 +116,7 @@ function falleEntschaerfen(e, t, w, n = Math.random) {
   w.meister && !nurSumme && z.push([`Meisterlicher Fallenbauer`, w.meister]);
   z.push(...fallenLicht(e, w.hell).zeilen);
   w.werkzeug && z.push([{ '-7': `Außergewöhnlich gutes Werkzeug`, '-3': `Hochwertiges Werkzeug`, 3: `Unpassendes Werkzeug`, 7: `Fehlendes Werkzeug` }[w.werkzeug], w.werkzeug]);
-  w.sonst && z.push([`Sonstiges`, w.sonst]);
+  w.sonst && z.push([`Modifikator (eingegeben)`, w.sonst]);
   for (let [k, v] of z) a.z(k, mitVorzeichen(v));
   let r = talentProbe(e, t, w.talent, { mod: summe(z), spez: spezListe(e.talente[w.talent]).some((s) => /falle/i.test(s.n)), sf: {} }, n),
     ziel = falleZiel(w),
@@ -135,7 +135,7 @@ function falleForamen(e, t, w, n = Math.random) {
   let a = new RechenSchritte(),
     s = w.schwer + w.meister,
     z = [[`halbe Schwierigkeit der Falle (${s})`, runden(s / 2)]];
-  w.sonst && z.push([`Sonstiges`, w.sonst]);
+  w.sonst && z.push([`Modifikator (eingegeben)`, w.sonst]);
   for (let [k, v] of z) a.z(k, mitVorzeichen(v));
   let r = nurProbe(va(e, t, `Foramen Foraminor`, { mod: summe(z) }, n));
   r.ok || (kosten = Math.ceil(kosten / 2));
@@ -179,13 +179,14 @@ function FallenFenster() {
   let e = aktHeld.value,
     t = heldWerte.value,
     [teil, setTeil] = useState(fallenOffen.value === `ent` ? `ent` : `such`),
-    [name, setName] = useState(``),
+    [name, setName] = useState(e.falle?.name ?? ``),
     [w, setW] = useState(() => ({ tarn: 5, schwer: 5, tap: 0, meister: 0, licht: `fackel`, hell: 10, plan: 0, hilfe: 0, sonst: 0, angst: !0, instinkt: !0, nase: `plus`, hoehle: !1, sinn: !1, schwach: !1, werkzeug: 0, talent: [`Schlösser Knacken`, `Feinmechanik`].sort((x, y) => (e.talente[y]?.taw ?? -9) - (e.talente[x]?.taw ?? -9))[0], rettung: `kb`, tp: `1W6`, rs: !0, tpA: !1, fAsp: 2 })),
     [erg, setErg] = useState(null),
     [folgen, setFolgen] = useState([]),
     [fMsg, setFMsg] = useState(``),
     setze = (k) => (v) => (setW({ ...w, [k]: v }), k !== `rettung` && setErg(null)),
-    stand = e.falle ?? null,
+    // der Fortschritt gehört zur gewählten Falle
+    stand = e.falle && (e.falle.name ?? ``) === name ? e.falle : null,
     f = FALLEN.find((x) => x.n === name),
     waehle = (n) => {
       let x = FALLEN.find((y) => y.n === n);
@@ -231,7 +232,7 @@ function FallenFenster() {
             [`Neugier`, `Goldgier`].map((s) => vn(s) && jsx(Zeile, { t: `${s} angesprochen`, s: `erst Selbstbeherrschung, erschwert um den halben Wert`, an: !!w[s], set: setze(s) }, s)),
             gabeWert(e, `Zwergennase`) !== null &&
               jsx(Fragment, { children: [jsx(`label`, { class: `fl`, children: `Zwergennase` }), jsx(G, { value: w.nase, options: [[`plus`, `½ TaW addieren`], [`probe`, `eigene Probe`], [``, `nicht`]], onChange: setze(`nase`) })] }),
-            jsx(Q, { l: `Sonstiges`, v: w.sonst, set: setze(`sonst`), min: -20, max: 20 }),
+            jsx(Q, { l: `Weiterer Modifikator`, v: w.sonst, set: setze(`sonst`), min: -20, max: 20 }),
             jsx(`div`, { class: `small`, style: `margin-top:12px`, children: [`Gesamtzuschlag `, jsx(`b`, { children: mitVorzeichen(summe(fallenSuchMods(e, w))) })] }),
             jsx(`button`, { class: `btn block`, style: `margin-top:10px`, onClick: () => zeige(falleSuchen(e, t, w)), children: `Nach Fallen suchen` }),
           ],
@@ -247,7 +248,7 @@ function FallenFenster() {
             licht,
             jsx(`label`, { class: `fl`, children: `Werkzeug` }),
             jsx(`div`, { class: `chips`, children: [[-7, `außergewöhnlich −7`], [-3, `hochwertig −3`], [0, `normal`], [3, `unpassend +3`], [7, `fehlt +7`]].map(([v, l]) => jsx(`button`, { class: `chip` + (w.werkzeug === v ? ` on` : ``), onClick: () => setze(`werkzeug`)(v), children: l }, v)) }),
-            jsx(Q, { l: `Sonstiges`, v: w.sonst, set: setze(`sonst`), min: -20, max: 20 }),
+            jsx(Q, { l: `Weiterer Modifikator`, v: w.sonst, set: setze(`sonst`), min: -20, max: 20 }),
             ziel > 0 &&
               jsx(`div`, {
                 class: `hinweis`,
@@ -265,7 +266,7 @@ function FallenFenster() {
               onClick: () => {
                 let r = falleEntschaerfen(e, t, { ...w, stand: ziel ? stand : null });
                 zeige(r);
-                heldAendern((h) => { r.stand ? (h.falle = r.stand) : delete h.falle; });
+                heldAendern((h) => { r.stand ? (h.falle = { ...r.stand, name }) : delete h.falle; });
               },
               children: ziel ? `Eine Spielrunde arbeiten` : `Entschärfen`,
             }),

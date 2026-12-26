@@ -3091,7 +3091,7 @@ function MeisterPost() {
                         : a.art === `schaden`
                         ? `${a.beglName ? `${a.beglName}: ` : ``}Treffer: ${a.tp} ${a.tpA ? `TP(A)` : `TP`}${a.zone >= 0 ? ` · ${ZONEN[a.zone]}` : ``}${a.rs ? `` : ` · ohne RS`}`
                         : a.art === `hilfeAn`
-                        ? `${a.von} hilft dir: ${a.name}${a.lep ? ` (+${a.lep} LeP)` : ``}${a.wunde ? `, schließt eine Wunde` : ``}`
+                        ? `${a.von} hilft dir: ${a.name}${a.lep ? ` (+${a.lep} LeP)` : ``}${a.wunde ? `, schließt eine Wunde` : ``}${a.behandlung ? ` (+${a.behandlung} LeP bei der nächsten Regeneration)` : ``}`
                         : `${a.beglName ? `${a.beglName}: ` : ``}Zustand: ${a.name}${a.wirkung ? ` (${a.wirkung})` : ``}`,
                   }),
                   a.text && jsx(`div`, { class: `small muted`, children: a.text }),
@@ -3118,6 +3118,7 @@ function MeisterPost() {
                           erledigen(e, id);
                           // 1.155: Heilung und Zauber von Mitspielern, Zustände mit Werten
                           if (a.lep > 0) J(e, `lep`, Math.min(a.lep, Math.max(0, berechneWerte(e).lepMax - berechneWerte(e).lep)));
+                          a.behandlung > 0 && (e.verw.behandlung = Math.max(Number(e.verw.behandlung) || 0, Math.min(15, Number(a.behandlung) || 0)));
                           a.wunde && ((i) => i >= 0 && e.wunden[i]--)(e.wunden.findIndex((x) => x > 0));
                           a.eff && (e.kampf.effekte = [...(e.kampf.effekte ?? []), { ...a.eff, id: Kn(), name: a.name }]);
                           a.eff?.mods?.aup && typeof e.energie.aup === `number` && (e.energie.aup += a.eff.mods.aup);

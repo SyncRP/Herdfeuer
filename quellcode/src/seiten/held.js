@@ -209,7 +209,7 @@ function No(e, t, n) {
     if (e !== `BEGABUNG` && e !== `UNFAEHIG`) continue;
     let l = (c.ziel ?? ``).trim().toLowerCase();
     if (!l) continue;
-    let u = l === a;
+    let u = l === a || l.split(/\s*[,;]\s*/).includes(a);
     (!u && t === `zau`
       ? (u = !!i && i.includes(l))
       : !u &&
@@ -333,7 +333,9 @@ function Po(e, t, n, r) {
       ((a = _n.get(r).spalte),
         (o = e.kampf.talente[r]?.taw ?? null),
         (c = e.kampf.talente[r]?.se ?? 0),
-        (u = `Kampftalent ${r}`));
+        (u = `Kampftalent ${r}`),
+        // höchste Eigenschaft der Basiswerte +3 (WdS S. 13)
+        (s = p(_n.get(r).art === `FK` ? [`IN`, `FF`, `KK`] : [`MU`, `GE`, `KK`], f)));
     else if (n === `rk`) {
       let t = e.magie.rk.find((e) => e.id === r);
       ((a = t.spalte), (o = t.rkw), (c = t.se ?? 0), (u = t.name));
@@ -390,9 +392,12 @@ function Fo(e, t, n, r) {
         (i.fehler = `Höchstens ${n.max - e} Stufe(n) möglich (Maximum ${n.max}).`),
         i
       );
+    // 1.156: Spezielle Erfahrung auf Eigenschaften: eine Stufe in Spalte G (WdS S. 163)
+    i.seEinsatz = Math.max(0, Math.min(r.seEinsatz, n.se, 1));
     for (let t = 1; t <= a; t++) {
-      let r = jo(n.spalte, e + t);
-      ((i.kosten += r), i.detail.push(`${e + t - 1} → ${e + t}: ${r} AP`));
+      let sp = t <= i.seEinsatz ? Mo(n.spalte, -1).sp : n.spalte,
+        r = jo(sp, e + t) * (miserabel(aktHeld.value, n.name) ? 2 : 1);
+      ((i.kosten += r), i.detail.push(`${e + t - 1} → ${e + t}${t <= i.seEinsatz ? ` (Spalte ${sp}, SE)` : ``}: ${r} AP`));
     }
     return (
       (i.neu = e + a),
@@ -437,12 +442,15 @@ function Fo(e, t, n, r) {
       (i.fehler = `Ein Lehrmeister braucht mindestens TaW 7 in Lehren (WdS S. 167).`),
       i
     );
+  // 1.156: Begabung und Spezielle Erfahrung sind nicht kumulativ, die größte Erleichterung zählt (WdS S. 167)
   i.seEinsatz = Math.max(0, Math.min(r.seEinsatz, n.se, a));
+  let schon = r.verschiebung < 0 && n.begabung;
+  schon && i.seEinsatz && i.warn.push(`Begabung und Spezielle Erfahrung zählen nicht zusammen – die Erfahrung bringt hier nichts.`);
   let c = n.wert ?? 0,
     l = n.wert === null;
   for (let e = 1; e <= a; e++) {
     let t = s === 1 ? -1 : s === 3 ? (!l && c + 1 > 10 ? 2 : 1) : 0;
-    e <= i.seEinsatz && --t;
+    e <= i.seEinsatz && !schon && --t;
     let n = t ? Mo(o, t).sp : o,
       r;
     (l
@@ -494,6 +502,7 @@ function Io(e, t, n, r, i = 0) {
   ) {
     case `eig`:
       e.eig[a].gest += n.neu - t.wert;
+      n.seEinsatz && (e.verw.se.eig[a] = o);
       break;
     case `basis`:
       e.zukauf[a] = n.neu;
@@ -537,6 +546,10 @@ function Io(e, t, n, r, i = 0) {
   }
 }
 
+/** Miserable Eigenschaft: steigt nur zu doppelten Kosten (WdH S. 266); welche, steht unter „Gilt für“ */
+const miserabel = (h, eig) => RegExp(`\\b${eig}\\b`, `i`).test(h?.vn?.[`Miserable Eigenschaft`]?.ziel ?? ``);
+/** Spalte, die beim Steigern gilt (Begabung, Unfähigkeit, Hauszauber …), damit Senken den bezahlten Preis erstattet */
+const spalteBezahlt = (t) => (t.vorschlag ? Mo(t.spalte, t.vorschlag).sp : t.spalte);
 function Lo(e, t) {
   if (t.art === `eig`) {
     if (e.eig[t.name].gest <= 0)
@@ -546,7 +559,7 @@ function Lo(e, t) {
         text: ``,
         fehler: `Es gibt keine Steigerung zum Zurücknehmen ('Gesteigert' = 0).`,
       };
-    let n = jo(t.spalte, t.wert);
+    let n = jo(t.spalte, t.wert) * (miserabel(e, t.name) ? 2 : 1);
     return {
       kosten: n,
       neu: t.wert - 1,
@@ -579,7 +592,7 @@ function Lo(e, t) {
       fehler: `${t.name} ist nicht aktiviert.`,
     };
   if (t.wert === 0) {
-    let e = jo(t.spalte, 0);
+    let e = jo(spalteBezahlt(t), 0);
     return {
       kosten: e,
       neu: null,
@@ -587,7 +600,7 @@ function Lo(e, t) {
       fehler: ``,
     };
   }
-  let n = jo(t.spalte, t.wert);
+  let n = jo(spalteBezahlt(t), t.wert);
   return {
     kosten: n,
     neu: t.wert - 1,
@@ -620,7 +633,7 @@ function Ro(e, t, n, r = !1) {
     case `kt`:
       n.neu === null
         ? delete e.kampf.talente[i]
-        : ((e.kampf.talente[i].taw = n.neu), r && e.kampf.talente[i].at--);
+        : ((e.kampf.talente[i].taw = n.neu), r && e.kampf.talente[i].at--, (e.kampf.talente[i].at = Math.max(0, Math.min(n.neu, e.kampf.talente[i].at ?? 0))));
       break;
     case `rk`: {
       let t = e.magie.rk.find((e) => e.id === i);
@@ -765,9 +778,15 @@ function Jo(e, t, n = Math.random) {
     // 1.136: Verwöhnt ohne Bett unter einem Dach (WdH S. 273), Sucht auf Entzug (WdH S. 271)
     verw = t.ohneBett ? Number(e.vn?.[`Verwöhnt`]?.stufe) || 0 : 0,
     entz = t.entzug ? Math.max(1, Math.round((Number(e.vn?.Sucht?.stufe) || 0) / 3)) : 0,
+    // 1.156: unter sechs Stunden Schlaf keine Regeneration; Behandlung und Kälte
+    kurz = Number(t.stunden) < 6,
+    behandelt = Number(e.verw.behandlung) || 0,
+    kalt = Number(t.kalt) || 0,
+    heimweh = t.heimweh ? 1 : 0,
     inBonus = -verw + (schlafk ? 1 : t.raum === `meditation` ? 2 : 0) + arB;
   // Die luxuriöse Schlafstätte ersetzt Lagerplatz und einen eingegebenen Schlafplatz-Bonus
   schlafk && ((l = 0), (d = !1), (t = { ...t, umst: Math.min(0, t.umst || 0) }));
+  delete r.verw.behandlung;
   a.z(`LeP: 1W6`, f);
   // 1.64: alle gewürfelten Würfel anzeigen (LeP-W6, KO-W20, AsP-W6, IN-W20)
   let wl = [{ w: f, s: 6, lbl: `LeP 1W6` }];
@@ -789,6 +808,9 @@ function Jo(e, t, n = Math.random) {
       : u && (a.z(`Wasser-/Nahrungsmangel`, mitVorzeichen(u)), (f += u)),
     f < 0 && (f = 0),
     d && (a.z(`Lagerplatz-Patzer: keine Regeneration`, `0`), (f = 0)),
+    behandelt > 0 && f > 0 && (a.z(`Heilkunde Wunden`, `+${behandelt}`), (f += behandelt)),
+    kalt && (a.z(`Kälte: Regeneration vermindert (WdS S. 146)`, mitVorzeichen(-kalt)), (f = Math.max(0, f - kalt))),
+    kurz && (a.z(`Unter 6 Stunden Schlaf: keine Regeneration (WdS S. 158)`, `0`), (f = 0)),
     t.krank && (a.z(`Held ist erkrankt: keine LeP-Regeneration (WdS S. 160)`, `0`), (f = 0)),
     entz && (a.z(`Auf Entzug: keine Regeneration (WdH S. 271)`, `0`), (f = 0), (r.erschoepfung = (r.erschoepfung ?? 0) + entz), a.z(`Auf Entzug: Erschöpfung`, `+${entz}`)),
     a.z(`= LeP-Regeneration`, f),
@@ -841,6 +863,9 @@ function Jo(e, t, n = Math.random) {
     (c && (a.z(`Entrückung (WdG S. 244)`, mitVorzeichen(-c)), (e -= c)),
       e < 0 && (e = 0),
       d && (e = 0),
+      heimweh && e > 0 && (a.z(`Heimwehkrank, fern der Heimat (WdH S. 264)`, `−1`), e--),
+      kalt && e > 0 && (a.z(`Kälte`, mitVorzeichen(-kalt)), (e = Math.max(0, e - kalt))),
+      kurz && (a.z(`Unter 6 Stunden Schlaf: keine Regeneration`, `0`), (e = 0)),
       t.krank && e > 1 && (a.z(`Held ist erkrankt: nur 1 AsP`, `1`), (e = 1)),
       // 1.135: länger als eine Stunde Metallrüstung getragen – keine AsP (WdZ S. 32)
       t.metall && e > 0 && (a.z(`Metallrüstung getragen: keine AsP-Regeneration (WdZ S. 32)`, `0`), (e = 0)),
@@ -1173,7 +1198,7 @@ function hs(e, t, n = Math.random) {
               `BTN`,
               `BWN`,
               `BWTN`,
-            ][e <= 9 ? 0 : e - 8]
+            ][e <= 9 ? 0 : e - 9]
           : e <= 4
             ? ``
             : e === 5
@@ -1514,11 +1539,13 @@ function xs(e, t, n, r = Math.random) {
     l = !1,
     u = 0,
     d = [];
-  if (n !== 3 && i.talente.Körperbeherrschung) {
+  // das beste passende Talent (WdS S. 143)
+  let bestes = [`Körperbeherrschung`, `Akrobatik`, `Athletik`].filter((x) => i.talente[x]).sort((x, y) => (i.talente[y].taw ?? 0) - (i.talente[x].taw ?? 0))[0];
+  if (n !== 3 && bestes) {
     let e = talentProbe(
       i,
       a,
-      `Körperbeherrschung`,
+      bestes,
       {
         mod: Math.min(10, s),
       },
@@ -1528,8 +1555,8 @@ function xs(e, t, n, r = Math.random) {
       (u = e.punkte ?? 0),
       d.push(...e.wuerfel),
       o.z(
-        `Körperbeherrschung +${Math.min(10, s)}`,
-        e.text.replace(`Körperbeherrschung: `, ``),
+        `${bestes} +${Math.min(10, s)}`,
+        e.text.replace(`${bestes}: `, ``),
       ));
   }
   let f = 0,
@@ -1591,8 +1618,11 @@ function Cs(e, t, n, r, i = Math.random) {
 function Ts(e, t, n, r = Math.random) {
   let i = structuredClone(e),
     a = new RechenSchritte(),
-    o = [1, 1, 2, 3, 4, 5][t - 1],
+    // Hitzeempfindlich: eine Kategorie früher (WdS S. 146)
+    empf = vnWirkungS(i, `Hitzeempfindlichkeit`) ? 1 : 0,
+    o = [1, 1, 2, 3, 4, 5][Math.min(5, t - 1 + empf)],
     s = 0;
+  empf && a.z(`Hitzeempfindlichkeit: eine Kategorie höher`, ``);
   for (let e = 0; e < o; e++) s += Y(6, r);
   return (
     a.z(`TP(A) (${o}W6)`, s),
@@ -1625,11 +1655,12 @@ function Es(e, t, n, r = Math.random) {
     (o = Math.max(0, o)),
     J(i, `lep`, -o));
   let s = berechneWerte(e).eig.KO;
+  o > s / 2 && regelAn(i, `Wunden`) && (i.wunden[7] = Math.min(3, (i.wunden[7] ?? 0) + 1));
   return {
     erg: {
       titel: `Feuerschaden`,
       ok: o === 0,
-      text: `Feuer: ${o} SP${o > s / 2 ? ` – mehr als KO/2: Wunde!` : ``}`,
+      text: `Feuer: ${o} SP${o > s / 2 ? ` – mehr als KO/2: eine Wunde eingetragen` : ``}`,
       wuerfel: [],
       schritte: a.schritte,
     },
@@ -1744,7 +1775,9 @@ function Ns(e, t, n = Math.random) {
   let f = d === 1 || (d !== 20 && d <= u),
     p;
   if (t.art === 2 || t.art === 4)
-    p = `${t.art === 4 ? `Wundfieber-Probe` : `Ansteckung (${c}, Stufe ${s})`}: KO-Probe ${f ? `gelungen – keine Ansteckung` : `misslungen – der Held erkrankt${t.art === 4 ? ` an Wundfieber (Stufe 6, Beginn nach 1 Tag)` : ``} (unter Zustände eintragen)`}`;
+    (p = `${t.art === 4 ? `Wundfieber-Probe` : `Ansteckung (${c}, Stufe ${s})`}: KO-Probe ${f ? `gelungen – keine Ansteckung` : `misslungen – der Held erkrankt${t.art === 4 ? ` an Wundfieber (Stufe 6, Beginn nach 1 Tag)` : ``} (steht unter Zustände)`}`,
+      // 1.156: die Krankheit gleich eintragen
+      f || r.verw.zustaende.push({ id: Kn(), name: t.art === 4 ? `Wundfieber` : c, art: `Krankheit`, wirkung: ``, stufe: t.art === 4 ? `6` : String(s), beginn: t.art === 4 ? `nach 1 Tag` : ``, dauer: null, rest: null, aktiv: !0, notiz: `` }));
   else {
     let e = _i(t.schaden || `0`, n).summe;
     ((e = Math.max(0, e)),
@@ -2079,6 +2112,12 @@ function Qs(e, t) {
           t: `Talent-AP übrig: ${s}`,
         },
   );
+  // 1.156: offene Paketzeilen, Mindest-Sozialstatus, fehlende Zauber
+  let offenP = (e.ers.pakete ?? []).filter((x) => !x.gebucht && x.name?.trim()).length,
+    soMin = professionDaten.get(e.profession)?.soMin;
+  offenP && n.push({ s: `offen`, t: `${offenP === 1 ? `Eine Paketzeile ist` : `${offenP} Paketzeilen sind`} noch nicht gebucht (Schritt „Pakete“)` });
+  typeof soMin == `number` && (Number(e.so) || 0) < soMin && n.push({ s: `fehler`, t: `Sozialstatus ${Number(e.so) || 0} liegt unter dem Mindestwert ${soMin} der Profession` });
+  (e.vn?.Vollzauberer || e.vn?.Halbzauberer) && !Object.keys(e.zauber ?? {}).length && n.push({ s: `offen`, t: `Noch keine Zauber gewählt: Zauber in der Magie-Ansicht aktivieren (WdH S. 165f.)` });
   let c = Zs(e, t);
   (n.push(
     c.text
@@ -2249,7 +2288,16 @@ function tc(e) {
   );
 }
 
-function nc(e) {
+const SCHRIFT_ZU = { Garethi: `Kusliker Zeichen`, Bosparano: `Kusliker Zeichen`, Aureliani: `Imperiale Zeichen`, Zyklopäisch: `Kusliker Zeichen`, Thorwalsch: `Hjaldingsche Runen`, Hjaldingsch: `Hjaldingsche Runen`, Tulamidya: `Tulamidya`, 'Ur-Tulamidya': `Ur-Tulamidya`, Isdira: `Isdira`, Asdharia: `Asdharia`, Rogolan: `Rogolan`, Angram: `Angram`, Rssahh: `Chrmk`, Alaani: `Altes Alaani`, Kemi: `Altes Kemi`, Mahrisch: `Mahrische Glyphen` };
+/** Sprache bzw. Schrift zur gewählten Muttersprache; leer, wenn keine zugeordnet ist */
+function mutterVon(h, art) {
+  let m = String(h?.ers?.mutter ?? ``).replace(/^Sprachen kennen: /, ``);
+  return art === `Schrift` ? (SCHRIFT_ZU[m] ?? ``) : m;
+}
+function nc(e, h) {
+  // 1.156: „Muttersprache“ meint die Sprache aus dem Schritt davor
+  let mutter = /^(schrift der )?muttersprache$|meist die der muttersprache/i.test(e.name) ? mutterVon(h, e.art) : ``;
+  if (mutter) e = { ...e, name: mutter };
   return e.art === `Sprache`
     ? talentDaten.has(e.name)
       ? e.name
@@ -2267,7 +2315,7 @@ function rc(e) {
     r = [];
   for (let e of t.ers.pakete) {
     if (e.gebucht || !e.name.trim()) continue;
-    let i = nc(e).trim(),
+    let i = nc(e, t).trim(),
       a = !1;
     if (e.art === `Talent` || e.art === `Sprache` || e.art === `Schrift`) {
       let n = [...talentDaten.keys()].find(
@@ -2521,7 +2569,10 @@ function hc() {
     h = Lo(t, p),
     g = e.art === `kt` && _n.get(e.name)?.art === `NK`,
     _ = m.neu - (p.wert ?? 0),
-    v = s ?? Math.floor((_ + 1) / 2),
+    // Vorgabe: Attacke und Parade abwechselnd
+    atJetzt = t.kampf.talente[e.name]?.at ?? 0,
+    v = s ?? Math.max(0, Math.min(_, Math.ceil(m.neu / 2) - atJetzt)),
+    unterschied = g && _ > 0 ? Math.abs(2 * (atJetzt + v) - m.neu) : 0,
     y = Js(t, n),
     b = m.kosten <= y;
   return jsx(Sheet, {
@@ -2578,6 +2629,7 @@ function hc() {
                 min: 1,
                 max: 30,
               }),
+              e.art === `eig` && p.se > 0 && jsx(Q, { l: `Spezielle Erfahrung einsetzen (eine Stufe, eine Spalte günstiger)`, v: Math.min(1, a.seEinsatz), set: (n) => o({ ...a, seEinsatz: n }), min: 0, max: 1 }),
               e.art !== `eig` &&
                 e.art !== `basis` &&
                 jsx(Fragment, {
@@ -2699,6 +2751,7 @@ function hc() {
                   min: 0,
                   max: _,
                 }),
+              unterschied > 5 && jsx(`div`, { class: `hinweis`, children: `Zwischen Attacke und Parade dürfen höchstens 5 Punkte Unterschied liegen (WdS S. 19), hier wären es ${unterschied}.` }),
               m.fehler
                 ? jsx(`div`, {
                     class: `hinweis`,
@@ -3574,7 +3627,7 @@ function _c() {
               jsx(`button`, {
                 class: `btn grow`,
                 onClick: b,
-                children: [`Buchen (`, (l * zo[s]) / 100, ` S)`],
+                children: [`Buchen (`, String((l * zo[s]) / 100).replace(`.`, `,`), ` S)`],
               }),
             ],
           }),
@@ -3826,7 +3879,7 @@ function TrankBereich(p) {
         onClick: () =>
           w(() => {
             let e = trankTrinken(n, { typ: typId, qual, formel, ziel, name, invId: gewInv?.item.id });
-            (C(e.erg), fc(e.erg, `Trank`, e.h), gewInv && (gewInv.item.anzahl ?? 1) <= 1 && p.setTInv(null));
+            (C(e.erg), fc(e.erg, `Trank`, e.h), gewInv && (gewInv.item.anzahl ?? 1) <= 1 && (p.setTInv(null), p.setTTyp(`frei`)));
           }),
         children: `Trinken & würfeln`,
       }),
@@ -3868,6 +3921,8 @@ function ErholungSheet({ open: e, onClose: t, start: _start }) {
     [metall, setMetall] = useState(null),
     [ohneBett, setOhneBett] = useState(!1),
     [entzug, setEntzug] = useState(!1),
+    [kalt, setKalt] = useState(0),
+    [heimweh, setHeimweh] = useState(!1),
     [raum, setRaum] = useState(``),
     [tQual, setTQual] = useState(`C`),
     [tInv, setTInv] = useState(null),
@@ -3882,6 +3937,9 @@ function ErholungSheet({ open: e, onClose: t, start: _start }) {
     if (!e) return;
     let t = _start || `nacht`;
     (C(null), te(``), setTInv(null));
+    // jede Nacht beginnt mit frischen Angaben; Krankheit kommt aus den Zuständen
+    auftrag || (s(0), l(8), setRaum(``));
+    (setKrank((n?.verw?.zustaende ?? []).some((z) => z.aktiv && z.art === `Krankheit`)), setMetall(null), setOhneBett(!1), setEntzug(!1), setKalt(0), setHeimweh(!1), x(Math.min(0, r?.lep ?? 0)), _(0), h(0));
     t === `trank-asp`
       ? (a(`trank`), setTTyp(`zauber`), setTZiel(`asp`))
       : t === `trank` || t === `trank-lep`
@@ -4002,6 +4060,9 @@ function ErholungSheet({ open: e, onClose: t, start: _start }) {
                 s: `Verwöhnt: KO- und IN-Probe +${n.vn[`Verwöhnt`].stufe}, bei Misslingen 1 Punkt weniger (WdH S. 273)`,
                 children: jsx(SchalterFeld, { checked: ohneBett, onChange: setOhneBett, label: `Kein Bett unter einem Dach` }),
               }),
+            jsx(Q, { l: `Kälte (Punkte weniger LeP und AsP)`, v: kalt, set: setKalt, min: 0, max: 8 }),
+            !!n.vn?.Heimwehkrank && r.magiebegabt && jsx(Wl, { t: `Fern der Heimat`, s: `Heimwehkrank: 1 AsP weniger (WdH S. 264)`, children: jsx(SchalterFeld, { checked: heimweh, onChange: setHeimweh, label: `Fern der Heimat` }) }),
+            Number(n.verw.behandlung) > 0 && jsx(`div`, { class: `small`, style: `margin-top:8px`, children: `Heilkunde Wunden: +${n.verw.behandlung} LeP in dieser Nacht.` }),
             !!n.vn?.Sucht &&
               jsx(Wl, {
                 t: `Auf Entzug`,
@@ -4025,6 +4086,8 @@ function ErholungSheet({ open: e, onClose: t, start: _start }) {
                     krank,
                     ohneBett,
                     entzug,
+                    kalt,
+                    heimweh,
                     raum,
                     metall: r.magiebegabt && (metall ?? traegtMetall(n)),
                   });
@@ -4694,6 +4757,7 @@ function Sc({ zeige: e }) {
           }),
           jsx(`button`, {
             class: `btn ton kachel`,
+            disabled: n.wolken === `–`,
             onClick: () => a(!0),
             children: kachel(`📅`, `Folgetag`),
           }),
@@ -4870,6 +4934,7 @@ function Cc({ zeige: e }) {
                 {
                   t: e,
                   children: jsx(SchalterFeld, {
+                    disabled: !n.vorteile[e] && s >= Math.max(0, n.qual),
                     checked: !!n.vorteile[e],
                     onChange: (t) =>
                       heldAendern((n) => {
@@ -4904,6 +4969,7 @@ function wc() {
   let e = aktHeld.value,
     [t, n] = useState(null),
     r = e.verw.zustaende.find((e) => e.id === t),
+    kalt = e.kampf.effekte?.find((x) => x.name === `Kältestarre`),
     i = (e) => heldAendern((n) => e(n.verw.zustaende.find((e) => e.id === t)));
   return jsx(Fragment, {
     children: [
@@ -4954,6 +5020,14 @@ function wc() {
               e.id,
             ),
           ),
+          // 1.156: Kältestarre rechnet mit (WdH S. 265)
+          e.vn?.Kältestarre && jsx(`div`, { class: `item`, children: [
+            jsx(`div`, { class: `grow`, children: [jsx(`div`, { class: `t`, children: `Kältestarre` }), jsx(`div`, { class: `small muted`, children: `Unter 10 °C: KK, FF und GE −2 bis −5` })] }),
+            jsx(G, { value: String(kalt?.mods.KK ?? 0), options: [[`0`, `warm`], [`-2`, `−2`], [`-3`, `−3`], [`-4`, `−4`], [`-5`, `−5`]], onChange: (v) => heldAendern((h) => {
+              h.kampf.effekte = (h.kampf.effekte ?? []).filter((x) => x.name !== `Kältestarre`);
+              Number(v) && h.kampf.effekte.push({ id: Kn(), name: `Kältestarre`, rest: 999, einheit: `Tage`, mods: { KK: Number(v), FF: Number(v), GE: Number(v) } });
+            }, { art: `Zustand`, text: Number(v) ? `Kältestarre: KK, FF, GE ${mitVorzeichen(Number(v))}` : `Kältestarre vorbei` }) }),
+          ] }),
           jsx(`button`, {
             class: `item`,
             onClick: () => {

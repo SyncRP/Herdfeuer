@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: talente (seit 1.93.4 aus app.js ausgelagert)
+import { MetaFenster, metaOffen } from './metatalente.js';
 import { mz } from '../zeichen.js';
 import { fallenOffen } from '../app.js';
 import {
@@ -476,6 +477,8 @@ function Sl() {
         placeholder: `Talent suchen …`,
       }),
       e.ers.fertig && (!i.trim() || /fall/i.test(i)) && jsx(`button`, { class: `btn txt`, style: `padding-left:0`, onClick: () => (fallenOffen.value = `such`), children: `Fallen suchen und entschärfen` }),
+      e.ers.fertig && (!i.trim() || /jag|samm|wach|kräut/i.test(i)) && jsx(`button`, { class: `btn txt`, style: `padding-left:0;margin-left:16px`, onClick: () => (metaOffen.value = !0), children: `Jagen, Sammeln, Wache` }),
+      jsx(MetaFenster, {}),
       c.length === 0 &&
         jsx(`div`, {
           class: `leer`,

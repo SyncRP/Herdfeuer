@@ -40,6 +40,10 @@ const FESTNAGELN = /dreizack|efferdbart|jagdspieß|korspieß|partisane|stoßspee
 const schildDaten = (e) => ARSENAL_DATEN.schilde.find((n) => n.name === e.kampf.nebenName);
 // Buckler, Bock usw. (zugleich Parierwaffen) behindern nicht (WdS S. 70)
 export const grosserSchild = (e) => e.kampf.neben === `Schild` && schildDaten(e)?.typ !== `SP`;
+/** Finte, Ausfall und Stich mit Schild −2; mit Waffenmeister (Schild) nicht (WdS S. 191) */
+export const schildHindert = (e) => grosserSchild(e) && !P(e, `Waffenmeister (Schild)`);
+/** Bruchfaktor des geführten Schilds oder der Parierwaffe */
+export const nebenBF = (e) => e.kampf.nebenBf ?? (Number(schildDaten(e)?.bf) || 0);
 export function waffenLaenge(w) {
   if (!w) return 0;
   return Number(w.laenge) || ARSENAL_DATEN.nk.find((n) => n.name === w.name)?.laenge || (/P/i.test(w.dk ?? ``) ? 300 : 0);
@@ -55,6 +59,9 @@ export function manoeverSperre(e, art, id, waffe, talent, be) {
     return e.kampf.neben === `Schild`
       ? !P(e, `Schildkampf II`) ? `SF Schildkampf II fehlt` : /turmschild/i.test(e.kampf.nebenName ?? ``) ? `nicht mit dem Turmschild` : ``
       : e.kampf.neben === `Parierwaffe` ? (P(e, `Parierwaffen II`) ? `` : `SF Parierwaffen II fehlt`) : `nur mit Schild oder Parierwaffe`;
+  // K3: Waffe zerbrechen (WdS S. 71)
+  if (k === `PA:4`) return !P(e, `Parierwaffen I`) ? `SF Parierwaffen I fehlt` : e.kampf.neben === `Parierwaffe` && /hakendolch|linkhand|drachenklaue/i.test(e.kampf.nebenName ?? ``) ? `` : `nur mit Hakendolch, Linkhand oder Drachenklaue`;
+  // K36: nur eine Hand (WdH S. 261f.)
   if (art === `AT` && id === 21 && e.kampf.neben !== `Parierwaffe`) return `nur mit einer Parierwaffe`;
   if (art === `AT` && id === 24) return e.kampf.neben !== `Schild` ? `nur mit einem Schild` : e.kampf.talente.Raufen ? `` : `Kampftalent Raufen fehlt`;
   if (art === `AT` && id === 20 && waffe && !FESTNAGELN.test(waffe.name)) return `nur mit Dreizack, Jagdspieß, Korspieß, Partisane, Stoßspeer, Wurmspieß, Efferdbart`;

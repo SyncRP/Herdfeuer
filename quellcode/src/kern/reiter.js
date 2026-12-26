@@ -1,0 +1,36 @@
+// Herdfeuer – Rechenkern: Kampf vom Pferd (seit 1.156, WdS S. 101–103)
+import { P, vnWirkungS } from './werte.js';
+
+const ZWEI = [`Infanteriewaffen`, `Stäbe`, `Zweihandflegel`, `Zweihand-Hiebwaffen`, `Zweihandschwerter/-säbel`],
+  NIE = [`Ausfall`, `Festnageln`, `Finte`, `Finte + Wuchtschlag`, `Formation`, `Windmühle`, `Tod von Links`, `Doppelangriff`, `zweite Schild-/Parierwaffenparade`],
+  KRIEG = [`Binden`, `Entwaffnen`, `Gegenhalten`, `Gezielter Stich`, `Klingensturm`, `Klingenwand`, `Meisterparade`, `Todesstoß`, `Umreißen`, `Waffe zerbrechen`],
+  UM = [`Umgewandelte Abwehraktion`, `Umgewandelte Angriffsaktion`];
+/** `fuss` = zu Pferd gegen Fußkämpfer, `reiter` = gegen Reiter, sonst zu Fuß */
+export const reitet = (h) => h?.kampf?.reitet || ``;
+export const zweihaendig = (w) => !!w && ZWEI.includes(w.talent) && !/einhändig/.test(w.fuehrung ?? ``);
+/** Zuschläge auf AT und PA mit der Waffe: [Name, Wert][] */
+export function reiterMods(h, w, art) {
+  let r = reitet(h),
+    l = [];
+  if (!r || !w || !(art === `AT` || art === `PA`)) return l;
+  let k = P(h, `Kriegsreiterei`) ? -1 : -3;
+  r === `fuss` && art === `AT` && P(h, `Reiterkampf`) && l.push([`SF Reiterkampf gegen Fußkämpfer (WdS S. 101)`, 3]);
+  zweihaendig(w) ? l.push(r === `fuss` && art === `AT` ? [`Zweihandwaffe zu Pferd gegen Fußkämpfer (WdS S. 102)`, -8] : [`Zweihandwaffe zu Pferd (WdS S. 102)`, k]) : h.kampf.neben === `Schild` && l.push([`Schild zu Pferd (WdS S. 102)`, k]);
+  return l;
+}
+/** +2 TP mit Hiebwaffen, Säbeln und Schwertern gegen Fußkämpfer */
+export const reiterTP = (h, w) => (reitet(h) === `fuss` && P(h, `Reiterkampf`) && [`Hiebwaffen`, `Säbel`, `Schwerter`].includes(w?.talent) ? 2 : 0);
+export function reiterSperre(h, name) {
+  let r = reitet(h);
+  if (!r) return ``;
+  if (NIE.includes(name)) return `zu Pferd nicht möglich`;
+  if (KRIEG.includes(name) && !(r === `reiter` && P(h, `Kriegsreiterei`))) return `zu Pferd nur gegen Reiter und mit Kriegsreiterei`;
+  return UM.includes(name) && !P(h, `Reiterkampf`) ? `zu Pferd nur mit Reiterkampf` : ``;
+}
+/** Einarmig/Einhändig: was gar nicht geht (WdH S. 261f.) */
+export function eineHand(h, w, nebenPA) {
+  let vn = [`Einarmig`, `Einhändig`].find((n) => vnWirkungS(h, n) || h.vn?.[n]);
+  if (!vn) return ``;
+  if (w && (zweihaendig(w) || w.talent === `Bogen`)) return `${vn}: ${w.name || w.talent} braucht beide Hände (WdH S. 261f.).`;
+  return nebenPA && (vn === `Einarmig` || nebenPA === `Parierwaffe`) ? `${vn}: ${nebenPA} braucht die zweite Hand (WdH S. 261f.).` : ``;
+}

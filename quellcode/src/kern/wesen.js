@@ -128,7 +128,7 @@ function begleiterAusWesen(w) {
     asp: wesenZahl(w.asp),
     ini: w.ini || ``,
     pa: wesenKampfwert(w, w.pa),
-    rs: wesenZahl(w.rs),
+    rs: wesenRs(w.rs),
     mr: w.mr != null ? String(w.mr) : ``,
     gs: w.gs || ``,
     at: (w.at ?? []).map((a) => ({ n: a[0], dk: a[1], at: wesenKampfwert(w, a[2]), tp: String(a[3] ?? ``), ...(/automatisch/i.test(String(a[2])) ? { auto: !0 } : {}) })),

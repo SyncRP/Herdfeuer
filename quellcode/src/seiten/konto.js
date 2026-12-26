@@ -1297,6 +1297,9 @@ function Hp() {
                               children: t.text,
                             }),
                             n &&
+                              // 1.156: Ziel, z. B. Merkmal, Gelände oder Waffe
+                              /\bZiel\b|nach Wahl|Merkmal|Gelände|Akklimat|Waffenmeister|Waffenspez|Talentspez/.test(`${t.name} ${t.text}`) && jsx(`input`, { class: `f`, style: `margin-top:8px`, value: n.ziel ?? ``, placeholder: `Gilt für …`, "aria-label": `Ziel von ${t.name}`, onChange: (ev) => heldAendern((h) => { h.sf[t.name].ziel = ev.target.value.trim(); }) }),
+                              n &&
                               jsx(`div`, {
                                 class: `seg`,
                                 style: `margin-top:8px;max-width:260px`,
@@ -1324,8 +1327,11 @@ function Hp() {
                         }),
                         jsx(SchalterFeld, {
                           checked: !!n,
+                          label: t.name,
+                          disabled: !!n?.rkp,
                           onChange: (n) => {
                             let r = Ls(e, t.name, n ? `AP` : null);
+                            if (n && e.ers.fertig && e.ap.gesamt - e.ap.ausgegeben < sfAP(e, t.name) && !confirm(`${t.name} kostet ${sfAP(e, t.name)} AP, frei sind ${e.ap.gesamt - e.ap.ausgegeben}. Trotzdem erwerben?`)) return;
                             heldAendern(r.aenderung, {
                               art: `Sonderfertigkeit`,
                               text: r.text,

@@ -1,9 +1,10 @@
 // Herdfeuer – Rechenkern: kampf (seit 1.93.3 aus app.js ausgelagert)
+import { reiterSperre, reitet } from './reiter.js';
 import { Mn, P, _n, berechneWerte, jn, kn, regelAn, sfDaten, vnWirkungS, effektiveBE, runden } from './werte.js';
 import { RechenSchritte, Y, mitVorzeichen } from './proben.js';
 import { ARSENAL_DATEN } from '../daten/arsenal.js';
 import { aktionBuchen, aktionenLeeren, handlungBuchen } from './aktionen.js';
-import { ZONEN_WAHL, ZONEN_ZUSCHLAG, aufspalten, falscheHand, grosserSchild, manoeverSperre, umwandelnFrei, zonenAbwehr } from './manoever.js';
+import { ZONEN_WAHL, ZONEN_ZUSCHLAG, aufspalten, falscheHand, schildHindert, manoeverSperre, umwandelnFrei, zonenAbwehr } from './manoever.js';
 
 var Wr = (e, t) =>
     P(e, `Waffenmeister`) &&
@@ -907,6 +908,8 @@ var di = [
       ],
     },
   ],
+  // Zuschläge auf Zweibeiner; Scharfschützen zwei Drittel, Meisterschützen die Hälfte (WdS S. 110)
+  GEZIELT = [[`Rumpf`, 6], [`Bein`, 8], [`Arm`, 10], [`Kopf`, 10], [`Hand oder Fuß`, 16], [`Auge oder Herz`, 20]],
   pi = [
     {
       id: 0,
@@ -926,6 +929,12 @@ var di = [
       hinweis: `TP + halbe Ansage (Scharf-/Meisterschütze: volle)`,
     },
     {
+      id: 3,
+      name: `Gezielter Schuss`,
+      params: [{ k: `z`, l: `Zone (Zweibeiner)`, def: 1, opts: GEZIELT.map((x, i) => [i, `${x[0]} +${x[1]}`]) }],
+      hinweis: `Alle Wunden liegen in der gewählten Zone; zusätzliches Zielen so viele Aktionen wie der Zuschlag (WdS S. 110)`,
+    },
+    {
       id: 2,
       name: `Anderes Manöver`,
       params: [
@@ -938,7 +947,9 @@ var di = [
     },
   ];
 function mi(e, t, n, w, tal, be = 0) {
-  let sp = n.id ? manoeverSperre(e, t, n.id, w, tal, be) : ``;
+  let sp = (n.id && t !== `FK` && reiterSperre(e, n.name)) || (n.id ? manoeverSperre(e, t, n.id, w, tal, be) : ``);
+  // 1.156: improvisierte Waffe – nur Wuchtschlag und Bruchtest-Parade (WdS S. 74, 115)
+  if (!sp && n.id && t !== `FK` && w?.fuehrung === `improvisiert` && regelAn(e, `Waffen`) && !P(e, `Improvisierte Waffen`) && !(t === `AT` ? n.id === 2 : n.id === 6)) sp = `nicht mit improvisierten Waffen`;
   if (sp && t !== `FK`) return sp;
   if (t === `PA` && n.id === 9 && e.kampf.neben !== `Schild`) return `kein Schild`;
   return n.sf && !P(e, n.sf)
@@ -998,7 +1009,7 @@ function hi(e, t, n, r, i, a, o) {
           ((s.erschw = c),
           o.z(`Finte${u(`Finte`)}, Ansage`, mitVorzeichen(-c)),
           e.kampf.ks.mantelFinte && o.z(`Mantel vorschnellen lassen`, `wie Finte`),
-          grosserSchild(e) && ((s.erschw += 2), (s.ohne = 2), o.z(`Finte mit Schild (WdS S. 62)`, `−2`)),
+          schildHindert(e) && ((s.erschw += 2), (s.ohne = 2), o.z(`Finte mit Schild (WdS S. 62)`, `−2`)),
           (s.effekt = ` – Finte${e.kampf.ks.mantelFinte ? ` mit dem Mantel` : ``}: gegnerische PA +${l(c, `Finte`)}`),
           (s.name = `Finte`),
           r === 3)
@@ -1030,7 +1041,7 @@ function hi(e, t, n, r, i, a, o) {
           a = i.sw ?? 0;
         let zo = i.zo ?? -1,
           zz = zo >= 0 ? runden((ZONEN_ZUSCHLAG[zo] ?? 0) / 2) + runden((i.zr ?? 0) / 2) : 0,
-          sm = grosserSchild(e) ? 2 : 0;
+          sm = schildHindert(e) ? 2 : 0;
         // Als Ansage zählt nur die Grunderschwernis plus freiwillige Ansage (WdS S. 62)
         s.ansage = t + c;
         s.treff = { rsF: 0, ws: -2, wPlus: r === 4 ? 1 : 2, natuerlich: r === 13 };
@@ -1119,7 +1130,7 @@ function hi(e, t, n, r, i, a, o) {
           (s.schwierig = !0),
           (s.name = `Ausfall`),
           o.z(`Ausfall: erste Attacke`, `−4`),
-          grosserSchild(e) && ((s.erschw += 2), (s.ohne = 2), o.z(`Ausfall mit Schild (WdS S. 60)`, `−2`)),
+          schildHindert(e) && ((s.erschw += 2), (s.ohne = 2), o.z(`Ausfall mit Schild (WdS S. 60)`, `−2`)),
           (s.effekt = ` – Ausfall eingeleitet (Gegner kann nur noch abwehren)`));
         break;
       case 14: {
@@ -1225,7 +1236,7 @@ function hi(e, t, n, r, i, a, o) {
           y = Math.max(0, Math.round(i.y ?? 0)),
           dop = !P(e, `Finte`) || [`Peitsche`, `Zweihand-Hiebwaffen`].includes(tl) ? 2 : 1,
           z = ZONEN_ZUSCHLAG[zo] * dop,
-          sm = c && grosserSchild(e) ? 2 : 0;
+          sm = c && schildHindert(e) ? 2 : 0;
         s.erschw = 2 + z + c + y + sm;
         s.ohne = sm;
         s.wuchtTP = l(y, `Wuchtschlag`);
@@ -1401,12 +1412,24 @@ function hi(e, t, n, r, i, a, o) {
       mx = P(e, `Meisterschütze`) ? Math.max(a.ktTaW, a.fkWert ?? 0) : a.ktTaW;
     (t > mx && (t = mx),
       (s.erschw = t),
+      (s.name = `Angesagter Schuss`),
       (s.fkTP =
         P(e, `Scharfschütze`) || P(e, `Meisterschütze`)
           ? t
           : runden(t / 2)),
       o.z(`Angesagter Schuss, Ansage`, mitVorzeichen(-t)),
       (s.effekt = ` – TP +${s.fkTP}${s.fkTP < t ? ` (halbe Ansage)` : ``}${t < c ? ` (Ansage auf ${P(e, `Meisterschütze`) ? `FK-Wert` : `TaW`} ${mx} begrenzt)` : ``}`));
+  } else if (r === 3) {
+    let [zn, zu] = GEZIELT[Number(i.z ?? 1)] ?? GEZIELT[0],
+      v = P(e, `Meisterschütze`) ? runden(zu / 2) : P(e, `Scharfschütze`) ? runden((zu * 2) / 3) : zu,
+      wm = Wr(e, fkAktuelleWaffe(e)?.name ?? ``) && e.kampf.wms?.gezielt ? 1 : 0,
+      zeit = P(e, `Meisterschütze`) ? 1 : P(e, `Scharfschütze`) ? Math.ceil(v / 2) : v;
+    s.erschw = Math.max(0, v - wm);
+    s.name = `Gezielter Schuss`;
+    s.hinweis = `Zone: ${zn}`;
+    o.z(`Gezielter Schuss: ${zn}`, mitVorzeichen(-v));
+    wm && o.z(`Waffenmeister: Gezielter Schuss`, `+1`);
+    s.effekt = ` – Gezielter Schuss: ${zn}; vorher ${zeit === 1 ? `eine Aktion` : `${zeit} Aktionen`} länger zielen`;
   } else
     r === 2 &&
       ((s.erschw = Math.round(i.x ?? 0)),
@@ -1643,7 +1666,7 @@ function Ci(e, t = Math.random) {
 // 1.133: Welche Manöver zählen als Ansage (WdS S. 59)? Misslingen sie, ist die nächste Aktion erschwert.
 // 1.155: Folge eines gestürzten Gegners (WdS S. 57)
 var AM_BODEN = { name: `am Boden`, boden: !0, at: -3, pa: -3, rest: 1 };
-var ohneAnsage = [`umgewandelte Abwehraktion`, `umgewandelte Angriffsaktion`, `Passierschlag`, `Schild gegen Fernkampf`, `Parade (Bruchtest)`];
+var ohneAnsage = [`Angesagter Schuss`, `Gezielter Schuss`, `umgewandelte Abwehraktion`, `umgewandelte Angriffsaktion`, `Passierschlag`, `Schild gegen Fernkampf`, `Parade (Bruchtest)`];
 function ansageMalus(e, y) {
   if (!y.name || ohneAnsage.includes(y.name) || /^Klingen/.test(y.name) || !(y.erschw > 0)) return 0;
   let a = y.ansage ?? y.erschw - Math.max(0, y.ohne ?? 0);
@@ -1689,6 +1712,27 @@ function atemHolen(e) {
       (J(e, `aup`, t.eig.KO, !0), e.erschoepfung++, handlungBuchen(e, 2));
     },
   };
+}
+/** Aktion Orientieren: INI wie mit gewürfelter 6 (WdS S. 55); Aufmerksamkeit: eine Aktion, keine Probe */
+function orientieren(h, rnd = Math.random) {
+  let w = berechneWerte(h), a = P(h, `Aufmerksamkeit`), s = new RechenSchritte();
+  if (h.kampf.kr.ini == null) throw new q(`Orientieren geht erst nach der Initiative.`);
+  let voll = (w.iniEff ?? w.ini) + 6, k = Math.floor((h.talente?.Kriegskunst?.taw ?? 0) / 2), z = w.eig.IN + k, p = a ? 0 : Y(20, rnd), ok = a || p === 1 || (p !== 20 && p <= z),
+    neu = ok ? Math.max(h.kampf.kr.ini, voll) : h.kampf.kr.ini;
+  a ? s.z(`SF Aufmerksamkeit: eine Aktion, keine IN-Probe`, ``) : (s.z(`IN`, w.eig.IN), k && s.z(`Kriegskunst (halber TaW)`, `+${k}`), s.z(`Wurf (W20)`, p));
+  s.z(`INI-Basiswert + 6`, voll);
+  return { titel: `Orientieren`, ok, wuerfel: a ? [] : [{ w: p, eig: `IN` }], schritte: s.schritte, text: `Orientieren (${a ? `eine Aktion` : `zwei Aktionen`}): ${ok ? (neu > h.kampf.kr.ini ? `INI steigt auf ${neu}` : `INI bleibt ${neu}`) : `IN-Probe misslungen, INI bleibt ${neu}`}`,
+    aenderung: (x) => ((x.kampf.kr.ini = neu), a ? aktionBuchen(x, `x`) : handlungBuchen(x, 2)) };
+}
+/** Folgen eines Patzers, die sich rechnen lassen: INI-Verlust und verlorene Aktionen */
+function patzerFolge(text) {
+  let m = /INI −(\d+)/.exec(text ?? ``);
+  return m ? { ini: Number(m[1]), aktionen: /weiteren Aktionen/.test(text), boden: /Sturz: am Boden/.test(text) } : null;
+}
+function patzerAnwenden(h, f) {
+  h.kampf.kr.ini != null && (h.kampf.kr.ini -= f.ini);
+  f.boden && (h.kampf.ks.pos = `liegend`);
+  f.aktionen && handlungBuchen(h, 2);
 }
 function bruchTest(e, t, n = Math.random) {
   let r = Y(6, n),
@@ -1931,14 +1975,16 @@ var Ri = [
   [`großes Ziel`, 2],
   [`sehr großes Ziel`, 0],
   [`kleines Ziel`, 6],
-  [`Turnier`, 0],
+  [`Turnier`, 5],
+  [`sehr kleines Ziel`, 9],
+  [`winziges Ziel`, 12],
 ];
 
 // 1.98: Waffenmeister nach WdS S. 190f. – 15 Punkte Boni, Grundkosten, Voraussetzungen
 var WM_PUNKTE = 15;
 function wmManoeverListe() {
   // nur Manöver mit automatischem Zuschlag dürfen erleichtert werden (WdS S. 190)
-  return [...di, ...fi].filter((m) => m.id && (/^\+\s?\d/.test(m.hinweis ?? ``) || m.params?.some((p) => p.opts))).map((m) => m.name);
+  return [...new Set([...[...di, ...fi].filter((m) => m.id && (/^\+\s?\d/.test(m.hinweis ?? ``) || m.params?.some((p) => p.opts))).map((m) => m.name), `Ausfall`, `Doppelangriff`, `Gegenhalten`])].filter((n) => [...di, ...fi].some((m) => m.name === n));
 }
 function wmWaffeInfo(h) {
   let w = h.kampf.wms, n = (w.waffe ?? ``).trim().toLowerCase(),
@@ -2093,10 +2139,11 @@ function fkLadezeit(h, w) {
     let zus = !h.sf[sf].ausEffekt && be <= 4 && (h.kampf?.effekte ?? []).find((x) => x.rest > 0 && x.sf?.some((k) => k.startsWith(`Schnellladen`)));
     zus && ((n = Math.max(1, n - 1)), posten.push([`${zus.name}: SF schon beherrscht, −1 Aktion (mind. 1; FF-Probe)`, n]));
   }
+  n && reitet(h) && ((n = Math.ceil(n * 1.5)), posten.push([`zu Pferd: anderthalbfach (WdS S. 103)`, n]));
   return { n, roh, halb, posten, text: [`${roh}`, ...posten.map(([t, v]) => `${t} → ${v}`)].join(`; `) };
 }
 
-export { fkAusserReichweite, waffenlosFolge, AM_BODEN };
+export { orientieren, patzerFolge, patzerAnwenden, fkAusserReichweite, waffenlosFolge, AM_BODEN };
 export {
   geschossName,
   munitionVorrat,

@@ -1,5 +1,6 @@
 // Herdfeuer – Oberfläche: meister (seit 1.93.4 aus app.js ausgelagert)
 import { tpZerlegen } from '../kern/gegner.js';
+import { wesenIni } from '../kern/wesen.js';
 import { GeraetWache } from './einmal.js';
 import { mz } from '../zeichen.js';
 import { effektText } from '../kern/magie.js';
@@ -1689,7 +1690,8 @@ function begleiterAngriff(b, a) {
     ok = w === 1 || (w !== 20 && w <= a.at),
     tp = ok ? _i(tpZerlegen(a.tp || `1W6`).tp || `1W6`) : null,
     summe = tp ? (bs.gluck ? 2 * tp.summe : tp.summe) : 0,
-    txt = bs.gluck ? `Glückstreffer! ${summe} TP` : bs.patzer ? `Patzer` : ok ? `Treffer: ${summe} TP` : `daneben`,
+    ohneTp = ok && !(tp.summe > 0),
+    txt = ohneTp ? `Treffer, Schaden nach Angabe: ${a.tp || `siehe Notiz`}` : bs.gluck ? `Glückstreffer! ${summe} TP` : bs.patzer ? `Patzer` : ok ? `Treffer: ${summe} TP` : `daneben`,
     best = bs.w2 != null ? [[`Bestätigung W20`, `${bs.w2} gegen AT ${a.at} – ${w === 1 ? (bs.gluck ? `bestätigt` : `nicht bestätigt, normaler Treffer`) : bs.patzer ? `Patzer bestätigt` : `kein Patzer, nur daneben`}`]] : [];
   begleiterWurf(b, `${a.n} (AT ${a.at})`, txt, [w], [[`W20`, `${w} gegen AT ${a.at}`], ...best, ...(tp ? [[`TP ${a.tp}`, `${tp.txt} = ${tp.summe}${bs.gluck ? ` ×2 = ${summe}` : ``}`]] : [])]);
 }
@@ -1704,9 +1706,10 @@ function begleiterParade(b) {
 
 /** INI-Wurf eines Begleiters ohne Anzeige */
 function begleiterIniWert(b) {
-  let r = _i(String(b.ini || `0`).replace(/^(\d+)\s*\+\s*/, ``)),
-    basis = wesenZahl(b.ini),
+  // 1.156: wie beim Gegner, auch „8/16+1W6“ und „LE/20+1W6“
+  let [basis, wuerfel] = wesenIni({ ini: b.ini, lep: b.lepMax }),
     hatW = /W/i.test(b.ini || ``),
+    r = _i(wuerfel),
     eff = begleiterEff(b, `ini`),
     sum = (hatW ? basis + r.summe : basis) + eff;
   return { summe: sum, zeile: [`INI ${b.ini}`, hatW ? `${basis} + ${r.txt}${eff ? ` ${eff > 0 ? `+` : `−`} ${Math.abs(eff)} (Effekte)` : ``} = ${sum}` : String(sum)] };
@@ -1760,6 +1763,7 @@ function BegleiterKarte({ b: b0, i, setze, loesche }) {
           b.ini && jsx(`button`, { class: `btn ton`, onClick: () => begleiterIni(b), children: `INI würfeln` }),
         ],
       }),
+      b0.lep < b0.lepMax && jsx(`button`, { class: `btn txt`, style: `margin-top:8px;padding-left:0`, onClick: () => { let w = Y(6); s((x) => ({ lep: Math.min(x.lepMax, x.lep + w), ...(x.aspMax > 0 ? { asp: Math.min(x.aspMax, (x.asp ?? 0) + Y(6)) } : {}) })); zeigeMeldung(`${b0.name}: Nachtruhe, LeP +${w}`, !1); }, children: `Nachtruhe (+1W6 LeP${b0.aspMax > 0 ? ` und AsP` : ``})` }),
       b0.wunden > 0 && jsx(`div`, { class: `row`, style: `margin-top:8px;align-items:center`, children: [jsx(`span`, { class: `grow small`, children: `${b0.wunden === 1 ? `1 Wunde` : `${b0.wunden} Wunden`}: AT, PA und INI −${2 * b0.wunden}` }), jsx(`button`, { class: `btn txt`, onClick: () => s((x) => ({ wunden: Math.max(0, (x.wunden || 0) - 1) })), children: `Wunde heilen` })] }),
       jsx(`div`, { class: `begl-kampf`, children: [jsx(`span`, { class: `grow`, children: [`Kämpft mit`, b0.versteckt && b0.kampf !== !1 && jsx(`div`, { class: `small muted`, children: `Erst möglich, wenn er für die Gruppe sichtbar ist.` })] }), jsx(SchalterFeld, { label: `${b.name} kämpft mit`, checked: b0.kampf !== !1, onChange: (v) => s(() => ({ kampf: v })) })] }),
       b.notiz && !bearb && jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: b.notiz }),

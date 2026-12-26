@@ -1,9 +1,12 @@
 // Herdfeuer – Oberfläche: kampf (seit 1.93.4 aus app.js ausgelagert)
+import { reitet } from '../kern/reiter.js';
+import { spezKosten } from './talente.js';
 import { zielSchritt } from './kartenwerk.js';
 import { sicherSenden } from './einmal.js';
 import { berechneWerte } from '../kern/werte.js';
 import { aktionBuchen } from '../kern/aktionen.js';
-import { AM_BODEN, waffenlosFolge } from '../kern/kampf.js';
+import { nebenBF, waffenLaenge } from '../kern/manoever.js';
+import { AM_BODEN, orientieren, patzerAnwenden, waffenlosFolge } from '../kern/kampf.js';
 import { entfernungKarte, entfernungVonHand } from './kartenwerk.js';
 import { Zeichen, kachel, mz } from '../zeichen.js';
 import { istMetall } from '../kern/repraesentation.js';
@@ -327,7 +330,7 @@ function KampfAktion({ onAktion: e }) {
                         [`keine`, `Nur Waffe`],
                         [`Schild`, `Schild`],
                         [`Parierwaffe`, `Parierwaffe`],
-                      ],
+                      ].filter(([k]) => k === t.kampf.neben || k === `keine` || !(t.vn?.Einarmig || (t.vn?.Einhändig && k === `Parierwaffe`))),
                       onChange: (e) =>
                         heldAendern((t) => {
                           t.kampf.neben = e;
@@ -361,6 +364,7 @@ function KampfAktion({ onAktion: e }) {
                                 heldAendern(
                                   (t) => {
                                     t.kampf.nebenName = e || void 0;
+                                    delete t.kampf.nebenBf;
                                     let n = El.schilde.find(
                                       (t) => t.name === e,
                                     );
@@ -377,7 +381,7 @@ function KampfAktion({ onAktion: e }) {
                                 class: `small muted`,
                                 style: `margin-top:4px`,
                                 children: [
-                                  t.kampf.neben === `Schild` ? `BF ${n.bf}. AT- und INI-Modifikator sind bei der Hauptwaffe eingerechnet.` : `BF ${n.bf}. Der INI-Modifikator ist eingerechnet, die AT der Hauptwaffe bleibt gleich.`,
+                                  t.kampf.neben === `Schild` ? `BF ${nebenBF(t)}. AT- und INI-Modifikator sind bei der Hauptwaffe eingerechnet.` : `BF ${nebenBF(t)}. Der INI-Modifikator ist eingerechnet, die AT der Hauptwaffe bleibt gleich.`,
                                 ],
                               }),
                           ],
@@ -617,9 +621,23 @@ function Hl({ def: e, p: t, setP: n }) {
   });
 }
 
+/** 1.156: Zwergenwuchs – Menschenwaffen −1/−1/−1, ab 1,30 Schritt −3/−3/−2 (WdH S. 274); lässt sich unter „Führung“ ändern */
+function zwergFuehrung(h, w) {
+  if (!h.vn?.Zwergenwuchs || [`Dolche`, `Speere`].includes(w.talent) || /zwerg|felsspalter|lindwurm|drachentöter|schlägel/i.test(w.name)) return;
+  w.fuehrung = waffenLaenge(w) > 130 ? `Zwerg: Menschenwaffe ab 130 cm` : `Zwerg: Menschenwaffe`;
+}
+/** Waffenspezialisierung: 20 × Aktivierungsfaktor AP des Kampftalents (WdS S. 76) */
+function spezBuchen(h, w, an) {
+  let ap = spezKosten(_n.get(w.talent)?.spalte, 0);
+  if (!h.ers.fertig || !(ap > 0)) return;
+  let frei = h.ap.gesamt - h.ap.ausgegeben;
+  if (!confirm(an ? `Waffenspezialisierung für ${w.name}: ${ap} AP ausgeben (frei: ${frei})?\n\nAbbrechen: ohne AP eintragen.` : `Waffenspezialisierung entfernt. ${ap} AP erstatten?`)) return;
+  heldAendern((x) => { x.ap.ausgegeben += an ? ap : -ap; }, { art: `Sonderfertigkeit`, text: `Waffenspezialisierung ${w.name}: ${an ? `−` : `+`}${ap} AP` });
+}
 /** Warnung, wenn der Held laut Regel nicht mehr handeln kann (WdS S. 56) */
 function kampfUnfaehig(h) {
   let w = berechneWerte(h);
+  if (/^(bewusstlos|kampfunfähig|tot)/.test(w.zustand)) return `Zustand: ${w.zustand.split(` · `)[0]}.`;
   return w.lep <= 0 ? `Lebensenergie ${w.lep}: Du bist bewusstlos.` : w.lep <= 5 && regelAn(h, `NiedrigLE`) ? `Lebensenergie ${w.lep}: Du bist kampfunfähig.` : w.aup <= 0 && w.aupMax > 0 ? `Ausdauer 0: Du bist kampfunfähig.` : ``;
 }
 function KampfProbe({ anf: e, onClose: t }) {
@@ -646,6 +664,7 @@ function KampfProbe({ anf: e, onClose: t }) {
     [C, ee] = useState(wieder?.erg?.schaden?.tp ?? ``),
     [te, w] = useState(wieder?.erg?.schaden?.tpFaktor === 3),
     [ueberr, setUeberr] = useState(!1),
+    [folgeWeg, setFolgeWeg] = useState(!1),
     [mehrHid, setMehrHid] = useState([]),
     [halbiert, setHalbiert] = useState(!!wieder?.halbiert),
     [gespann, setGespann] = useState(0),
@@ -669,6 +688,7 @@ function KampfProbe({ anf: e, onClose: t }) {
         D(null),
         neu === !0 && [hid, ...mehrHid].forEach((x) => x && !angriffStand(x)?.schaden && angriffLoeschen(x)),
         setMehrHid([]),
+        setFolgeWeg(!1),
         setUeberr(!1),
         setHalbiert(!1),
         setHid(null),
@@ -740,6 +760,7 @@ function KampfProbe({ anf: e, onClose: t }) {
           children: [
             (O === `AT` || O === `FK`) && jsx(ZielWahl, { held: n, anzahl: O === `AT` && a === 16 ? Math.round(s.g ?? 1) : O === `FK` && P(n, `Eisenhagel`) ? Math.max(1, n.kampf.fkm.hagelZiele || 1) : 1 }),
             O === `AT` && zielSchritt(n, kampfZiel.value) > 4 && jsx(`div`, { class: `small warn-text`, role: `status`, children: `Laut Karte ist das Ziel ${zielSchritt(n, kampfZiel.value)} Schritt entfernt. Hinlaufen kostet eine Aktion.` }),
+            ce?.kaputt && jsx(`div`, { class: `hinweis`, role: `alert`, children: `${ce.name} ist zerbrochen. Repariert? Dann beim Bearbeiten der Waffe zurücksetzen.` }),
             kampfUnfaehig(n) && jsx(`div`, { class: `hinweis`, role: `alert`, children: `${kampfUnfaehig(n)} Handeln darfst du nur, wenn der Meister es erlaubt.` }),
             O !== `AW` &&
               jsx(Fragment, {
@@ -1064,6 +1085,7 @@ function KampfProbe({ anf: e, onClose: t }) {
                   hid && jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: gesendet ? `An den Meister geschickt – er trägt den Schaden bei ${hName} ein.` : `Der Meister hat diesen Angriff schon abgeschlossen. Sag ihm den Schaden, falls er noch zählt.` }),
                 ],
               }),
+            y.folge && jsx(`button`, { class: `btn ton block`, style: `margin-top:10px`, disabled: !!folgeWeg, onClick: () => (heldAendern((h) => patzerAnwenden(h, y.folge), { art: `Kampf`, text: `Patzer: INI −${y.folge.ini}${y.folge.boden ? `, am Boden` : ``}${y.folge.aktionen ? `, Aktionen der Runde verloren` : ``}` }), setFolgeWeg(!0)), children: folgeWeg ? `Folge eingetragen` : `Folge eintragen: INI −${y.folge.ini}${y.folge.boden ? `, am Boden` : ``}${y.folge.aktionen ? `, Aktionen verloren` : ``}` }),
             y.bruchtest &&
               jsx(`div`, {
                 class: `card`,
@@ -1079,12 +1101,12 @@ function KampfProbe({ anf: e, onClose: t }) {
                         let e = n.kampf.nk.find(
                             (e) => e.id === y.bruchtest.waffeId,
                           ),
-                          t = bruchTest(e?.bf ?? 0, y.bruchtest.titel);
+                          t = bruchTest(e ? e.bf ?? 0 : nebenBF(n), y.bruchtest.titel);
                         (ae(`2W6: ${t.wu.join(` + `)} – ${t.text}`),
                           heldAendern(
                             (n) => {
                               let r = n.kampf.nk.find((t) => t.id === e?.id);
-                              r && t.ok && (r.bf = t.neuBF);
+                              e ? r && (t.ok ? (r.bf = t.neuBF) : (r.kaputt = !0)) : t.ok ? (n.kampf.nebenBf = t.neuBF) : ((n.kampf.neben = `keine`), delete n.kampf.nebenName, delete n.kampf.nebenBf);
                             },
                             {
                               art: `Bruchtest`,
@@ -1207,6 +1229,15 @@ function KampfRuf() {
   ] });
 }
 
+/** Kampfrausch willentlich mit Selbstbeherrschung +10, Blutrausch ohne Probe */
+function rauschUmschalten(h) {
+  let an = h.kampf.kr.rausch;
+  if (an) return { titel: an, ok: !0, text: `${an} beendet: Abzüge durch Wunden und niedrige LeP gelten wieder`, aenderung: (x) => { delete x.kampf.kr.rausch; } };
+  if (!h.vn?.Kampfrausch) return { titel: `Blutrausch`, ok: !0, text: `Blutrausch: keine Abzüge durch Wunden und niedrige LeP, greift blind an`, aenderung: (x) => { x.kampf.kr.rausch = `Blutrausch`; } };
+  if (!h.talente?.Selbstbeherrschung) throw new q(`Talent Selbstbeherrschung ist nicht aktiviert.`);
+  let r = talentProbe(h, berechneWerte(h), `Selbstbeherrschung`, { mod: 10 });
+  return { ...r, titel: `Kampfrausch`, text: `Kampfrausch (Selbstbeherrschung +10): ${r.ok ? `gelungen, keine Abzüge durch Wunden und niedrige LeP` : `misslungen`}. ${r.text}`, aenderung: (x) => { r.ok && (x.kampf.kr.rausch = `Kampfrausch`); } };
+}
 /** Zustehende und verbrauchte Aktionen dieser Kampfrunde */
 function heldAktionen(h) {
   return aktionenStand(h, nkTalent(h));
@@ -1386,6 +1417,9 @@ function Gl() {
           }),
           // 1.148.3: selten gebraucht, deshalb nicht mehr oben auf der Karte
           laeuft && jsx(`button`, { class: `btn ton kachel`, onClick: s, children: kachel(`wind`, `Atem holen`) }),
+          laeuft && t.ini !== null && jsx(`button`, { class: `btn ton kachel`, onClick: () => h(() => orientieren(e)), children: kachel(`auge`, `Orientieren`) }),
+          // 1.156: Kampfrausch und Blutrausch heben Abzüge durch Wunden und niedrige LeP auf (WdH S. 254, 261)
+          laeuft && (e.vn?.Kampfrausch || e.vn?.Blutrausch || t.rausch) && jsx(`button`, { class: `btn ton kachel`, onClick: () => h(() => rauschUmschalten(e)), children: kachel(`flamme`, t.rausch ? `${t.rausch} beenden` : e.vn?.Kampfrausch ? `Kampfrausch` : `Blutrausch`) }),
           regelAn(e, `Taktik`) &&
             e.talente.Kriegskunst &&
             jsx(`button`, {
@@ -1657,7 +1691,7 @@ function Kl() {
                   jsx(Wl, {
                     t: `Rüstungsschutz abziehen`,
                     s: a
-                      ? `gRS ${ruestungWerte(e.kampf).grs}`
+                      ? `gRS ${ruestungWerte(e.kampf, regelAn(e, `Zonen`)).grs}`
                       : `RS der Trefferzone`,
                     children: jsx(SchalterFeld, {
                       checked: l,
@@ -2371,7 +2405,7 @@ function nu() {
       let t = e === `nk` ? $l() : eu();
       (heldAendern((n) => {
         (e === `nk` ? n.kampf.nk.push(t) : n.kampf.fk.push(t),
-          (n.kampf.waffe = t.id));
+          e === `nk` && !n.kampf.nk.some((x) => x.id === n.kampf.waffe && x.id !== t.id) && (n.kampf.waffe = t.id));
       }),
         a({
           t: e,
@@ -2382,7 +2416,7 @@ function nu() {
       (heldAendern((e) => {
         ((e.kampf.nk = e.kampf.nk.filter((e) => e.id !== i.id)),
           (e.kampf.fk = e.kampf.fk.filter((e) => e.id !== i.id)));
-      }),
+      }, { art: `Waffe`, text: `Waffe gelöscht: ${[...e.kampf.nk, ...e.kampf.fk].find((x) => x.id === i.id)?.name || `ohne Namen`}` }),
         sheetSchliessen());
     },
     [m, h] = useState(null),
@@ -2552,7 +2586,7 @@ function nu() {
                   }),
                   e.kampf.nk.push(n),
                   (e.kampf.waffe = r)),
-                  Pl(n, t, _));
+                  (Pl(n, t, _), zwergFuehrung(e, n)));
               },
               {
                 art: `Waffe`,
@@ -2602,7 +2636,15 @@ function nu() {
       }),
       jsx(Sheet, {
         open: !!(c || l),
-        onClose: () => a(null),
+        onClose: () => {
+          // 1.156: eine Waffe ohne Namen und Talent bleibt nicht liegen
+          let w = aktHeld.value.kampf[i?.t]?.find((x) => x.id === i.id);
+          w && !w.name?.trim() && heldAendern((h) => {
+            h.kampf[i.t] = h.kampf[i.t].filter((x) => x.id !== w.id);
+            h.kampf.waffe === w.id && (h.kampf.waffe = h.kampf.nk[0]?.id ?? null);
+          });
+          a(null);
+        },
         children: [
           c &&
             jsx(Fragment, {
@@ -2772,12 +2814,15 @@ function nu() {
                   s: `AT und PA +1`,
                   children: jsx(SchalterFeld, {
                     checked: c.spez,
-                    onChange: (e) =>
+                    onChange: (an) => {
                       u((t) => {
-                        t.spez = e;
-                      }),
+                        t.spez = an;
+                      });
+                      spezBuchen(e, c, an);
+                    },
                   }),
                 }),
+                c.kaputt && jsx(`button`, { class: `btn ton`, style: `margin-top:8px`, onClick: () => u((t) => { delete t.kaputt; }), children: `Zerbrochen – als repariert markieren` }),
                 regelAn(e, `PersWaffe`) &&
                   (Gr.includes(c.talent)
                     ? jsx(`div`, {
@@ -3092,7 +3137,7 @@ function nu() {
 function ru() {
   let e = aktHeld.value,
     t = heldWerte.value,
-    n = ruestungWerte(e.kampf),
+    n = ruestungWerte(e.kampf, regelAn(e, `Zonen`)),
     [r, i] = useState(null),
     a = e.kampf.ruestung.find((e) => e.id === r),
     o = (e) => heldAendern((t) => e(t.kampf.ruestung.find((e) => e.id === r))),
@@ -3417,7 +3462,7 @@ function ru() {
                         e.kampf.ruestung = e.kampf.ruestung.filter(
                           (e) => e.id !== a.id,
                         );
-                      }),
+                      }, { art: `Rüstung`, text: `Rüstung gelöscht: ${a.name || `ohne Namen`}` }),
                         sheetSchliessen());
                     },
                     children: `Löschen`,
@@ -3730,6 +3775,8 @@ function au() {
     titel: `Reiterkampf`,
     info: `Reiten-Zuschlag ${mitVorzeichen(Fi(e) - (e.kampf.reittier.ausb === `geschult` ? 3 : 0))}`,
     children: [
+      jsx(G, { value: reitet(e), options: [[``, `zu Fuß`], [`fuss`, `Pferd gegen Fuß`], [`reiter`, `Pferd gegen Reiter`]], onChange: (x) => heldAendern((t) => { t.kampf.reitet = x; }, { art: `Reiten`, text: x ? `Kampf zu Pferd (gegen ${x === `fuss` ? `Fußkämpfer` : `Reiter`})` : `Kampf zu Fuß` }) }),
+      reitet(e) && jsx(`div`, { class: `small muted`, style: `margin:6px 0`, children: reitet(e) === `fuss` ? `Eingerechnet: halbe eBE, Boni aus Reiterkampf, Zweihandwaffe und Schild, gesperrte Manöver. Fußkämpfer greifen dich mit −3 an, außer mit Stangenwaffen oder Piken.` : `Eingerechnet: halbe eBE, Zweihandwaffe und Schild, gesperrte Manöver.` }),
       jsx(Xl, {
         l: `Reittier`,
         v: n.name,
@@ -3828,11 +3875,23 @@ function au() {
               onClick: () => o(!0),
               children: kachel(`lanze`, `Lanzengang …`),
             }),
+          reitet(e) && jsx(`button`, {
+            class: `btn ton kachel`,
+            // Ausweichen des Pferdes: +4, diese Erschwernis halbiert Reiterkampf nicht (WdS S. 102)
+            onClick: () => {
+              if (!e.talente.Reiten) return b(0, `Ausweichen`);
+              let x = talentProbe(e, t, `Reiten`, { ohneBE: !0, mod: 4 });
+              (i({ ...x, text: `Ausweichen zu Pferd (+4; gegen Stangenwaffen +8): ${x.text}` }), (letzterWurf.value = x), heldAendern(() => {}, { art: `Reiten`, text: `Ausweichen zu Pferd: ${x.text}` }));
+            },
+            children: kachel(`weiter`, `Ausweichen`),
+          }),
           jsx(`button`, {
             class: `btn ton kachel`,
             onClick: () => {
-              let wu = [Y(6), Y(6)], e = wu[0] + wu[1] + 4,
-                t = `Sturz vom Pferd: ${e} SP(A) (2W6+4); mit gelungener Körperbeherrschung nur 1W6+4. Danach am Boden.`;
+              // 1.156: die Körperbeherrschungsprobe würfelt die App mit
+              let kb = e.talente.Körperbeherrschung ? talentProbe(e, heldWerte.value, `Körperbeherrschung`, { mod: 0 }) : null,
+                wu = kb?.ok ? [Y(6)] : [Y(6), Y(6)], sp = wu.reduce((a, b) => a + b, 0) + 4,
+                t = `Sturz vom Pferd: ${sp} SP(A) (${kb?.ok ? `1W6+4, Körperbeherrschung gelungen` : `2W6+4${kb ? `, Körperbeherrschung misslungen` : ``}`}). Du liegst am Boden.`;
               (i({
                 titel: `Sturz`,
                 ok: !1,
@@ -3842,7 +3901,9 @@ function au() {
               }),
                 heldAendern(
                   (t) => {
-                    J(t, `aup`, -e, !0);
+                    J(t, `aup`, -sp, !0);
+                    t.kampf.reitet = ``;
+                    t.kampf.kr.ini !== null && (t.kampf.effekte = [...(t.kampf.effekte ?? []).filter((x) => x.name !== AM_BODEN.name), { id: Fn(), einheit: `KR`, mods: { at: AM_BODEN.at, pa: AM_BODEN.pa }, name: AM_BODEN.name, rest: AM_BODEN.rest }]);
                   },
                   {
                     art: `Reiten`,

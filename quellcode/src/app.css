@@ -3,14 +3,14 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --info-blau: #5b9bff; } }
 :root {
   /* 1.100: Schriftgrößen-Skala – nur diese Stufen verwenden */
-  --fs-mini: 11px;
-  --fs-hinweis: 12px;
-  --fs-klein: 13px;
-  --fs-text: 15px;
-  --fs-titel: 18px;
-  --fs-seite: 22px;
-  --fs-gross: 28px;
-  --fs-anzeige: 34px;
+  --fs-mini: 0.6875rem;
+  --fs-hinweis: 0.75rem;
+  --fs-klein: 0.8125rem;
+  --fs-text: 0.9375rem;
+  --fs-titel: 1.125rem;
+  --fs-seite: 1.375rem;
+  --fs-gross: 1.75rem;
+  --fs-anzeige: 2.125rem;
 }
 :root {
   --lightningcss-light: initial;
@@ -1150,6 +1150,10 @@ table.werte td.n {
   break-inside: avoid;
 }
 @media print {
+  html { background: #fff !important; color-scheme: light; }
+  .db-block { break-inside: auto; }
+  .db-block > h2, .db-block > h3, .db-block > b { break-after: avoid; }
+  .db-block tr, .db-block .item { break-inside: avoid; }
   @page {
     size: A4;
     margin: 12mm;
@@ -2500,7 +2504,9 @@ html.scroll-gesperrt { overflow: hidden; }
 /* Wiki-Links und SF-Kosten */
 .wiki-link { flex: none; align-self: center; font-size: var(--fs-mini); font-weight: 600; color: var(--accent); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; margin: 0 6px; }
 .wiki-link:focus-visible { outline: 2px solid var(--accent); }
-.sf-kopf { display: flex; align-items: center; gap: 6px; }
+.sf-kopf { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sf-kopf > .grow { flex: 1 1 9em; overflow-wrap: anywhere; }
+h1, h2, h3, .t, .hud, .sb-held, .kopf-name { overflow-wrap: anywhere; }
 .sf-kosten { flex: none; font-size: var(--fs-hinweis); font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 2px 8px; font-variant-numeric: tabular-nums; }
 .eff-werte { margin-top: 8px; }
 .eff-wert { align-items: center; gap: 8px; padding: 4px 0; }
@@ -2940,3 +2946,13 @@ svg.i.voll { fill: currentColor; }
 
 /* 1.155: Abfragen im Kampf bleiben auch über der Karte im Vollbild sichtbar */
 body:has(.hex-voll) .kampf-abfragen { position: fixed; inset: calc(env(safe-area-inset-top) + 8px) 8px auto; max-width: 560px; margin: 0 auto; z-index: 70; }
+
+.sheet:focus { outline: none; }
+.held-btn { min-width: 0; }
+.held-btn h1, .held-btn .sub { max-width: 100%; }
+.held-btn h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+/* 1.156: beim Runterscrollen macht der Notizen-Knopf Platz */
+.notiz-pille { transition: transform .2s, opacity .2s; }
+.notiz-pille.weg { transform: translateY(24px); opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .notiz-pille { transition: none; } }
+body { overflow-wrap: break-word; }

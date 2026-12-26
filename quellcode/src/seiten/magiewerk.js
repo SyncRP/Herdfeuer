@@ -42,7 +42,7 @@ function grosseMeditation(e, t, w, n = Math.random) {
   w.unruhig && dazu(`Ohne Rückzug von einem Monat`, 3);
   w.ort === `donnerbach` && dazu(DONNERBACH, -2);
   w.ort === `kuslik` && dazu(KUSLIK, -3);
-  w.sonst && dazu(`Sonstiges`, w.sonst);
+  w.sonst && dazu(`Modifikator (eingegeben)`, w.sonst);
   let eig = [`MU`, leit, `CH`],
     r = probe3W20(eig, eig.map((k) => t.probe[k]), f.wert, mod, a, n),
     plus = grund + (r.ok ? 1 : 0);
@@ -75,7 +75,7 @@ function GrosseMeditation({ open, onClose }) {
         jsx(`label`, { class: `fl`, children: `Besonderer Ort` }),
         jsx(G, { value: w.ort, options: [[``, `keiner`], [`donnerbach`, `Donnerbach −2`], [`kuslik`, `Kuslik −3`]], onChange: s(`ort`) }),
         jsx(Zeile, { t: `Ohne Rückzug von einem Monat`, s: `Probe +3`, an: w.unruhig, set: s(`unruhig`) }),
-        jsx(Q, { l: `Sonstiges`, v: w.sonst, set: s(`sonst`), min: -20, max: 20 }),
+        jsx(Q, { l: `Weiterer Modifikator`, v: w.sonst, set: s(`sonst`), min: -20, max: 20 }),
         msg && jsx(`div`, { class: `hinweis`, children: msg }),
         jsx(`button`, { class: `btn block`, style: `margin-top:14px`, onClick: () => {
           setMsg(``);
@@ -112,7 +112,7 @@ function analyseMods(e, w) {
   else (d(`Fremde Repräsentation`, w.fremdZ), w.rest && d(`Nur noch Reststrahlung`, 7));
   d(`Tarnzauber (ZfP*)`, w.tarn);
   w.kuslik && d(KUSLIK, -3);
-  d(`Sonstiges`, w.sonst);
+  d(`Modifikator (eingegeben)`, w.sonst);
   return z;
 }
 var halbeStd = (n) => (n === 1 ? `einer halben Stunde` : `${n} halben Stunden`);
@@ -233,7 +233,7 @@ function MagieAnalyse({ open, onClose }) {
         w.art === `elixier` && jsx(Q, { l: `Analyse-Schwierigkeit`, v: w.elix, set: s(`elix`), min: 0, max: 40 }),
         jsx(Q, { l: `Tarnzauber (ZfP*)`, v: w.tarn, set: s(`tarn`), min: 0, max: 40 }),
         jsx(Zeile, { t: KUSLIK, s: `−3`, an: w.kuslik, set: s(`kuslik`) }),
-        jsx(Q, { l: `Sonstiges`, v: w.sonst, set: s(`sonst`), min: -20, max: 30 }),
+        jsx(Q, { l: `Weiterer Modifikator`, v: w.sonst, set: s(`sonst`), min: -20, max: 30 }),
         jsx(`div`, { class: `small`, style: `margin-top:12px`, children: z.length ? [z.map(([k, v]) => `${k} ${mitVorzeichen(v)}`).join(` · `), ` · zusammen `, jsx(`b`, { children: mitVorzeichen(summe(z)) })] : `Keine Zuschläge.` }),
         msg && jsx(`div`, { class: `hinweis`, children: msg }),
         jsx(`button`, { class: `btn block`, style: `margin-top:12px`, onClick: wuerfeln, children: `Analyse beginnen (${w.weg === `oculus` ? 11 : 6} AsP)` }),

@@ -843,7 +843,17 @@ function menueGruppen() {
 
 // 1.78: Notizen als Pille unten rechts, immer sichtbar, über der Rechenweg-Pille (bzw. über der geöffneten Rechenweg-Leiste)
 function NotizPille() {
-  let [unten, setUnten] = useState(null);
+  let [unten, setUnten] = useState(null),
+    [weg, setWeg] = useState(!1);
+  useEffect(() => {
+    let y = window.scrollY,
+      f = () => {
+        let n = window.scrollY;
+        Math.abs(n - y) > 8 && (setWeg(n > y && n > 80), (y = n));
+      };
+    window.addEventListener(`scroll`, f, { passive: !0 });
+    return () => window.removeEventListener(`scroll`, f);
+  }, []);
   useEffect(() => {
     let t = setInterval(() => {
       // 1.81: über der Rechenweg-Leiste/-Pille, sonst auf deren Platz
@@ -854,7 +864,7 @@ function NotizPille() {
     return () => clearInterval(t);
   }, []);
   return jsx(`button`, {
-    class: `wurf-pille notiz-pille`,
+    class: `wurf-pille notiz-pille` + (weg ? ` weg` : ``),
     style: unten > 0 ? { bottom: `${unten}px` } : unten === -1 ? { bottom: `calc(var(--pille-unten, 76px) + env(safe-area-inset-bottom))` } : undefined,
     title: `Notizen`,
     onClick: () => (notizOffen.value = !0),

@@ -1,4 +1,5 @@
 // Herdfeuer – Rechenkern: Aktionen je Kampfrunde (seit 1.149, WdS S. 53f., 71f.)
+import { reitet } from './reiter.js';
 import { P, _n, berechneWerte, regelAn } from './werte.js';
 
 const ZWEIHAND = [`Anderthalbhänder`, `Infanteriewaffen`, `Speere`, `Stäbe`, `Zweihandflegel`, `Zweihand-Hiebwaffen`, `Zweihandschwerter/-säbel`],
@@ -7,6 +8,7 @@ const ZWEIHAND = [`Anderthalbhänder`, `Infanteriewaffen`, `Speere`, `Stäbe`, `
 /** Zusatzaktion durch Sonderfertigkeiten; es gibt höchstens eine (maximal drei Aktionen je Kampfrunde). */
 function zusatzAktion(h, talent) {
   let k = h.kampf;
+  if (reitet(h)) return null;
   // mit Schild und Parierwaffe nur bis BE 4
   if ([`Schild`, `Parierwaffe`].includes(k.neben) && berechneWerte(h).beEff > 4) return null;
   if (k.neben === `Schild`) return P(h, `Schildkampf II`) && !/turmschild/i.test(k.nebenName ?? ``) ? { k: `plus`, n: `Schildparade`, fuer: [`pa`], sf: `Schildkampf II` } : null;

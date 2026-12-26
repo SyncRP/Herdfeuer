@@ -2070,3 +2070,34 @@ test('1.155: Manöver melden dem Meister ihre Wirkung; Treffer auf Gegner mit RS
   assert.deepEqual(r.ausd, [5, 0, false, 10]); assert.equal(r.betaeubt, true); assert.equal(r.halb, 4); assert.equal(r.gift, 0);
   assert.deepEqual(r.waffenlos, ['GE', -3, '1W6']);
 });
+
+test('1.156: Kampf vom Pferd, eine Hand, Meta-Talente, Miserable Eigenschaft, Muttersprache, Ansteckung', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, h = H.neuerHeld('R'); for (const k of Object.keys(h.eig)) h.eig[k].start = 14;
+    h.kampf.talente = { Schwerter: { taw: 10, at: 5 }, 'Zweihand-Hiebwaffen': { taw: 10, at: 5 }, Bogen: { taw: 9, at: 9 } };
+    const s = { id: 's', name: 'Schwert', talent: 'Schwerter', tp: '1W6+4', tpkk: '11/4', wmAt: 0, wmPa: 0, ini: 0, dk: 'N', fuehrung: 'normal' }, z = { ...s, id: 'z', name: 'Kriegshammer', talent: 'Zweihand-Hiebwaffen' };
+    h.kampf.nk = [s, z]; h.kampf.waffe = 's';
+    const v = (id, art = 'AT', x = {}) => { try { return H.kampfProbe(h, { mod: 0, man: 0, p: {}, sf: {}, art, waffeId: id, talent: '', ...x }, () => 0.45).erg?.ok ?? 'ok'; } catch (e) { return String(e.message); } };
+    const w = () => H.nahkampfWerteH(h).map((x) => [x.at, x.pa]);
+    const fuss = w(); h.kampf.reitet = 'fuss'; h.sf.Reiterkampf = {}; const pferd = w(); h.sf.Kriegsreiterei = {}; h.kampf.reitet = 'reiter'; const ritter = w();
+    const sperre = [H.reiterSperre(h, 'Finte'), H.reiterSperre(h, 'Meisterparade'), H.reiterSperre(h, 'Wuchtschlag')];
+    const aw = v('s', 'AW'); h.kampf.reitet = '';
+    h.vn.Einarmig = { stufe: 1 }; const arm = [v('z'), v('s', 'PA', { neben: 'Schild' })]; delete h.vn.Einarmig;
+    h.talente = { Wildnisleben: { taw: 9 }, Tierkunde: { taw: 2 }, 'Fährtensuchen': { taw: 8 }, Schleichen: { taw: 10 } };
+    const pirsch = H.metaWert(h, H.META[0]);
+    h.ers.fertig = true; h.ap.gesamt = 9999;
+    const kost = () => H.steigern(h, H.berechneWerte(h), H.steigerInfo(h, 'eig', 'MU'), { stufen: 1, verschiebung: 0, seEinsatz: 0, lern: 0, lehren: 10 }).kosten;
+    h.ers.mutter = 'Garethi';
+    const n = [H.paketName({ art: 'Sprache', name: 'Muttersprache' }, h), H.paketName({ art: 'Schrift', name: 'Schrift der Muttersprache' }, h), H.paketName({ art: 'Sprache', name: 'Tulamidya' }, h)];
+    const an = H.ansteckung(h, { art: 2, name: 'Zorganpocken', stufe: 5 }, () => 0.96).h.verw.zustaende;
+    h.wunden[0] = 3; const zust = H.berechneWerte(h).zustand;
+    return { fuss, pferd, ritter, sperre, aw, arm, pirsch: [pirsch.taw, pirsch.mittel, pirsch.max], n, an: an.map((x) => x.art), zust };
+  });
+  assert.equal(r.pferd[0][0] - r.fuss[0][0], 3); assert.equal(r.pferd[1][0] - r.fuss[1][0], -5); assert.equal(r.pferd[1][1] - r.fuss[1][1], -3);
+  assert.equal(r.ritter[1][0] - r.fuss[1][0], -1); assert.equal(r.ritter[0][0], r.fuss[0][0]);
+  assert.match(r.sperre[0], /zu Pferd nicht/); assert.deepEqual(r.sperre.slice(1), ['', '']); assert.match(r.aw, /Reiten-Probe/);
+  assert.match(r.arm[0], /beide Hände/); assert.match(r.arm[1], /zweite Hand/);
+  assert.deepEqual(r.pirsch, [4, 8, 4]);
+  assert.deepEqual(r.n, ['Sprachen kennen: Garethi', 'Lesen/Schreiben: Kusliker Zeichen', 'Sprachen kennen: Tulamidya']);
+  assert.deepEqual(r.an, ['Krankheit']); assert.notEqual(r.zust, 'in Ordnung');
+});

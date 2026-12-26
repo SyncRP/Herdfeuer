@@ -1,4 +1,7 @@
 // Herdfeuer – Oberfläche: bausteine (seit 1.93.4 aus app.js ausgelagert)
+import { eineHand, reiterMods, reiterTP, reitet } from '../kern/reiter.js';
+import { rueckText, xr } from '../app.js';
+import { patzerFolge } from '../kern/kampf.js';
 import { partyDaten, partySitzung } from '../app.js';
 import { sicherSenden } from './einmal.js';
 import { fkAusserReichweite } from '../kern/kampf.js';
@@ -241,6 +244,23 @@ function ScrollSperre() {
 
 function Sheet({ open: e, onClose: t, children: n, voll: r = !1 }) {
   useScrollSperre(!!e);
+  // 1.156: Tastatur und Vorleser – der Fokus bleibt im Fenster und kehrt danach zum Auslöser zurück
+  let fenster = useRef(null);
+  useEffect(() => {
+    if (!e) return;
+    let vorher = document.activeElement,
+      f = fenster.current;
+    f?.contains(vorher) || f?.focus({ preventScroll: !0 });
+    let taste = (ev) => {
+      if (ev.key !== `Tab` || !f || [...document.querySelectorAll(`.sheet`)].at(-1) !== f) return;
+      let l = [...f.querySelectorAll(`button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])`)].filter((x) => !x.disabled && x.offsetParent);
+      if (!l.length) return ev.preventDefault();
+      let i = l.indexOf(document.activeElement);
+      ev.shiftKey ? i <= 0 && (ev.preventDefault(), l.at(-1).focus()) : (i < 0 || i === l.length - 1) && (ev.preventDefault(), l[0].focus());
+    };
+    document.addEventListener(`keydown`, taste);
+    return () => (document.removeEventListener(`keydown`, taste), vorher?.isConnected && vorher !== document.body && vorher.focus?.({ preventScroll: !0 }));
+  }, [e]);
   return (
     sheetZurueck(e, t),
     e
@@ -252,6 +272,8 @@ function Sheet({ open: e, onClose: t, children: n, voll: r = !1 }) {
             }),
             jsx(`div`, {
               class: `sheet` + (r ? ` voll` : ``),
+              ref: fenster,
+              tabIndex: -1,
               role: `dialog`,
               "aria-modal": `true`,
               children: [
@@ -830,7 +852,9 @@ function kampftalentWerte(e, t) {
   for (let [r, i] of Object.entries(e.kampf.talente)) {
     let a = _n.get(r);
     if (!a) continue;
-    let o = effektiveBE(a.be, t.beEff),
+    let o0 = effektiveBE(a.be, t.beEff),
+      // 1.156: zu Pferd trägt das Tier mit, eBE halbiert (WdS S. 102)
+      o = reitet(e) && o0 > 0 ? runden(o0 / 2) : o0,
       s = Hr(e, `AT/PA (Wert)`, r),
       // 1.131: Effekte auf den Kampftalentwert; die Punkte gehen in die Attacke (Lanzenreiten kennt nur AT)
       tawE = effektSumme(e, `taw:${r}`);
@@ -935,10 +959,10 @@ function nahkampfWerte(e, t, n = kampftalentWerte(e, t)) {
     return {
       w: r,
       tpkk: o,
-      at: s ? s.at + u(r.wmAt, Cn, e.kampf.wms.at, r.pers?.at ?? !1) + nb.at : null,
+      at: s ? s.at + reiterMods(e, r, `AT`).reduce((n, x) => n + x[1], 0) + u(r.wmAt, Cn, e.kampf.wms.at, r.pers?.at ?? !1) + nb.at : null,
       pa:
         s && s.pa !== null
-          ? s.pa + u(r.wmPa, wn, e.kampf.wms.pa, r.pers?.pa ?? !1)
+          ? s.pa + reiterMods(e, r, `PA`).reduce((n, x) => n + x[1], 0) + u(r.wmPa, wn, e.kampf.wms.pa, r.pers?.pa ?? !1)
           : null,
       ini:
         t.iniEff +
@@ -986,6 +1010,13 @@ function gi(e, t, n = Math.random) {
     throw new q(
       `Wunden und Schmerzen: noch ${e.kampf.kr.amBoden} KR am Boden – keine Aktion möglich (WdS S. 82).`,
     );
+  {
+    let eh = eineHand(e, u === `PA` && t.neben && t.neben !== `keine` ? null : (c?.w ?? l?.w), u === `PA` && t.neben && t.neben !== `keine` ? t.neben : ``);
+    if (eh) throw new q(eh);
+    if (reitet(e) && u === `AW`) throw new q(`Zu Pferd weichst du mit einer Reiten-Probe aus (Kampf → Reiterkampf → Ausweichen).`);
+    if (reitet(e) === `fuss` && u === `AT` && c && String(c.w.dk ?? ``).trim() === `H`) throw new q(`Mit Waffen der Distanzklasse H erreichst du vom Pferd aus keinen Fußkämpfer (WdS S. 103).`);
+    if (reitet(e) && u === `FK` && /langbogen|stabschleuder|arbalone/i.test(l?.w.name ?? ``)) throw new q(`${l.w.name} geht nicht vom Pferd aus (WdS S. 103).`);
+  }
   let p = t.neben ?? e.kampf.neben,
     // 1.134: SF Improvisierte Waffen – keine Einschränkung der Manöver, kein Patzer bei 19 (WdS S. 74)
     m = !!c?.improv && !P(e, `Improvisierte Waffen`),
@@ -1028,6 +1059,7 @@ function gi(e, t, n = Math.random) {
         let n = Math.max(0, Sn.indexOf(c.w.fuehrung)),
           r = regelAn(e, `WM`) ? (t === `PA` ? c.w.wmPa : c.w.wmAt) : 0;
         c.klein && (i.z(`Kleinwüchsig: Waffe über 1,5 Schritt`, `−3`), (a -= 3));
+        for (let [n, w] of reiterMods(e, c.w, t)) (i.z(n, mitVorzeichen(w)), (a += w));
         let nbA = t === `AT` && regelAn(e, `WM`) ? nebenMods(e).at : 0;
         (r && i.z(`Waffenmodifikator (WM)`, mitVorzeichen(r)),
           (a += r),
@@ -1432,6 +1464,7 @@ function gi(e, t, n = Math.random) {
     })),
     schritte: i.schritte,
     patzer: D.typ === -1,
+    folge: D.typ === -1 ? patzerFolge(ie) : null,
     kritisch: ae,
     aenderung: (e) => {
       // 1.125: gegriffene Klinge gilt nur für das nächste Entwaffnen
@@ -1526,6 +1559,7 @@ function vi(e, t, n, r = Math.random) {
     // 1.134: mit der falschen Hand erst ab Beidhändiger Kampf I (WdS S. 72)
     f > 0 && e.kampf.ks.hand === `falsche Hand` && !P(e, `Beidhändiger Kampf I`) && !vnWirkungS(e, `Beidhändig`) && ((f = 0), a.z(`KK-Bonus entfällt mit der falschen Hand (SF Beidhändiger Kampf I fehlt)`, `0`)),
     f && a.z(`KK-Bonus (TP/KK ${o.w.tpkk})`, mitVorzeichen(f)),
+    reiterTP(e, o.w) && ((f += 2), a.z(`SF Reiterkampf gegen Fußkämpfer (WdS S. 101)`, `+2`)),
     o.klein && ((f -= 2), a.z(`Kleinwüchsig: Waffe über 1,5 Schritt`, `−2`)),
     o.tpMod &&
       (a.z(`Führung: ${o.w.fuehrung} (BRW S. 156ff.)`, mitVorzeichen(o.tpMod)),
@@ -1597,7 +1631,7 @@ function yi(e, t, n = Math.random) {
   let r = berechneWerte(e),
     i = new RechenSchritte();
   if (t.tpA) {
-    let n = t.rsAbziehen ? ruestungWerte(e.kampf).grs : 0;
+    let n = t.rsAbziehen ? ruestungWerte(e.kampf, regelAn(e, `Zonen`)).grs : 0;
     (i.z(`TP(A)`, t.tp), t.rsAbziehen && i.z(`gRS`, mitVorzeichen(-n)));
     let a = Math.max(0, t.tp - n);
     i.z(`= SP(A) gegen AuP`, a);
@@ -1642,7 +1676,7 @@ function yi(e, t, n = Math.random) {
       ((a = xn(e)), (a = zoneMitSchild(e, a, held0)), i.z(`Trefferzone gewürfelt (W20 = ${e})`, ZONEN[a]));
     } else a = t.zone;
   }
-  let o = Ln(e.kampf, a);
+  let o = Ln(e.kampf, a, regelAn(e, `Zonen`));
   // 1.94: Trefferzone nur einmal im Rechenweg (gewürfelt oder gewählt)
   (regelAn(e, `Zonen`) && t.zone === null ? 0 : i.z(`Trefferzone`, ZONEN[a]),
     i.z(
@@ -1997,6 +2031,8 @@ function Ni(e, t, n = Math.random) {
   bgn && (i.z(`Blutgeist ${bg.tier}`, mitVorzeichen(bgn)), (s -= bgn));
   let am = e.kampf.ansageMalus || 0;
   am && (i.z(`misslungene Ansage davor (WdS S. 59)`, mitVorzeichen(-am)), (s += am));
+  let mpb = t.art === `AT` || !e.kampf.mpNurAT ? e.kampf.mpBonus || 0 : 0;
+  mpb && (i.z(`Meisterparade-Bonus aus letzter Parade`, mitVorzeichen(mpb)), (s -= mpb));
   t.mod && i.z(`Erschwernis (eingegeben)`, mitVorzeichen(-t.mod));
   let d = ai(e, t.art, i),
     f = 0;
@@ -2028,6 +2064,7 @@ function Ni(e, t, n = Math.random) {
       schritte: i.schritte,
       aenderung: (e) => {
         p.typ === 2 && t.art === `PA` || aktionBuchen(e, t.art === `PA` ? `pa` : `at`);
+        mpb && ((e.kampf.mpBonus = 0), (e.kampf.mpNurAT = !1));
         e.kampf.ansageMalus = p.ok ? 0 : u ? ansageMalus(e, { name: l.name, erschw: u + l.erschw }) : 0;
         bgn && e.magie.blutgeist?.einmal && Object.assign(e.magie.blutgeist, { at: 0, pa: 0, einmal: !1 });
       },
@@ -2039,6 +2076,7 @@ function zi(e, t, n = Math.random) {
   let r = berechneWerte(e),
     i = kampftalentWerte(e, r).get(`Lanzenreiten`);
   if (!i) throw new q(`Kampftalent Lanzenreiten ist nicht aktiviert.`);
+  if (t.ansage > (e.kampf.talente.Lanzenreiten?.taw ?? 0)) throw new q(`Die Ansage darf nicht höher sein als der TaW Lanzenreiten (${e.kampf.talente.Lanzenreiten?.taw ?? 0}).`);
   let a = new RechenSchritte(),
     o = i.at;
   (a.z(`AT Lanzenreiten`, o - (i.tawE ?? 0)),
@@ -2062,7 +2100,7 @@ function zi(e, t, n = Math.random) {
     ),
       (l = `Lanzenangriff: ${c.text} – ${e.tp} ${e.a ? `TP(A)` : `TP`}${t.ansage > 0 ? ` (mit Ansage ${t.ansage})` : ``}; der Getroffene legt eine Reiten-Probe um die TP ab (bzw. zählt als Niederwerfen); Lanze ggf. Bruchtest`));
   } else
-    l = `Lanzenangriff: ${c.text} – misslungen: unmodifizierte Reiten-Probe, sonst Sturz`;
+    l = `Lanzenangriff: ${c.text} – ${c.typ === -1 ? `PATZER: Sturz vom Pferd` : `misslungen: unmodifizierte Reiten-Probe, sonst Sturz`}`;
   return {
     titel: `Lanzenangriff`,
     punkte: erg?.tp,
@@ -2370,7 +2408,7 @@ function probe3W20(e, t, n, r, i, a, mir = !1) {
       u &&
         ((d = f),
         d > n && ((d = n), i.z(`TaP*/ZfP* höchstens Wert`, n)),
-        d < 1 && ((d = 1), i.z(`Gelungen mit 0 Punkten zählt als 1`, 1))));
+        d < 1 && ((d = 1), c < 2 && i.z(`Gelungen mit 0 Punkten zählt als 1`, 1))));
   } else {
     ((u = !0),
       i.z(
@@ -2386,7 +2424,7 @@ function probe3W20(e, t, n, r, i, a, mir = !1) {
       ),
         o[n] > r && (u = !1));
     }
-    u && ((d = 1), i.z(`Gelungen mit 0 Punkten zählt als 1`, 1));
+    u && ((d = 1), c < 2 && i.z(`Gelungen mit 0 Punkten zählt als 1`, 1));
   }
   let p = ``;
   mir && (s >= 2 || c >= 2)
@@ -2509,6 +2547,7 @@ function va(e, t, n, r, i = Math.random) {
       ((c += 2), s.z(`Zauberspezialisierung ${o.spez} (ZfW)`, `+2`)),
     // 1.137: Druidenrache verdreifacht alle ZfW (WdZ S. 106)
     e.magie?.rache && ((c *= 3), s.z(`Druidenrache: ZfW verdreifacht`, c)),
+    e.vn?.[`Feste Gewohnheit`] && s.z(`Feste Gewohnheit${e.vn[`Feste Gewohnheit`].ziel ? `: ${e.vn[`Feste Gewohnheit`].ziel}` : ``} – ohne sie misslingt der Zauber (WdH S. 263)`, `±0`),
     r.mod && s.z(`Erschwernis (eingegeben)`, mitVorzeichen(r.mod)),
     /\+MR/i.test(a.notiz) &&
       r.mr &&
@@ -2578,17 +2617,22 @@ function va(e, t, n, r, i = Math.random) {
   eb && ((f.tap += eb), s.z(`Eingestimmt (je Aktion 1 Erschöpfung)`, `+${eb} ZfP*`));
   let bp = f.ok ? bundPunkte(f.tap, c, r.rep) : 0;
   bp && ((f.tap += bp), s.z(`UNITATIO-Bund (höchstens doppelter ZfW, LC S. 265)`, `+${bp} ZfP*`));
+  // 1.156: Spruchhemmung und Rückschlag (WdH S. 268, 270)
+  let hemmt = !!e.vn?.Spruchhemmung && new Set(f.wu).size < 3;
+  hemmt && ((f.ok = !1), (f.tap = 0), s.z(`Nachteil Spruchhemmung: zwei gleiche Würfel`, `verpufft`), (f.text = `VERPUFFT durch Spruchhemmung, volle AsP`));
   p = `${n}${vari ? ` (${vari.name})` : ``}: ${f.text.replace(`Punkte übrig`, `ZfP*`)}${eb ? ` + ${eb} durch Einstimmen = ${f.tap - bp} ZfP*` : ``}${bp ? ` + ${bp} aus dem Bund = ${f.tap} ZfP*` : ``}${r.spontan?.text ?? ``}${f.ok && spontanRep(e, n).halbEinzeln ? ` – scharlatanisch: doppelte Wirkungsdauer` : ``}`;
   // 1.97: Wirkung nach gelungener Probe (ZfP* einsetzen, Schaden/Heilung würfeln)
   let wName = vari?.rev ? `${n} (Reversalis)` : vari && EFFEKT_KATALOG[`${n} | ${vari.name}`] ? `${n} | ${vari.name}` : n,
     wText = wName === n ? a.wirkung : EFFEKT_KATALOG[wName] ? `` : null;
   let wk = f.ok && (wText || EFFEKT_KATALOG[wName]) ? wirkungAuswerten(wText ?? ``, { k: `ZfP*`, p: f.tap, w: c, name: wName, anzahl: r.wuerfelAnzahl }, i) : null;
   wk && ((wk.name = wName), (wk.wd = a.wd), (wk.kosten = EFFEKT_KATALOG[wName]?.heil ? null : kraftfokus(e, kostenAuswerten(a.kosten, wk, i))), wirkungSchritte(wk, s), (p += wirkungKurz(wk)));
+  !f.ok && !hemmt && e.vn?.[`Rückschlag`] && (p += ` – RÜCKSCHLAG: Der Zauber trifft dich selbst mit halber Stärke (WdH S. 268)`);
   return (
     zPatzer &&
       (p += ` – ZAUBERPATZER: Folgen nach Meisterentscheid (WdZ), Kosten wie bei Misslingen.`),
     {
       wirkung: wk,
+      volleKosten: hemmt,
       titel: `Zauber ${n} (${d.join(`/`)})`,
       ok: f.ok,
       text: p,
@@ -4004,6 +4048,8 @@ function WurfErgebnis({ e, kompakt: t = !1, offen = !1, symbole }) {
         children: e.text,
       }),
       e.wirkung && jsx(WirkungBlock, { w: e.wirkung }),
+      // 1.156: Rückgängig auch im offenen Fenster (im Party-Kampf nicht, dort ist der Wurf schon beim Meister)
+      !t && e.text && rueckText.value === e.text && !partyDaten.value?.kampf?.aktiv && jsx(`button`, { class: `btn txt`, style: `padding-left:0;margin-right:16px`, onClick: () => (xr(), sheetSchliessen()), children: `Rückgängig` }),
       jsx(`button`, {
         class: `btn txt`,
         style: `padding-left:0`,
@@ -4120,6 +4166,19 @@ function MitspielerHilfe({ h, daten, label, sperre = !1, nachher }) {
     sicherSenden(`aktionen/${h.id}/${Date.now().toString(36)}${id.slice(0, 4)}`, JSON.parse(JSON.stringify({ art: `hilfe`, an: id, von: h.name || `Held`, ...daten(), t: Date.now() }))).then((ok) => ok && zeigeMeldung(`An ${m.held} geschickt`, !1));
     (setWeg([...weg, id]), nachher?.());
   }, children: weg.includes(id) ? mz(`${label(m.held)} ✓`) : label(m.held) }, id));
+}
+/** 1.156: gelungene Heilkunde Wunden wirkt bei der nächsten Regeneration, ab 7 TaP* schließt sie eine Wunde (WdS) */
+function HeilkundeFolge({ h, tap }) {
+  let [weg, setWeg] = useState(!1),
+    halb = Math.ceil(tap / 2),
+    zone = (h.wunden ?? []).findIndex((x) => x > 0);
+  return jsx(`div`, { class: `card`, style: `margin-top:10px`, children: [
+    jsx(`div`, { class: `small`, children: `Behandlung: +${halb} LeP bei der nächsten Regeneration${tap >= 7 ? ` oder eine Wunde sofort schließen` : ``}.` }),
+    jsx(`button`, { class: `btn ton`, style: `margin:6px 6px 0 0`, disabled: weg, onClick: () => (setWeg(!0), heldAendern((t) => { t.verw.behandlung = Math.max(Number(t.verw.behandlung) || 0, halb); }, { art: `Heilung`, text: `Heilkunde Wunden: +${halb} LeP bei der nächsten Regeneration` })), children: `Mich behandeln` }),
+    tap >= 7 && zone >= 0 && jsx(`button`, { class: `btn ton`, style: `margin:6px 6px 0 0`, disabled: weg, onClick: () => (setWeg(!0), heldAendern((t) => { t.wunden[zone] = Math.max(0, t.wunden[zone] - 1); }, { art: `Heilung`, text: `Heilkunde Wunden: eine Wunde geschlossen` })), children: `Eigene Wunde schließen` }),
+    jsx(MitspielerHilfe, { h, label: (n) => `${n} behandeln`, daten: () => ({ name: `Heilkunde Wunden`, behandlung: halb }) }),
+    tap >= 7 && jsx(MitspielerHilfe, { h, label: (n) => `Wunde bei ${n} schließen`, daten: () => ({ name: `Heilkunde Wunden`, wunde: !0 }) }),
+  ] });
 }
 function KatalogWirkung({ wk, zfw, bezahlt = !1, fenster = !1 }) {
   let h = aktHeld.value,
@@ -4339,6 +4398,7 @@ function WirkungBlock({ w }) {
 export {
   VNWahl,
   gespannWaffe,
+  HeilkundeFolge,
   KatalogWirkung,
   zauberVariante,
   InfoI,

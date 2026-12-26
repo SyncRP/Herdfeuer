@@ -1,5 +1,10 @@
 const __APP_VERSION__ = `1.15.1`;
 // Spieldaten (seit 1.94 in src/daten/)
+import { eineHand, reiterMods, reiterSperre } from "./kern/reiter.js";
+import { META, metaWert } from "./seiten/metatalente.js";
+import { Lo, Ns, nc } from "./seiten/held.js";
+import { schnellSchritt } from "./seiten/status.js";
+import { HeilkundeFolge } from './seiten/bausteine.js';
 import { Zeichen, mz } from './zeichen.js';
 import { VN_PROBEN } from './daten/vnproben.js';
 import { schutzgeist } from './kern/schutzgeist.js';
@@ -2138,8 +2143,22 @@ var HELDEN_KEY = `dsa41.helden.v1`,
 function lr() {
   try {
     let e = localStorage.getItem(HELDEN_KEY);
-    return e ? JSON.parse(e).map(or).map(rkpNachtragen) : [];
+    if (!e) return [];
+    // 1.156: ein beschädigter Eintrag nimmt die anderen Helden nicht mit; er bleibt als Kopie liegen
+    let kaputt = [],
+      gut = JSON.parse(e).flatMap((h) => {
+        try {
+          let x = rkpNachtragen(or(structuredClone(h)));
+          berechneWerte(x);
+          return [x];
+        } catch (f) {
+          return (console.error(f), kaputt.push(h), []);
+        }
+      });
+    kaputt.length && (localStorage.setItem(`dsa41.helden.defekt`, JSON.stringify(kaputt)), setTimeout(() => zeigeMeldung(`${kaputt.length === 1 ? `Ein Held ist beschädigt und wurde` : `${kaputt.length} Helden sind beschädigt und wurden`} beiseitegelegt. Lade eine Sicherung unter „Sicherungen“.`, !1), 1500));
+    return gut;
   } catch {
+    try { localStorage.setItem(`dsa41.helden.defekt`, localStorage.getItem(HELDEN_KEY) ?? ``); } catch {}
     return [];
   }
 }
@@ -2267,11 +2286,23 @@ function sicherungPlanen() {
       }
     }, 60000)));
 }
+var speicherVoll = !1;
+// 1.156: ein zweites offenes Fenster – je Held gewinnt der neuere Stand
+globalThis.addEventListener?.(`storage`, (ev) => {
+  if (ev.key !== HELDEN_KEY || !ev.newValue) return;
+  try {
+    let neu = JSON.parse(ev.newValue),
+      hier = alleHelden.value,
+      liste = neu.map((n) => { let h = hier.find((x) => x.id === n.id); return h && (h.geaendert || 0) >= (n.geaendert || 0) ? h : or(n); });
+    alleHelden.value = [...liste, ...hier.filter((h) => !neu.some((n) => n.id === h.id) && (h.geaendert || 0) > Date.now() - 5000)];
+  } catch {}
+});
 function heldenSpeichern() {
   try {
     localStorage.setItem(HELDEN_KEY, JSON.stringify(alleHelden.value));
   } catch (e) {
     console.warn(`localStorage voll – Helden liegen in IndexedDB`, e);
+    speicherVoll || ((speicherVoll = !0), zeigeMeldung(`Der Speicher des Browsers ist voll. Deine Helden werden weiter gesichert, lösche aber bitte große Bilder.`, !1));
   }
   (clearTimeout(idbSchreibTimer),
     (idbSchreibTimer = setTimeout(() => {
@@ -2372,6 +2403,7 @@ function heldAendern(e, t, still = !1) {
       }),
       // 1.81: Würfelergebnis steht schon im offenen Fenster – keine doppelte Meldung oben
       (letzterWurf.peek()?.text === t.text && document.querySelector(`.sheet`) ? null : zeigeMeldung(t.text, !0))),
+    (rueckText.value = t && _r?.nachher === r.geaendert ? t.text : still ? rueckText.value : ``),
     still && _r?.heldId === r.id && _r.nachher === n.geaendert && ((_r = { ..._r, nachher: r.geaendert, vorher: ((v) => (e(v), v))(structuredClone(_r.vorher)) })),
     (alleHelden.value = alleHelden.value.map((e) => (e.id === r.id ? r : e))),
     heldenSpeichern());
@@ -2401,6 +2433,7 @@ function br(e, t) {
     !0
   );
 }
+var rueckText = signal(``);
 function xr() {
   let e = _r,
     t = alleHelden.value.find((t) => t.id === e?.heldId);
@@ -2422,6 +2455,7 @@ function xr() {
     }),
     (alleHelden.value = alleHelden.value.map((e) => (e.id === n.id ? n : e))),
     (_r = null),
+    (rueckText.value = ``),
     heldenSpeichern(),
     zeigeMeldung(`Rückgängig: ${e.text}`, !1));
 }
@@ -2507,6 +2541,9 @@ var EIG_FARBEN = {
   Nr = [],
   Pr = 0;
 function sheetZurueck(e, t) {
+  // 1.156: beim Schließen gilt der Stand von jetzt, nicht der vom Öffnen
+  let zu = useRef(t);
+  zu.current = t;
   useEffect(() => {
     if (!e) return;
     let n = ++Pr;
@@ -2522,7 +2559,7 @@ function sheetZurueck(e, t) {
         ``,
       ));
     let i = () => {
-      Nr[Nr.length - 1] === n && (Nr.pop(), t());
+      Nr[Nr.length - 1] === n && (Nr.pop(), zu.current());
     };
     return (
       window.addEventListener(`popstate`, i),
@@ -2556,7 +2593,13 @@ function scrollSperre(an) {
 
 
 
-var sheetSchliessen = () => history.back();
+// ein Doppeltipp auf „Fertig“ darf nicht zweimal zurückgehen
+var schliesstBis = 0,
+  sheetSchliessen = () => {
+    if (Date.now() < schliesstBis) return;
+    schliesstBis = Date.now() + 120;
+    history.back();
+  };
 
 
 
@@ -4042,7 +4085,12 @@ function Eo() {
                   setStand([`tal`, `eig`].includes(k) ? { art: k, name: A, held: structuredClone(t), werte: n, opt: e } : null),
                   (letzterWurf.value = i),
                   S(!1),
-                  k === `zau` && b(kostenRep(t, A, i.ok && i.wirkung?.kosten?.asp != null ? i.wirkung.kosten.asp : zauberDaten.get(A).kosten, i.ok, Ie, repOpt)),
+                  k === `zau` && b(((n) => {
+                    // 1.156: der Text nennt die Kosten, die auch abgezogen werden
+                    let alt = i.wirkung?.kosten?.asp;
+                    i.ok && alt != null && n !== alt && (i.text += ` (nach Repräsentation ${n} AsP)`);
+                    return n;
+                  })(kostenRep(t, A, i.ok && i.wirkung?.kosten?.asp != null ? i.wirkung.kosten.asp : zauberDaten.get(A).kosten, i.ok || !!i.volleKosten, Ie, repOpt))),
                   (wirkungKostenNeu.value = null),
                   k === `lit` && b(A ? i.kap : 0),
                   ee((i.einsen ?? 0) === 3 && (k === `tal` || k === `zau`)),
@@ -4060,6 +4108,7 @@ function Eo() {
               },
               children: zielFehlt ? `Zuerst das Ziel wählen` : `Würfeln`,
             }),
+            k === `zau` && !_ && A && !repOpt.pforten && !repOpt.blut && !repOpt.lepZahlen && ((n0) => n0 > n.asp && jsx(`div`, { class: `hinweis`, role: `alert`, children: `Der Zauber kostet mindestens ${n0} AsP, du hast ${n.asp}. Ohne Verbotene Pforten oder Blutmagie gelingt er nicht.` }))(kostenRep(t, A, String(zauberDaten.get(A)?.kosten ?? ``).replace(/^.*?(\d+).*$/, `$1`), !0, Ie, repOpt)),
             k === `tal` &&
               [`Sinnenschärfe`, `Schlösser Knacken`, `Feinmechanik`, `Zwergennase`, `Gefahreninstinkt`].includes(A) &&
               jsx(`button`, {
@@ -4090,6 +4139,7 @@ function Eo() {
               e: _,
               symbole,
             }),
+            k === `tal` && A === `Heilkunde Wunden` && _.ok && jsx(HeilkundeFolge, { h: t, tap: _.punkte ?? 0 }),
             [`tal`, `eig`].includes(k) && jsx(SchutzgeistBlock, { stand, erg: _, onErg: (x) => (v(x), ee((x.einsen ?? 0) === 3 && k === `tal`)) }),
             C &&
               jsx(`div`, {
@@ -8012,7 +8062,11 @@ var istMeister = computed(() => partySitzung.value?.rolle === `meister` && appMo
       hour: `2-digit`,
       minute: `2-digit`,
     }),
-  fehlerText = (e) => e?.message || String(e),
+  // 1.156: Meldungen fremder Bibliotheken auf Deutsch
+  fehlerText = (e) => {
+    let t = e?.message || String(e);
+    return /password|encrypt/i.test(t) ? `Die Datei ist mit einem Passwort geschützt.` : /pdf file is empty|zero bytes/i.test(t) ? `Die Datei ist leer.` : /invalid pdf|no pdf header|failed to parse pdf|getOrCreateAcroForm/i.test(t) ? `Die Datei ist keine lesbare PDF.` : /zip|central directory|corrupt/i.test(t) ? `Die Datei ist beschädigt oder keine Excel-Datei.` : /quota/i.test(t) ? `Der Speicher des Browsers ist voll.` : /network|failed to fetch|offline/i.test(t) ? `Keine Verbindung zum Internet.` : /undefined|is not a|cannot read|null/i.test(t) ? `Die Datei konnte nicht gelesen werden.` : t;
+  },
   Ef = /[?&]party=/.test(location.search) ? wd(location.search) : null,
   Df = Ef?.code ?? ``,
   Of = signal(null);
@@ -8185,7 +8239,7 @@ var AV_MONATE = [
 
 
 
-var LAGE_HAEUFIG = [`Sinnenschärfe`, `Selbstbeherrschung`, `Körperbeherrschung`, `Klettern`, `Schleichen`, `Sich verstecken`, `Menschenkenntnis`, `Überreden`, `Gassenwissen`, `Wildnisleben`, `Fährtensuchen`, `Orientierung`, `Heilkunde Wunden`, `Heilkunde Gift`, `Magiekunde`, `Götter/Kulte`, `Schwimmen`, `Reiten`, `Zechen`, `Etikette`];
+var LAGE_HAEUFIG = [`Sinnenschärfe`, `Selbstbeherrschung`, `Körperbeherrschung`, `Klettern`, `Schleichen`, `Sich Verstecken`, `Menschenkenntnis`, `Überreden`, `Gassenwissen`, `Wildnisleben`, `Fährtensuchen`, `Orientierung`, `Heilkunde Wunden`, `Heilkunde Gift`, `Magiekunde`, `Götter/Kulte`, `Schwimmen`, `Reiten`, `Zechen`, `Etikette`];
 
 
 // --- 1.41: Hexkarte – 1 Feld = 1 Schritt ---
@@ -9200,7 +9254,7 @@ var Sm = {
   Tm = (e) => {
     ((offeneSicht.value = null),
       (aktiverReiter.value = e),
-      localStorage.setItem(`dsa41.tab`, e),
+      (() => { try { localStorage.setItem(`dsa41.tab`, e); } catch {} })(),
       window.scrollTo(0, 0));
   };
 
@@ -10268,6 +10322,19 @@ var Rm = document.getElementById(`app`);
 // Test-Schnittstelle (nur mit ?test in der Adresse)
 /[?&]test\b/.test(location.search) &&
   (globalThis.__herdfeuer = {
+    // 1.156
+    reiterMods,
+    reiterSperre,
+    eineHand,
+    metaWert,
+    META,
+    ansteckung: Ns,
+    schnellSchritt,
+    senken: Lo,
+    steigern: Fo,
+    paketName: nc,
+    zustandText: (h) => berechneWerte(h).zustand,
+
     // 1.154
     kostenAuswerten, impEigSetzen, waffenlosFolge, _i, trefferAuf: trefferAufKern, erschaffungAbschluss: oc, heldNormieren: or, gegnerAendern, partyNorm,
     // 1.149: Aktionen je Kampfrunde
@@ -10431,6 +10498,7 @@ export { o as t };
 
 // Für die Seiten-Module (src/seiten/) freigegeben
 export {
+  rueckText,
   signal,
   aktiverReiter,
   wirkungKostenNeu,

@@ -1,3 +1,4 @@
+import { ARSENAL_DATEN } from '../daten/arsenal.js';
 import { ritualVon, ritualWerte, ritualKenntnis } from '../daten/rituale.js';
 import { STABZAUBER } from '../daten/stabzauber.js';
 import { KULTUR_VORGABEN, RASSE_VORGABEN } from '../daten/vorgaben.js';
@@ -565,19 +566,37 @@ function Pn() {
   };
 }
 var Fn = () => Math.random().toString(36).slice(2, 9);
-function ruestungWerte(e) {
+const zahlPlus = (v) => (/^\+?\d+$/.test(String(v ?? ``).trim()) ? Number(v) : 0),
+  ruestKatalog = (i) => {
+    let k = ARSENAL_DATEN.ruestungen.find((x) => x.name === i.name);
+    // eigene Änderungen am Teil gehen vor
+    return k && (i.be || 0) === zahlPlus(k.gbe) && i.rs.every((v, n) => (v || 0) === (Number(k.rs[n]) || 0)) ? k : null;
+  };
+/** BE eines Teils: mit Trefferzonen aus dem gewichteten RS, ohne Trefferzonen der Wert des Grundsystems (WdS S. 136f.) */
+function teilBE(i, zonen) {
+  let k = zonen ? ruestKatalog(i) : null;
+  if (!k) return i.be || 0;
+  let g = i.rs.reduce((z, v, n) => z + (v || 0) * On[n], 0) / 20;
+  return Math.max(0, g - (k.sterne === 2 ? 2 : k.sterne === 1 ? (g < 1 ? g / 2 : 1) : 0));
+}
+function ruestungWerte(e, zonen = !0) {
   let t = [0, 0, 0, 0, 0, 0, 0, 0],
     n = 0,
+    grund = 0,
     r = 0;
   for (let i of e.ruestung)
     ((r += i.gewicht || 0),
-      i.an && (i.rs.forEach((e, n) => (t[n] += e || 0)), (n += i.be || 0)));
+      i.an &&
+        (i.rs.forEach((e, n) => (t[n] += e || 0)),
+        (n += teilBE(i, zonen)),
+        // Grundsystem: gRS der Tabelle statt des gewichteten Zonenwerts
+        !zonen && ruestKatalog(i) && (grund += zahlPlus(ruestKatalog(i).grs) - i.rs.reduce((z, v, n) => z + (v || 0) * On[n], 0) / 20)));
   // 1.101: Natürlicher Rüstungsschutz (WdH S. 255) auf allen Zonen
   e.natRS && (t = t.map((x) => x + e.natRS));
   // 1.105: RS aus laufenden Effekten (Armatrutz, Eidechsenhaut …); „RS setzen“ ersetzt die Rüstung (Rondras wundersame Rüstung)
   e.effRSSetzen && ((t = t.map(() => e.effRSSetzen)), (n = 0));
   e.effRS && (t = t.map((x) => x + e.effRS));
-  let i = t.reduce((e, t, n) => e + t * On[n], 0) / 20;
+  let i = t.reduce((e, t, n) => e + t * On[n], 0) / 20 + (e.effRSSetzen ? 0 : grund);
   return {
     rs: t,
     grs: Math.round(i + 1e-9),
@@ -586,8 +605,8 @@ function ruestungWerte(e) {
     gewicht: r,
   };
 }
-function Ln(e, t) {
-  let n = ruestungWerte(e);
+function Ln(e, t, zonen = !0) {
+  let n = ruestungWerte(e, zonen);
   return [n.rs[0], n.rs[1], n.rs[3], n.rs[5], n.rs[4], n.rs[6], n.rs[7], n.grs][
     t
   ];
@@ -1003,7 +1022,7 @@ function berechneWerte(e) {
       // 1.135: Fettleibig senkt das Maximum von GE und FF um 4 (WdH S. 263)
       (o[r] = runden(i[r] * 1.5) - ([`GE`, `FF`].includes(r) && vnWirkungS(e, `Fettleibig`) ? 4 : 0)));
   let s = regelAn(e, `Selbstbeh`) ? (e.kampf.wundIgn ?? []) : [],
-    c = regelAn(e, `Wunden`) && !effektFlag(e, `keineWundMali`)
+    c = regelAn(e, `Wunden`) && !effektFlag(e, `keineWundMali`) && !e.kampf.kr?.rausch
       ? e.wunden.map((e, t) => Math.max(0, e - (s[t] ?? 0)))
       : [0, 0, 0, 0, 0, 0, 0, 0],
     // 1.105: Basiswerte ohne Effekte, deren Eigenschaftsänderung nicht durchgerechnet wird (z. B. Karnifilo);
@@ -1114,7 +1133,7 @@ function berechneWerte(e) {
     n && n.typ === `BE (Wert)` && (se = Math.max(se, Number(n.wert) || 0));
   }
   vnWirkungS(e, `Körpergebundene Kraft`) && e.magie.haarKurz && (w = aspVoll - runden(aspVoll / 5));
-  let ce = ruestungWerte(e.kampf).be,
+  let ce = ruestungWerte(e.kampf, regelAn(e, `Zonen`)).be,
     le = e.kampf,
     ue =
       le.nk.reduce((e, t) => e + (t.gewicht || 0), 0) +
@@ -1134,7 +1153,7 @@ function berechneWerte(e) {
     de = a.KK,
     // 1.136: Verwöhnte sind schon ab KK−2 Stein zusätzlich behindert (WdH S. 273)
     fe = regelAn(e, `Last`) ? Yn(O + (O > de - 2 && e.vn?.[`Verwöhnt`]?.stufe ? 2 : 0), de) : 0,
-    pe = Math.max(0, ce - se) + e.be + fe + v + effektSumme(e, `be`),
+    pe = Math.max(0, Math.max(0, ce - se) + e.be + fe + v + effektSumme(e, `be`)),
     me = 0;
   for (let t of Object.keys(e.sf)) {
     let e = sfDaten.get(t);
@@ -1153,14 +1172,14 @@ function berechneWerte(e) {
     let e = sfDaten.get(t);
     e && e.typ === `Ausweichen (Wert)` && (ge += Number(e.wert) || 0);
   }
-  let _e = D - pe - _.aw + ge + awBoni(e).reduce((s, x) => s + x[1], 0) + effektSumme(e, `aw`),
+  let _e = D - pe - _.aw + ge + awBoni(e).reduce((s, x) => s + x[1], 0) + effektSumme(e, `aw`) - (pe >= 5 && vnWirkungS(e, `Flink`) ? 1 : 0),
     ve = e.energie.lep ?? C,
     // 1.131: nach dem Ende eines AuP-Bonus nie über dem Maximum
     ye = Math.min(e.energie.aup ?? ee, ee),
     be = e.energie.asp ?? w,
     xe = e.energie.kap ?? T,
     Se =
-      !regelAn(e, `NiedrigLE`) || C <= 0 || effektFlag(e, `keineLePMali`)
+      !regelAn(e, `NiedrigLE`) || C <= 0 || effektFlag(e, `keineLePMali`) || e.kampf.kr?.rausch
         ? 0
         : ve < C / 4
           ? 3
@@ -1188,7 +1207,12 @@ function berechneWerte(e) {
             : v >= a.KO && v > 0
               ? `bricht vor Erschöpfung zusammen (Überanstrengung ≥ KO)`
               : `in Ordnung`;
+  // 1.156: Folgen der dritten Wunde in einer Zone (WdS S. 108)
+  let w3 = regelAn(e, `Wunden`) && regelAn(e, `Zonen`) ? e.wunden : [];
+  ve > 0 && ([0, 1, 2].some((z) => w3[z] >= 3) ? (A = `bewusstlos (3 Wunden: ${ZONEN[[0, 1, 2].find((z) => w3[z] >= 3)]})`) : [5, 6].some((z) => w3[z] >= 3) && !/^kampfunf/.test(A) && (A = `kampfunfähig (3 Wunden: ${ZONEN[[5, 6].find((z) => w3[z] >= 3)]})`));
   let Te = [];
+  ve > 0 && [3, 4].forEach((z) => w3[z] >= 3 && Te.push(`${ZONEN[z]} handlungsunfähig`));
+  e.kampf.kr?.rausch && Te.push(`im ${e.kampf.kr.rausch}`);
   (Se > 0 && Te.push(`LeP-Abzug: Eig./AT/PA +${Se}, Talente/Zauber +${3 * Se}`),
     Ce > 0 &&
       Te.push(`AuP-Abzug: Eig./AT/PA +${Ce}, Talente/Zauber +${3 * Ce}`),
@@ -1299,6 +1323,12 @@ function or(e) {
   if (!e.magie) e.magie = r;
   else
     for (let t of Object.keys(r)) e.magie[t] === void 0 && (e.magie[t] = r[t]);
+  // 1.156: Ritualkenntnis aus der Profession beginnt mit 3 (WdZ); die leere Gildenmagie bei anderen Traditionen entfällt
+  if (e.ers?.fertig) {
+    for (let q of e.magie.rk) q.rkp && q.rkw == null && (q.rkw = 3);
+    /^Gilden/i.test(e.sf?.Ritualkenntnis?.ziel ?? ``) && e.magie.rk.forEach((q) => q.id === `gilde` && q.rkw == null && (q.rkw = 3));
+    e.magie.rk.some((q) => q.rkw != null) && (e.magie.rk = e.magie.rk.filter((q) => !(q.id === `gilde` && q.rkw == null)));
+  }
   return e;
 }
 // 1.95: Vorgaben von Rasse und Kultur (WdH) – automatische Vor-/Nachteile, Wahlmöglichkeiten, verbilligte SF, Größe
@@ -1691,6 +1721,13 @@ function sfVerbilligt(h, name) {
 // AP-Kosten einer SF für diesen Helden (verbilligt = halbe Kosten)
 function sfAP(h, name) {
   let ap = sfDaten.get(name)?.ap ?? 0;
+  // K49: Waffenspezialisierung kostet 20 × Aktivierungsfaktor des Kampftalents (WdS S. 76)
+  if (!ap && name === `Waffenspezialisierung`) {
+    let z = String(h.sf?.[name]?.ziel ?? ``),
+      t = _n.get(z) ?? _n.get([...(h.kampf?.nk ?? []), ...(h.kampf?.fk ?? [])].find((w) => w.name === z)?.talent),
+      n = [`A*`, `A`, `B`, `C`, `D`, `E`, `F`, `G`, `H`].indexOf(t?.spalte);
+    n >= 0 && (ap = 4 * rn.aktivierung[n]);
+  }
   return sfVerbilligt(h, name) ? Math.ceil(ap / 2) : ap;
 }
 function Vs(e) {

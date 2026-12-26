@@ -253,6 +253,9 @@ function ka(e, t, n) {
 }
 /** 1.135: AsP-Kosten eines Zaubers einschließlich Repräsentation und Kraftkontrolle. */
 function kostenRep(h, name, text, ok, spontan, opt = {}) {
+  // 1.156: gewürfelte Kosten (1W20, 8W6) auch beim Misslingen würfeln
+  let wu = /^\s*(\d*)W(\d+)(?:\s*\+\s*(\d+))?/.exec(String(text));
+  wu && (text = Array.from({ length: Number(wu[1] || 1) }, () => 1 + Math.floor(Math.random() * Number(wu[2]))).reduce((a, b) => a + b, 0) + (Number(wu[3]) || 0));
   let r = /\d+/.exec(String(text)),
     basis = r ? kostenBasisRep(h, name, Number(r[0])) : 0;
   let voll = ka(String(basis), !0, spontan);

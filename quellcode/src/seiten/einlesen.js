@@ -78,7 +78,7 @@ function impTabellen(blaetter) {
           continue;
         }
         if (hat(`rs`) >= 0 && (hat(`be`) >= 0 || hat(`gbe`) >= 0)) {
-          kopf = { art: `rue`, rs: hat(`rs`) };
+          kopf = { art: `rue`, rs: hat(`rs`), be: hat(`gbe`) >= 0 ? hat(`gbe`) : hat(`be`) };
           continue;
         }
         if (kopf && row.every((c) => c === null || c === ``)) kopf = null;
@@ -91,7 +91,11 @@ function impTabellen(blaetter) {
             let treffer = kopf.art === `rue` ? !!kat || impZahl(row[kopf.rs]) !== null : !!kat || !!impTp(row[kopf.tp]);
             // Zeile ohne Waffe/Rüstung beendet die Tabelle – dann normal weiterlesen (z. B. Talente)
             if (!treffer) kopf = null;
-            else if (kopf.art === `rue`) impWaffeMerken(r, nm, kat ?? [`rue`, null]);
+            else if (kopf.art === `rue`) {
+              impWaffeMerken(r, nm, kat ?? [`rue`, null]);
+              let ru = r.ruestung?.at(-1), be = kopf.be >= 0 ? impZahl(row[kopf.be]) : null;
+              ru && !ru.kat && ((ru.rs = impZahl(row[kopf.rs])), (ru.be = be));
+            }
             else {
               let tp = impTp(row[kopf.tp]),
                 wm = kopf.wm >= 0 ? /(-?\d)\s*\/\s*(-?\d)/.exec(String(row[kopf.wm] ?? ``)) : null,
