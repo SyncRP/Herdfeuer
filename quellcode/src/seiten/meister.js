@@ -1,4 +1,6 @@
 // Herdfeuer – Oberfläche: meister (seit 1.93.4 aus app.js ausgelagert)
+import { sheetZurueck } from '../app.js';
+import { ap, Gf } from '../app.js';
 import { FokusFalle } from './bausteine.js';
 import { GegnerForm } from './party.js';
 import { tpZerlegen } from '../kern/gegner.js';
@@ -674,7 +676,7 @@ function MeisterApp() {
     d = partyDaten.value,
     sicht = meisterSicht.value,
     bel = 0,
-    setze = (v) => ((meisterSicht.value = v), (meisterMenue.value = !1), window.scrollTo(0, 0)),
+    setze = (v) => ((meisterSicht.value = v), menueZu(), window.scrollTo(0, 0)),
     breit = useBreit(1000),
     // 1.141: am Handy die vier wichtigsten Bereiche unten, der Rest unter „Mehr“; am Laptop stehen die Reiter über den Spalten
     tabs = s ? tischReiterListe(d, s, !0) : [],
@@ -761,8 +763,9 @@ function MeisterApp() {
       meisterMenue.value &&
         jsx(Fragment, {
           children: [
+            jsx(MenueZurueck, {}),
             jsx(ScrollSperre, {}),
-            jsx(`div`, { class: `scrim`, onClick: () => (meisterMenue.value = !1) }),
+            jsx(`div`, { class: `scrim`, onClick: () => menueZu() }),
             jsx(FokusFalle, {}),
             jsx(`nav`, {
               class: `schublade`,
@@ -774,7 +777,7 @@ function MeisterApp() {
                   children: [
                     jsx(`img`, { src: `icon.svg`, alt: ``, width: `40`, height: `40` }),
                     jsx(`div`, { class: `grow`, children: [jsx(`div`, { class: `sb-app`, children: `Herdfeuer` }), jsx(`div`, { class: `small muted`, children: `Meister-Modus` })] }),
-                    jsx(`button`, { class: `icon-btn`, "aria-label": `Menü schließen`, onClick: () => (meisterMenue.value = !1), children: Icon.schliessen }),
+                    jsx(`button`, { class: `icon-btn`, "aria-label": `Menü schließen`, onClick: () => menueZu(), children: Icon.schliessen }),
                   ],
                 }),
                 // 1.88: gleiches Gerüst wie beim Spieler – Profilkarte (Party), Einstellungen, Fußzeile
@@ -796,7 +799,7 @@ function MeisterApp() {
                 s && jsx(`button`, { class: `sb-item` + (sicht === `party` ? ` on` : ``), onClick: () => setze(`party`), children: [Icon.gruppe, jsx(`span`, { class: `grow`, children: [`Party & Regeln`, jsx(`span`, { class: `small muted`, style: `display:block`, children: `Einladen, Mitglieder, optionale Regeln` })] })] }),
                 jsx(`div`, { class: `sb-trenner` }),
                 jsx(MenueEinstellungen, { text: `Konto, Ansicht, Hilfe`, an: [`einst`, `konto`, `hilfe`, `fehler`].includes(sicht), onClick: () => setze(`einst`) }),
-                jsx(MenueFuss, { modus: `Als Spieler spielen`, onModus: () => ((meisterMenue.value = !1), modusSetzen(`spieler`)), zu: (f) => ((meisterMenue.value = !1), setTimeout(f, 60)) }),
+                jsx(MenueFuss, { modus: `Als Spieler spielen`, onModus: () => menueZu(() => modusSetzen(`spieler`)), zu: (f) => menueZu(f) }),
                 jsx(`div`, { style: `height:calc(20px + env(safe-area-inset-bottom))` }),
               ],
             }),
@@ -832,7 +835,7 @@ function HeldLoeschenDialog() {
     onClose: () => (heldLoeschenId.value = null),
     children: h && [
       jsx(`h3`, { children: `Held löschen?` }),
-      jsx(`p`, { children: [`„`, h.name || `Unbenannt`, `“ wird von diesem Gerät gelöscht. Das lässt sich nicht rückgängig machen – vorher unter „Helden verwalten“ sichern, wenn du ihn behalten willst.`] }),
+      jsx(`p`, { children: [`„`, h.name || `Unbenannt`, `“ wird ${ap() && Gf.value ? `auf allen Geräten deines Kontos` : `von diesem Gerät`} gelöscht. Das lässt sich nicht rückgängig machen – vorher unter „Helden verwalten“ sichern, wenn du ihn behalten willst.`] }),
       jsx(`div`, {
         class: `row`,
         children: [
@@ -1032,7 +1035,8 @@ async function heldUebergeben(h) {
 async function heldEmpfangen(code) {
   let srv = partyServer.value;
   if (srv?.art !== `firebase` || !srv.db) throw Error(`Zum Empfangen braucht die App den Online-Speicher der Runde (Menü → Konto).`);
-  code = String(code || ``).trim().toUpperCase();
+  code = String(code || ``).toUpperCase().replace(/[^A-Z0-9]/g, ``);
+  if (!code) throw Error(`Bitte den Code eintragen, zum Beispiel „K7M2QX“.`);
   let d = await srv.db.lesen(`uebergabe/${code}`);
   if (!d?.held) throw Error(`Unter diesem Code liegt kein Held (schon abgeholt oder Tippfehler?).`);
   if (Date.now() - (d.t || 0) > 864e5) throw (await srv.db.setzen(`uebergabe/${code}`, null).catch(() => {}), Error(`Der Code ist abgelaufen (gilt 24 Stunden).`));
@@ -1444,7 +1448,7 @@ async function klangDb_(modus, fn) {
 
 async function klangDateienLaden() {
   try {
-    klangDateien.value = ((await klangDb_(`readonly`, (s) => s.getAll())) ?? []).map(({ id, name, groesse }) => ({ id, name, groesse }));
+    klangDateien.value = ((await klangDb_(`readonly`, (s) => s.getAll())) ?? []).map(({ id, name, groesse }) => ({ id, name, groesse })).sort((a, b) => a.name.localeCompare(b.name, `de`));
   } catch {
     klangDateien.value = [];
   }
@@ -1457,7 +1461,7 @@ async function klangDateiAbspielen(id) {
     let d = await klangDb_(`readonly`, (s) => s.get(id)),
       a = new Audio(URL.createObjectURL(d.blob));
     a.loop = !0;
-    a.volume = Math.min(1, klangLaut.value[id] ?? 0.8);
+    a.volume = Math.min(1, klangLaut.value[id] ?? 0.7);
     a.onpause = () => {
       if (klangPause.value) return;
       let x = { ...klangDateiSpielt.value };
@@ -1473,6 +1477,22 @@ function KlangRegler({ id, label }) {
   return jsx(`input`, { type: `range`, class: `klang-regler`, min: 0, max: 1, step: 0.05, value: klangLaut.value[id] ?? (id === `gesamt` ? 0.8 : 0.7), "aria-label": `Lautstärke ${label}`, onInput: (e) => klangLautSetzen(id, +e.target.value) });
 }
 
+/** schließt das Menü über den Verlauf, damit kein leerer Schritt für die Zurück-Taste bleibt */
+function menueZu(danach) {
+  meisterMenue.value && sheetSchliessen();
+  danach && setTimeout(danach, meisterMenue.value ? 60 : 0);
+}
+/** 1.160: Zurück-Taste und Escape schließen das Menü des Meisters */
+function MenueZurueck() {
+  sheetZurueck(!0, () => (meisterMenue.value = !1));
+  return null;
+}
+/** Lässt sich die Datei abspielen? */
+const klangPruefen = (f) => new Promise((ja) => {
+  if (!f.size) return ja(!1);
+  let a = new Audio(), url = URL.createObjectURL(f), fertig = (ok) => (clearTimeout(uhr), URL.revokeObjectURL(url), ja(ok)), uhr = setTimeout(() => fertig(!0), 8000);
+  a.preload = `metadata`; a.onloadedmetadata = () => fertig(!0); a.onerror = () => fertig(!1); a.src = url;
+});
 function SzenenKlaenge() {
   let akt = klangAktiv.value,
     sp = klangDateiSpielt.value,
@@ -1512,12 +1532,13 @@ function SzenenKlaenge() {
         jsx(`div`, {
           class: `klang-datei` + (sp[f.id] ? ` an` : ``),
           children: [
-            jsx(`button`, { class: `btn` + (sp[f.id] ? `` : ` ton`), "aria-label": `${f.name} ${sp[f.id] ? `anhalten` : `abspielen`}`, onClick: () => klangDateiAbspielen(f.id).catch((e) => setFehler(e.message)), children: sp[f.id] ? mz(`■`) : mz(`▶`) }),
-            jsx(`div`, { class: `grow`, style: `min-width:0`, children: [jsx(`div`, { class: `klang-name`, children: f.name }), jsx(KlangRegler, { id: f.id, label: f.name })] }),
+            jsx(`button`, { class: `btn` + (sp[f.id] ? `` : ` ton`), "aria-label": `${f.name} ${sp[f.id] ? `anhalten` : `abspielen`}`, onClick: () => klangDateiAbspielen(f.id).catch(() => setFehler(`„${f.name}“ lässt sich auf diesem Gerät nicht abspielen.`)), children: sp[f.id] ? mz(`■`) : mz(`▶`) }),
+            jsx(`div`, { class: `grow`, style: `min-width:0`, children: [jsx(`button`, { type: `button`, class: `klang-name btn-leer`, title: `Umbenennen`, onClick: async () => { let n = prompt(`Name des Klangs`, f.name)?.trim(); if (!n || n === f.name) return; let d = await klangDb_(`readonly`, (s) => s.get(f.id)); await klangDb_(`readwrite`, (s) => s.put({ ...d, name: n })); klangDateienLaden(); }, children: [f.name, ` ✎`] }), jsx(KlangRegler, { id: f.id, label: f.name })] }),
             jsx(`button`, {
               class: `btn txt`,
               "aria-label": `${f.name} löschen`,
               onClick: async () => {
+                if (!confirm(`„${f.name}“ von diesem Gerät löschen?`)) return;
                 (KLANG.audios[f.id]?.pause(), delete KLANG.audios[f.id]);
                 (await klangDb_(`readwrite`, (s) => s.delete(f.id)), klangDateienLaden());
               },
@@ -1540,8 +1561,10 @@ function SzenenKlaenge() {
               e.target.value = ``;
               setFehler(``);
               try {
-                for (let f of liste) await klangDb_(`readwrite`, (s) => s.put({ id: Kn(), name: f.name.replace(/\.[^.]+$/, ``), groesse: f.size, blob: f }));
+                let schlecht = [];
+                for (let f of liste) if (!(await klangPruefen(f))) schlecht.push(f.name); else await klangDb_(`readwrite`, (s) => s.put({ id: Kn(), name: f.name.replace(/\.[^.]+$/, ``), groesse: f.size, blob: f }));
                 klangDateienLaden();
+                schlecht.length && setFehler(`Keine abspielbare Musikdatei: ${schlecht.join(`, `)}`);
               } catch (x) {
                 setFehler(`Speichern fehlgeschlagen: ${x.message}`);
               }
@@ -1907,7 +1930,8 @@ async function meisterRechtUebernehmen(k) {
   let s = partySitzung.value,
     srv = partyServer.value,
     uid = await meineUid();
-  k = String(k || ``).trim().toUpperCase();
+  // auch ohne Bindestriche oder mit Leerzeichen
+  k = String(k || ``).toUpperCase().replace(/[^A-Z0-9]/g, ``).replace(/(.{4})(?=.)/g, `$1-`);
   await srv.db.setzen(`meisterwechsel/${s.code}/${uid}`, k).catch(() => {
     throw Error(`Der Schlüssel passt nicht – oder die Firebase-Regeln sind noch alt (neu seit 1.56).`);
   });

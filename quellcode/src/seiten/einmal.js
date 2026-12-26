@@ -1,5 +1,5 @@
 // Herdfeuer – alles, was genau einmal zählen darf: Post vom Meister, Einträge bei Gegnern, Gerätewechsel (seit 1.154)
-import { aktHeld, heldAendern, jsx, alleHelden, partyDaten, partyEigenenHeldSenden, partyServer, partySitzung, signal, useEffect, zeigeMeldung } from '../app.js';
+import { aktHeld, heldAendern, jsx, alleHelden, partyDaten, partyEigenenHeldSenden, partyServer, partySitzung, signal, useEffect, useState, zeigeMeldung } from '../app.js';
 import { avTagIndex, meineUid } from './party.js';
 import { tageVergehen } from './held.js';
 
@@ -104,6 +104,9 @@ function GeraetWache() {
     wartet = !!f && f.code === s?.code && f.heldId === s?.heldId,
     frei = wartet && !!d && !d.mitglieder?.[f.heldId],
     anfragen = Object.entries(d?.geraete ?? {}),
+    // 1.160: war die eigene Anfrage da und ist weg, hat der Meister abgelehnt
+    meine = wartet && anfragen.some(([, a]) => a.heldId === f.heldId),
+    [gesehen, setGesehen] = useState(!1),
     antwort = async ([id, a], ja) => {
       let v = partyServer.value;
       try {
@@ -118,6 +121,13 @@ function GeraetWache() {
     fremdesGeraet.value = null;
     partyEigenenHeldSenden();
   }, [frei]);
+  useEffect(() => { meine && setGesehen(!0); wartet || setGesehen(!1); }, [meine, wartet]);
+  if (wartet && d && !frei && gesehen && !meine)
+    return jsx(`div`, { class: `angriff-post warte`, role: `alert`, children: [
+      jsx(`b`, { children: `Der Meister hat dieses Gerät abgelehnt` }),
+      jsx(`div`, { class: `small`, children: `Sprich ihn an, bevor du es noch einmal versuchst.` }),
+      jsx(`div`, { class: `row angriff-knoepfe`, children: jsx(`button`, { class: `btn ton`, onClick: () => { let { code, heldId } = f; setGesehen(!1); fremdesGeraet.value = null; geraetMelden(code, heldId, aktHeld.value?.name ?? `Held`); }, children: `Erneut anfragen` }) }),
+    ] });
   if (meister() && anfragen.length) {
     let a = anfragen[0];
     return jsx(`div`, { class: `angriff-post geraet-post`, role: `alert`, children: [

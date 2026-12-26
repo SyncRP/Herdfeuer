@@ -1212,7 +1212,7 @@ test('1.120: Ritualkatalog – Proben, Kosten, Start-Rituale und Ritualfertigkei
       toc: d.magie.rituale.map((x) => x.name), text: text(wurf), kosten: H.ritualKosten('3W6 AsP', 1, () => 0.5).asp, fest: H.ritualKosten('13 AsP (1 pAsP)').asp, alias: H.ritualVon('M’char Utrak Rikaii')?.s,
     };
   });
-  assert.equal(r.n, 224);
+  assert.equal(r.n, 225);
   assert.deepEqual(r.probe, ['MU/CH/KK', 'IN/IN/CH', 'MU/CH/CH', 'KL/CH/FF', 'MU/IN/CH', 'KL/CH/FF']);
   assert.match(r.rk[0], /Geister bannen/); assert.match(r.rk[1], /Zibilja/); assert.match(r.rk[2], /Zaubert/); assert.match(r.rk[3], /Scharlatan/); assert.match(r.rk[4], /Geode/);
   assert.deepEqual(r.werte, [2, 1, 1, 0]);
@@ -2252,4 +2252,73 @@ test('1.159: Prüfrunde – Zauberdauer, Gegnerzauber, zweiter Schuss, Laden, Sp
   assert.equal(r.x[0], true); assert.match(r.x[1][0][0], /Axxeleratus/); assert.deepEqual(r.zb, [2, 2, 2, 1, 0]);
   assert.deepEqual(r.v, [true, true, 7, 7]); assert.deepEqual(r.z, []);
   assert.deepEqual(r.p, [['', 0, 0], ['5', 1, 0], ['8', 0, 0], ['8', 0, 0], ['', 0, 1]]);
+});
+
+test('1.160: Elfische Weltsicht, Startzauber der Kultur, Kosten je Opfer, elementare Folgen am Helden, Lernkosten der Rituale', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, o = {}, neu = (k, p) => { const h = H.neuerHeld('L'); for (const e of Object.keys(h.eig)) h.eig[e].start = 13; h.rasse = 'Auelfen'; h.kultur = k; h.profession = p; h.ers.fertig = false; h.vn.Vollzauberer = { stufe: 0 }; H.rkpAnwenden(h); return h; };
+    let h = neu('Auelfische Sippe', 'Zauberweber');
+    o.vn = !!h.vn['Elfische Weltsicht']; o.reps = h.magie.reps; o.sf = ['Salasandra', 'Große Meditation', 'Geländekunde'].map((n) => h.sf[n]?.bez);
+    const v = (art, n) => H.steigerInfo(h, art, n).vorschlag;
+    o.t = [v('tal', 'Athletik'), v('tal', 'Fährtensuchen'), v('tal', 'Lehren'), v('tal', 'Etikette'), v('kt', 'Bogen'), v('kt', 'Säbel'), v('tal', 'Sprachen kennen: Isdira'), v('tal', 'Sprachen kennen: Garethi')];
+    h.leit = { Etikette: true }; o.t.push(v('tal', 'Etikette'));
+    h.zauber = {}; const z = (n) => v('zau', n); o.z = [z('Armatrutz'), z('Motoricus Geisteshand'), z('Silentium Schweigekreis')];
+    H.zauberKaufen(h, 'Motoricus Geisteshand', 3, false, 'k', true); o.z.push(z('Motoricus Geisteshand')); H.zauberKaufen(h, 'Motoricus Geisteshand', 3, true, 'k'); o.z.push(z('Motoricus Geisteshand'));
+    H.zauberKaufen(h, 'Motoricus Geisteshand', 2, false, 'p'); o.k = [h.zauber['Motoricus Geisteshand'].zfw, H.zauberKaufStand(h, 'k').summe, H.zauberKaufStand(h, 'p').summe, h.zauber['Motoricus Geisteshand'].hauszauber];
+    H.zauberKaufen(h, 'Motoricus Geisteshand', null, false, 'k'); o.k.push(h.zauber['Motoricus Geisteshand'].zfw, h.zauber['Motoricus Geisteshand'].hauszauber); H.zauberKaufen(h, 'Motoricus Geisteshand', null, false, 'p'); o.k.push(Object.keys(h.zauber).length);
+    h.sf = { Kulturkunde: { bez: 'AP', ziel: 'Garetien' } }; o.s = ['Finte', 'Salasandra', 'Aufmerksamkeit', 'Kulturkunde'].map((n) => H.sfAP(h, n));
+    h.ers.fertig = true; delete h.sf.Finte; const a0 = h.ap.ausgegeben; H.sfKauf(h, 'Finte', 'AP').aenderung(h); const a1 = h.ap.ausgegeben - a0; H.sfKauf(h, 'Finte', null).aenderung(h); o.s.push(a1, h.ap.ausgegeben - a0); h.sf.Finte = { bez: 'AP' }; H.sfKauf(h, 'Finte', null).aenderung(h); o.s.push(a0 - h.ap.ausgegeben);
+    o.r = [H.ritualLernAP(h, 'Sorgenlied').ap, H.ritualLernAP(h, 'Apport').ap, H.ritualLernAP(h, 'Exorzismus')]; h.vn = { 'Begabung für [Ritual]': { ziel: 'Apport' } }; o.r.push(H.ritualLernAP(h, 'Apport').ap); h.vn = {}; h.sf = { Merkmalskenntnis: { ziel: 'Kraft' } }; o.r.push(H.ritualLernAP(h, 'Madakristall').ap);
+    h = neu('Elfische Siedlung', 'Botenreiter'); o.sied = [H.zauberKaufStand(h, 'p').k?.punkte, H.zauberKaufStand(h, 'k').k?.punkte];
+    h = neu('Mittelländische Städte', 'Standard-Krieger'); h.rasse = 'Mittelländer'; o.m = [H.leitAufschlag(h, 'tal', 'Etikette'), H.leitSF(h, 'Finte'), H.zauberKaufStand(h, 'k').k];
+    o.o = [H.kostenMehrere('Horriphobus Schreckgestalt', 3).asp, H.kostenMehrere('Plumbumbarum schwerer Arm', 1).asp, H.kostenMehrere('Langer Lulatsch', 2).asp, H.kostenMehrere('Schwarz und Rot', 2, { stunden: 3 }).asp, H.kostenMehrere('Horriphobus Schreckgestalt', 1), H.kostenMehrere('Höllenpein zerreiße dich!', 3)];
+    const e = H.elementHeld('Wasser', 23, 4), i = H.elementHeld('Eis', 23, 4); o.e = [e.proben.map((q) => q.eig + q.mod).join(), i.ersch, i.effekt.rest, H.elementHeld('Humus', 9, 4).humus, H.elementHeld('Erz', 23).proben[0].mod];
+    h.kampf.effekte = [{ ...i.effekt }]; h.kampf.neben = 'Schild'; h.kampf.nebenName = 'Holzschild'; o.e.push(H.eisBF(h, { name: 'Langschwert', talent: 'Schwerter' }), H.eisBF(h, { name: 'Kampfstab', talent: 'Stäbe' }), H.eisBF(h));
+    return o;
+  });
+  assert.equal(r.vn, true); assert.deepEqual(r.reps, ['Elf']); assert.deepEqual(r.sf, ['frei', 'frei', 'frei']);
+  assert.deepEqual(r.t, [0, 0, 0, 1, 0, 1, 0, 1, 0]); assert.deepEqual(r.z, [0, 1, 0, 0, -1]);
+  assert.deepEqual(r.k, [5, 8, 9, true, 2, false, 0]);
+  assert.deepEqual(r.s.slice(1), [200, r.s[2], 225, r.s[0], 0, Math.floor(r.s[0] / 1.5)]); assert.equal(r.s[0] % 3, 0);
+  assert.deepEqual(r.r, [75, 300, null, 100, 150]); assert.deepEqual(r.sied, [60, 100]); assert.deepEqual(r.m, [0, true, null]);
+  assert.deepEqual(r.o, [18, 6, 12, 12, null, null]); assert.deepEqual(r.e, ['KK2,KO2', 2, 23, null, 4, 2, 10, 10]);
+});
+
+test('1.160: Visibili auf mehrere; eingelesener Held behält seine AP beim Öffnen der Erschaffung', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, o = {};
+    o.visi = [H.kostenMehrere('Visibili Vanitar', 3, { zahl: 2 }).asp, H.kostenMehrere('Visibili Vanitar', 1, { zahl: 2 })];
+    // eingelesen: 3000 AP vom Bogen bleiben 3000 AP, ohne Angabe kommen die Start-AP dazu
+    const e = (ap) => { let h = H.neuerHeld('I'); for (const x of Object.keys(h.eig)) h.eig[x].start = 12; h.ers.fertig = true; h.ers.imp = {}; h.ap.gesamt = h.ap.ausgegeben = ap; H.ersOeffnen(h); h = H.erschaffungAbschluss(h).h; return [h.ap.gesamt, h.ap.ausgegeben]; };
+    o.imp = [e(3000), e(0)];
+    return o;
+  });
+  assert.deepEqual(r.visi, [24, null]);
+  assert.deepEqual(r.imp[0], [3000, 3000]);
+  assert.equal(r.imp[1][0], 480);
+});
+test('1.160: Prüfrunde – Erstattung alter Elfen, Wiederöffnen, Aufschlag je Stufe, Schelmenkosten, Eis, RS nie unter 0, Vorgaben', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, o = {}, neu = (k, p, ra = 'Auelfen') => { const h = H.neuerHeld('L'); for (const e of Object.keys(h.eig)) h.eig[e].start = 13; h.rasse = ra; h.kultur = k; h.profession = p; h.ers.fertig = false; h.vn.Vollzauberer = { stufe: 0 }; H.rkpAnwenden(h); return h; };
+    let h = neu('Auelfische Sippe', 'Bewahrer'); h.ers.fertig = true; h.ap.gesamt = 5000; h.ap.ausgegeben = 1000;
+    Object.assign(h.sf, { Aufmerksamkeit: { bez: 'AP' }, Wuchtschlag: { bez: 'AP' }, Finte: { bez: 'AP' } });
+    o.b = ['Aufmerksamkeit', 'Wuchtschlag'].map((n) => H.sfBezahlt(h, n) / H.sfAP(h, n));
+    H.ersOeffnen(h); const zu = H.erschaffungAbschluss(h).h; o.o = [zu.ap.ausgegeben, zu.sf.Finte.gez === H.sfBezahlt(h, 'Finte')];
+    H.ersOeffnen(zu); o.o.push(H.erschaffungAbschluss(zu).h.ap.ausgegeben);
+    const m = H.neuerHeld('M'); m.ers.fertig = true; m.ap.ausgegeben = 0; m.sf = {}; H.sfKauf(m, 'Wuchtschlag', 'AP').aenderung(m); const v = m.ap.ausgegeben; H.ersOeffnen(m); o.m = H.erschaffungAbschluss(m).h.ap.ausgegeben - v;
+    h = neu('Auelfische Sippe', 'Bewahrer'); h.ers.fertig = true; h.ap.gesamt = 5000; h.talente.Etikette = { taw: 3 };
+    const p = () => H.steigerInfo(h, 'tal', 'Etikette'), alt = H.senken(h, p()).kosten; const f = H.steigerPlan(h, 'tal', 'Etikette');
+    o.w = [h.talente.Etikette.wl, H.senken(h, p()).kosten === f.kosten]; h.leit = { Etikette: true }; o.w.push(H.senken(h, p()).kosten === f.kosten); H.senkenAnwenden(h, p(), H.senken(h, p())); o.w.push(h.talente.Etikette.wl, H.senken(h, p()).kosten === alt);
+    o.l = [H.leitStatus(h, 'zau', "Weiße Mähn' und gold'ner Huf"), H.leitStatus(h, 'zau', 'Wellenlauf'), H.leitStatus(h, 'zau', 'Firnlauf')];
+    o.k = [H.kostenMehrere('Plumbumbarum schwerer Arm', 3, { sch: true }).asp, H.kostenMehrere('Schelmenlaune', 5, { sch: true }).asp, H.kostenMehrere('Langer Lulatsch', 2, { zahl: 3 }).asp, H.kostenMehrere('Nackedei', 2, { zahl: 5 }).asp];
+    h.kampf.effekte = [{ name: 'E', rest: 9, einheit: 'KR', mods: { bfH: 10, bfM: 2 } }]; o.e = [{ name: 'Magierstab', talent: 'Stäbe', bf: null }, { name: 'Holzfälleraxt', talent: 'Hiebwaffen', bf: 5 }, { name: 'Speer', talent: 'Speere', bf: 5 }, { name: 'Zweililien', talent: 'Stäbe', bf: 4 }].map((w) => H.eisBF(h, w));
+    h.kampf.ruestung = []; h.kampf.effekte = [{ name: 'Feuer', rest: 9, einheit: 'KR', mods: { rs: -2 } }]; o.rs = H.berechneWerte(h).rs ?? null; o.t = H.schadenNehmen ? H.schadenNehmen(h, { tp: 10, tpA: false, zone: 7, rsAbziehen: true, art: '', ignorieren: false }).text : '';
+    h = neu('Auelfische Sippe', 'Bewahrer'); h.rasse = 'Mittelländer'; h.kultur = 'Mittelländische Städte'; h.profession = 'Standard-Krieger'; H.rkpAnwenden(h); o.reps = h.magie.reps;
+    h = neu('Waldelfische Sippe', 'Bewahrer', 'Waldelfen'); o.v = [h.vn.Weltfremd.ziel.split(', ').length, h.sf['Geländekunde'].ziel];
+    return o;
+  });
+  assert.deepEqual(r.b, [1, 2 / 3]); assert.deepEqual(r.o, [1000, true, 1000]); assert.equal(r.m, 0);
+  assert.deepEqual(r.w, [[4], true, true, [], true]); assert.deepEqual(r.l, ['fest', 'fest', '']); assert.deepEqual(r.k, [6, 9, 20, 13]);
+  assert.deepEqual(r.e, [0, 2, 10, 2]); assert.deepEqual(r.reps, []); assert.deepEqual(r.v, [3, 'Wald']);
+  assert.doesNotMatch(r.t, /12 SP/);
 });

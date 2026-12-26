@@ -197,11 +197,20 @@ async function Dr(e) {
     (e) => e && typeof e == `object` && e.eig && e.talente && e.id,
   );
   if (!n.length) throw Error(`Die Datei enthält keine Helden dieser App.`);
-  return n.map((e) => or(e));
+  return n.map((e) => {
+    try {
+      let h = or(e);
+      return (berechneWerte(h), h);
+    } catch {
+      throw Error(`Der Held „${e.name || `Unbenannt`}“ in der Datei ist unvollständig und lässt sich nicht laden.`);
+    }
+  });
 }
 
 function Or(e, t) {
   let n = [...alleHelden.value];
+  // 1.160: Geladenes gilt als neuester Stand, sonst räumt der Online-Abgleich es gleich wieder weg
+  e.forEach((r, i) => (r.geaendert = Date.now() + i));
   for (let r of e) {
     let e = n.findIndex((e) => e.id === r.id);
     e >= 0 && t === `ersetzen`
@@ -1727,7 +1736,8 @@ function yi(e, t, n = Math.random) {
     // 1.134: Kritischer Treffer (+1 Wunde über der Schwelle), Gezielter Stich (Schwelle −2, +1), Todesstoß (Schwelle −2, +2) (WdS S. 62, 65, 84)
     let KO = r.eig.KO,
       art = t.art ?? ``,
-      ws = r.ws - (art === `stich` || art === `todes` ? 2 : 0),
+      // Erz-Schaden wundet schon 2 Punkte früher (LC S. 123)
+      ws = r.ws - (art === `stich` || art === `todes` || art === `erz` ? 2 : 0),
       d = ws - runden(KO / 2),
       w2 = KO + d,
       w3 = runden(1.5 * KO) + d,

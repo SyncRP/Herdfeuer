@@ -1,7 +1,7 @@
-import { effektText, katalogDauer, katalogEffekt, kostenAuswerten, kostenOhneErfolg, wirkungAnzahlMax, wirkungAuswerten } from '../kern/magie.js';
+import { kostenMehrere, effektText, katalogDauer, katalogEffekt, kostenAuswerten, kostenOhneErfolg, wirkungAnzahlMax, wirkungAuswerten } from '../kern/magie.js';
 import { EFFEKT_KATALOG } from '../daten/effektkatalog.js';
 import { wirkungDauer } from './bausteine.js';
-import { OHNE_SCHADEN_AM_ZIEL, zauberAufGegner } from '../kern/gegner.js';
+import { gegnerAupMax, OHNE_SCHADEN_AM_ZIEL, zauberAufGegner } from '../kern/gegner.js';
 import { zauberAktionen } from '../kern/aktionen.js';
 // Herdfeuer – Meister im Kampf (seit 1.142): Kampf eröffnen, Gegner angreifen lassen, Abwehr, Zauber, Fähigkeiten
 import { heldAendern, heldWerte } from '../app.js';
@@ -9,15 +9,15 @@ import { aktionNehmen } from '../kern/aktionen.js';
 import { reitAusweichen } from './kampf.js';
 import { mz } from '../zeichen.js';
 import { kachel } from '../zeichen.js';
-import { Fragment, aktHeld, jsx, letzterWurf, partyDaten, partyServer, partySitzung, signal, useEffect, useState, zeigeMeldung } from '../app.js';
+import { Fragment, useRef, aktHeld, jsx, letzterWurf, partyDaten, partyServer, partySitzung, signal, useEffect, useState, zeigeMeldung } from '../app.js';
 import { bindbar, gegnerBinden, gegnerAktionen, gegnerFlieht, gegnerGroesse, gegnerSchutz, lepAbzug, elementFolge, gegnerEig, gegnerProbe, gegnerAbwehr, gegnerAngriffe, gegnerEffekt, gegnerRS, gegnerRunde, trefferAuf, gegnerAttacke, gegnerEigenschaften, gegnerFaehigkeiten, gegnerSchaden, gegnerWesen, gegnerZauber, wundAbzug, zauberFinden } from '../kern/gegner.js';
-import { RechenSchritte } from '../kern/proben.js';
+import { RechenSchritte, eigenschaftsProbe } from '../kern/proben.js';
 import { EIGENSCHAFTEN, ZONEN, zauberDaten } from '../kern/werte.js';
 import { G, ModWahl, SchalterFeld, Sheet, SymbolBild, schadenSymbol, WurfErgebnis, probe3W20 } from './bausteine.js';
 import { Q } from './held.js';
 import { gegnerAendern, istErledigt, sicherSenden } from './einmal.js';
 import { fensterAngriff } from './heldangriff.js';
-import { _i } from '../kern/kampf.js';
+import { J, _i } from '../kern/kampf.js';
 import { ZauberFertig, KampfProbe, KampfRuf, Wl, gefuehrteWaffe } from './kampf.js';
 import { begleiterGegner, beglKampfId, beglOffen, beglTeilen } from './begleiterkampf.js';
 import { ZugBanner, ProbeAnfordern, SchadenSenden, kampfReihe, kampfSetzen, trefferNehmen, warGilt, warNeu, zugBeenden, zugNaechster } from './party.js';
@@ -251,6 +251,7 @@ function HeldAngriff({ h, id, a, k }) {
     extra = a.schaden?.extra ? Object.values(Array.isArray(a.schaden.extra) || !a.schaden.extra.tp ? a.schaden.extra : [a.schaden.extra]) : null,
     // 1.155: Proben und Folgen des Manövers (Niederwerfen, Entwaffnen, Umreißen …)
     folgen = Object.values(a.folgen ?? {}).filter(Boolean),
+    aupWie = () => folge.proben.some((q, i) => q.folge.aupWieLep && proben[i] && !proben[i].ok),
     folge = { proben: [...(a.element && tp > 0 ? elementFolge(a.element, tp, a.p || 0).proben : []), ...folgen.filter((q) => q.eig).map((q) => ({ ...q, mod: (q.mod || 0) + (q.plusTP ? a.schaden?.probe || 0 : 0) }))] },
     handFolgen = folgen.filter((q) => q.hand),
     zusatz = [...folge.proben.filter((q, i) => proben[i] && !proben[i].ok).map((q) => q.folge), ...handFolgen.filter((q, i) => folgeAn[i] ?? q.an).map((q) => q.folge)],
@@ -270,6 +271,8 @@ function HeldAngriff({ h, id, a, k }) {
           n = e2.g;
           erg = { ...(erg ?? e2), sp: (erg?.sp ?? 0) + e2.sp, wunden: (erg?.wunden ?? 0) + e2.wunden, lep: e2.lep };
         }
+        // Wasser in der Lunge: ebenso viele AuP wie LeP verloren (LC S. 123)
+        aupWie() && erg?.sp > 0 && gegnerAupMax(n) && ((n.aup = Math.max(0, (n.aup ?? gegnerAupMax(n)) - erg.sp)), n.aup === 0 && (n.aus = !0));
         iniV = iniMinus.reduce((z, w) => z + _i(w).summe, 0);
         iniV && typeof n.ini == `number` && (n.ini -= iniV);
         neu.length && (n.effekte = [...Object.values(jetzt.effekte ?? {}).filter((x) => x && !neu.some((y) => y.name === x.name)), ...neu]);
@@ -323,7 +326,7 @@ function HeldAngriff({ h, id, a, k }) {
         return jsx(`div`, { class: `element-probe`, children: [
           jsx(Q, { l: gegnerEig(g, q.eig) ? q.eig : `${q.eig} (nicht im Bestiarium, bitte festlegen)`, v: w, set: (n) => setEigen({ ...eigen, [q.eig]: n }), min: 0, max: 60 }),
           jsx(`button`, { class: `btn ton block`, disabled: !(w > 0), onClick: () => setProben({ ...proben, [i]: gegnerProbe(w, q.mod) }), children: `${q.eig}-Probe ${q.mod ? `+${q.mod} ` : ``}gegen „${q.folge.name}“` }),
-          e && jsx(`div`, { class: `small`, role: `status`, children: e.ok ? `Wurf ${e.w}: gelungen, ${q.sonst ? `nur ${q.sonst} INI Verlust` : `keine Folge`}.` : `Wurf ${e.w}: misslungen – ${q.folge.name}, ${[effektKurz(q.folge), restText(q.folge.rest)].filter(Boolean).join(`, `)}.` }),
+          e && jsx(`div`, { class: `small`, role: `status`, children: e.ok ? `Wurf ${e.w}: gelungen, ${q.sonst ? `nur ${q.sonst} INI Verlust` : `keine Folge`}.` : `Wurf ${e.w}: misslungen – ${q.folge.name}${q.folge.aupWieLep ? `, ebenso viele AuP wie LeP verloren` : ``}, ${[effektKurz(q.folge), restText(q.folge.rest)].filter(Boolean).join(`, `)}.` }),
         ] }, i);
       }),
       a.zauber && jsx(Wl, { t: `Wirkung auf ${g.name}`, s: effAn && eff ? [eff.ersch && `Erschöpfung +${eff.ersch}`, restText(eff.rest)].filter(Boolean).join(`, `) : `Abzüge für eine Dauer eintragen`, children: jsx(SchalterFeld, { checked: effAn, onChange: (x) => (setEffAn(x), eff || setEff({ at: 0, pa: 0, fk: 0, ini: 0, rs: 0, rest: 1 })), label: `Wirkung eintragen` }) }),
@@ -513,7 +516,10 @@ function gegnerZauberWerte(wk, tp = wk.schaden?.tp ?? 0) {
   return { mods: Object.fromEntries(Object.entries({ ...(wk.roh ?? {}), ...ausG }).filter(([, v]) => typeof v === `number` && v)), eff: da && wk.element ? { rest: g.rest, einheit: `KR` } : wk.dauer, gegner: g };
 }
 /** Angebotene Wirkung an Helden oder auf den Zaubernden selbst */
-function GegnerZauberFolge({ id, g, name, wk, mit, ziel, laufend = !1 }) {
+function GegnerZauberFolge({ id, g, name, wk: wk0, mit, ziel, laufend = !1 }) {
+  let zorn = name === `Zorn der Elemente`,
+    [elWahl, setElWahl] = useState(``),
+    wk = zorn && elWahl ? { ...wk0, element: elWahl } : wk0;
   // bei langen Zaubern steht am Gegner, was schon gesendet ist: auch nach dem Schließen und auf einem zweiten Gerät
   let [hier, setWeg] = useState([]),
     weg = laufend ? [...hier, ...Object.values(g.zaubert?.weg ?? {})] : hier,
@@ -522,6 +528,7 @@ function GegnerZauberFolge({ id, g, name, wk, mit, ziel, laufend = !1 }) {
     nurHelden = helden.filter((i) => !mit[i].begl),
     [auf, setAuf] = useState(ziel ? [ziel] : wk.abstand || nurHelden.length === 1 ? nurHelden : []),
     [schritt, setSchritt] = useState({}),
+    gesendet = useRef(new Set()),
     basis = gegnerZauberWerte(wk),
     text = effektText({ mods: basis.mods, ...wk.mehr }),
     hatMods = !!text,
@@ -529,9 +536,12 @@ function GegnerZauberFolge({ id, g, name, wk, mit, ziel, laufend = !1 }) {
     tpFuer = (i) => (wk.abstand ? (wk.abstand[(schritt[i] ?? 1) - 1]?.tp ?? 0) : wk.schaden.tp),
     schicken = async (bau, was) => {
       try {
+        // was schon ankam, wird bei einem neuen Versuch nicht wiederholt
         for (let i of auf) {
+          if (gesendet.current.has(`${was}.${i}`)) continue;
           let [hid, bid] = beglTeilen(i), d = bau(i);
           d && (await kampfSetzen(`aktionen/${hid}/${neueId()}`, { ...d, text: `${g.name}: ${name}`, t: Date.now(), ...(bid ? { begl: bid, beglName: mit[i]?.held ?? `Begleiter` } : {}) }));
+          gesendet.current.add(`${was}.${i}`);
         }
         (fertig(was), zeigeMeldung(`${name} gesendet`, !1));
       } catch (e) { meldeFehler(e); }
@@ -541,13 +551,14 @@ function GegnerZauberFolge({ id, g, name, wk, mit, ziel, laufend = !1 }) {
   return jsx(`div`, { class: `card`, style: `margin-top:10px;background:var(--surface2);box-shadow:none`, children: [
     jsx(`div`, { children: [wk.schaden && `${wk.schaden.tp} ${wk.schaden.rs ? `TP` : `SP`}${wk.schaden.tpA ? `(A)` : ``}`, hatMods && `${text}, ${basis.eff.rest >= 999 ? `bis zum Beenden` : `${basis.eff.rest} ${basis.eff.einheit}`}`].filter(Boolean).join(` · `) }),
     wk.neben && jsx(`div`, { class: `small muted`, children: wk.neben }),
+    zorn && jsx(Fragment, { children: [jsx(`label`, { class: `fl`, children: `Element` }), jsx(`div`, { class: `chips`, children: [`Feuer`, `Wasser`, `Luft`, `Erz`, `Eis`, `Humus`].map((e) => jsx(`button`, { type: `button`, class: `chip` + (elWahl === e ? ` on` : ``), "aria-pressed": elWahl === e, onClick: () => setElWahl(e), children: e }, e)) })] }),
     helden.length > 0 && jsx(`div`, { class: `chips`, style: `margin-top:8px`, children: helden.map((i) => jsx(`button`, { type: `button`, class: `chip` + (auf.includes(i) ? ` on` : ``), "aria-pressed": auf.includes(i), onClick: () => setAuf(auf.includes(i) ? auf.filter((x) => x !== i) : [...auf, i]), children: mit[i].held || `?` }, i)) }),
     wk.abstand && auf.map((i) => jsx(`label`, { class: `row`, style: `gap:8px;align-items:center;margin-top:8px`, children: [
       jsx(`span`, { class: `grow`, children: `${mit[i]?.held}: Abstand vom Zentrum` }),
       jsx(`select`, { class: `f`, style: `width:auto`, value: schritt[i] ?? 1, onChange: (e) => { let n = Number(e.target.value); setSchritt((x) => ({ ...x, [i]: n })); }, children: wk.abstand.filter((x) => x.tp > 0).map((x) => jsx(`option`, { value: x.schritt, children: `${x.schritt} Schritt: ${x.tp} TP` }, x.schritt)) }),
     ] }, i)),
     jsx(`div`, { class: `row`, style: `margin-top:10px;gap:8px;flex-wrap:wrap`, children: [
-      wk.schaden && jsx(`button`, { class: `btn`, disabled: !auf.length || weg.includes(`s`), onClick: () => schicken((i) => (tpFuer(i) > 0 ? { art: `schaden`, tp: tpFuer(i), tpA: wk.schaden.tpA, rs: wk.schaden.rs, zone: -1, ...(/^Fulminictus/.test(name) ? { keineWunde: !0 } : {}) } : null), `s`), children: weg.includes(`s`) ? mz(`Schaden ✓`) : `Schaden senden` }),
+      wk.schaden && jsx(`button`, { class: `btn`, disabled: !auf.length || weg.includes(`s`), onClick: () => schicken((i) => (tpFuer(i) > 0 ? { art: `schaden`, tp: tpFuer(i), tpA: wk.schaden.tpA, rs: wk.schaden.rs, zone: -1, ...(/^Fulminictus/.test(name) ? { keineWunde: !0 } : {}), ...(wk.element ? { element: wk.element, p: wk.p } : {}) } : null), `s`), children: weg.includes(`s`) ? mz(`Schaden ✓`) : `Schaden senden` }),
       hatMods && wk.selbst && selbstKnopf(!1),
       hatMods && jsx(`button`, { class: `btn` + (wk.schaden || wk.selbst ? ` ton` : ``), disabled: !auf.length || weg.includes(`e`), onClick: () => schicken((i) => { let w = gegnerZauberWerte(wk, wk.schaden ? tpFuer(i) : 0); return Object.keys(w.mods).length || Object.keys(wk.mehr).length ? { art: `zustand`, name, zart: `Sonstiges`, eff: { mods: w.mods, ...wk.mehr, ...w.eff } } : null; }, `e`), children: weg.includes(`e`) ? mz(`Wirkung ✓`) : `Wirkung senden` }),
       hatMods && !wk.schaden && !wk.selbst && selbstKnopf(!0),
@@ -564,7 +575,7 @@ function GegnerZauberTeil({ id, g, mit, ziel, zielwahl, sendeKnoepfe }) {
     gegenMr = (n) => /\+MR/i.test(zauberDaten.get(n)?.notiz ?? ``),
     // Kosten, die erst mit dem Schaden feststehen, rechnet die App nach dem Wurf
     offenKosten = (n) => kostenOhneErfolg(n, 1) != null,
-    aspVon = (n) => (offenKosten(n) ? 0 : Number.parseInt(String(zauberDaten.get(n)?.kosten ?? ``).match(/\d+/)?.[0]) || 0),
+    aspVon = (n) => (kostenMehrere(n, 1)?.asp ?? 0) || (offenKosten(n) ? 0 : Number.parseInt(String(zauberDaten.get(n)?.kosten ?? ``).match(/\d+/)?.[0]) || 0),
     [mr, setMr] = useState(gegenMr(liste[0]?.kat)),
     [kosten, setKosten] = useState(aspVon(liste[0]?.kat)),
     [erg, setErg] = useState(null),
@@ -653,6 +664,46 @@ function Abfrage({ art = ``, titel, text, children }) {
   return jsx(`div`, { class: `angriff-post` + (art ? ` ${art}` : ``), role: art === `warte` || art === `ok` ? `status` : `alert`, children: [jsx(`b`, { children: titel }), text && jsx(`div`, { class: `small`, children: text }), children] });
 }
 
+/** 1.160: Proben nach einem elementaren Gegnerzauber (LC S. 123) */
+function ElementProben({ h }) {
+  let x = h?.kampf?.kr?.elem?.[0],
+    [eig, setEig] = useState(`KK`);
+  if (!x) return null;
+  let q = x.proben[0],
+    weiter = (e, erledigt) => {
+      let l = e.kampf.kr.elem ?? [], y = l[0];
+      if (!y) return;
+      erledigt === `humus` ? delete y.humus : (y.proben = y.proben.slice(1));
+      y.proben.length || y.humus || (e.kampf.kr.elem = l.slice(1));
+    },
+    // die längere Dauer gilt; mehrere Humus-Treffer stehen nebeneinander
+    effekt = (e, neu) => { let alt = (e.kampf.effekte ?? []).find((z) => z.name === neu.name && neu.kampfunf); e.kampf.effekte = [...(e.kampf.effekte ?? []).filter((z) => z !== alt), { id: neueId(), ...neu, rest: Math.max(neu.rest, alt?.rest ?? 0) }]; },
+    wuerfeln = () => {
+      let erg = eigenschaftsProbe(h, heldWerte.value, q.eig, { mod: q.mod, sf: {} }),
+        folge = erg.ok ? `` : q.boden ? `am Boden${q.schritt ? `, ${q.schritt} Schritt weggeschleudert` : ``}` : `${q.rest} KR kampfunfähig, AuP −${x.sp}`;
+      letzterWurf.value = erg;
+      heldAendern((e) => {
+        if (!erg.ok && q.boden) e.kampf.ks.pos = `liegend`;
+        else if (!erg.ok) (effekt(e, { name: `Wasser in der Lunge`, rest: q.rest, einheit: `KR`, mods: {}, kampfunf: !0 }), x.sp > 0 && J(e, `aup`, -x.sp, !0));
+        weiter(e, `probe`);
+      }, { art: `Kampf`, text: `${x.n}: ${q.eig}-Probe ${q.mod ? `+${q.mod} ` : ``}${erg.ok ? `gelungen` : `misslungen – ${folge}`}` });
+      zeigeMeldung(`${q.eig}-Probe ${erg.ok ? `gelungen: keine Folge` : `misslungen: ${folge}`}`, !1);
+    };
+  return jsx(Abfrage, {
+    art: `treffer`,
+    titel: q ? `${q.eig}-Probe${q.mod ? ` +${q.mod}` : ``}` : `Eigenschaft geschwächt`,
+    text: q ? `${x.n}: ${q.boden ? `Misslingt sie, liegst du am Boden${q.schritt ? ` und wirst ${q.schritt} Schritt weggeschleudert` : ``}. Aufstehen kostet eine Aktion.` : `Misslingt sie, hast du Wasser in der Lunge: ${q.rest} KR kampfunfähig und ${x.sp} AuP weniger.`}` : `${x.n}: ${x.humus.w} auf eine körperliche Eigenschaft für ${x.humus.sr} SR. Welche, entscheidet der Meister.`,
+    children: q
+      ? jsx(`div`, { class: `row angriff-knoepfe`, children: [
+          jsx(`button`, { type: `button`, class: `btn`, onClick: wuerfeln, children: `Würfeln` }),
+          jsx(`button`, { type: `button`, class: `btn ton`, onClick: () => heldAendern((e) => weiter(e, `probe`), { art: `Kampf`, text: `${x.n}: ${q.eig}-Probe entfällt` }), children: `Entfällt` }),
+        ] })
+      : jsx(Fragment, { children: [
+          jsx(`div`, { class: `chips`, style: `margin:8px 0`, children: [`GE`, `FF`, `KO`, `KK`].map((e) => jsx(`button`, { type: `button`, class: `chip` + (eig === e ? ` on` : ``), "aria-pressed": eig === e, onClick: () => setEig(e), children: e }, e)) }),
+          jsx(`button`, { type: `button`, class: `btn`, onClick: () => heldAendern((e) => (effekt(e, { name: `${x.n} (Humus)`, rest: x.humus.sr, einheit: `SR`, mods: { [eig]: x.humus.w } }), weiter(e, `humus`)), { art: `Kampf`, text: `${x.n}: ${eig} ${x.humus.w} für ${x.humus.sr} SR` }), children: `Übernehmen` }),
+        ] }),
+  });
+}
 /** Beim Spieler: Angriffe der Gegner, Treffer und eigene Angriffe, die noch auf etwas warten. */
 function KampfAbfragen() {
   let s = partySitzung.value,
@@ -718,6 +769,7 @@ function KampfAbfragen() {
     // Fenster liegen außerhalb des Stapels, sonst verdeckt sie die Navigation
     jsx(`div`, { class: `kampf-abfragen`, children: [
     richtig && jsx(ZauberFertig, { h }),
+    richtig && jsx(ElementProben, { h }),
     a?.art === `angriff` && jsx(Abfrage, {
       titel: `${a.von} greift ${a.beglName ?? `dich`} an: ${a.n}`,
       text: [a.halb ? `${a.krit ? `Kritischer Treffer` : `Glückliche Attacke`}: Abwehr nur mit halbem Wert.` : a.begl ? `Die Attacke sitzt.` : `Die Attacke sitzt. Wehrst du sie ab?`, a.finte > 0 && `${a.bind ? (a.finte > a.bind ? `Waffe gebunden und Finte` : `Deine Waffe ist gebunden`) : `Finte`}: Abwehr +${a.finte}.`, !a.begl && paWarum, !richtig && `Wechsle zu deinem Party-Helden, um zu antworten.`, mehr].filter(Boolean).join(` `),

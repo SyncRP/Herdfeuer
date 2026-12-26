@@ -1,10 +1,12 @@
+import { RITUAL_AP, RITUAL_HALB } from '../daten/ritualap.js';
 import { ARSENAL_DATEN } from '../daten/arsenal.js';
 import { ritualVon, ritualWerte, ritualKenntnis } from '../daten/rituale.js';
 import { STABZAUBER } from '../daten/stabzauber.js';
 import { KULTUR_VORGABEN, RASSE_VORGABEN } from '../daten/vorgaben.js';
 import { PROFESSION_VORGABEN } from '../daten/professionsvorgaben.js';
 import { ZAUBERZEICHEN, zeichenSF } from '../daten/zauberzeichen.js';
-import { ZAUBERKAUF, ZAUBERKAUF_ELFEN, ZAUBERKAUF_PROF, ZAUBERKAUF_SPALTE } from '../daten/zauberkauf.js';
+import { ELF5, ELF5_KULTUR, ZAUBERKAUF, ZAUBERKAUF_ELFEN, ZAUBERKAUF_KULTUR, ZAUBERKAUF_PROF, ZAUBERKAUF_SPALTE, ZAUBERKAUF_VARIANTE } from '../daten/zauberkauf.js';
+import { LEIT_KULTUR, LEIT_NATUR, LEIT_PROFESSION, LEIT_SF } from '../daten/leit.js';
 import { berufVon, handwerkArt } from '../daten/handwerker.js';
 import { PROF_TAL, PROF_TAL_BASIS } from '../daten/professionstalente.js';
 // Herdfeuer – Rechenkern: werte (seit 1.93.3 aus app.js ausgelagert)
@@ -597,7 +599,7 @@ function ruestungWerte(e, zonen = !0) {
   e.natRS && (t = t.map((x) => x + e.natRS));
   // 1.105: RS aus laufenden Effekten (Armatrutz, Eidechsenhaut …); „RS setzen“ ersetzt die Rüstung (Rondras wundersame Rüstung)
   e.effRSSetzen && ((t = t.map(() => e.effRSSetzen)), (n = 0));
-  e.effRS && (t = t.map((x) => x + e.effRS));
+  e.effRS && (t = t.map((x) => Math.max(0, x + e.effRS)));
   let i = t.reduce((e, t, n) => e + t * On[n], 0) / 20 + (e.effRSSetzen ? 0 : grund);
   return {
     rs: t,
@@ -963,7 +965,7 @@ function wzText(e, t) {
     : `Wunden`;
 }
 // 1.94: Werte aus laufenden Effekten (Spieltisch) und aktiven Zuständen (Status)
-var EFFEKT_WERTE = [[`MU`, `MU`], [`KL`, `KL`], [`IN`, `IN`], [`CH`, `CH`], [`FF`, `FF`], [`GE`, `GE`], [`KO`, `KO`], [`KK`, `KK`], [`at`, `AT`], [`pa`, `PA`], [`fk`, `FK`], [`ini`, `INI`], [`aw`, `Ausweichen`], [`tp`, `Nahkampf-TP`], [`rs`, `RS`], [`ws`, `Wundschwelle`], [`be`, `BE`], [`mr`, `MR`], [`gs`, `GS`], [`probe`, `alle Proben`], [`talent`, `Talentproben`], [`zauber`, `Zauberproben`]];
+var EFFEKT_WERTE = [[`MU`, `MU`], [`KL`, `KL`], [`IN`, `IN`], [`CH`, `CH`], [`FF`, `FF`], [`GE`, `GE`], [`KO`, `KO`], [`KK`, `KK`], [`at`, `AT`], [`pa`, `PA`], [`fk`, `FK`], [`ini`, `INI`], [`aw`, `Ausweichen`], [`tp`, `Nahkampf-TP`], [`rs`, `RS`], [`ws`, `Wundschwelle`], [`be`, `BE`], [`mr`, `MR`], [`gs`, `GS`], [`probe`, `alle Proben`], [`talent`, `Talentproben`], [`zauber`, `Zauberproben`], [`bfH`, `BF hölzerner Waffen und Schilde`], [`bfM`, `BF metallener Waffen und Schilde`]];
 function effektListe(e) {
   let l = [];
   for (let x of e.kampf?.effekte ?? []) x.rest > 0 && l.push({ name: x.name, mods: x.mods ?? {}, rest: x.rest, einheit: x.einheit, quelle: `Effekt` });
@@ -1024,7 +1026,7 @@ function basiswertPosten(e, w = berechneWerte(e)) {
     iniX = effektX2(e, `ini`) ? (w.iniBasis - (e.mods?.ini ?? 0) - effektZeilen(e, `ini`).reduce((a, [, n]) => a + n, 0)) / 2 : 0;
   iniX && l.ini.push([`${faktor(`ini`, `x2`)}, verdoppelt`, iniX]);
   effektX2(e, `gs`) && !effektHalb(e, `gs`) && l.gs.push([`${faktor(`gs`, `x2`)}, verdoppelt`, Math.floor(w.gs / 2)]);
-  effektHalb(e, `gs`) && !effektX2(e, `gs`) && l.gs.push([`${faktor(`gs`, `halb`)}, halbiert`, -w.gs]);
+  effektHalb(e, `gs`) && !effektX2(e, `gs`) && l.gs.push([`${faktor(`gs`, `halb`)}, halbiert`, w.gs - (w.gsVoll ?? 2 * w.gs)]);
   return Object.fromEntries(Object.entries(l).map(([k, p]) => { let posten = p.filter(([, n]) => n); return [k, { rest: ges[k] - posten.reduce((a, [, n]) => a + n, 0), posten }]; }));
 }
 function eigModListe(e, t) {
@@ -1245,6 +1247,8 @@ function berechneWerte(e) {
         ? `LeP ≤ 0: lebensbedrohlich, Tod in 1W6×${we ? `1,5×` : ``}KO KR ohne Hilfe`
         : ve <= 5 && !k
           ? `kampfunfähig (LeP ≤ 5)`
+          : (e.kampf.effekte ?? []).some((x) => x.kampfunf && x.rest > 0)
+            ? `kampfunfähig (${e.kampf.effekte.find((x) => x.kampfunf && x.rest > 0).name})`
           : regelAn(e, `NiedrigAU`) && ye <= 0
             ? `kampfunfähig (AuP 0)`
             : v >= a.KO && v > 0
@@ -1292,6 +1296,7 @@ function berechneWerte(e) {
       paBasis: D,
       fkBasis: ie,
       ws: ae,
+      gsVoll: Math.max(1, oe - (g + d + m + h) - Se - gsBE - gsFlink) * (effektX2(e, `gs`) ? 2 : 1),
       gs: Math.max(1, Math.floor((Math.max(1, oe - (g + d + m + h) - Se - gsBE - gsFlink) * (effektX2(e, `gs`) ? 2 : 1)) / (effektHalb(e, `gs`) ? 2 : 1))),
       gsGrund: oe,
       gsBE,
@@ -1573,7 +1578,7 @@ function herkunftVorgaben(h) {
       let [name, stufe = 0, ziel] = v,
         alt = erg.vn.find((x) => x.name === name);
       alt
-        ? ((alt.stufe = Math.max(alt.stufe, stufe)), alt.quelle.includes(quelle) || (alt.quelle += ` + ${quelle}`), ziel && !alt.ziel && (alt.ziel = ziel))
+        ? ((alt.stufe = Math.max(alt.stufe, stufe)), alt.quelle.includes(quelle) || (alt.quelle += ` + ${quelle}`), ziel && (!alt.ziel ? (alt.ziel = ziel) : name === `Weltfremd` && !alt.ziel.includes(ziel) && (alt.ziel += `, ${ziel}`)))
         : erg.vn.push({ name, stufe, ziel, quelle });
     };
   for (let [quelle, d] of [[`Rasse`, RASSE_VORGABEN[h.rasse]], [`Kultur`, KULTUR_VORGABEN[h.kultur]], [`Profession`, professionVorgaben(h.profession)], [`2. Profession`, prof2Vorgaben(h)]]) {
@@ -1617,7 +1622,7 @@ function herkunftVorgaben(h) {
     for (let z of d.lit ?? []) liturgieNamen.has(z) ? erg.lit.some((x) => x.name === z) || erg.lit.push({ name: z, quelle }) : erg.sonst.push({ t: `Liturgie: ${z}`, quelle });
     d.litVerb?.length && erg.sonst.push({ t: `Liturgien verbilligt: ${d.litVerb.join(`, `)}`, quelle });
     for (let [name, ziel] of d.sfVerb ?? []) erg.sfVerb.some((x) => x.name === name) || erg.sfVerb.push({ name, ziel, quelle });
-    for (let [name, ziel] of d.sf ?? []) erg.sf.some((x) => x.name === name && (!/^Merkmalskenntnis/.test(name) || x.ziel === ziel)) || erg.sf.push({ name, ziel, quelle });
+    for (let [name, ziel] of d.sf ?? []) erg.sf.some((x) => x.name === name && (!/^(Merkmalskenntnis|Geländekunde)/.test(name) || x.ziel === ziel)) || erg.sf.push({ name, ziel, quelle });
     (d.sfWahl ?? []).forEach((opt, i) => {
       let key = `${quelle}:sf${i}`,
         g = Math.min(opt.length - 1, Math.max(0, h.ers?.rkpWahl?.[key] ?? 0));
@@ -1664,6 +1669,9 @@ function rkpAnwenden(h) {
     // 1.101: mehrere Merkmalskenntnisse belegen die Plätze (2.) und (3.)
     let n = x.name;
     if (/^Merkmalskenntnis/.test(n) && h.sf[n]) n = [`Merkmalskenntnis`, `Merkmalskenntnis (2.)`, `Merkmalskenntnis (3.)`].find((k) => !h.sf[k]) ?? n;
+    // selbst gekaufte Vorgabe wird frei
+    h.sf[n] && !h.sf[n].rkp && [`AP`, `GP`].includes(h.sf[n].bez) && !h.ers?.fertig && !h.sf[n].gez && (!x.ziel || !h.sf[n].ziel || h.sf[n].ziel === x.ziel) && delete h.sf[n];
+    n === `Geländekunde` && h.sf[n] && x.ziel && !String(h.sf[n].ziel ?? ``).includes(x.ziel) && (h.sf[n].ziel = [h.sf[n].ziel, x.ziel].filter(Boolean).join(`, `));
     sfDaten.has(n) && !h.sf[n] && (h.sf[n] = { bez: `frei`, rkp: x.quelle, ...(x.ziel ? { ziel: x.ziel } : {}) });
   }
   // 1.102: Liturgiekenntnis (Gottheit, Startwert), Talentspezialisierungen, Ritualkenntnisse und Rituale der Profession
@@ -1717,6 +1725,11 @@ function rkpAnwenden(h) {
       }
     } else h.magie.rk = h.magie.rk.filter((r) => !(r.rkp && /^Geister (rufen|bannen|binden|aufnehmen)$/.test(r.name)));
     h.magie.hauszauber = [...v.hz];
+    // 1.160: Elfen zaubern in elfischer Repräsentation (WdH S. 75 ff.)
+    // nur für Zauberer, deren Profession keine andere Tradition hat; beim Wechsel fällt sie wieder weg
+    h.magie.repsRkp && h.magie.reps?.join() === h.magie.repsRkp && (h.magie.reps = []);
+    delete h.magie.repsRkp;
+    LEIT_KULTUR[h.kultur] && (h.vn.Vollzauberer || h.vn.Halbzauberer) && (LEIT_PROFESSION[h.profession] || !professionDaten.get(h.profession)?.typ) && !h.magie.reps?.length && ((h.magie.reps = [`Elf`]), (h.magie.repsRkp = `Elf`));
     h.magie.rituale = h.magie.rituale.filter((r) => !r.rkp);
     for (let x of v.rituale) {
       if (h.magie.rituale.some((r) => r.name === x.name)) continue;
@@ -1732,11 +1745,12 @@ function rkpAnwenden(h) {
     h.kampf.natRS = natRSAusVN(h);
   }
   // 1.159: Startzauber nach Punkten gehören zur Profession; bei einem Wechsel fallen unpassende wieder weg
-  if (h.zauber && h.ers && !h.ers.fertig) { let l = zauberKaufListe(h); for (let [n, z] of Object.entries(h.zauber)) z?.kauf != null && !l.includes(n) && zauberKaufen(h, n, null); }
+  if (h.zauber && h.ers && !h.ers.fertig) for (let t of [`p`, `k`]) { let l = zauberKaufListe(h, t); for (let [n, z] of Object.entries(h.zauber)) z?.[KAUF_FELDER[t][0]] != null && !l.includes(n) && zauberKaufen(h, n, null, !1, t); }
   h.ers.rkpFuer = rkpSchluessel(h);
 }
 function rkpSchluessel(h) {
-  return `${h.rasse}|${h.kultur}|${h.profession}|${JSON.stringify(h.ers?.rkpWahl ?? {})}|${JSON.stringify(h.ers?.rkpFrei ?? {})}${handwerkArt(h.profession) ? `|${JSON.stringify(h.ers?.handwerk ?? {})}` : ``}`;
+  // die Kennung der Vorgaben sorgt dafür, dass halbfertige Elfen neue Vorgaben bekommen
+  return `${LEIT_KULTUR[h.kultur] ? `v160|` : ``}${h.rasse}|${h.kultur}|${h.profession}|${JSON.stringify(h.ers?.rkpWahl ?? {})}|${JSON.stringify(h.ers?.rkpFrei ?? {})}${handwerkArt(h.profession) ? `|${JSON.stringify(h.ers?.handwerk ?? {})}` : ``}`;
 }
 // 1.96: Vorgaben einer Profession; bei Varianten zusammen mit der Grundprofession (ohne, was die Variante ersetzt)
 function professionVorgaben(name, tiefe = 0) {
@@ -1798,6 +1812,53 @@ function merkmalAP(ziel) {
 }
 const ZEICHEN_SF = new Set(ZAUBERZEICHEN.filter((z) => !z.mitSF).map(zeichenSF)),
   istZeichenSF = (n) => ZEICHEN_SF.has(n);
+// --- 1.160: Elfische Weltsicht (WdH S. 76, 262): alles, was nicht Leittalent, Leitzauber oder Leit-SF ist, fällt schwerer ---
+const weltsicht = (h) => !!h?.vn?.[`Elfische Weltsicht`];
+/** Leittalente, die der Spieler selbst wählt: je Gruppe Anzahl, Auswahl und bisher Gewähltes */
+function leitWahl(h) {
+  let aus = [];
+  for (let [quelle, d] of [[`Kultur`, LEIT_KULTUR[h.kultur]], [`Profession`, LEIT_PROFESSION[h.profession]]])
+    for (let g of d?.wahl ?? []) aus.push({ quelle, n: g.n, text: g.text ?? (g.gruppe === `Handwerk` ? `Handwerkstalente` : null), aus: (g.aus ?? [...talentDaten.values()].filter((t) => [g.gruppe, g.auchGruppe].includes(t.gruppe)).map((t) => t.name).concat([])).filter((n) => !leitFest(h, n)) });
+  return aus;
+}
+const leitFest = (h, n) => LEIT_NATUR.includes(n) || talentDaten.get(n)?.gruppe === `Gabe` || !!LEIT_KULTUR[h.kultur]?.l.includes(n) || !!LEIT_PROFESSION[h.profession]?.l.includes(n);
+/** `fest`: von selbst Leittalent oder Leitzauber, `gewaehlt`: vom Spieler gesetzt, sonst leer */
+function leitStatus(h, art, n) {
+  if (art !== `zau`) return leitFest(h, n) ? `fest` : h.leit?.[n] ? `gewaehlt` : ``;
+  let z = h.zauber?.[n];
+  if ((z?.rep ?? `Elf`) !== `Elf`) return ``;
+  return ELF5.includes(n) || ELF5_KULTUR[n]?.test(h.kultur) || z?.hauszauber || h.magie?.hauszauber?.includes(n) ? `fest` : z?.leit || z?.kaufLeit || z?.kaufKLeit ? `gewaehlt` : ``;
+}
+/** Spalten Aufschlag beim Steigern: 1 oder 0 */
+const leitAufschlag = (h, art, n) => (weltsicht(h) && [`tal`, `kt`, `zau`].includes(art) && !leitStatus(h, art, n) ? 1 : 0);
+/** true, wenn für diese SF kein Aufschlag von 50 % gilt */
+function leitSF(h, name) {
+  if (!weltsicht(h)) return !0;
+  let z = String(h.sf?.[name]?.ziel ?? ``).trim();
+  if (h.sf?.[name]?.rkp || LEIT_SF.includes(name)) return !0;
+  if (name === `Kulturkunde`) { let eigen = (/^(Au|Steppen|Wald|Firn)elf/i.exec(h.kultur) ?? [`auelf`])[0].toLowerCase(); return !z || z === h.kultur || z.toLowerCase().includes(eigen); }
+  if (name === `Geländekunde`) return !z || z.toLowerCase().includes((LEIT_KULTUR[h.kultur]?.gelaende ?? `–`).toLowerCase());
+  return name === `Repräsentation` && (!z || /elf/i.test(z));
+}
+/** 1.160: Lernkosten eines Rituals für diesen Helden mit Rechenweg; null, wenn das Buch keine nennt (Schamanen) */
+function ritualLernAP(h, name) {
+  let k = ritualVon(name),
+    voll = RITUAL_AP[k?.n] ?? RITUAL_AP[String(name ?? ``).trim().replace(/\s*\([^)]*\)$/, ``)];
+  if (voll == null) return null;
+  // Festpreis statt Hälfte: Siegel der Ewigen Ruhe mit der SF Zauberzeichen (WdZ S. 147)
+  if (k?.n === `Siegel der Ewigen Ruhe` && h.sf?.Zauberzeichen) voll = 100;
+  let n = String(name).trim().toLowerCase(),
+    beg = Object.entries(h.vn ?? {}).some(([x, v]) => x.startsWith(`Begabung für [Ritual]`) && String(v?.ziel ?? ``).trim() && n.startsWith(String(v.ziel).trim().toLowerCase())),
+    verb = herkunftVorgaben(h).sonst.some((x) => /verbilligt/i.test(x.t) && x.t.toLowerCase().includes(n)),
+    [sf, mk] = RITUAL_HALB[k?.n] ?? [],
+    halb = sf && Object.entries({ ...(h.sf ?? {}), ...(h.vn ?? {}) }).some(([x, v]) => x.startsWith(sf) && (!mk || String(v?.ziel ?? ``).toLowerCase().includes(mk.toLowerCase()))),
+    ap = voll, weg = [`${voll} AP`];
+  halb && ((ap = Math.ceil(ap / 2)), weg.push(`${sf}${mk ? ` (${mk})` : ``}: halbe Kosten`));
+  if (beg || verb) ((ap = Math.ceil(ap / 2)), weg.push(beg ? `Vorteil Begabung für dieses Ritual: halbe Kosten (WdH S. 248)` : `verbilligt durch die Herkunft: halbe Kosten`));
+  // Elfenlieder sind Leit-Sonderfertigkeiten (WdH S. 76)
+  else if (weltsicht(h) && k?.t !== `Elfenlied`) ((ap = Math.ceil(ap * 1.5)), weg.push(`Elfische Weltsicht: 150 % (WdH S. 76)`));
+  return { ap, voll, weg };
+}
 function sfAP(h, name) {
   let ap = sfDaten.get(name)?.ap ?? 0;
   // K49: Waffenspezialisierung kostet 20 × Aktivierungsfaktor des Kampftalents (WdS S. 76)
@@ -1814,13 +1875,31 @@ function sfAP(h, name) {
     ap = Math.max(0, ap - Math.max(0, (h.talente?.[`Malen/Zeichnen`]?.taw ?? 0) - 10));
     ap = Math.ceil(ap * (h.vn?.[`Eidetisches Gedächtnis`] ? 0.5 : h.vn?.[`Gutes Gedächtnis`] ? 0.75 : 1) * (h.vn?.[`Akademische Ausbildung (Magier)`] ? 0.75 : 1));
   }
-  return sfVerbilligt(h, name) ? Math.ceil(ap / 2) : ap;
+  return sfVerbilligt(h, name) ? Math.ceil(ap / 2) : leitSF(h, name) ? ap : Math.ceil(ap * 1.5);
+}
+/** 1.160: Was für eine SF bezahlt ist: der gebuchte Betrag, sonst der frühere Preis ohne den Aufschlag der Elfischen Weltsicht */
+function sfBezahlt(h, name) {
+  let x = h.sf?.[name];
+  if (x?.gez !== void 0) return x.gez;
+  if (/^Merkmalskenntnis/.test(name)) return 0;
+  if (istZeichenSF(name)) return sfDaten.get(name)?.ap ?? 0;
+  return weltsicht(h) ? sfAP({ ...h, vn: { ...h.vn, 'Elfische Weltsicht': void 0 } }, name) : sfAP(h, name);
+}
+/** Preis einer SF in der Erschaffung; nach dem Wiederöffnen zählt für schon Gebuchtes der gebuchte Betrag */
+const sfErsPreis = (h, name) => (h.sf[name]?.gez > 0 || (h.ers?.gebucht && h.sf[name]?.gez === 0) ? h.sf[name].gez : sfAP(h, name));
+/** Erschaffung wieder öffnen: festhalten, was gebucht ist, damit nichts doppelt zählt */
+function ersOeffnen(h) {
+  for (let [n, x] of Object.entries(h.sf)) x?.bez === `AP` && (x.gez = sfBezahlt(h, n));
+  // eingelesene Helden: die AP vom Bogen enthalten die Start-AP schon; nur ohne AP-Angabe kommen sie beim Abschluss dazu
+  h.ers.gebucht = { n: h.ers.gebucht?.n ?? (h.ers.imp && !(h.ap.gesamt > 0) ? 0 : Ks(berechneWerte(h), h)), r: Vs(h).ap };
+  h.ers.fertig = !1;
+  h.ers.schritt = 2;
 }
 function Vs(e) {
   let t = 0,
     n = 0;
   for (let [r, i] of Object.entries(e.sf)) {
-    let a = sfAP(e, r);
+    let a = i.bez === `AP` ? sfErsPreis(e, r) : sfAP(e, r);
     i.bez === `GP` ? (t += Math.ceil(a / 50)) : i.bez === `AP` && (n += a);
   }
   return {
@@ -1857,39 +1936,56 @@ function prof2Vorgaben(h) {
   return p.art === `veteran` ? { sfVerb } : { vn: v.vn, wahl: v.wahl, sfVerb };
 }
 // --- 1.159: Startzauber nach Punkten (Elfen, Kristallomanten; WdH S. 163–166, 173) ---
-const zauberKaufVon = (h) => ZAUBERKAUF[ZAUBERKAUF_PROF[h?.profession] ?? h?.profession] ?? null;
-function zauberKaufListe(h) {
-  let k = zauberKaufVon(h),
+// 1.160: Elfen wählen zweimal, für die Kultur (Topf `k`) und für die Profession (Topf `p`)
+const KAUF_FELDER = { p: [`kauf`, `kaufHaus`, `kaufLeit`], k: [`kaufK`, `kaufKHaus`, `kaufKLeit`] };
+function zauberKaufVon(h, topf = `p`) {
+  let kultur = ZAUBERKAUF_KULTUR[h?.kultur];
+  if (topf === `k`) return kultur && (h.vn?.Vollzauberer || h.vn?.Halbzauberer) ? { ...kultur, elf: 1 } : null;
+  let k = ZAUBERKAUF[ZAUBERKAUF_PROF[h?.profession] ?? h?.profession],
+    v = ZAUBERKAUF_VARIANTE[h?.profession];
+  // Elfen aus einer Siedlung ohne elfische oder magische Profession: 60 Punkte aus der Liste der Siedlung (WdH S. 77)
+  if (!k) return topf === `p` && h?.kultur === `Elfische Siedlung` && h.profession && h.profession !== `Wanderer` && !professionDaten.get(h.profession)?.typ && zauberKaufVon(h, `k`) ? { ...zauberKaufVon(h, `k`), max: 10, punkte: 60, haus: 4, leit: 0, siedlung: 1 } : null;
+  return v ? { ...k, liste: [...k.liste, ...v.filter((n) => !ZAUBERKAUF_ELFEN.includes(n) && !k.liste.includes(n))], emp: [...new Set([...k.emp, ...v])] } : k;
+}
+function zauberKaufListe(h, topf = `p`) {
+  let k = zauberKaufVon(h, topf),
     volk = `${h.kultur} ${h.rasse} ${h.profession}`,
     nur = { "Leib des Eises": /firn|schnee/i, "Pfeil des Eises": /firn|schnee/i, Firnlauf: /firn|schnee/i, Wipfellauf: /wald|wipfel/i, "Weiße Mähn' und gold'ner Huf": k?.punkte === 80 ? /steppe/i : /steppe|aue/i };
+  if (topf === `k` || k?.siedlung) return [...(k?.liste ?? [])].sort((a, b) => a.localeCompare(b));
   return k ? [...(k.elf ? ZAUBERKAUF_ELFEN : []), ...k.liste].filter((n) => !nur[n] || !k.elf || nur[n].test(volk)).sort((a, b) => a.localeCompare(b)) : [];
 }
 const kaufKategorie = (n, haus) => Math.max(1, [`A`, `B`, `C`, `D`, `E`].indexOf(ZAUBERKAUF_SPALTE[n] ?? zauberDaten.get(n)?.spalte) + 1 - (haus ? 1 : 0));
-function zauberKaufStand(h) {
-  let k = zauberKaufVon(h),
-    l = Object.entries(h.zauber ?? {}).filter(([, z]) => z?.kauf != null).map(([n, z]) => ({ n, w: z.kauf, haus: !!z.kaufHaus, leit: !!z.kaufLeit, kosten: (z.kauf + 1) * kaufKategorie(n, z.kaufHaus) })),
+function zauberKaufStand(h, topf = `p`) {
+  let k = zauberKaufVon(h, topf),
+    [f, fH, fL] = KAUF_FELDER[topf],
+    l = Object.entries(h.zauber ?? {}).filter(([, z]) => z?.[f] != null).map(([n, z]) => ({ n, w: z[f], haus: !!z[fH], leit: !!z[fL], kosten: (z[f] + 1) * kaufKategorie(n, z[fH]) })),
     summe = l.reduce((a, x) => a + x.kosten, 0),
     haus = l.filter((x) => x.haus).length,
-    fehler = [
-      summe > k.punkte && `Startzauber: ${summe} von ${k.punkte} Punkten vergeben`,
-      l.length > k.max && `Startzauber: höchstens ${k.max} Zauber (${l.length} gewählt)`,
-      haus > k.haus && `Startzauber: höchstens ${k.haus} Hauszauber (${haus} gewählt)`,
+    leit = l.filter((x) => x.leit).length,
+    wo = topf === `k` ? `Startzauber der Kultur` : `Startzauber`,
+    fehler = !k ? [] : [
+      summe > k.punkte && `${wo}: ${summe} von ${k.punkte} Punkten vergeben`,
+      l.length > k.max && `${wo}: höchstens ${k.max} Zauber (${l.length} gewählt)`,
+      haus > k.haus && `${wo}: höchstens ${k.haus} Hauszauber (${haus} gewählt)`,
+      leit > (k.leit ?? 0) && `${wo}: höchstens ${k.leit ?? 0} weitere Leitzauber (${leit} gewählt)`,
       !k.elf && l.length > 0 && !l.some((x) => x.haus && /^(Arcanovi|Applicatus)/.test(x.n)) && `Startzauber: Arcanovi oder Applicatus muss ein Hauszauber sein`,
     ].filter(Boolean);
-  return { k, l, summe, haus, fehler };
+  return { k, l, summe, haus, leit, fehler };
 }
 /** Startwert setzen (null = abwählen); spätere Steigerungen bleiben erhalten */
-function zauberKaufen(h, n, w, haus = !1) {
+function zauberKaufen(h, n, w, haus = !1, topf = `p`, leit = !1) {
   let z = h.zauber[n],
-    alt = z?.kauf ?? 0;
+    [f, fH, fL] = KAUF_FELDER[topf],
+    alt = z?.[f] ?? 0,
+    hausRest = () => !!(z?.[KAUF_FELDER[topf === `p` ? `k` : `p`][1]]);
   if (w === null) {
     if (!z) return;
     let rest = (z.zfw ?? 0) - alt;
-    if (rest > 0 || z.ueb) Object.assign(z, { zfw: Math.max(0, rest), pk: Math.max(0, (z.pk ?? 0) - alt), hauszauber: !1 });
+    if (rest > 0 || z.ueb || z[KAUF_FELDER[topf === `p` ? `k` : `p`][0]] != null) Object.assign(z, { zfw: Math.max(0, rest), pk: Math.max(0, (z.pk ?? 0) - alt), hauszauber: hausRest() });
     else delete h.zauber[n];
-    return void (h.zauber[n] && (delete z.kauf, delete z.kaufHaus));
+    return void (h.zauber[n] && (delete z[f], delete z[fH], delete z[fL]));
   }
-  h.zauber[n] = { ...(z ?? {}), zfw: Math.max(0, (z?.zfw ?? 0) - alt) + w, pk: Math.max(0, (z?.pk ?? 0) - alt) + w, kauf: w, kaufHaus: haus, hauszauber: haus };
+  h.zauber[n] = { ...(z ?? {}), zfw: Math.max(0, (z?.zfw ?? 0) - alt) + w, pk: Math.max(0, (z?.pk ?? 0) - alt) + w, [f]: w, [fH]: haus, [fL]: leit && !haus, hauszauber: haus || hausRest() };
 }
 var prof2Text = (h) => (h?.prof2?.art ? [h.prof2.art === `veteran` ? `Veteran` : h.prof2.name, h.prof2.art === `frei` ? `Hausregel` : PROF2_ARTEN[h.prof2.art]].filter(Boolean).join(` · `) : ``),
   profMitBeruf = (h) => (handwerkWahl(h)?.beruf ? `${h.profession} (${h.ers.handwerk.beruf})` : h?.profession),
@@ -2029,6 +2125,15 @@ export {
   istZeichenSF,
   prof2Boni,
   zauberKaufVon,
+  ritualLernAP,
+  sfBezahlt,
+  sfErsPreis,
+  ersOeffnen,
+  weltsicht,
+  leitWahl,
+  leitStatus,
+  leitAufschlag,
+  leitSF,
   zauberKaufListe,
   zauberKaufStand,
   zauberKaufen,

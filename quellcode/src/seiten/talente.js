@@ -1,3 +1,4 @@
+import { weltsicht } from '../kern/werte.js';
 import { ZeichenSeite, kannZeichen } from './zauberzeichen.js';
 // Herdfeuer – Oberfläche: talente (seit 1.93.4 aus app.js ausgelagert)
 import { MetaFenster, metaOffen } from './metatalente.js';
@@ -133,7 +134,8 @@ function SpezBereich({ art: e, name: t }) {
     i = e === `tal` ? n.talente[t] : n.zauber[t],
     a = (e === `tal` ? talentDaten : zauberDaten).get(t),
     o = spezListe(i),
-    s = spezKosten(a.spalte, o.length),
+    // 1.160: Spezialisierungen sind keine Leit-Sonderfertigkeiten (WdH S. 76)
+    s = Math.ceil(spezKosten(a.spalte, o.length) * (weltsicht(n) ? 1.5 : 1)),
     c = Js(n, r),
     [l, u] = useState(``),
     d = (SPEZ_VORSCHLAEGE[t] ?? []).filter((e) => !o.some((t) => t.n === e)),
@@ -213,7 +215,7 @@ function SpezBereich({ art: e, name: t }) {
         class: `small muted`,
         style: `margin-top:4px`,
         children: [
-          `Kosten: 20 AP × Aktivierungsfaktor (Spalte `, a.spalte, `) × `, o.length + 1, ` für die `, o.length + 1,
+          `Kosten: 20 AP × Aktivierungsfaktor (Spalte `, a.spalte, `) × `, o.length + 1, weltsicht(n) ? ` × 1,5 (Elfische Weltsicht)` : ``, ` für die `, o.length + 1,
           `. Spezialisierung; Voraussetzung `, e === `tal` ? `TaW` : `ZfW`, ` `, 7 * (o.length + 1), ` (`, e === `tal` ? `WdS S. 43` : `WdZ S. 17`, `).`,
           SPEZ_WDS[t]?.h ? jsx(`div`, { children: [`Laut WdS: `, SPEZ_WDS[t].h, `.`] }) : ``,
         ],

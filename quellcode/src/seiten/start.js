@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: start (seit 1.93.4 aus app.js ausgelagert)
+import { Vd } from './party.js';
 import { einladungGemerkt } from '../app.js';
 import { mz } from '../zeichen.js';
 import {
@@ -743,7 +744,7 @@ function StartAnmeldung({ kompakt = !1 } = {}) {
     class: `start-anmeldung`,
     children: [
       a && !a.anonym
-        ? jsx(`div`, { class: `small`, children: [`Angemeldet als `, jsx(`b`, { children: a.name || a.email }), ` – deine Helden werden mit dem Konto abgeglichen. Partys öffnest du auf anderen Geräten mit dem Code.`] })
+        ? jsx(`div`, { class: `small`, children: [`Angemeldet als `, jsx(`b`, { children: a.name || a.email }), ` – deine Helden werden mit dem Konto abgeglichen. Partys öffnest du auf anderen Geräten mit dem Code. `, jsx(`button`, { class: `btn txt`, onClick: () => Vd(), children: `Abmelden` })] })
         : jsx(Fragment, {
             children: [
               !kompakt && jsx(`div`, { class: `start-trenner`, children: jsx(`span`, { children: `Anmelden (freiwillig)` }) }),

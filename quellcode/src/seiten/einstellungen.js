@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: einstellungen (seit 1.93.4 aus app.js ausgelagert)
+import { ap, Gf } from '../app.js';
 import { FokusFalle } from './bausteine.js';
 import { einladungGemerkt } from '../app.js';
 import { mz } from '../zeichen.js';
@@ -547,7 +548,7 @@ function HeldenVerwalten() {
                         try {
                           (a(await Dr(n)), r(``));
                         } catch (e) {
-                          r(e.message);
+                          (r(e.message), zeigeMeldung(e.message, !1));
                         }
                     },
                   }),
@@ -653,7 +654,7 @@ function HeldenVerwalten() {
             children: [
               `„`,
               alleHelden.value.find((t) => t.id === e)?.name,
-              `“ wird von diesem Gerät gelöscht. Das lässt sich nicht rückgängig machen – vorher sichern, wenn du ihn behalten willst.`,
+              `“ wird ${ap() && Gf.value ? `auf allen Geräten deines Kontos` : `von diesem Gerät`} gelöscht. Das lässt sich nicht rückgängig machen – vorher sichern, wenn du ihn behalten willst.`,
             ],
           }),
           jsx(`div`, {

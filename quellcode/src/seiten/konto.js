@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: konto (seit 1.93.4 aus app.js ausgelagert)
+import { leitSF, sfErsPreis } from '../kern/werte.js';
 import { mz } from '../zeichen.js';
 import { RITUALE } from '../daten/rituale.js';
 import {
@@ -215,7 +216,7 @@ function yp({ eingebettet = !1 } = {}) {
         jsx(`div`, {
           class: `small muted`,
           style: `margin-top:6px`,
-          children: `Regeln einfügen: Firebase-Konsole → Realtime Database → Regeln → alles ersetzen → Veröffentlichen. Zuletzt geändert in Version 1.84 (Party-Übernahme nur mit Meisterschlüssel).`,
+          children: `Regeln einfügen: Firebase-Konsole → Realtime Database → Regeln → alles ersetzen → Veröffentlichen. Zuletzt geändert in Version 1.158 (Heilung für Mitspieler, verdeckte Proben).`,
         }),
       jsx($d, {
         open: i,
@@ -1203,7 +1204,7 @@ function Hp() {
     }, [e.sf, t, a]),
     s = Object.entries(e.sf).reduce(
       (e, [t, n]) =>
-        e + (n.bez === `AP` ? sfAP(aktHeld.value, t) : 0),
+        e + (n.bez === `AP` ? sfErsPreis(aktHeld.value, t) : 0),
       0,
     );
   return jsx(Fragment, {
@@ -1285,7 +1286,7 @@ function Hp() {
                               class: `t sf-kopf`,
                               children: [
                                 jsx(`span`, { class: `grow`, children: t.name }),
-                                jsx(`span`, { class: `sf-kosten` + (sfVerbilligt(e, t.name) ? ` verb` : ``), title: sfVerbilligt(e, t.name) ? `Verbilligt durch ${sfVerbilligt(e, t.name).quelle} (halbe Kosten, WdH): ${sfAP(e, t.name)} statt ${sfAP(e, t.name) * 2} AP` : /^Merkmalskenntnis/.test(t.name) && !sfAP(e, t.name) ? `je nach Merkmal 100, 200 oder 300 AP (WdZ S. 26)` : `Kosten: ${sfAP(e, t.name)} AP, bei Bezahlung mit GP ${Math.ceil(sfAP(e, t.name) / 50)} GP`, children: n?.rkp ? `aus ${n.rkp}` : /^Merkmalskenntnis/.test(t.name) && !sfAP(e, t.name) ? `100–300 AP` : t.ap || /^Merkmalskenntnis/.test(t.name) ? `${sfAP(e, t.name)} AP · ${Math.ceil(sfAP(e, t.name) / 50)} GP${sfVerbilligt(e, t.name) ? ` · ½` : ``}` : `frei` }),
+                                jsx(`span`, { class: `sf-kosten` + (sfVerbilligt(e, t.name) ? ` verb` : ``), title: sfVerbilligt(e, t.name) ? `Verbilligt durch ${sfVerbilligt(e, t.name).quelle} (halbe Kosten, WdH): ${sfAP(e, t.name)} statt ${sfAP(e, t.name) * 2} AP` : /^Merkmalskenntnis/.test(t.name) && !sfAP(e, t.name) ? `je nach Merkmal 100, 200 oder 300 AP (WdZ S. 26)` : `${leitSF(e, t.name) ? `` : `Elfische Weltsicht: 150 %, weil keine Leit-Sonderfertigkeit (WdH S. 76). `}Kosten: ${sfAP(e, t.name)} AP, bei Bezahlung mit GP ${Math.ceil(sfAP(e, t.name) / 50)} GP`, children: n?.rkp ? `aus ${n.rkp}` : /^Merkmalskenntnis/.test(t.name) && !sfAP(e, t.name) ? `100–300 AP` : t.ap || /^Merkmalskenntnis/.test(t.name) ? `${sfAP(e, t.name)} AP · ${Math.ceil(sfAP(e, t.name) / 50)} GP${sfVerbilligt(e, t.name) ? ` · ½` : ``}` : `frei` }),
                                 jsx(WikiLink, { name: t.name }),
                               ],
                             }),

@@ -1559,7 +1559,12 @@ nav.bottom button {
 .bogen41 .bg-tab td { border-bottom: 1px dotted #b39b74; padding: 1.5px 3px; }
 .bogen41 .bg-tab td.z, .bogen41 .bg-tab th + th { text-align: center; }
 .bogen41 .bg-tab td.leer { text-align: center; color: #8a7556; }
-.bogen41 .bg-tab.zwei tbody { columns: 2; }
+.bogen41 .bg-zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; align-items: start; }
+/* 1.160: lange Tabellen laufen über Seiten, nur Zeilen bleiben zusammen */
+.bogen41 .bg-seite { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.bogen41 .bg-box:has(.bg-tab) { break-inside: auto; }
+.bogen41 .bg-box h3 { break-after: avoid; }
+.bogen41 .bg-tab tr { break-inside: avoid; }
 .bogen41 .bg-spalten { columns: 2; column-gap: 8px; }
 .bogen41 .bg-spalten .bg-box { display: inline-block; width: 100%; }
 .bogen41 .bg-leiste { display: flex; align-items: center; gap: 6px; margin: 3px 0; font-size: 10px; }

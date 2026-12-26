@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: party (seit 1.93.4 aus app.js ausgelagert)
+import { diesesSchliessen } from '../app.js';
 import { wundenSchliessen } from './bausteine.js';
 import { vnDaten } from '../kern/werte.js';
 import { einladungGemerkt, einladungVergessen } from '../app.js';
@@ -144,7 +145,7 @@ import {
   InfoI,
   VNWahl,
 } from './bausteine.js';
-import { gegnerEffekt, trefferAuf } from '../kern/gegner.js';
+import { elementHeld, gegnerEffekt, trefferAuf } from '../kern/gegner.js';
 import { erledigen, sicherSenden, offenZaehler, gegnerAendern, gegnerStand, istErledigt } from './einmal.js';
 import { beglKampfId, beglTeilen, beglZugEnde, begleiterTreffer } from './begleiterkampf.js';
 import { heldAktionen } from './kampf.js';
@@ -2915,6 +2916,7 @@ function MeisterKarte({ mitglieder: mit }) {
                 style: `margin-top:14px`,
                 disabled: !wahl.length,
                 onClick: async () => {
+                  let zu = diesesSchliessen();
                   try {
                     let id = `r` + Date.now().toString(36);
                     for (let h of wahl) await kampfSetzen(`aktionen/${h}/${id}`, { art: `rast`, text: `Der Meister ruft zur Nachtruhe`, umst: nUmst, stunden: nStd, ...(nRaum ? { raum: nRaum } : {}), t: Date.now() });
@@ -2922,7 +2924,7 @@ function MeisterKarte({ mitglieder: mit }) {
                       // noch nie gestellt: erst den heutigen Tag festhalten, damit bei den Helden genau ein Tag vergeht
                       if (!partyDaten.value?.info?.kalender) { await kalenderSetzen(``, k); await new Promise((f) => setTimeout(f, 1500)); }
                       let  [j, m, t] = avWeiter(k.j, k.m, k.t); await kalenderSetzen(``, { ...k, j, m, t }); }
-                    (zeigeMeldung(`Nachtruhe ${anHelden(wahl.length)} gesendet`, !1, `ok`), sheetSchliessen());
+                    (zeigeMeldung(`Nachtruhe ${anHelden(wahl.length)} gesendet`, !1, `ok`), zu());
                   } catch (e) {
                     zeigeMeldung(e.message, !1);
                   }
@@ -3142,6 +3144,18 @@ function anfrageWuerfeln(h, a, rnd = Math.random, spez = !1, sf = {}) {
 }
 
 /** Treffer oder Zustand vom Meister auf den Helden oder einen Begleiter anwenden */
+/** 1.160: elementare Nebenwirkungen eines Gegnerzaubers (LC S. 123); Proben fragt der Kampf danach ab */
+function elementNehmen(e, a, lepVorher) {
+  let f = elementHeld(a.element, a.tp, a.p ?? 0),
+    text = [];
+  f.ersch > 0 && ((e.erschoepfung = (e.erschoepfung ?? 0) + f.ersch), text.push(`Erschöpfung +${f.ersch}`));
+  let vorher = (e.kampf.effekte ?? []).find((x) => x.name === f.effekt?.name)?.rest ?? 0;
+  f.effekt && ((e.kampf.effekte = [...(e.kampf.effekte ?? []).filter((x) => x.name !== f.effekt.name), { id: Kn(), ...f.effekt, rest: Math.max(vorher, f.effekt.rest) }]), text.push(`Waffen vereist: BF Holz +10, Metall +2 für ${f.effekt.rest} KR`));
+  // ohne laufenden Kampf fragt niemand nach: dann als Hinweis
+  if (!partyDaten.value?.kampf?.aktiv) return [...text, ...f.proben.map((q) => `${q.eig}-Probe${q.mod ? ` +${q.mod}` : ``} gegen ${q.boden ? `Sturz` : `Wasser in der Lunge`}`), ...(f.humus ? [`${f.humus.w} auf eine körperliche Eigenschaft für ${f.humus.sr} SR`] : [])];
+  (f.proben.length || f.humus) && (e.kampf.kr.elem = [...(e.kampf.kr.elem ?? []), { n: a.text || a.element, proben: f.proben, ...(f.humus ? { humus: f.humus } : {}), sp: Math.max(0, lepVorher - (berechneWerte(e).lep ?? 0)) }]);
+  return text;
+}
 function trefferNehmen(h, a, id = null) {
   if (id && istErledigt(h, id)) return;
   if (a.begl) {
@@ -3150,9 +3164,10 @@ function trefferNehmen(h, a, id = null) {
     b && heldAendern((e) => { id && erledigen(e, id); let z = e.begleiter.find((x) => x.id === a.begl); a.art === `schaden` ? begleiterTreffer(z, a) : (a.eff && (z.effekte = [...(z.effekte ?? []), { ...a.eff, id: Kn(), name: a.name }]), z.notiz = [z.notiz, `${a.name}${a.wirkung ? ` (${a.wirkung})` : ``}`].filter(Boolean).join(` · `)); }, { art: `Begleiter`, text: `Vom Meister: ${text}` });
     return zeigeMeldung(text, !1);
   }
-  let t = yi(h, { tp: a.tp, tpA: !!a.tpA, zone: a.zone >= 0 ? a.zone : regelAn(h, `Zonen`) ? null : 7, rsAbziehen: !!a.rs, art: a.trArt ?? ``, keineWunde: !!a.keineWunde, ignorieren: !1 }),
+  let t = yi(h, { tp: a.tp, tpA: !!a.tpA, zone: a.zone >= 0 ? a.zone : regelAn(h, `Zonen`) ? null : 7, rsAbziehen: !!a.rs, art: a.trArt ?? (a.element === `Erz` ? `erz` : ``), keineWunde: !!a.keineWunde, ignorieren: !1 }),
     folgen = [];
-  heldAendern((e) => { let f = t.aenderung(e); Array.isArray(f) && folgen.push(...f.filter((x) => typeof x === `string`)); if (a.iniWurf && typeof e.kampf.kr.ini == `number`) { let v = _i(a.iniWurf).summe; e.kampf.kr.ini -= v; folgen.push(`Passierschlag: INI −${v}`); } id && erledigen(e, id); }, { art: `Schaden`, text: `Vom Meister: ${t.text}` });
+  let sp0 = heldWerte.value?.lep ?? 0;
+  heldAendern((e) => { let f = t.aenderung(e); a.element && folgen.push(...elementNehmen(e, a, sp0)); Array.isArray(f) && folgen.push(...f.filter((x) => typeof x === `string`)); if (a.iniWurf && typeof e.kampf.kr.ini == `number`) { let v = _i(a.iniWurf).summe; e.kampf.kr.ini -= v; folgen.push(`Passierschlag: INI −${v}`); } id && erledigen(e, id); }, { art: `Schaden`, text: `Vom Meister: ${t.text}` });
   let hin = [...new Set([...folgen, ...(t.hinweise ?? [])])];
   hin.length && zeigeMeldung(`${h.name || `Held`}: ${hin.join(` · `)}`, !1);
   letzterWurf.value = hin.length ? { ...t, text: `${t.text} – ${hin.join(` · `)}` } : t;

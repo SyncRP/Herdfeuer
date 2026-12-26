@@ -108,6 +108,8 @@ export const kraftkontrolleMoeglich = (e, name) => P(e, `Kraftkontrolle`) && ![`
 /** Grundkosten nach Repräsentation: kristallomantisch ¾, schelmisch ⅔ (WdZ S. 324, 329). */
 export function kostenBasisRep(e, name, asp) {
   let r = zauberRep(e, name).rep;
+  // 1.160: Schelmenzauber mit eigener Angabe im Liber Cantiones (Sch 4 statt 7)
+  if (r === `Sch` && asp === 7 && /^(Juckreiz|Koboldgeschenk|Schabernack|Somnigravis)/.test(name)) return 4;
   return asp > 0 && r === `Ach` ? Math.max(1, runden(asp * 0.75)) : asp > 0 && r === `Sch` ? Math.max(1, runden((asp * 2) / 3)) : asp;
 }
 /** Endkosten: Hexen zahlen bei Misslingen ein Drittel, Elfen 1 AsP weniger, Kraftkontrolle 1 AsP weniger. */

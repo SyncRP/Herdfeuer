@@ -1,5 +1,5 @@
 // Herdfeuer – Rechenkern: Voraussetzungen und Werte der Manöver (seit 1.134, WdS S. 59–71, 81, 107f.)
-import { P, _n, regelAn, runden, vnWirkungS } from './werte.js';
+import { effektSumme, P, _n, regelAn, runden, vnWirkungS } from './werte.js';
 import { ARSENAL_DATEN } from '../daten/arsenal.js';
 
 const AH = `Anderthalbhänder`, DO = `Dolche`, FE = `Fechtwaffen`, HI = `Hiebwaffen`, IN = `Infanteriewaffen`, KS = `Kettenstäbe`, KW = `Kettenwaffen`, PE = `Peitsche`,
@@ -43,6 +43,16 @@ export const grosserSchild = (e) => e.kampf.neben === `Schild` && schildDaten(e)
 /** Finte, Ausfall und Stich mit Schild −2; mit Waffenmeister (Schild) nicht (WdS S. 191) */
 export const schildHindert = (e) => grosserSchild(e) && !P(e, `Waffenmeister (Schild)`);
 /** Bruchfaktor des geführten Schilds oder der Parierwaffe */
+/** Schäfte und Körper aus Holz; Äxte, Beile und Klingenstäbe zählen als Metall */
+const HOLZ = /speer|kampfstab|magierstab|wanderstab|zauberstab|\bstab\b|holz(?!fäll|geschäft)|keule|knüppel|dresch|besen|stuhlbein|fackel|bogen|blasrohr|spieß/i,
+  KEIN_HOLZ = /axt|beil|flammenschwert|zweililie|eisen|metall|stahl/i;
+/** 1.160: Eiszauber machen Waffen spröde: Holz +10, Metall +2 (LC S. 123). `w` fehlt: Schild oder Parierwaffe. Unzerbrechliches bleibt unberührt. */
+export function eisBF(h, w = null) {
+  if (w && w.bf === null) return 0;
+  let n = w ? (w.name ?? ``) : `${h.kampf.nebenName ?? ``} ${schildDaten(h)?.name ?? ``}`,
+    holz = w ? !KEIN_HOLZ.test(n) && (HOLZ.test(n) || w.talent === `Stäbe`) : h.kampf.neben === `Schild` && !/metall|stahl|eisen/i.test(n);
+  return effektSumme(h, holz ? `bfH` : `bfM`);
+}
 export const nebenBF = (e) => e.kampf.nebenBf ?? (Number(schildDaten(e)?.bf) || 0);
 export function waffenLaenge(w) {
   if (!w) return 0;

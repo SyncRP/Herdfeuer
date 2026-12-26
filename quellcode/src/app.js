@@ -1,12 +1,15 @@
 const __APP_VERSION__ = `1.15.1`;
 // Spieldaten (seit 1.94 in src/daten/)
+import { Ro } from './seiten/held.js';
+import { elementHeld } from './kern/gegner.js';
+import { eisBF } from './kern/manoever.js';
 import { spurenLoeschen } from './seiten/party.js';
 import { KalenderWache } from './seiten/einmal.js';
 import { eineHand, reiterMods, reiterSperre } from "./kern/reiter.js";
 import { META, metaWert } from "./seiten/metatalente.js";
 import { Lo, Ns, nc } from "./seiten/held.js";
 import { schnellSchritt } from "./seiten/status.js";
-import { HeilkundeFolge } from './seiten/bausteine.js';
+import { Or, HeilkundeFolge } from './seiten/bausteine.js';
 import { Zeichen, mz } from './zeichen.js';
 import { VN_PROBEN } from './daten/vnproben.js';
 import { schutzgeist } from './kern/schutzgeist.js';
@@ -14,7 +17,7 @@ import { SchutzgeistBlock, ZauberHalten, ZauberUnterbrechen } from './seiten/zau
 import { beschwoerungZahlen, bindbar, bundsaenger, dienstKosten, druidenrache, nachtBindung, ottaBeginnen, racheZurueck, skelettKosten } from './kern/beschwoerung.js';
 import { blutErlaubt, blutRitual, blutVorrat, blutZahlen, istBeschwoerung } from './kern/blutmagie.js';
 import { ZIEL_STUFEN, folgeZuschlag, istMetall, kraftkontrolleMoeglich, metallMalus, zauberRep } from './kern/repraesentation.js';
-import { festeKosten, katalogDauer, kostenAuswerten, kostenOhneErfolg, kostenRep } from './kern/magie.js';
+import { mehrereFrage, kostenMehrere, festeKosten, katalogDauer, kostenAuswerten, kostenOhneErfolg, kostenRep } from './kern/magie.js';
 import { waffenlosFolge } from './kern/kampf.js';
 import { trefferAuf as trefferAufKern } from './kern/gegner.js';
 import { impEigSetzen } from './seiten/einlesen.js';
@@ -48,7 +51,7 @@ import { ZAUBERZEICHEN, zeichenSF } from './daten/zauberzeichen.js';
 import { gegnerZauberWerte, gegnerZauberWirkung } from './seiten/gegnerkampf.js';
 import { zeichenDauer, zeichenKomplex, zeichenText, zeichenVon } from './kern/zauberzeichen.js';
 import { fuellFelder } from './seiten/kartenwerk.js';
-import { basiswertPosten, merkmalAP, merkmalPasst, prof2Boni, zauberKaufen, zauberKaufStand, zauberKaufListe } from './kern/werte.js';
+import { basiswertPosten, leitAufschlag, leitStatus, leitWahl, leitSF, ritualLernAP, sfBezahlt, ersOeffnen, merkmalAP, merkmalPasst, prof2Boni, zauberKaufen, zauberKaufStand, zauberKaufListe } from './kern/werte.js';
 import { Ls as sfKauf, sfZielSetzen } from './seiten/held.js';
 import { KampfAbfragen, iniFehlt } from './seiten/gegnerkampf.js';
 import * as beglKern from './seiten/begleiterkampf.js';
@@ -485,7 +488,7 @@ function fehlerMerken(e, t) {
   } catch {}
 }
 (addEventListener(`error`, (e) =>
-  fehlerMerken(e.error ?? e.message, `${e.filename}:${e.lineno}`),
+  /ResizeObserver loop/.test(e.message ?? ``) || fehlerMerken(e.error ?? e.message, `${e.filename}:${e.lineno}`),
 ),
   addEventListener(`unhandledrejection`, (e) => fehlerMerken(e.reason)));
 const __vite__mapDeps = (
@@ -2293,7 +2296,7 @@ async function sicherungAnlegen(e = `automatisch`, liste) {
 async function sicherungWiederherstellen(e) {
   let t = (await sicherungenListe()).find((t) => t.t === e);
   if (!t) throw Error(`Sicherung nicht gefunden.`);
-  (await sicherungAnlegen(`vor Wiederherstellung`), fr(t.helden));
+  (await sicherungAnlegen(`vor Wiederherstellung`), fr(t.helden.map((h, i) => ({ ...h, geaendert: Date.now() + i }))));
   return t;
 }
 function sicherungPlanen() {
@@ -2384,6 +2387,8 @@ function hr(e) {
   for (let p of partyListe.value.filter((x) => x.rolle === `spieler` && x.heldId === e)) spurenLoeschen(p.code, e).then(() => partyServer.value.setzen(p.code, `mitglieder/${e}`, null)).catch(() => {});
   partyListe.value.some((x) => x.rolle === `spieler` && x.heldId === e) && partyListeSpeichern(partyListe.value.filter((x) => !(x.rolle === `spieler` && x.heldId === e)));
   partySitzung.value?.rolle === `spieler` && partySitzung.value.heldId === e && lfAktiv(null);
+  // 1.160: nur eine Löschung im angemeldeten Konto gilt auch online
+  ap() && Gf.value && loeschVermerke(anmeldung.value.uid, (l) => [...new Set([...l, e])]);
   ((alleHelden.value = alleHelden.value.filter((t) => t.id !== e)),
     ur.value === e && (ur.value = alleHelden.value[0]?.id ?? null),
     heldenSpeichern());
@@ -2626,6 +2631,11 @@ function scrollSperre(an) {
 
 
 
+/** 1.160: schließt nach einer Wartezeit nur das Fenster, das beim Start offen war */
+function diesesSchliessen() {
+  let n = Nr[Nr.length - 1];
+  return () => Nr[Nr.length - 1] === n && sheetSchliessen();
+}
 // ein Doppeltipp auf „Fertig“ darf nicht zweimal zurückgehen
 var schliesstBis = 0,
   sheetSchliessen = () => {
@@ -3273,6 +3283,7 @@ function Eo() {
     [C, ee] = useState(!1),
     [te, w] = useState(!1),
     [T, ne] = useState(Ta()),
+    [opferZusatz, setOpferZusatz] = useState(null),
     [flaeche, setFlaeche] = useState({}),
     [re, D] = useState(`KL`),
     [ie, ae] = useState(``),
@@ -3300,6 +3311,7 @@ function Eo() {
         ee(!1),
         w(!1),
         ne(Ta()),
+        setOpferZusatz(null),
         setFlaeche({}),
         (weitereZiele.value = []),
         ae(``),
@@ -3390,21 +3402,25 @@ function Eo() {
     _fremd = Ne ? fremdRep(t, Ne) : 0,
     Fe = Pe ?? re,
     Ie =
+      // 1.160: gewählte Modifikationen gelten auch bei zugeklapptem Bereich
       k === `zau` &&
-      te &&
       (Object.values(T.anzahl).some((e) => e > 0) || T.erzwingen > 0) &&
       Ne
         ? Oa(t, n, Fe, Ne.zfw + (a ? 2 : 0), T, { variante: (zauberVarWahl[A] ?? ``) !== ``, fremd: _fremd > 0, zauber: A, ohneSchliff: zauberRep(t, A).rep === `Ach` && !repOpt.schliff })
         : null,
     Le = ba(t, n, k === `zau`);
   // 1.143: Kosten laufen über „Fertig“, ein eigener Knopf entfällt
-  let kostenJetzt = k === `zau` && _?.ok && wirkungKostenNeu.value?.asp != null && !x ? kostenRep(t, A, wirkungKostenNeu.value.asp, !0, Ie, repOpt) : y,
+  // 1.160: Zahl der Opfer für die Kosten
+  let opferZahl = k !== `zau` ? 1 : T.anzahl[15] ? Math.max(2, T.zahl[15] ?? 2) : T.anzahl[14] && /^Visibili/.test(A) ? Math.max(2, T.zahl[14] ?? 2) : 1,
+    opferKosten = (wk) => kostenMehrere(A, opferZahl, { stunden: wk?.anzahl ?? 1, zahl: opferZusatz, sch: k === `zau` && zauberRep(t, A).rep === `Sch` }),
+    kostenFuer = (wk, sonst, ok) => { let m = opferKosten(wk); return kostenRep(t, A, m?.asp ?? sonst, ok, Ie, m?.fest ? { ...repOpt, festBasis: !0 } : repOpt); };
+  let kostenJetzt = k === `zau` && _?.ok && wirkungKostenNeu.value?.asp != null && !x ? kostenFuer(_.wirkung, wirkungKostenNeu.value.asp, !0) : y,
     zauberDauerAkt = () => ((n) => (_?.ok ? n : misslungenAktionen(t, n)))(zauberAktionen(zauberDaten.get(A)?.zd, Ie, Ie ? T.anzahl : {})),
     magisch = !!_ && (k === `zau` || (k === `lit` && !!A)),
     buchen = () => {
 
                           let e = k === `zau` ? `asp` : `kap`,
-                            n = k === `zau` && _?.ok && wirkungKostenNeu.value?.asp != null ? kostenRep(t, A, wirkungKostenNeu.value.asp, !0, Ie, repOpt) : y,
+                            n = k === `zau` && _?.ok && wirkungKostenNeu.value?.asp != null ? kostenFuer(_.wirkung, wirkungKostenNeu.value.asp, !0) : y,
                             r = ``;
                           if (k === `zau` && n > 0) {
                             // 1.145: angezeigte Kosten buchen (Heilung, neu gewürfelter Schaden), nicht die ursprünglichen
@@ -4136,9 +4152,9 @@ function Eo() {
                   k === `zau` && b(((n) => {
                     // 1.156: der Text nennt die Kosten, die auch abgezogen werden
                     let alt = i.wirkung?.kosten?.asp;
-                    i.ok && alt != null && n !== alt && (i.text += ` (nach Repräsentation ${n} AsP)`);
+                    i.ok && alt != null && n !== alt && (i.text += opferKosten(i.wirkung) ? ` (${opferZahl} Opfer: ${n} AsP)` : ` (nach Repräsentation ${n} AsP)`);
                     return n;
-                  })(kostenRep(t, A, i.ok && i.wirkung?.kosten?.asp != null ? i.wirkung.kosten.asp : ((i.ok ? null : kostenOhneErfolg(A, t.zauber[A]?.zfw ?? 0)) ?? zauberDaten.get(A).kosten), i.ok || !!i.volleKosten, Ie, repOpt))),
+                  })(kostenFuer(i.wirkung, (i.ok && i.wirkung?.kosten?.asp != null ? i.wirkung.kosten.asp : ((i.ok ? null : kostenOhneErfolg(A, t.zauber[A]?.zfw ?? 0)) ?? zauberDaten.get(A).kosten)), i.ok || !!i.volleKosten))),
                   (wirkungKostenNeu.value = null),
                   k === `lit` && b(A ? i.kap : 0),
                   ee((i.einsen ?? 0) === 3 && (k === `tal` || k === `zau`)),
@@ -4156,7 +4172,9 @@ function Eo() {
               },
               children: zielFehlt ? `Zuerst das Ziel wählen` : `Würfeln`,
             }),
-            k === `zau` && !_ && A && !repOpt.pforten && !repOpt.blut && !repOpt.lepZahlen && ((n0) => (festeKosten(A) ?? n0) > n.asp && ((n0 = festeKosten(A) ?? n0), !0) && jsx(`div`, { class: `hinweis`, role: `alert`, children: `Der Zauber kostet mindestens ${n0} AsP, du hast ${n.asp}. Ohne Verbotene Pforten oder Blutmagie gelingt er nicht.` }))(kostenRep(t, A, String(zauberDaten.get(A)?.kosten ?? ``).replace(/^.*?(\d+).*$/, `$1`), !0, Ie, repOpt)),
+            k === `zau` && !_ && !te && Ie?.fehler && jsx(`div`, { class: `hinweis`, role: `alert`, children: `Spontane Modifikationen: ${Ie.fehler}` }),
+            k === `zau` && !_ && (T.anzahl[15] > 0 || opferZahl > 1) && mehrereFrage(A) && jsx(Fragment, { children: [jsx(`label`, { class: `fl`, children: `${mehrereFrage(A)} (für die Kosten)` }), jsx(Zaehler, { value: opferZusatz ?? (/RS/.test(mehrereFrage(A)) ? 0 : 1), onChange: setOpferZusatz, min: 0, max: 99 })] }),
+            k === `zau` && !_ && A && !repOpt.pforten && !repOpt.blut && !repOpt.lepZahlen && ((n0) => (festeKosten(A) ?? n0) > n.asp && ((n0 = festeKosten(A) ?? n0), !0) && jsx(`div`, { class: `hinweis`, role: `alert`, children: `Der Zauber kostet mindestens ${n0} AsP, du hast ${n.asp}. Ohne Verbotene Pforten oder Blutmagie gelingt er nicht.` }))(kostenFuer(null, String(zauberDaten.get(A)?.kosten ?? ``).replace(/^.*?(\d+).*$/, `$1`), !0)),
             k === `tal` &&
               [`Sinnenschärfe`, `Schlösser Knacken`, `Feinmechanik`, `Zwergennase`, `Gefahreninstinkt`].includes(A) &&
               jsx(`button`, {
@@ -4260,13 +4278,13 @@ function Eo() {
                     style: `margin-top:8px`,
                     children: [
                       jsx(Zaehler, {
-                        value: k === `zau` && _?.ok && wirkungKostenNeu.value?.asp != null && !x ? kostenRep(t, A, wirkungKostenNeu.value.asp, !0, Ie, repOpt) : y,
+                        value: k === `zau` && _?.ok && wirkungKostenNeu.value?.asp != null && !x ? kostenFuer(_.wirkung, wirkungKostenNeu.value.asp, !0) : y,
                         onChange: (v) => ((wirkungKostenNeu.value = null), b(v)),
                         min: 0,
                       }),
                     ],
                   }),
-                  k === `zau` && T.anzahl[15] > 0 && jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `Mehrere Opfer: Kosten je Opfer nach Liber Cantiones anpassen (Grundkosten: ${zauberDaten.get(A)?.kosten} AsP).` }),
+                  k === `zau` && (T.anzahl[15] > 0 || opferZahl > 1) && jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: ((m) => (m ? `${opferZahl} Opfer: ${m.text} (Liber Cantiones)` : `Mehrere Opfer: Für diesen Zauber nennt das Liber Cantiones keine eigenen Kosten (Grundkosten: ${zauberDaten.get(A)?.kosten} AsP). Der Meister entscheidet.`))(opferKosten(_.wirkung)) }),
                   ie &&
                     jsx(`div`, {
                       class: `hinweis`,
@@ -8720,6 +8738,36 @@ var qf = signal({
   ap = () =>
     !!(firebaseKonfig.value && anmeldung.value && !anmeldung.value.anonym);
 
+/** 1.160: bewusst gelöschte Helden je Konto, bis der Online-Speicher sie kennt */
+function loeschVermerke(uid, fn) {
+  let k = `dsa41.cloud.weg.` + uid, l = [];
+  try { l = JSON.parse(localStorage.getItem(k) || `[]`); } catch {}
+  fn && ((l = fn(l)), localStorage.setItem(k, JSON.stringify(l)));
+  return l;
+}
+/** 1.160: Helden gehören zu einem Konto. Meldet sich ein anderes an, bleiben sie liegen und kommen mit ihrem Konto zurück. */
+async function heldenKonto() {
+  // vor 1.160 stand nur bei den Partys, wem dieses Gerät gehört
+  let besitz = localStorage.getItem(`dsa41.helden.konto`) ?? localStorage.getItem(`dsa41.partys.konto`);
+  if (besitz === localStorage.getItem(`dsa41.helden.konto`) && besitz === Zf) return;
+  if (besitz && besitz !== Zf) {
+    let hier = alleHelden.value,
+      eigene = [];
+    try { eigene = JSON.parse(localStorage.getItem(`dsa41.helden.von.${Zf}`) || `[]`); } catch {}
+    try {
+      hier.length && localStorage.setItem(`dsa41.helden.von.${besitz}`, JSON.stringify(hier));
+    } catch {
+      throw Error(`Der Speicher des Browsers ist voll. Die Helden des anderen Kontos lassen sich nicht beiseitelegen, darum wird nicht abgeglichen.`);
+    }
+    let mit = hier.length > 0 && confirm(`Auf diesem Gerät ${hier.length === 1 ? `liegt 1 Held` : `liegen ${hier.length} Helden`} aus einem anderen Konto (${hier.map((h) => h.name || `Unbenannt`).join(`, `)}).\n\nOK: auch in dieses Konto übernehmen.\nAbbrechen: beiseitelegen. Meldet sich das andere Konto hier wieder an, sind sie wieder da.`);
+    fr([...eigene, ...(mit ? hier.filter((h) => !eigene.some((x) => x.id === h.id)) : [])]);
+    localStorage.removeItem(`dsa41.helden.von.${Zf}`);
+    localStorage.setItem(`dsa41.helden.konto`, Zf);
+    // sonst holt der nächste Start die beiseitegelegten Helden aus dem zweiten Speicher zurück
+    await idbSchreiben(`helden`, alleHelden.value).catch(() => {});
+  }
+  localStorage.setItem(`dsa41.helden.konto`, Zf);
+}
 /** 1.159: Partys auf allen Geräten des Kontos */
 async function partysAbgleichen() {
   let schl = `dsa41.partys.bekannt.` + Zf,
@@ -8744,27 +8792,44 @@ async function partysAbgleichen() {
     akt && !neu && lfAktiv(null);
     neu && neu !== akt && (neu.entf ?? 0) !== (akt.entf ?? 0) && ((partySitzung.value = neu), localStorage.setItem(ef, JSON.stringify(neu)));
   }
-  for (let [k, p] of a.hoch) await Xf.setzen(`users/${Zf}/partys/${k}`, JSON.parse(JSON.stringify(p)));
-  for (let k of a.weg) await Xf.setzen(`users/${Zf}/partys/${k}`, { weg: Date.now() });
+  let uid = Zf, db = Xf;
+  for (let [k, p] of a.hoch) if (Zf === uid && Xf === db) await db.setzen(`users/${uid}/partys/${k}`, JSON.parse(JSON.stringify(p)));
+  for (let k of a.weg) if (Zf === uid && Xf === db) await db.setzen(`users/${uid}/partys/${k}`, { weg: Date.now() });
 }
 async function sp() {
   if (Xf && $f) {
     if (rp) ip = !0;
     else {
       rp = !0;
+      // meldet sich mittendrin ein anderes Konto an, hört dieser Lauf auf
+      let uid = Zf,
+        db = Xf,
+        gilt = () => Zf === uid && Xf === db;
       try {
-        let e = Uf(alleHelden.value, $f.helden, $f.geloescht, new Set([...ep].filter((id) => !defekteIds().has(id))));
+        await heldenKonto();
+        if (!gilt()) return;
+        let weg = loeschVermerke(uid),
+          e = Uf(alleHelden.value, $f.helden, $f.geloescht, new Set(weg.filter((id) => !defekteIds().has(id))));
         ((ep = new Set(e.liste.map((e) => e.id))),
-          localStorage.setItem(Jf(Zf), JSON.stringify([...ep])),
+          localStorage.setItem(Jf(uid), JSON.stringify([...ep])),
           e.geaendert && fr(e.liste));
         for (let t of e.hoch)
-          tp.get(t.id) !== t.geaendert &&
-            (tp.set(t.id, t.geaendert),
-            await Xf.setzen(`users/${Zf}/helden/${t.id}`, Wf(t)));
-        for (let t of e.cloudLoeschen)
-          (await Xf.setzen(`users/${Zf}/helden/${t}`, null),
-            await Xf.setzen(`users/${Zf}/geloescht/${t}`, Date.now()));
+          if (tp.get(t.id) !== t.geaendert) {
+            tp.set(t.id, t.geaendert);
+            await db.setzen(`users/${uid}/helden/${t.id}`, Wf(t));
+            if (!gilt()) return;
+          }
+        for (let t of e.cloudLoeschen) {
+          // erst der Vermerk, sonst lädt ein anderes Gerät den Helden zwischendurch wieder hoch
+          await db.setzen(`users/${uid}/geloescht/${t}`, Date.now());
+          await db.setzen(`users/${uid}/helden/${t}`, null);
+          loeschVermerke(uid, (l) => l.filter((id) => id !== t));
+          if (!gilt()) return;
+        }
+        // Vermerke vom Beginn des Laufs, die nichts mehr zu tun haben; was inzwischen dazukam, bleibt
+        weg.length && loeschVermerke(uid, (l) => l.filter((id) => !weg.includes(id) || ($f?.helden?.[id] && !alleHelden.value.some((h) => h.id === id))));
         await partysAbgleichen();
+        if (!gilt()) return;
         qf.value = {
           s: `ok`,
           zuletzt: Date.now(),
@@ -10467,7 +10532,8 @@ var Rm = document.getElementById(`app`);
 /[?&]test\b/.test(location.search) &&
   (globalThis.__herdfeuer = {
     // 1.158
-    manSperre: mi, gegnerZauberWirkung, gegnerZauberWerte, katalogDauer, kostenOhneErfolg, basiswertPosten, rkpAnwenden, zweiterSchuss: aktionenKern.zweiterSchuss, partyAbgleich, partyListe, partyListeSpeichern, fuellFelder, zeichenKomplex, zeichenText, zeichenDauer, zeichenVon, prof2Boni, zauberKaufen, zauberKaufStand, zauberKaufListe, merkmalPasst,
+    manSperre: mi, gegnerZauberWirkung, gegnerZauberWerte, katalogDauer, kostenOhneErfolg, basiswertPosten, rkpAnwenden, zweiterSchuss: aktionenKern.zweiterSchuss, partyAbgleich, partyListe, partyListeSpeichern, fuellFelder, zeichenKomplex, zeichenText, zeichenDauer, zeichenVon, prof2Boni, zauberKaufen, zauberKaufStand, zauberKaufListe, merkmalPasst, leitAufschlag, leitStatus, leitWahl, leitSF, ritualLernAP, sfBezahlt, ersOeffnen, kostenMehrere, elementHeld, eisBF,
+    heldEntfernen: hr, heldenLaden: Or, kontoAbgleich: sp, kostenMehrere,
     heldLoeschen: (id) => (heldLoeschenId.value = id),
     orientieren, neueKampfrunde, merkmalAP, sfKauf, sfZielSetzen,
     // 1.156
@@ -10479,6 +10545,8 @@ var Rm = document.getElementById(`app`);
     ansteckung: Ns,
     schnellSchritt,
     senken: Lo,
+    senkenAnwenden: Ro,
+
     steigern: Fo,
     paketName: nc,
     zustandText: (h) => berechneWerte(h).zustand,
@@ -10933,6 +11001,7 @@ export {
   scrollSperre,
   sheetSchliessen,
   sheetZurueck,
+  diesesSchliessen,
   sicherungAnlegen,
   sicherungStand,
   sicherungWiederherstellen,

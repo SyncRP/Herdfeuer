@@ -111,6 +111,56 @@ test('1.159: Partys gehen über das Konto auf das zweite Gerät und beim Verlass
   await A.page.evaluate(() => __herdfeuer.partyListeSpeichern([])); await warteBis(async () => (await da()) === 0, 'alles entfernt');
 });
 
+test('1.160: Löschen ohne Anmeldung bleibt lokal, Löschen im Konto gilt überall, ein zweites Konto fasst fremde Helden nicht an', async () => {
+  const p = A.page, namen = async (g) => (await helden(g)).map((h) => h.name).join(), online = async (u = uid) => Object.keys((await admin('GET', `users/${u}/helden`)) ?? {}).length;
+  const ab = async () => { await p.waitForTimeout(1500); p.once('dialog', (d) => d.accept()); await anmeldeFenster(A); await p.getByRole('button', { name: 'Abmelden', exact: true }).click(); await p.locator('input[type=email]').first().waitFor(); };
+  const an = async (mail) => { await p.locator('input[type=email]').first().fill(mail); await p.locator('input[type=password]').first().fill(PW); await anmeldeKnopf(p).click(); };
+  await p.reload();
+  await p.evaluate((id) => { const H = __herdfeuer, l = JSON.parse(localStorage.getItem('dsa41.helden.v1')), z = structuredClone(l.find((h) => h.id === id)); z.id = 'zweiter'; z.name = 'Zweiter'; z.geaendert = Date.now(); localStorage.setItem('dsa41.helden.v1', JSON.stringify([...l, z])); }, heldId);
+  await p.reload();
+  await warteBis(async () => (await online()) === 2, 'zweiter Held online');
+  await ab();
+  // abgemeldet löschen: kommt mit der Anmeldung zurück
+  await p.evaluate(() => __herdfeuer.heldEntfernen('zweiter'));
+  assert.doesNotMatch(await namen(A), /Zweiter/);
+  await an(EMAIL);
+  await warteBis(async () => /Zweiter/.test(await namen(A)), 'Held ist wieder da', 15000);
+  assert.equal(await online(), 2);
+  // angemeldet löschen: gilt auch online und auf Gerät 2
+  await p.evaluate(() => __herdfeuer.heldEntfernen('zweiter'));
+  await warteBis(async () => (await online()) === 1, 'online gelöscht');
+  await warteBis(async () => !/Zweiter/.test(await namen(B)), 'auf Gerät 2 gelöscht', 15000);
+  // gelöschter Held aus einer Datei zurückgeholt: bleibt da und geht wieder online
+  await p.evaluate((id) => { const H = __herdfeuer, z = structuredClone(JSON.parse(localStorage.getItem('dsa41.helden.v1')).find((h) => h.id === id)); z.id = 'zweiter'; z.name = 'Zweiter'; z.geaendert = 1000; H.heldenLaden([z], 'ersetzen'); }, heldId);
+  await warteBis(async () => (await online()) === 2, 'geladener Held wieder online', 15000);
+  await warteBis(async () => /Zweiter/.test(await namen(B)), 'auch auf Gerät 2', 15000);
+  await p.waitForTimeout(1000); assert.match(await namen(A), /Zweiter/);
+  // während eines laufenden Abgleichs löschen: der Vermerk geht nicht verloren
+  await p.evaluate((id) => { const H = __herdfeuer; H.heldAendern((h) => { h.notizTest = 1; }, { art: 'Test', text: 'x' }); H.kontoAbgleich(); H.heldEntfernen('zweiter'); }, heldId);
+  await warteBis(async () => (await online()) === 1, 'im laufenden Abgleich gelöscht', 15000);
+  await p.waitForTimeout(1500); assert.doesNotMatch(await namen(A), /Zweiter/); assert.equal(await online(), 1);
+  // zweites Konto auf demselben Gerät: Helden beiseitelegen
+  await ab();
+  await p.getByText('Neues Konto', { exact: true }).click();
+  await p.getByPlaceholder('z. B. Tom').fill('Bert');
+  await p.locator('input[type=email]').fill('bert@test.de');
+  await p.locator('input[type=password]').fill(PW);
+  p.once('dialog', (d) => d.dismiss());
+  await p.getByRole('button', { name: 'Konto anlegen' }).click();
+  await warteBis(async () => (await helden(A)).length === 0, 'fremde Helden beiseite', 15000);
+  const bert = await kontoUid('bert@test.de');
+  assert.equal(await online(bert), 0); assert.equal(await online(), 1);
+  await p.waitForTimeout(800);
+  await p.reload();
+  await p.waitForTimeout(3000); assert.equal(await online(bert), 0); assert.equal((await helden(A)).length, 0); await A.foto('4-bert');
+  // ohne Helden steht die Startseite da, auch dort geht das Abmelden
+  await p.getByRole('button', { name: 'Abmelden', exact: true }).click();
+  await p.getByText('Mit E-Mail anmelden').first().click();
+  await an(EMAIL);
+  await warteBis(async () => (await helden(A)).some((h) => h.id === heldId), 'eigener Held wieder da', 15000);
+  assert.equal(await online(), 1);
+});
+
 test('Ohne Anmeldung kein Zugriff auf den Online-Speicher', async () => {
   const fremd = await fetch(`http://127.0.0.1:9000/users/${uid}.json?ns=demo-herdfeuer-default-rtdb`);
   assert.equal(fremd.status, 401, 'ohne Anmeldung kein Zugriff');

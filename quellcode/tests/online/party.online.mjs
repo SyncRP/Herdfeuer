@@ -202,6 +202,7 @@ test('Nachtruhe mit besonderem Raum: Auftrag trägt den Raum, Spieler würfelt d
 
 test('Regeln: Meister schaltet den Zuschlag bei schwierigen Fallen ab, Spieler übernimmt', async () => {
   await M.page.keyboard.press('Escape');
+  await M.page.waitForTimeout(500);
   if (!(await M.page.locator('.sb-held').isVisible())) await M.page.getByRole('button', { name: 'Mehr', exact: true }).last().click();
   await M.page.locator('.sb-held').click();
   await M.page.getByRole('button', { name: /^Regeln (festlegen|ändern) …$/ }).click();

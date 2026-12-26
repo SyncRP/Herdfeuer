@@ -385,6 +385,27 @@ test('1.159: Der Gegner zaubert: Schaden und Wirkung gehen fertig ausgefüllt an
   await mp.keyboard.press('Escape');
 });
 
+test('1.160: Aquafaxius beim Helden: Proben, Sturz, Wasser in der Lunge', async () => {
+  const sp = S.page, held = () => sp.evaluate(() => JSON.parse(localStorage.getItem('dsa41.helden.v1'))[0]);
+  await sp.evaluate(() => __herdfeuer.heldAendern((h) => { h.energie.lep = null; h.energie.aup = null; h.wunden = h.wunden.map(() => 0); }));
+  const senden = (id) => admin('PUT', `parties/${code}/aktionen/${heldId}/${id}`, { art: 'schaden', tp: 12, rs: false, zone: -1, element: 'Wasser', p: 4, text: 'Aquafaxius', t: Date.now() });
+  await senden('w1');
+  await sp.getByRole('button', { name: 'Übernehmen', exact: true }).click();
+  await warteBis(async () => (await held()).kampf.kr.elem?.[0]?.proben.length === 2, 'zwei Proben offen');
+  await sp.evaluate(() => (Math.random = () => 0.3)); // W20 = 7: gelungen
+  await sp.getByText(/^KK-Probe/).waitFor();
+  await sp.locator('.angriff-post', { hasText: 'KK-Probe' }).getByRole('button', { name: 'Würfeln' }).click();
+  await warteBis(async () => (await held()).kampf.kr.elem?.[0]?.proben.length === 1, 'KK-Probe erledigt');
+  assert.notEqual((await held()).kampf.ks.pos, 'liegend');
+  await sp.evaluate(() => (Math.random = () => 0.99)); // W20 = 20: misslungen
+  await sp.waitForTimeout(900); // Schutz gegen Doppeltipp
+  await sp.locator('.angriff-post', { hasText: 'KO-Probe' }).getByRole('button', { name: 'Würfeln' }).click();
+  await warteBis(async () => (await held()).kampf.effekte.some((x) => x.kampfunf && x.rest === 4), 'kampfunfähig');
+  assert.match(await sp.evaluate(() => __herdfeuer.berechneWerte(JSON.parse(localStorage.getItem('dsa41.helden.v1'))[0]).zustand), /^kampfunfähig \(Wasser/);
+  await sp.evaluate(() => __herdfeuer.heldAendern((h) => { h.kampf.effekte = []; h.energie.lep = null; h.energie.aup = null; h.wunden = h.wunden.map(() => 0); }));
+  await admin('DELETE', `parties/${code}/aktionen/${heldId}`);
+});
+
 test('Kampf beenden', async () => {
   await M.page.getByRole('button', { name: 'Kampf beenden', exact: true }).click();
   await warteBis(async () => (await kampf())?.aktiv === false, 'Kampf beendet');

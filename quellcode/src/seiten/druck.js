@@ -229,9 +229,7 @@ function DruckKompakt() {
               children: `Sonderfertigkeiten`,
             }),
             jsx(`p`, {
-              children: Object.keys(e.sf)
-                .filter((e) => sfDaten.has(e))
-                .join(` · `),
+              children: sfDruck(e).join(` · `),
             }),
           ],
         }),
@@ -582,13 +580,9 @@ function DruckKompakt() {
                   children: [
                     t.name,
                     ` (`,
-                    t.probe.join(`/`),
-                    `, `,
-                    Pa(e, t)?.name ?? ``,
-                    ` `,
-                    Pa(e, t)?.rkw ?? ``,
+                    [t.probe.join(`/`), [Pa(e, t)?.name, Pa(e, t)?.rkw].filter((x) => x != null && x !== ``).join(` `)].filter(Boolean).join(`, `),
                     `)`,
-                    t.kosten ? ` · ${/AsP|LeP/.test(t.kosten) ? t.kosten : `${t.kosten} AsP`}` : ``,
+                    t.kosten ? ` · ${kostenDruck(t.kosten)}` : ``,
                   ],
                 },
                 t.id,
@@ -722,6 +716,12 @@ function DruckKompakt() {
 }
 
 // --- 1.18: Druck – Heldenbogen im klassischen DSA-4.1-Stil (Standard) ---
+/** 1.160: Sonderfertigkeiten mit „Gilt für“ */
+function sfDruck(e) {
+  return Object.keys(e.sf).filter((n) => sfDaten.has(n)).map((n) => (String(e.sf[n]?.ziel ?? ``).trim() ? `${n} (${e.sf[n].ziel})` : n));
+}
+/** „AsP“ nur an Zahlen und Würfel hängen */
+const kostenDruck = (k) => (!k ? `` : /^[\d\sW+*/×–-]+$/.test(k) ? `${k} AsP` : k);
 function bgBox(e, t, n = ``) {
   return jsx(`section`, {
     class: `bg-box ` + n,
@@ -856,7 +856,7 @@ function Bogen41() {
         children: [
           `Herdfeuer · Heldenbogen DSA 4.1 · `,
           e.name || `Unbenannt`,
-          ` · Seite `,
+          ` · Bogen `,
           t,
         ],
       }),
@@ -979,9 +979,7 @@ function Bogen41() {
             `Sonderfertigkeiten`,
             jsx(`p`, {
               children:
-                Object.keys(e.sf)
-                  .filter((e) => sfDaten.has(e))
-                  .join(` · `) || `–`,
+                sfDruck(e).join(` · `) || `–`,
             }),
           ),
           bgBox(
@@ -1227,7 +1225,7 @@ function Bogen41() {
                   e.magie.rituale.map((e) => [
                     e.name,
                     e.probe.join(`/`),
-                    e.kosten ? `${/AsP|LeP/.test(e.kosten) ? e.kosten : `${e.kosten} AsP`}` : ``,
+                    kostenDruck(e.kosten),
                   ]),
                 ),
               ),
@@ -1293,10 +1291,10 @@ function Bogen41() {
           }),
           bgBox(
             `Gegenstände`,
-            bgTabelle(
-              [`Gegenstand`, `Anzahl`],
+            ((l, m) =>
+              jsx(`div`, { class: `bg-zwei`, children: [l.slice(0, m), l.slice(m)].filter((x, i) => !i || x.length).map((x) => bgTabelle([`Gegenstand`, `Anzahl`], x)) }))(
               e.verw.inventar.map((e) => [e.name, e.anzahl ?? 1]),
-              `zwei`,
+              Math.ceil(e.verw.inventar.length / 2),
             ),
           ),
           bgBox(

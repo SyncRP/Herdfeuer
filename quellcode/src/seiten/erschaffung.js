@@ -1,4 +1,5 @@
-import { kaufKategorie, prof2Boni, zauberKaufListe, zauberKaufStand, zauberKaufVon, zauberKaufen } from '../kern/werte.js';
+import { ELF5 } from '../daten/zauberkauf.js';
+import { ersOeffnen, kaufKategorie, leitWahl, weltsicht, prof2Boni, zauberKaufListe, zauberKaufStand, zauberKaufVon, zauberKaufen } from '../kern/werte.js';
 import { nc } from './held.js';
 import { talentDaten } from '../kern/werte.js';
 import { _n } from '../kern/werte.js';
@@ -340,29 +341,61 @@ function Prof2Automatik({ h }) {
     ] }),
   ] });
 }
-/** 1.159: Startzauber nach Punkten wählen */
-function ZauberKauf() {
+/** 1.159: Startzauber nach Punkten wählen; 1.160: für Elfen getrennt nach Kultur und Profession */
+function ZauberKauf({ topf = `p` }) {
   let h = aktHeld.value,
-    k = zauberKaufVon(h),
+    k = zauberKaufVon(h, topf),
     [such, setSuch] = useState(``);
-  if (h.profession === `Wanderer`) return jsx(`div`, { class: `hinweis`, children: `Der Wanderer baut auf einer anderen elfischen Profession auf (WdH S. 165): Seine Startzauber sind die dieser Profession. Trage sie unten von Hand ein.` });
+  if (topf === `p` && h.profession === `Wanderer`) return jsx(`div`, { class: `hinweis`, children: `Der Wanderer baut auf einer anderen elfischen Profession auf (WdH S. 165): Seine Startzauber sind die dieser Profession. Trage sie unten von Hand ein.` });
   if (!k) return null;
-  let st = zauberKaufStand(h),
-    setze = (n, w, haus) => heldAendern((x) => zauberKaufen(x, n, w, haus)),
-    offen = zauberKaufListe(h).filter((n) => !st.l.some((x) => x.n === n) && n.toLowerCase().includes(such.trim().toLowerCase()));
+  let st = zauberKaufStand(h, topf),
+    setze = (x, neu = {}) => { let y = { ...x, ...neu }; heldAendern((t) => zauberKaufen(t, y.n, y.w, y.haus, topf, y.leit)); },
+    stern = (n) => (k.hz?.includes(n) ? `★★ ` : k.emp.includes(n) ? `★ ` : ``),
+    rang = (n) => (k.hz?.includes(n) ? 0 : k.emp.includes(n) ? 1 : 2),
+    offen = zauberKaufListe(h, topf).filter((n) => !st.l.some((x) => x.n === n) && n.toLowerCase().includes(such.trim().toLowerCase())).sort((a, b) => rang(a) - rang(b) || a.localeCompare(b)),
+    wer = topf === `k` ? `Kultur` : `Profession`;
   return jsx(`div`, { class: `card`, children: [
-    jsx(`b`, { children: `Startzauber nach Punkten` }),
-    jsx(`div`, { class: `small muted`, style: `margin:4px 0 8px`, children: `Bis zu ${k.max} Zauber, davon ${k.haus} Hauszauber. Preis: (ZfW + 1) × Steigerungskategorie (A 1 bis E 5), Hauszauber eine Kategorie leichter.${k.elf ? ` ★ passt besonders zu dieser Profession.` : ` ★ empfohlen; mindestens die Hälfte sollte das Merkmal Objekt haben.`}` }),
-    jsx(`div`, { class: st.summe > k.punkte ? `warn-text` : ``, role: `status`, children: `${st.summe} von ${k.punkte} Punkten · ${st.l.length} von ${k.max} Zaubern · ${st.haus} von ${k.haus} Hauszaubern` }),
+    jsx(`b`, { children: k.elf ? (k.siedlung ? `Startzauber aus der Siedlung` : `Startzauber der ${wer}`) : `Startzauber nach Punkten` }),
+    jsx(`div`, { class: `small muted`, style: `margin:4px 0 8px`, children: [
+      `Bis zu ${k.max} Zauber, davon ${k.haus} Hauszauber. Preis: (ZfW + 1) × Steigerungskategorie (A 1 bis E 5), Hauszauber eine Kategorie leichter.`,
+      k.elf ? ` ★ ${wer === `Kultur` || k.siedlung ? `passt besonders zu dieser Kultur` : `passt besonders zu dieser Profession`}${k.hz ? `, ★★ empfohlener Hauszauber` : ``}.` : ` ★ empfohlen; mindestens die Hälfte sollte das Merkmal Objekt haben.`,
+      k.leit ? ` Dazu ${k.leit} weitere Leitzauber, die später keinen Aufschlag kosten.` : ``,
+      k.siedlung ? ` Gilt für Siedlungselfen ohne elfische oder magische Profession (WdH S. 77).` : ``,
+      k.nurVariante ? ` ${k.nurVariante}` : ``,
+    ] }),
+    jsx(`div`, { class: st.summe > k.punkte ? `warn-text` : ``, role: `status`, children: `${st.summe} von ${k.punkte} Punkten · ${st.l.length} von ${k.max} Zaubern · ${st.haus} von ${k.haus} Hauszaubern${k.leit ? ` · ${st.leit} von ${k.leit} Leitzaubern` : ``}` }),
     st.l.sort((a, b) => b.haus - a.haus || a.n.localeCompare(b.n)).map((x) => jsx(`div`, { class: `row`, style: `margin-top:10px;align-items:center;gap:8px;flex-wrap:wrap`, children: [
-      jsx(`div`, { class: `grow`, style: `min-width:150px`, children: [jsx(`div`, { children: x.n }), jsx(`div`, { class: `small muted`, children: `${x.kosten} Punkte (${x.w + 1} × ${kaufKategorie(x.n, x.haus)})` })] }),
-      jsx(`button`, { type: `button`, class: `chip` + (x.haus ? ` on` : ``), "aria-pressed": x.haus, onClick: () => setze(x.n, x.w, !x.haus), children: `Hauszauber` }),
-      jsx(Zaehler, { value: x.w, onChange: (w) => setze(x.n, w, x.haus), min: 0, max: 15 }),
-      jsx(`button`, { class: `icon-btn`, "aria-label": `${x.n} abwählen`, onClick: () => setze(x.n, null), children: mz(`✕`) }),
+      jsx(`div`, { class: `row`, style: `width:100%;align-items:center`, children: [jsx(`div`, { class: `grow`, children: [jsx(`div`, { children: x.n }), jsx(`div`, { class: `small muted`, children: `${x.kosten} Punkte (${x.w + 1} × ${kaufKategorie(x.n, x.haus)})` })] }), jsx(`button`, { class: `icon-btn`, "aria-label": `${x.n} abwählen`, onClick: () => setze(x, { w: null }), children: mz(`✕`) })] }),
+      jsx(`button`, { type: `button`, class: `chip` + (x.haus ? ` on` : ``), "aria-pressed": x.haus, onClick: () => setze(x, { haus: !x.haus, leit: !1 }), children: `Hauszauber` }),
+      // Verbreitung 5 und Hauszauber sind schon Leitzauber
+      k.leit > 0 && !x.haus && (ELF5.includes(x.n) ? jsx(`span`, { class: `small muted`, children: `Leitzauber (fest)` }) : jsx(`button`, { type: `button`, class: `chip` + (x.leit ? ` on` : ``), "aria-pressed": x.leit, onClick: () => setze(x, { leit: !x.leit }), children: `Leitzauber` })),
+      jsx(Zaehler, { value: x.w, onChange: (w) => setze(x, { w }), min: 0, max: 15 }),
     ] }, x.n)),
     st.fehler.map((t) => jsx(`div`, { class: `small warn-text`, style: `margin-top:8px`, children: t }, t)),
-    jsx(`input`, { class: `f`, style: `margin-top:12px`, placeholder: `Zauber suchen`, value: such, "aria-label": `Startzauber suchen`, onInput: (e) => setSuch(e.target.value) }),
-    jsx(`div`, { class: `chips`, style: `margin-top:8px;max-height:220px;overflow:auto`, children: offen.map((n) => jsx(`button`, { type: `button`, class: `chip`, disabled: st.l.length >= k.max, onClick: () => setze(n, 3, !1), children: `${k.emp.includes(n) ? `★ ` : ``}${n} (${[``, `A`, `B`, `C`, `D`, `E`][kaufKategorie(n)]})` }, n)) }),
+    jsx(`input`, { class: `f`, style: `margin-top:12px`, placeholder: `Zauber suchen`, value: such, "aria-label": `${k.elf ? `Startzauber der ${wer}` : `Startzauber`} suchen`, onInput: (e) => setSuch(e.target.value) }),
+    jsx(`div`, { class: `chips`, style: `margin-top:8px;max-height:220px;overflow:auto`, children: offen.map((n) => jsx(`button`, { type: `button`, class: `chip`, disabled: st.l.length >= k.max, onClick: () => setze({ n, w: 3, haus: !1, leit: !1 }), children: `${stern(n)}${n} (${[``, `A`, `B`, `C`, `D`, `E`][kaufKategorie(n)]})` }, n)) }),
+  ] });
+}
+/** 1.160: Leittalente nach Wahl (Elfen) */
+function LeittalentWahl() {
+  let h = aktHeld.value;
+  if (!weltsicht(h)) return null;
+  let gruppen = leitWahl(h),
+    wahl = (n, an) => heldAendern((x) => { x.leit = { ...(x.leit ?? {}) }; an ? (x.leit[n] = !0) : delete x.leit[n]; });
+  return jsx(Klappkarte, { id: `leittal`, titel: `Leittalente`, start: !0, children: [
+    jsx(`div`, { class: `small muted`, children: `Durch die Elfische Weltsicht steigt alles eine Spalte teurer, was kein Leittalent ist. Die Leittalente der elfischen Natur, der Kultur und der Profession sind schon eingerechnet (WdH S. 76).` }),
+    ...gruppen.map((g) => {
+      let da = g.aus.filter((n) => h.leit?.[n]);
+      return jsx(`div`, { style: `margin-top:10px`, children: [
+        jsx(`div`, { class: da.length > g.n ? `warn-text` : ``, children: `${g.quelle}: ${g.text ?? `aus dieser Liste`}, ${da.length} von ${g.n} gewählt` }),
+        g.aus.length > 12
+          ? jsx(Fragment, { children: [
+              da.length > 0 && jsx(`div`, { class: `chips`, style: `margin-top:6px`, children: da.map((n) => jsx(`button`, { type: `button`, class: `chip on`, "aria-pressed": !0, onClick: () => wahl(n, !1), children: [n, ` ×`] }, n)) }),
+              jsx(Lr, { label: `Talent hinzufügen`, value: ``, leerText: `– wählen –`, optionen: g.aus.filter((n) => !h.leit?.[n]).map((n) => ({ name: n })), onChange: (n) => n && wahl(n, !0) }),
+            ] })
+          : jsx(`div`, { class: `chips`, style: `margin-top:6px`, children: g.aus.map((n) => jsx(`button`, { type: `button`, class: `chip` + (h.leit?.[n] ? ` on` : ``), "aria-pressed": !!h.leit?.[n], onClick: () => wahl(n, !h.leit?.[n]), children: n }, n)) }),
+      ] }, g.quelle + g.n + (g.text ?? ``));
+    }),
   ] });
 }
 function Prof2Wahl() {
@@ -1033,7 +1066,7 @@ function WdhPaketKarte() {
       t &&
         e.ers.wdhProf !== e.profession &&
         !e.ers.pakete.some((e) => e.quelle === `Profession` && e.gebucht) &&
-        heldAendern((e) => wdhZeilenUebernehmen(e, t), { art: `Erschaffung`, text: `Paket-Vorschlag ${e.profession} (${t.q})` });
+        heldAendern((e) => wdhZeilenUebernehmen(e, t), { art: `Erschaffung`, text: `Paket-Vorschlag ${e.profession} (${String(t.q ?? ``).split(` – `)[0]})` });
     }, [e.profession, !!t]),
     !e.profession)
   )
@@ -1053,7 +1086,7 @@ function WdhPaketKarte() {
               `Gebucht ist noch das Paket von „${e.ers.wdhProf}“. `,
               jsx(`button`, { class: `btn ton`, style: `margin-top:8px`, onClick: () => heldAendern((h) => (paketZurueck(h), wdhZeilenUebernehmen(h, t)), { art: `Erschaffung`, text: `Paket ${e.ers.wdhProf} zurückgenommen` }), children: `Zurücknehmen und ${e.profession} laden` }),
             ] }),
-            jsx(`div`, { children: [jsx(`b`, { children: `Profession vorausgewählt` }), ` · `, t.q] }),
+            jsx(`div`, { children: [jsx(`b`, { children: `Profession vorausgewählt` }), ` · `, String(t.q ?? ``).split(` – `)[0]] }),
             jsx(`div`, {
               class: `small muted`,
               style: `margin-top:4px`,
@@ -1723,7 +1756,7 @@ function ErschaffungSeite({ fertig: e }) {
             onClick: () =>
               heldAendern(
                 (e) => {
-                  (e.ers.imp || (e.ers.gebucht ??= { n: Ks(berechneWerte(e), e), r: Vs(e).ap }), (e.ers.fertig = !1), (e.ers.schritt = 2));
+                  ersOeffnen(e);
                 },
                 {
                   art: `Erschaffung`,
@@ -1973,6 +2006,7 @@ function ErschaffungSeite({ fertig: e }) {
                   ],
                 }),
                 jsx(FarbLegende, { text: `Grün: Begabung oder von Rasse, Kultur bzw. Profession mitgebracht. Rot: Unfähigkeit – bei der Erschaffung nicht steigerbar. Ohne Farbe: frei wählbar.` }),
+                jsx(LeittalentWahl, {}),
                 jsx(Sl, {}),
                 jsx(Ql, {}),
               ],
@@ -1986,7 +2020,8 @@ function ErschaffungSeite({ fertig: e }) {
                 jsx(Hp, {}),
               ],
             }),
-          l === 13 && jsx(ZauberKauf, {}),
+          l === 13 && jsx(ZauberKauf, { topf: `k` }, `k`),
+          l === 13 && jsx(ZauberKauf, { topf: `p` }, `p`),
           l === 13 && jsx(Cl, {}),
           l === 14 && jsx(yu, {}),
           l === 15 &&

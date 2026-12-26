@@ -1,4 +1,6 @@
 // Herdfeuer – Oberfläche: status (seit 1.93.4 aus app.js ausgelagert)
+import { Q } from './held.js';
+import { ritualLernAP } from '../kern/werte.js';
 import { zeigeMeldung } from '../app.js';
 import { ZielSenden } from './zielsenden.js';
 import { mz } from '../zeichen.js';
@@ -3022,6 +3024,26 @@ function RitualUebernehmen({ r }) {
     children: `Werte aus dem Buch: ${k.p.join(`/`)}${k.m ? ` (${mitVorzeichen(k.m)})` : ``}, ${k.k} · WdZ S. ${k.s}`,
   });
 }
+/** 1.160: AP für das Erlernen buchen; erstattet wird, was gebucht wurde */
+function RitualLernen({ r }) {
+  let h = aktHeld.value,
+    l = ritualLernAP(h, r.name),
+    [wert, setWert] = useState(null);
+  useEffect(() => setWert(null), [r.name]);
+  if (r.rkp || !r.name) return null;
+  let ap = wert ?? l?.ap ?? 0,
+    frei = Js(h, heldWerte.value),
+    buche = (n) => heldAendern((x) => { let y = x.magie.rituale.find((q) => q.id === r.id); y && ((x.ap.ausgegeben += n), n > 0 ? ((y.gez = n), (y.gezFuer = r.name)) : (delete y.gez, delete y.gezFuer)); }, { art: `Ritual`, text: n > 0 ? `${r.name} erlernt: ${n} AP` : `${r.name}: ${-n} AP erstattet` });
+  if (r.gez) return jsx(`div`, { class: `row`, style: `margin-top:10px;gap:8px;align-items:center`, children: [
+    jsx(`span`, { class: `grow small`, children: r.gezFuer && r.gezFuer !== r.name ? `${r.gez} AP sind für „${r.gezFuer}“ gebucht. Erstatte sie und erlerne das neue Ritual.` : `Erlernt für ${r.gez} AP` }),
+    jsx(`button`, { class: `btn txt`, onClick: () => buche(-r.gez), children: `AP erstatten` }),
+  ] });
+  return jsx(Fragment, { children: [
+    jsx(Q, { l: `Lernkosten in AP`, v: ap, set: setWert, min: 0, max: 999 }),
+    jsx(`div`, { class: `small muted`, children: l ? l.weg.join(` · `) : `Das Buch nennt für dieses Ritual keine Lernkosten. Trage sie nach Absprache selbst ein.` }),
+    ap > 0 && jsx(`button`, { class: `btn ton`, style: `margin-top:8px`, onClick: () => (ap <= frei || confirm(`${r.name} kostet ${ap} AP, frei sind ${frei}. Trotzdem erlernen?`)) && buche(ap), children: `Für ${ap} AP erlernen` }),
+  ] });
+}
 // 1.121: Wirkung eines gelungenen Rituals – Effekte auf Werte und Heilung
 function RitualWirkung({ k, p = 0, w = 0 }) {
   let h = aktHeld.value,
@@ -3162,7 +3184,7 @@ function fl({ r: e, onClose: t }) {
       (a(0), s(null), l(``), p(!1), h(!1));
       // ein abgebrochener neuer Eintrag bleibt nicht leer stehen
       let leer = aktHeld.value.magie.rituale.find((x) => x.id === e.id && !x.name?.trim());
-      leer && heldAendern((n) => (n.magie.rituale = n.magie.rituale.filter((x) => x.id !== e.id)));
+      leer && heldAendern((n) => { n.ap.ausgegeben -= leer.gez ?? 0; n.magie.rituale = n.magie.rituale.filter((x) => x.id !== e.id); });
       t();
     },
     children: [
@@ -3203,6 +3225,7 @@ function fl({ r: e, onClose: t }) {
               }),
               jsx(`datalist`, { id: `stabzauber-namen`, children: [...new Set([...Object.keys(STABZAUBER), ...RITUALE.flatMap((x) => [x.n, ...(x.a ?? [])])])].sort((a, b) => a.localeCompare(b, `de`)).map((k) => jsx(`option`, { value: k }, k)) }),
               ritualVon(e.name) && jsx(RitualUebernehmen, { r: e }),
+              jsx(RitualLernen, { r: e }, e.id),
               stabzauberVon(e.name) && (() => {
                 let sz = stabzauberVon(e.name);
                 return jsx(`button`, {
@@ -3332,10 +3355,11 @@ function fl({ r: e, onClose: t }) {
                     class: `btn ton grow`,
                     onClick: () => {
                       (heldAendern((t) => {
+                        t.ap.ausgegeben -= t.magie.rituale.find((t) => t.id === e.id)?.gez ?? 0;
                         t.magie.rituale = t.magie.rituale.filter(
                           (t) => t.id !== e.id,
                         );
-                      }),
+                      }, e.gez ? { art: `Ritual`, text: `${e.name} entfernt: ${e.gez} AP erstattet` } : void 0),
                         sheetSchliessen());
                     },
                     children: `Löschen`,

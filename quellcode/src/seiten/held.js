@@ -108,6 +108,13 @@ import {
   zauberKaufStand,
   istZeichenSF,
   zauberKaufVon,
+  leitAufschlag,
+  leitSF,
+  leitStatus,
+  sfBezahlt,
+  sfErsPreis,
+  leitWahl,
+  weltsicht,
   qs,
   rassenDaten,
   regelAn,
@@ -333,7 +340,7 @@ function Po(e, t, n, r) {
           break;
         }
       }
-      hz && ((l -= 1), i.unshift(`Vorschlag −1: Hauszauber der Akademie.`));
+      hz && ((l -= 1), i.unshift(`Vorschlag −1: Hauszauber.`));
     } else if (n === `kt`)
       ((a = _n.get(r).spalte),
         (o = e.kampf.talente[r]?.taw ?? null),
@@ -355,6 +362,12 @@ function Po(e, t, n, r) {
         (u = `Liturgiekenntnis`),
         (s = p(e.liturgiekenntnis.probe, !1)));
     t.text && i.push(t.text);
+    // 1.160: Elfische Weltsicht (WdH S. 76, 262)
+    if (weltsicht(e) && [`tal`, `kt`, `zau`].includes(n)) {
+      let wort = n === `zau` ? `Leitzauber` : `Leittalent`,
+        auf = leitAufschlag(e, n, r);
+      ((l += auf), i.push(auf ? `Elfische Weltsicht: +1 Spalte, weil kein ${wort}.` : `${wort}: kein Aufschlag durch die Elfische Weltsicht.`));
+    }
   }
   return {
     art: n,
@@ -365,6 +378,9 @@ function Po(e, t, n, r) {
     max: s,
     se: c,
     vorschlag: l,
+    // 1.160: Aufschlag der Elfischen Weltsicht und die Stufen, für die er bezahlt wurde
+    auf: leitAufschlag(e, n, r),
+    wl: (n === `tal` ? e.talente[r] : n === `zau` ? e.zauber[r] : n === `kt` ? e.kampf.talente[r] : null)?.wl ?? [],
     hinweise: i,
     unfaehig: d,
     begabung: f,
@@ -494,6 +510,7 @@ function Fo(e, t, n, r) {
 function Io(e, t, n, r, i = 0) {
   e.ap.ausgegeben += n.kosten;
   let a = t.name,
+    wl = t.auf ? { wl: [...new Set([...(t.wl ?? []), ...Array.from({ length: n.neu - (t.wert ?? -1) }, (_, k) => (t.wert ?? -1) + 1 + k)])] } : t.wl?.length ? { wl: t.wl.filter((x) => x <= (t.wert ?? -1)) } : {},
     o = Math.max(0, t.se - n.seEinsatz) + 0,
     s = regelAn(e, `Lernen`) && e.ers.fertig && r.lern === 1 && r.lehren >= 15;
   switch (
@@ -514,6 +531,7 @@ function Io(e, t, n, r, i = 0) {
       e.talente[a] = {
         ...(e.talente[a] ?? {}),
         taw: n.neu,
+        ...wl,
         se: s ? 1 : o,
       };
       break;
@@ -521,6 +539,7 @@ function Io(e, t, n, r, i = 0) {
       e.zauber[a] = {
         ...(e.zauber[a] ?? {}),
         zfw: n.neu,
+        ...wl,
         se: s ? 1 : o,
       };
       break;
@@ -535,6 +554,7 @@ function Io(e, t, n, r, i = 0) {
         ...(t ?? {}),
         taw: n.neu,
         at: r,
+        ...wl,
         se: s ? 1 : o,
       };
       break;
@@ -549,10 +569,32 @@ function Io(e, t, n, r, i = 0) {
   }
 }
 
+/** 1.160: Leittalent oder Leitzauber selbst festlegen (Elfen) */
+function LeitSchalter({ art, name, onChange }) {
+  let h = aktHeld.value;
+  if (![`tal`, `kt`, `zau`].includes(art) || (art === `zau` && !h.zauber?.[name])) return null;
+  if (art === `zau` && (h.zauber[name].rep ?? `Elf`) !== `Elf`) return jsx(`div`, { class: `small muted`, style: `margin-top:10px`, children: `Kein Leitzauber möglich: Er ist nicht in elfischer Repräsentation gelernt.` });
+  let st = leitStatus(h, art, name),
+    wort = art === `zau` ? `Leitzauber` : `Leittalent`;
+  return jsx(`label`, { class: `row`, style: `margin-top:10px;gap:10px;align-items:center`, children: [
+    jsx(`input`, { type: `checkbox`, checked: !!st, disabled: st === `fest`, onChange: () => {
+      let vorher = leitAufschlag(h, art, name),
+        nachher = 0;
+      heldAendern((x) => {
+        if (art === `zau`) { let z = x.zauber[name]; st ? (delete z.leit, delete z.kaufLeit, delete z.kaufKLeit) : (z.leit = !0); }
+        else { x.leit = { ...(x.leit ?? {}) }; st ? delete x.leit[name] : (x.leit[name] = !0); }
+        nachher = leitAufschlag(x, art, name);
+      });
+      onChange?.(nachher - vorher);
+    } }),
+    jsx(`span`, { class: `grow`, children: [wort, st === `fest` ? ` (fest)` : ``] }),
+    jsx(InfoI, { text: `Mit Elfischer Weltsicht steigt alles andere eine Spalte teurer. Fest sind Talente der elfischen Natur, der Kultur und der Profession sowie Zauber mit Verbreitung 5 bei Elfen und Hauszauber. Dazu kommen die Talente und je drei Zauber, die du für Kultur und Profession wählst (WdH S. 76).` }),
+  ] });
+}
 /** Miserable Eigenschaft: steigt nur zu doppelten Kosten (WdH S. 266); welche, steht unter „Gilt für“ */
 const miserabel = (h, eig) => RegExp(`\\b${eig}\\b`, `i`).test(h?.vn?.[`Miserable Eigenschaft`]?.ziel ?? ``);
 /** Spalte, die beim Steigern gilt (Begabung, Unfähigkeit, Hauszauber …), damit Senken den bezahlten Preis erstattet */
-const spalteBezahlt = (t) => (t.vorschlag ? Mo(t.spalte, t.vorschlag).sp : t.spalte);
+const spalteBezahlt = (t) => { let v = t.vorschlag - (t.auf || 0) + (t.wl?.includes(t.wert) ? 1 : 0); return v ? Mo(t.spalte, v).sp : t.spalte; };
 function Lo(e, t) {
   if (t.art === `eig`) {
     if (e.eig[t.name].gest <= 0)
@@ -619,7 +661,9 @@ function Ro(e, t, n, r = !1) {
       (t.art === `tal` || t.art === `kt`) &&
       e.ers.neuAkt > 0 &&
       e.ers.neuAkt--);
-  let i = t.name;
+  let i = t.name,
+    ding = t.art === `tal` ? e.talente[i] : t.art === `zau` ? e.zauber[i] : t.art === `kt` ? e.kampf.talente[i] : null;
+  ding?.wl && (ding.wl = ding.wl.filter((x) => x !== t.wert));
   switch (t.art) {
     case `eig`:
       e.eig[i].gest--;
@@ -1911,8 +1955,9 @@ function Ls(e, t, n) {
     i = e.sf[t]?.bez ?? null,
     // 1.158: Merkmalskenntnis war früher kostenlos; erstattet wird nur, was gebucht wurde
     // 1.159: auch Zauberzeichen, ihr Preis hängt an Malen/Zeichnen
-    mk = /^Merkmalskenntnis/.test(t) || istZeichenSF(t),
-    a = e.ers.fertig ? (n === `AP` ? r : 0) - (i === `AP` ? (mk ? (e.sf[t].gez ?? (istZeichenSF(t) ? (sfDaten.get(t)?.ap ?? r) : 0)) : r) : 0) : 0,
+    // 1.160: ebenso SF der Elfen mit dem Aufschlag der Elfischen Weltsicht
+    mk = /^(Merkmalskenntnis|Waffenspezialisierung)/.test(t) || istZeichenSF(t) || weltsicht(e) || e.sf[t]?.gez !== void 0,
+    a = e.ers.fertig ? (n === `AP` ? r : 0) - (i === `AP` ? sfBezahlt(e, t) : 0) : 0,
     o = e.ap.gesamt - e.ap.ausgegeben - a,
     s =
       n === null
@@ -1935,7 +1980,7 @@ function Ls(e, t, n) {
             : (e.sf[t] = {
                 bez: n,
               }),
-          mk && e.sf[t] && (e.sf[t].gez = n === `AP` && e.ers.fertig ? r : 0),
+          mk && e.sf[t] && (e.ers.fertig ? (e.sf[t].gez = n === `AP` ? r : 0) : delete e.sf[t].gez),
           (e.ap.ausgegeben += a));
       },
     }
@@ -1948,10 +1993,12 @@ function sfZielSetzen(name, ziel) {
     neu = sfAP({ ...h, sf: { ...h.sf, [name]: { ...h.sf[name], ziel } } }, name),
     e = h.sf[name],
     // beim schon früher erworbenen Merkmal bleibt das Konto, wie es ist
-    d = /^Merkmalskenntnis/.test(name) && e.bez === `AP` && h.ers.fertig && e.gez !== void 0 ? neu - e.gez : 0;
+    d = (/^Merkmalskenntnis/.test(name) || /^Waffenspezialisierung/.test(name) || (weltsicht(h) && /^(Kulturkunde|Geländekunde|Repräsentation)$/.test(name))) && e.bez === `AP` && h.ers.fertig && e.gez !== void 0 ? neu - e.gez : 0;
   if (d > 0 && h.ap.gesamt - h.ap.ausgegeben < d && !confirm(`${name}: ${ziel} kostet ${neu} AP, frei sind ${h.ap.gesamt - h.ap.ausgegeben}. Trotzdem erwerben?`)) return !1;
   heldAendern((x) => {
     x.sf[name].ziel = ziel;
+    // in der (wieder geöffneten) Erschaffung gilt der Preis des neuen Ziels
+    !h.ers.fertig && neu !== alt && delete x.sf[name].gez;
     d && ((x.ap.ausgegeben += d), (x.sf[name].gez = neu));
   }, d ? { art: `Sonderfertigkeit`, text: `${name}: ${ziel}, ${d > 0 ? `${d} AP ausgegeben` : `${-d} AP erstattet`}` } : void 0);
 }
@@ -2145,8 +2192,12 @@ function Qs(e, t) {
   offenP && n.push({ s: `offen`, t: `${offenP === 1 ? `Eine Paketzeile ist` : `${offenP} Paketzeilen sind`} noch nicht gebucht (Schritt „Pakete“)` });
   (Number(e.so) || 0) < soMin && n.push({ s: `fehler`, t: `Sozialstatus ${Number(e.so) || 0} liegt unter dem Mindestwert ${soMin} der Profession` });
   (e.vn?.Vollzauberer || e.vn?.Halbzauberer) && !Object.keys(e.zauber ?? {}).length && n.push({ s: `offen`, t: `Noch keine Zauber gewählt${zauberKaufVon(e) ? `: im Schritt „Zauber/Liturgien“ nach Punkten wählen` : `: Zauber in der Magie-Ansicht aktivieren`}` });
-  let zk = zauberKaufVon(e) && zauberKaufStand(e);
-  zk?.fehler.forEach((t) => n.push({ s: `fehler`, t }));
+  for (let topf of [`k`, `p`]) {
+    let zk = zauberKaufVon(e, topf) && zauberKaufStand(e, topf);
+    zk?.fehler.forEach((t) => n.push({ s: `fehler`, t }));
+    topf === `k` && zk && !zk.l.length && n.push({ s: `offen`, t: `Noch keine Startzauber der Kultur gewählt (Schritt „Zauber/Liturgien“)` });
+  }
+  weltsicht(e) && leitWahl(e).forEach((g) => { let m = g.aus.filter((x) => e.leit?.[x]).length; m < g.n && n.push({ s: `offen`, t: `Leittalente (${g.quelle}): ${m} von ${g.n} gewählt (Schritt „Talente“)` }); });
   let c = Zs(e, t);
   (n.push(
     c.text
@@ -2463,14 +2514,15 @@ function ac(e, t) {
 function oc(e) {
   let t = structuredClone(e),
     n = Ks(berechneWerte(t), t),
-    r = Vs(t).ap;
+    r = Vs(t).ap,
+    preise = Object.fromEntries(Object.keys(t.sf).map((k) => [k, t.sf[k].bez === `AP` ? sfErsPreis(t, k) : 0]));
   return (
     // 1.154: schon gebuchte Erschaffungs-AP zählen beim zweiten Abschluss nicht noch einmal
     (t.ap.gesamt += n - (t.ers.gebucht?.n ?? 0)),
     (t.ap.ausgegeben += r - (t.ers.gebucht?.r ?? 0)),
     (t.ers.gebucht = { n, r }),
     // 1.158: was für die Merkmalskenntnis gebucht wurde, lässt sich später erstatten
-    Object.keys(t.sf).forEach((k) => (/^Merkmalskenntnis/.test(k) || istZeichenSF(k)) && (t.sf[k].gez = t.sf[k].bez === `AP` ? sfAP(t, k) : 0)),
+    Object.keys(t.sf).forEach((k) => (/^(Merkmalskenntnis|Waffenspezialisierung)/.test(k) || istZeichenSF(k) || weltsicht(t)) && (t.sf[k].gez = preise[k])),
     (t.energie = { lep: null, aup: null, asp: null, kap: null }),
     (t.ers.fertig = !0),
     (t.ers.schritt = 2),
@@ -2684,6 +2736,7 @@ function hc() {
                       min: -3,
                       max: 3,
                     }),
+                    weltsicht(t) && jsx(LeitSchalter, { art: e.art, name: e.name, onChange: (d) => o({ ...a, verschiebung: Math.max(-3, Math.min(3, a.verschiebung + d)) }) }),
                     p.hinweise.map((e, t) =>
                       jsx(
                         `div`,

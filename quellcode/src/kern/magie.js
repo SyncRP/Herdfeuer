@@ -174,7 +174,7 @@ function Oa(e, t, n, r, i, opt = {}) {
       e.id === 2 && (t = -sr.doppelBonus);
       sperreRep(e.id, sr) && (sperre = `${e.name} ist in dieser Repräsentation nicht möglich (WdZ S. 20f.).`);
       (e.id === 14 && (t = 3 + Math.max(2, i.zahl[14] ?? 2)),
-        e.id === 15 && (t = Math.max(2, i.zahl[15] ?? 2) * (sr.schelm ? 2 : 1)),
+        e.id === 15 && (t = Math.max(2, i.zahl[15] ?? 2) * (sr.schelm || MEHRERE[opt.zauber]?.doppelt ? 2 : 1)),
         sr.halbEinzeln && zf > 0 && (t -= zf - runden(zf / 2)),
         // Kristallomanten: ohne passenden Schliff doppelte Zuschläge (WdZ S. 325)
         opt.ohneSchliff && zf > 0 && (t += zf),
@@ -258,7 +258,7 @@ function kostenRep(h, name, text, ok, spontan, opt = {}) {
   let wu = /^\s*(\d*)W(\d+)(?:\s*\+\s*(\d+))?/.exec(String(text));
   wu && (text = Array.from({ length: Number(wu[1] || 1) }, () => 1 + Math.floor(Math.random() * Number(wu[2]))).reduce((a, b) => a + b, 0) + (Number(wu[3]) || 0));
   let r = /\d+/.exec(String(text)),
-    basis = r ? kostenBasisRep(h, name, Number(r[0])) : 0;
+    basis = r ? (opt.festBasis ? Number(r[0]) : kostenBasisRep(h, name, Number(r[0]))) : 0;
   let voll = ka(String(basis), !0, spontan);
   return bundAnteil(kostenEndeRep(h, name, voll, ok, opt) + (opt.blut && !opt.blutBesch && !(h.magie?.otta > 0) ? Math.max(voll > 0 ? 2 : 0, runden(voll * 0.05)) : 0), opt);
 }
@@ -867,6 +867,28 @@ function kostenOhneErfolg(name, w, anzahl = null, rnd = Math.random) {
   wk.name = name;
   return kostenAuswerten(zauberDaten.get(name)?.kosten, wk, rnd)?.asp ?? null;
 }
+/** 1.160: Kosten, wenn der Zauber mehrere Opfer trifft (Liber Cantiones, Variante „mehrere Personen“): `fix` + `je` Opfer; `doppelt`: Erschwernis doppelte Anzahl */
+const MEHRERE = {
+  Alpgestalt: { je: 5 }, 'Band und Fessel': { je: 7 }, Bannbaladin: { je: 6, doppelt: !0 }, 'Blitz dich find': { je: 3 }, 'Böser Blick': { je: 6 },
+  'Corpofesso Gliederschmerz': { je: 6 }, 'Corpofrigo Kälteschock': { je: 7 }, 'Horriphobus Schreckgestalt': { je: 6 }, 'Juckreiz, dämlicher!': { je: 3, doppelt: !0 },
+  Koboldgeschenk: { je: 3, doppelt: !0 }, 'Krabbelnder Schrecken': { je: 12 }, Lachkrampf: { je: 4, doppelt: !0 }, 'Langer Lulatsch': { fix: 8, je: 2, doppelt: !0, mal: `Wirkungsdauer in SR`, text: `Spielrunden` },
+  'Levthans Feuer': { fix: 3, je: 4 }, Nackedei: { je: 4, plus: `RS aller Opfer zusammen` }, 'Paralysis starr wie Stein': { je: 9 }, 'Plumbumbarum schwerer Arm': { fix: 4, je: 2, immer: !0, sch: { fix: 3, je: 1 } },
+  Schabernack: { je: 3, doppelt: !0 }, 'Schelmenlaune': { fix: 6, je: 2, immer: !0, sch: { fix: 4, je: 1 } }, Schelmenrausch: { doppelt: !0 }, 'Schwarz und Rot': { je: 2, stunden: !0, text: `Stunden` },
+  'Schwarzer Schrecken': { je: 8 }, 'Seidenzunge Elfenwort': { fix: 3, je: 3 }, 'Somnigravis tiefer Schlaf': { je: 6 }, 'Visibili Vanitar': { je: 4, mal: `Wirkungsdauer in SR`, text: `Spielrunden` }, 'Zunge lähmen': { je: 5 }, Zwingtanz: { je: 6 },
+};
+/** Kosten für n Opfer oder null, wenn die Grundkosten gelten bzw. das Buch nichts nennt. `zahl`: Dauer oder RS-Summe, wo das Buch danach fragt; `sch`: schelmische Repräsentation mit eigenen Kosten (`fest`) */
+function kostenMehrere(name, n, { stunden = 1, zahl = null, sch = !1 } = {}) {
+  let m = MEHRERE[name];
+  if (!m?.je || (n < 2 && !m.immer)) return null;
+  let fest = sch && !!m.sch,
+    q = fest ? { ...m, ...m.sch } : m,
+    mal = q.stunden ? Math.max(1, stunden) : q.mal ? Math.max(1, zahl ?? 1) : 1,
+    plus = q.plus ? Math.max(0, zahl ?? 0) : 0,
+    k = Math.max(1, n);
+  return { asp: (q.fix ?? 0) + k * q.je * mal + plus, fest, text: `${q.fix ? `${q.fix} + ` : ``}${k} × ${q.je}${mal > 1 || q.mal || q.stunden ? ` × ${mal} ${q.text}` : ``}${q.plus ? ` + ${plus} (RS)` : ``} AsP` };
+}
+/** Wonach die Kosten bei mehreren Opfern noch fragen */
+const mehrereFrage = (name) => MEHRERE[name]?.mal ?? MEHRERE[name]?.plus ?? null;
 const festeKosten = (name) => { let a = WIRKUNG_SONDER[name]?.kosten?.asp; return typeof a === `number` ? a : null; };
 // Kosten nach gelungener Probe: AsP (Zahl, Würfel oder gleich dem Schaden), LeP, Erschöpfung
 function kostenAuswerten(text, wk, rnd = Math.random) {
@@ -943,7 +965,7 @@ function katalogEffekt(name, { p = 0, w = 0, x = 0, y = 0, eig = ``, tal = ``, t
   };
 }
 function effektText(x) {
-  let t = [], namen = { at: `AT`, pa: `PA`, fk: `FK`, ini: `INI`, mr: `MR`, gs: `GS`, aw: `Ausweichen`, tp: `Nahkampf-TP`, rs: `RS`, ws: `Wundschwelle`, be: `BE`, probe: `alle Proben`, talent: `Talentproben`, zauber: `Zauberproben`, aup: `AuP` };
+  let t = [], namen = { bfH: `BF Holz`, bfM: `BF Metall`, at: `AT`, pa: `PA`, fk: `FK`, ini: `INI`, mr: `MR`, gs: `GS`, aw: `Ausweichen`, tp: `Nahkampf-TP`, rs: `RS`, ws: `Wundschwelle`, be: `BE`, probe: `alle Proben`, talent: `Talentproben`, zauber: `Zauberproben`, aup: `AuP` };
   for (let [k, v] of Object.entries(x.mods ?? {})) t.push(`${k.startsWith(`t:`) ? k.slice(2) : k.startsWith(`taw:`) ? `TaW ${k.slice(4)}` : (namen[k] ?? k)} ${v > 0 ? `+` : `−`}${Math.abs(v)}`);
   x.x2?.includes(`gs`) && t.push(`GS ×2`);
   x.halb?.includes(`gs`) && t.push(`GS halbiert`);
@@ -1021,6 +1043,8 @@ export {
   wirkungAnzahlMax,
   kostenOhneErfolg,
   festeKosten,
+  kostenMehrere,
+  mehrereFrage,
   effektFormel,
   kostenAuswerten,
   ELEMENT_NEBEN,

@@ -63,9 +63,20 @@ export function elementFolge(element, tp, p = 0) {
     Eis: { eff: { ersch: z, kr: 999 }, proben: [] },
     Erz: { eff: {}, proben: [boden(Math.floor(tp / 5))], erz: !0 },
     Luft: { eff: { ersch: z, kr: 999 }, proben: [boden(z)] },
-    Wasser: { eff: {}, proben: [boden(z), { eig: `KO`, mod: z, folge: { name: `kampfunfähig`, kampfunf: !0, rest: Math.max(1, p) } }] },
+    Wasser: { eff: {}, proben: [boden(z), { eig: `KO`, mod: z, folge: { name: `kampfunfähig`, kampfunf: !0, aupWieLep: !0, rest: Math.max(1, p) } }] },
     Humus: { eff: z ? { eig: { n: `KK`, w: -z }, kr: Math.max(1, p) * 100 } : {}, proben: [] },
   }[element] ?? { eff: {}, proben: [] };
+}
+/** 1.160: dieselben Nebenwirkungen am Helden: was sofort gilt und welche Proben er ablegt (RS-Verlust durch Feuer kommt als eigene Wirkung) */
+export function elementHeld(element, tp, p = 0) {
+  let z = Math.floor(tp / 10),
+    f = elementFolge(element, tp, p);
+  return {
+    ersch: f.eff.ersch ?? 0,
+    effekt: element === `Eis` && tp > 0 ? { name: `Vereiste Waffen`, rest: tp, einheit: `KR`, mods: { bfH: 10, bfM: 2 } } : null,
+    humus: element === `Humus` && z > 0 ? { w: -z, sr: Math.max(1, p) } : null,
+    proben: f.proben.map((q) => ({ eig: q.eig, mod: q.mod, boden: !!q.folge.boden, rest: q.folge.rest, ...(element === `Luft` && z > 0 ? { schritt: z } : {}) })),
+  };
 }
 /** Wert einer Eigenschaft samt laufender Abzüge (Humus); 0 = unbekannt */
 export function gegnerEig(g, e) {

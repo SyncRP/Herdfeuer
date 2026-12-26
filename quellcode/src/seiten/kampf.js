@@ -1,10 +1,11 @@
 // Herdfeuer – Oberfläche: kampf (seit 1.93.4 aus app.js ausgelagert)
+import { weltsicht } from '../kern/werte.js';
 import { reitet } from '../kern/reiter.js';
 import { spezKosten } from './talente.js';
 import { zielSchritt } from './kartenwerk.js';
 import { sicherSenden } from './einmal.js';
 import { berechneWerte } from '../kern/werte.js';
-import { nebenBF, waffenLaenge } from '../kern/manoever.js';
+import { eisBF, nebenBF, waffenLaenge } from '../kern/manoever.js';
 import { AM_BODEN, orientieren, patzerAnwenden, waffenlosFolge } from '../kern/kampf.js';
 import { entfernungKarte, entfernungVonHand } from './kartenwerk.js';
 import { Zeichen, kachel, mz } from '../zeichen.js';
@@ -629,12 +630,13 @@ function zwergFuehrung(h, w) {
 /** Waffenspezialisierung: 20 × Aktivierungsfaktor AP des Kampftalents (WdS S. 76) */
 function spezBuchen(h, w, an, liste = `nk`) {
   let setzen = (x) => { let y = x.kampf[liste].find((q) => q.id === w.id); y && (y.spez = an); },
-    ap = spezKosten(_n.get(w.talent)?.spalte, 0);
+    // 1.160: Elfen zahlen 150 % (WdH S. 76); erstattet wird, was gebucht wurde
+    ap = an ? Math.ceil(spezKosten(_n.get(w.talent)?.spalte, 0) * (weltsicht(h) ? 1.5 : 1)) : (w.spezAp ?? spezKosten(_n.get(w.talent)?.spalte, 0));
   if (!h.ers.fertig || !(ap > 0)) return heldAendern(setzen);
   let frei = h.ap.gesamt - h.ap.ausgegeben;
-  if (!confirm(an ? `Waffenspezialisierung für ${w.name}: ${ap} AP ausgeben (frei: ${frei})?\n\nAbbrechen: ohne AP eintragen.` : `Waffenspezialisierung entfernt. ${ap} AP erstatten?`)) return heldAendern(setzen);
+  if (!confirm(an ? `Waffenspezialisierung für ${w.name}: ${ap} AP ausgeben (frei: ${frei})?\n\nAbbrechen: ohne AP eintragen.` : `Waffenspezialisierung entfernt. ${ap} AP erstatten?`)) return heldAendern((x) => { setzen(x); let y = x.kampf[liste].find((q) => q.id === w.id); y && (an ? (y.spezAp = 0) : delete y.spezAp); });
   // Häkchen und AP in einem Schritt, damit „Rückgängig“ beides zurücknimmt
-  heldAendern((x) => { setzen(x); x.ap.ausgegeben += an ? ap : -ap; }, { art: `Sonderfertigkeit`, text: `Waffenspezialisierung ${w.name}: ${an ? `−` : `+`}${ap} AP` });
+  heldAendern((x) => { setzen(x); let y = x.kampf[liste].find((q) => q.id === w.id); y && (an ? (y.spezAp = ap) : delete y.spezAp); x.ap.ausgegeben += an ? ap : -ap; }, { art: `Sonderfertigkeit`, text: `Waffenspezialisierung ${w.name}: ${an ? `−` : `+`}${ap} AP` });
 }
 /** Warnung, wenn der Held laut Regel nicht mehr handeln kann (WdS S. 56) */
 function kampfUnfaehig(h) {
@@ -1104,7 +1106,10 @@ function KampfProbe({ anf: e, onClose: t }) {
                         let e = n.kampf.nk.find(
                             (e) => e.id === y.bruchtest.waffeId,
                           ),
-                          t = bruchTest(e ? e.bf ?? 0 : nebenBF(n), y.bruchtest.titel);
+                          eis = eisBF(n, e ?? null),
+                          t = bruchTest((e ? e.bf ?? 0 : nebenBF(n)) + eis, y.bruchtest.titel);
+                        // der Zuschlag durch Eis ist nur vorübergehend
+                        eis && t.ok && ((t.neuBF -= eis), (t.text += ` (darin +${eis} durch Vereisung)`));
                         (ae(`2W6: ${t.wu.join(` + `)} – ${t.text}`),
                           heldAendern(
                             (n) => {

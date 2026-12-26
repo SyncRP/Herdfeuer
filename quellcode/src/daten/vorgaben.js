@@ -79,7 +79,7 @@ RASSE_VORGABEN['Maraskan-Achaz'] = {
 
 const GELAENDE = `Geländekunde`;
 const KULT = `Kulturkunde`;
-const ELF_K = [[`Elfische Weltsicht`]];
+const ELF_K = [[`Elfische Weltsicht`], [`Freundschaftslied`]];
 export const KULTUR_VORGABEN = {
   'Mittelländische Städte': {},
   'Mittelländische Landbevölkerung': {},
@@ -112,11 +112,11 @@ export const KULTUR_VORGABEN = {
   'Nuanaä-Lie': { vn: [[`Randgruppe`], [UNFG, 0, `Gesellschaft`]], sonst: [[`dreimal Weltfremd 5 (Auswahl aus Religion, Adelsherrschaft, Geld, Gesetze)`]] },
   Norbardensippe: { vn: [[`Höhenangst`, 6], [`Neugier`, 5]], sfVerb: [[KULT, `Bornland, Nivesen`], [GELAENDE, `Steppe oder Wald`]] },
   Trollzacken: { vn: [[`Randgruppe`], [`Unansehnlich`]], sfVerb: [[KULT, `Trolle`]] },
-  'Auelfische Sippe': { vn: [[`Neugier`, 5], [`Randgruppe`]], sonst: [...ELF_K, [`Weltfremd (Besitz) 6`], [`Weltfremd (Götterverehrung) 6`]], sfVerb: [[`Aufmerksamkeit`], [`Kampf im Wasser`], [`Regeneration I`]] },
-  'Elfische Siedlung': { vn: [[`Neugier`, 5]], sonst: [...ELF_K, [`Weltfremd 6 (Götter/Religion oder Adel/Hierarchien)`]], sfVerb: [[`Regeneration I`]] },
-  'Steppenelfische Sippe': { vn: [[`Arroganz`, 5], [`Raumangst`, 10]], sonst: [...ELF_K, [`Weltfremd (Götter/Religion) 6`], [`Weltfremd (Adel/Hierarchien) 6`], [`Weltfremd (Geld und Besitz) 6`]], sfVerb: [[`Aufmerksamkeit`], [`Ausweichen I`], [`Berittener Schütze`], [`Regeneration I`]] },
-  'Waldelfische Sippe': { vn: [[`Arroganz`, 5], [`Raumangst`, 6]], sonst: [...ELF_K, [`Weltfremd (Götter/Religion) 6`], [`Weltfremd (Adel/Hierarchien) 6`]], sfVerb: [[`Aufmerksamkeit`], [`Ausweichen I`], [`Regeneration I`]] },
-  'Firnelfische Sippe': { vn: [[`Arroganz`, 5]], sonst: [...ELF_K, [`Weltfremd (Götter/Religion) 6`], [`Weltfremd (Adel/Hierarchien) 6`], [`Weltfremd (Geld und Besitz) 6`]], sfVerb: [[`Aufmerksamkeit`], [`Konzentrationsstärke`], [`Regeneration I`]] },
+  'Auelfische Sippe': { sf: [[GELAENDE, `Sumpf`], [`Große Meditation`], [`Salasandra`]], vn: [[`Neugier`, 5], [`Randgruppe`]], sonst: [...ELF_K, [`Weltfremd (Besitz) 6`], [`Weltfremd (Götterverehrung) 6`]], sfVerb: [[`Aufmerksamkeit`], [`Kampf im Wasser`], [`Regeneration I`]] },
+  'Elfische Siedlung': { sf: [[`Große Meditation`], [`Salasandra`]], vn: [[`Neugier`, 5]], sonst: [...ELF_K, [`Weltfremd 6 (Götter/Religion, Adel/Hierarchien oder Geld und Besitz)`]], sfVerb: [[`Regeneration I`]] },
+  'Steppenelfische Sippe': { sf: [[GELAENDE, `Steppe`], [`Große Meditation`], [`Salasandra`], [`Tierischer Begleiter`]], vn: [[`Arroganz`, 5], [`Raumangst`, 10]], sonst: [...ELF_K, [`Weltfremd (Götter/Religion) 6`], [`Weltfremd (Adel/Hierarchien) 6`], [`Weltfremd (Geld und Besitz) 6`]], sfVerb: [[`Aufmerksamkeit`], [`Ausweichen I`], [`Berittener Schütze`], [`Regeneration I`]] },
+  'Waldelfische Sippe': { sf: [[GELAENDE, `Wald`], [`Große Meditation`], [`Salasandra`]], vn: [[`Arroganz`, 5], [`Raumangst`, 6]], sonst: [...ELF_K, [`Weltfremd (Götter/Religion) 6`], [`Weltfremd (Adel/Hierarchien) 6`], [`Weltfremd (Geld und Besitz) 6`]], sfVerb: [[`Aufmerksamkeit`], [`Ausweichen I`], [`Regeneration I`]] },
+  'Firnelfische Sippe': { sf: [[GELAENDE, `Eis`], [`Große Meditation`], [`Salasandra`]], vn: [[`Arroganz`, 5]], sonst: [...ELF_K, [`Weltfremd (Götter/Religion) 6`], [`Weltfremd (Adel/Hierarchien) 6`], [`Weltfremd (Geld und Besitz) 6`]], sfVerb: [[`Aufmerksamkeit`], [`Konzentrationsstärke`], [`Regeneration I`]] },
   Ambosszwerge: { vn: [[`Platzangst`, 6], [`Meeresangst`, 5]] },
   Erzzwerge: { vn: [[`Höhenangst`, 5], [`Platzangst`, 5], [`Meeresangst`, 5]] },
   Hügelzwerge: { vn: [[`Meeresangst`, 5]] },

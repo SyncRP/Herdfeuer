@@ -1,4 +1,5 @@
 // Herdfeuer – Begleiter im Kampf (seit 1.144): eigene Initiative, Angriff auf Gegner des Meisters, Abwehr und Treffer
+import { elementHeld } from '../kern/gegner.js';
 import { Fragment, aktHeld, heldAendern, jsx, letzterWurf, partyServer, partySitzung, signal, useEffect, useState } from '../app.js';
 import { gegnerAbwehr, gegnerAttacke, gegnerSchaden, gegnerWesen, tpZerlegen, trefferAuf } from '../kern/gegner.js';
 import { wesenZuGegner } from '../kern/wesen.js';
@@ -33,10 +34,13 @@ function begleiterIniSetzen(h, t = meisterKampf(h)?.lage?.t ?? 0) {
 }
 /** Treffer des Meisters auf einen Begleiter */
 function begleiterTreffer(b, a) {
-  let r = trefferAuf(begleiterGegner(b), { tp: a.tp, sp: !a.rs, tpA: !!a.tpA, krit: a.trArt === `krit`, keineWunde: !!a.keineWunde });
+  let r = trefferAuf(begleiterGegner(b), { tp: a.tp, sp: !a.rs, tpA: !!a.tpA, krit: a.trArt === `krit`, keineWunde: !!a.keineWunde, erz: a.element === `Erz` });
+  // 1.160: Nebenwirkungen des Elements als Hinweis (LC S. 123)
+  let f = a.element ? elementHeld(a.element, a.tp, a.p ?? 0) : null,
+    neben = f ? [f.ersch > 0 && `Erschöpfung +${f.ersch}`, ...f.proben.map((q) => `${q.eig}-Probe${q.mod ? ` +${q.mod}` : ``} gegen ${q.boden ? `Sturz` : `Wasser in der Lunge`}`), f.humus && `${f.humus.w} auf eine Eigenschaft`].filter(Boolean) : [];
   b.lep = r.lep;
   b.wunden = (b.wunden || 0) + r.wunden;
-  return `${b.name}: ${r.sp} SP${r.wunden ? `, ${r.wunden === 1 ? `1 Wunde` : `${r.wunden} Wunden`}` : ``}, LeP ${r.lep}/${b.lepMax}${r.lep <= 0 ? ` – außer Gefecht` : ``}`;
+  return `${b.name}: ${r.sp} SP${r.wunden ? `, ${r.wunden === 1 ? `1 Wunde` : `${r.wunden} Wunden`}` : ``}, LeP ${r.lep}/${b.lepMax}${r.lep <= 0 ? ` – außer Gefecht` : ``}${neben.length ? ` – ${neben.join(`, `)}` : ``}`;
 }
 
 /** Würfelt fehlende Initiative nach (z. B. später dazugekommen) und räumt sie nach dem Kampf weg. */
