@@ -15,7 +15,7 @@ export function reiterMods(h, w, art) {
   if (!r || !w || !(art === `AT` || art === `PA`)) return l;
   let k = P(h, `Kriegsreiterei`) ? -1 : -3;
   r === `fuss` && art === `AT` && P(h, `Reiterkampf`) && l.push([`SF Reiterkampf gegen Fußkämpfer (WdS S. 101)`, 3]);
-  zweihaendig(w) ? l.push(r === `fuss` && art === `AT` ? [`Zweihandwaffe zu Pferd gegen Fußkämpfer (WdS S. 102)`, -8] : [`Zweihandwaffe zu Pferd (WdS S. 102)`, k]) : h.kampf.neben === `Schild` && l.push([`Schild zu Pferd (WdS S. 102)`, k]);
+  zweihaendig(w) ? l.push(r === `fuss` && art === `AT` ? [`Zweihandwaffe zu Pferd gegen Fußkämpfer (WdS S. 103)`, -8] : [`Zweihandwaffe zu Pferd (WdS S. 103)`, k]) : h.kampf.neben === `Schild` && l.push([`Schild zu Pferd (WdS S. 103)`, k]);
   return l;
 }
 /** Kampfrausch: nur Wuchtschlag und darauf aufbauende Manöver; Blutrausch: keine (WdH S. 254, 261) */
@@ -35,6 +35,8 @@ export function reiterSperre(h, name) {
   if (KRIEG.includes(name) && !(r === `reiter` && P(h, `Kriegsreiterei`))) return `zu Pferd nur gegen Reiter und mit Kriegsreiterei`;
   return UM.includes(name) && !P(h, `Reiterkampf`) ? `zu Pferd nur mit Reiterkampf` : ``;
 }
+/** Gezielter Schlag vom Pferd gegen einen Fußkämpfer (WdS S. 110): Zuschlag je Zone, null = nicht möglich */
+export const reiterZone = (h, zo) => (reitet(h) !== `fuss` ? 0 : zo === 5 ? null : zo === 2 ? 2 : zo === 0 || zo === 1 ? -2 : 0);
 /** Einarmig/Einhändig: was gar nicht geht (WdH S. 261f.) */
 export function eineHand(h, w, nebenPA) {
   let vn = [`Einarmig`, `Einhändig`].find((n) => vnWirkungS(h, n) || h.vn?.[n]);

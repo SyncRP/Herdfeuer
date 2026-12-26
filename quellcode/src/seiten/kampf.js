@@ -1,10 +1,9 @@
 // Herdfeuer – Oberfläche: kampf (seit 1.93.4 aus app.js ausgelagert)
-import { reitet, reiterTP } from '../kern/reiter.js';
+import { reitet } from '../kern/reiter.js';
 import { spezKosten } from './talente.js';
 import { zielSchritt } from './kartenwerk.js';
 import { sicherSenden } from './einmal.js';
 import { berechneWerte } from '../kern/werte.js';
-import { aktionBuchen } from '../kern/aktionen.js';
 import { nebenBF, waffenLaenge } from '../kern/manoever.js';
 import { AM_BODEN, orientieren, patzerAnwenden, waffenlosFolge } from '../kern/kampf.js';
 import { entfernungKarte, entfernungVonHand } from './kartenwerk.js';
@@ -79,7 +78,7 @@ import {
   fkAktuelleWaffe,
   fkLadezeit,
 } from '../kern/kampf.js';
-import { aktionUmschalten, aktionenStand } from '../kern/aktionen.js';
+import { aktionUmschalten, aktionenStand, KNOPF_SCHRITT, aktionNehmen, bewegenBuchen, bewegenZurueck, imKampf, langAbbrechen, langBeginnen, nAktionen } from '../kern/aktionen.js';
 import {
   RechenSchritte,
   Y,
@@ -128,6 +127,7 @@ import {
   zi,
   InfoI,
   gespannWaffe,
+  reitenInKampf,
 } from './bausteine.js';
 import {
   Gs,
@@ -892,7 +892,7 @@ function KampfProbe({ anf: e, onClose: t }) {
                 style: `margin-top:8px`,
                 children: [
                   jsx(`span`, { class: `grow small`, style: `color:var(--bad)`, children: `Misslungene Ansage: diese Aktion +${n.kampf.ansageMalus} erschwert` }),
-                  jsx(`button`, { class: `btn klein`, onClick: () => heldAendern((e) => { e.kampf.ansageMalus = 0; aktionBuchen(e, `x`); }, { art: `Kampf`, text: `Orientieren: Erschwernis aus misslungener Ansage aufgehoben` }), children: `Orientieren (1 Aktion)` }),
+                  jsx(`button`, { class: `btn klein`, onClick: () => heldAendern((e) => { e.kampf.ansageMalus = 0; aktionNehmen(e, `x`); }, { art: `Kampf`, text: `Orientieren: Erschwernis aus misslungener Ansage aufgehoben` }), children: `Orientieren (1 Aktion)` }),
                 ],
               }),
             (O === `AT` || (O !== `FK` && !n.kampf.mpNurAT)) &&
@@ -916,6 +916,7 @@ function KampfProbe({ anf: e, onClose: t }) {
                   ` – einstellen im Reiter „Fernkampf-Mods“`,
                 ],
               }),
+            O === `FK` && n.kampf.kr.ini !== null && fkAktuelleWaffe(n)?.leer && jsx(`div`, { class: `small warn-text`, role: `status`, style: `margin-top:6px`, children: `${fkAktuelleWaffe(n).name} ist nach dem letzten Schuss noch nicht geladen.` }),
             O === `AT` && jsx(Wl, { t: `Gegner ist überrumpelt`, s: `nur dieser Angriff: AT um 5 erleichtert, keine Parade (WdS S. 58)`, children: jsx(SchalterFeld, { checked: ueberr, onChange: setUeberr, label: `Gegner überrumpelt` }) }),
             jsx(ModWahl, { value: r, onChange: i }),
             x &&
@@ -1241,7 +1242,7 @@ function reitAusweichen(h, w, plus) {
 function rauschUmschalten(h) {
   let an = h.kampf.kr.rausch;
   if (an) return { titel: an, ok: !0, text: `${an} beendet: Abzüge durch Wunden und niedrige LeP gelten wieder`, aenderung: (x) => { delete x.kampf.kr.rausch; } };
-  if (!h.vn?.Kampfrausch) return { titel: `Blutrausch`, ok: !0, text: `Blutrausch: AT und TP +5, keine Abwehr, keine Manöver, Talente und Zauber +7; MU gilt um 5 erhöht, je Attacke 2 AuP`, aenderung: (x) => { x.kampf.kr.rausch = `Blutrausch`; } };
+  if (!h.vn?.Kampfrausch) return { titel: `Blutrausch`, ok: !0, text: `Blutrausch: AT und TP +5, keine Abwehr, keine Manöver, Talente und Zauber +7; MU +5, je Attacke −2 AuP, ohne Ausdauer endet er`, aenderung: (x) => { x.kampf.kr.rausch = `Blutrausch`; } };
   if (!h.talente?.Selbstbeherrschung) throw new q(`Talent Selbstbeherrschung ist nicht aktiviert.`);
   let lp = Y(3), r = talentProbe(h, berechneWerte(h), `Selbstbeherrschung`, { mod: 10 });
   return { ...r, titel: `Kampfrausch`, text: `Kampfrausch (Selbstbeherrschung +10): ${r.ok ? `gelungen: AT und TP +1, PA und FK −1, nur Wuchtschlag und darauf aufbauende Manöver (+2), keine Abzüge durch Wunden, niedrige LeP und AuP` : `misslungen`}. LeP −${lp}, Erschöpfung +1. ${r.text}`, aenderung: (x) => { (J(x, `lep`, -lp), x.erschoepfung++, r.ok && (x.kampf.kr.rausch = `Kampfrausch`)); } };
@@ -1260,6 +1261,25 @@ function AktionsPlaetze({ h, stand }) {
       jsx(`button`, { type: `button`, class: `akt-platz` + (p.weg ? ` weg` : ``), "aria-pressed": p.weg, onClick: () => heldAendern((x) => aktionUmschalten(x, p, nkTalent(x)), { art: `Kampf`, text: `Aktion ${p.n} ${p.weg ? `wieder frei` : `verbraucht`}` }), children: [jsx(`b`, { children: p.n }), jsx(`span`, { children: p.weg ? `verbraucht` : `offen` })] }, p.k)) }),
     stand.zuviel > 0 && jsx(`div`, { class: `small warn-text`, style: `margin-top:6px`, children: `${stand.zuviel === 1 ? `Eine Aktion` : `${stand.zuviel} Aktionen`} mehr, als dir in dieser Kampfrunde zustehen.` }),
     stand.grund && jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: stand.grund }),
+  ] });
+}
+/** 1.158: Laden, Zielen und lange Zauber: was über Kampfrunden hinweg läuft */
+function LangeHandlung({ h, waffe }) {
+  let l = h.kampf.kr.lang,
+    w = waffe?.typ === `fk` ? h.kampf.fk.find((x) => x.id === waffe.id) : null,
+    n = w ? (w.teil ?? fkLadezeit(h, w).n) : 0,
+    z = h.kampf.fkm.zielen || 0;
+  if (!l && !w) return null;
+  return jsx(Fragment, { children: [
+    l && jsx(`div`, { class: `row`, style: `margin-top:12px;align-items:center;gap:10px`, children: [
+      jsx(`div`, { class: `grow small`, role: `status`, children: [jsx(`b`, { children: l.name }), l.rest > 0 ? `: noch ${nAktionen(l.rest)} ab der nächsten Kampfrunde` : `: am Ende dieser Kampfrunde fertig, wenn dich nichts unterbricht`] }),
+      jsx(`button`, { class: `btn txt`, onClick: () => heldAendern(langAbbrechen, { art: `Kampf`, text: `${l.name} abgebrochen` }), children: `Abbrechen` }),
+    ] }),
+    w && jsx(`div`, { class: `aktionen`, style: `margin-top:12px`, children: [
+      n > 0 && jsx(`button`, { class: `btn ton kachel`, disabled: l?.art === `laden` && l.w === w.id, onClick: () => heldAendern((x) => langBeginnen(x, { art: `laden`, name: `${w.name} laden`, w: w.id }, n), { art: `Kampf`, text: `${w.name} laden (${nAktionen(n)})` }), children: kachel(`↻`, `Laden (${n})`) }),
+      jsx(`button`, { class: `btn ton kachel`, disabled: z >= 8, onClick: () => heldAendern((x) => { aktionNehmen(x, `x`); x.kampf.fkm.zielen = (x.kampf.fkm.zielen || 0) + 1; }, { art: `Kampf`, text: `Zielen: ${nAktionen(z + 1)}` }), children: kachel(`◎`, z ? `Zielen (${z})` : `Zielen`) }),
+    ] }),
+    w?.leer && !(l?.art === `laden` && l.w === w.id) && jsx(`div`, { class: `small warn-text`, style: `margin-top:6px`, children: `${w.name} ist nicht geladen.` }),
   ] });
 }
 
@@ -1394,6 +1414,8 @@ function Gl() {
         ),
       }),
       laeuft && jsx(AktionsPlaetze, { h: e, stand }),
+      laeuft && t.schritt > 0 && jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: t.sprint ? `Gesprintet: in dieser Kampfrunde weder Angriff noch Abwehr.${t.schritt > 3 * heldWerte.value.gs ? ` Weiter als die dreifache GS (${3 * heldWerte.value.gs} Schritt).` : ``}` : `Bewegt: Angriff und Abwehr in dieser Kampfrunde um 4 erschwert.` }),
+      laeuft && jsx(LangeHandlung, { h: e, waffe: i }),
       laeuft &&
         mk &&
         jsx(`div`, {
@@ -1425,7 +1447,8 @@ function Gl() {
           }),
           // 1.148.3: selten gebraucht, deshalb nicht mehr oben auf der Karte
           laeuft && jsx(`button`, { class: `btn ton kachel`, onClick: s, children: kachel(`wind`, `Atem holen`) }),
-          laeuft && t.ini !== null && jsx(`button`, { class: `btn ton kachel`, onClick: () => h(() => orientieren(e, Math.random, nahkampfWerte(e, heldWerte.value).find((x) => x.w.id === e.kampf.waffe)?.ini ?? null)), children: kachel(`auge`, `Orientieren`) }),
+          laeuft && !e.kampf.reitet && jsx(`button`, { class: `btn ton kachel`, "aria-pressed": t.schritt > 0, onClick: () => heldAendern((x) => (x.kampf.kr.schritt > 0 ? bewegenZurueck(x) : bewegenBuchen(x, KNOPF_SCHRITT, 0)), { art: `Kampf`, text: t.schritt > 0 ? `Bewegen zurückgenommen` : `Bewegen (eine Aktion)` }), children: kachel(`📍`, t.schritt > 0 ? `Bewegen ✓` : `Bewegen`) }),
+          laeuft && t.ini !== null && jsx(`button`, { class: `btn ton kachel`, onClick: () => h(() => orientieren(e, Math.random, nahkampfWerte(e, heldWerte.value).find((x) => x.w.id === e.kampf.waffe)?.ini ?? null, e.kampf.reitet && e.talente.Reiten ? reitenInKampf(e, heldWerte.value) : null)), children: kachel(`auge`, `Orientieren`) }),
           // 1.156: Kampfrausch und Blutrausch heben Abzüge durch Wunden und niedrige LeP auf (WdH S. 254, 261)
           laeuft && (e.vn?.Kampfrausch || e.vn?.Blutrausch || t.rausch) && jsx(`button`, { class: `btn ton kachel`, onClick: () => h(() => rauschUmschalten(e)), children: kachel(`flamme`, t.rausch ? `${t.rausch} beenden` : e.vn?.Kampfrausch ? `Kampfrausch` : `Blutrausch`) }),
           regelAn(e, `Taktik`) &&
@@ -2423,7 +2446,7 @@ function nu() {
     p = () => {
       (heldAendern((e) => {
         ((e.kampf.nk = e.kampf.nk.filter((e) => e.id !== i.id)),
-          (e.kampf.fk = e.kampf.fk.filter((e) => e.id !== i.id)));
+          (e.kampf.kr.lang?.w === i.id && langAbbrechen(e), (e.kampf.fk = e.kampf.fk.filter((e) => e.id !== i.id))));
       }, { art: `Waffe`, text: `Waffe gelöscht: ${[...e.kampf.nk, ...e.kampf.fk].find((x) => x.id === i.id)?.name || `ohne Namen`}` }),
         sheetSchliessen());
     },
@@ -3776,7 +3799,7 @@ function au() {
         });
       ((s.schritte = [...a.schritte, ...s.schritte]),
         (s.text = `${r}: ${s.text}`),
-        i({ ...s, sturm: n === 6 && s.ok }),
+        i({ ...s, sturm: n === 6 && s.ok && P(e, `Reiterkampf`) }),
         (letzterWurf.value = s),
         heldAendern(() => {}, {
           art: `Reiten`,
@@ -3889,11 +3912,11 @@ function au() {
             }),
           reitet(e) && jsx(`button`, {
             class: `btn ton kachel`,
-            // Ausweichen des Pferdes: +4, diese Erschwernis halbiert Reiterkampf nicht (WdS S. 102)
+            // Ausweichen des Pferdes: +4, diese Erschwernis halbiert Reiterkampf nicht (WdS S. 103)
             onClick: () => {
               if (!e.talente.Reiten) return b(0, `Ausweichen`);
               let x = reitAusweichen(e, t, 4);
-              (i({ ...x, text: `Ausweichen zu Pferd (+4): ${x.text}` }), (letzterWurf.value = x), heldAendern(() => {}, { art: `Reiten`, text: `Ausweichen zu Pferd: ${x.text}` }));
+              (i({ ...x, text: `Ausweichen zu Pferd (+4): ${x.text}` }), (letzterWurf.value = x), heldAendern((x) => imKampf(x) && aktionNehmen(x, `pa`), { art: `Reiten`, text: `Ausweichen zu Pferd: ${x.text}` }));
             },
             children: kachel(`weiter`, `Ausweichen`),
           }),
@@ -3902,7 +3925,7 @@ function au() {
             onClick: () => {
               if (!e.talente.Reiten) return b(0, `Ausweichen`);
               let x = reitAusweichen(e, t, 8);
-              (i({ ...x, text: `Ausweichen zu Pferd gegen Stangenwaffe (+8): ${x.text}` }), (letzterWurf.value = x), heldAendern(() => {}, { art: `Reiten`, text: `Ausweichen zu Pferd: ${x.text}` }));
+              (i({ ...x, text: `Ausweichen zu Pferd gegen Stangenwaffe (+8): ${x.text}` }), (letzterWurf.value = x), heldAendern((x) => imKampf(x) && aktionNehmen(x, `pa`), { art: `Reiten`, text: `Ausweichen zu Pferd: ${x.text}` }));
             },
             children: kachel(`weiter`, `… vor Stange`),
           }),
@@ -3949,10 +3972,10 @@ function au() {
       jsx(`div`, {
         class: `small muted`,
         style: `margin-top:8px`,
-        children: `Berittener Sturmangriff: gelingt die Reiten-Probe (+6), AT +4, TP +2 + halbe GS des Reittiers (WdS S. 103).`,
+        children: `Berittener Sturmangriff (nur mit Reiterkampf): Gelingt die Reiten-Probe +6, ist die AT um 4 erschwert, dazu TP um die halbe GS des Reittiers höher (WdS S. 104).`,
       }),
       r?.sturm && jsx(`button`, { class: `btn block`, style: `margin-top:10px`, onClick: () => setSturm(!0), children: `Attacke des Sturmangriffs` }),
-      sturm && jsx(KampfProbe, { anf: { art: `AT`, wahl: gefuehrteWaffe(e), lage: [[`Berittener Sturmangriff (WdS S. 104)`, 4 - (reitet(e) === `fuss` && P(e, `Reiterkampf`) ? 3 : 0)]], tpPlus: 2 - reiterTP(e, e.kampf.nk.find((x) => x.id === gefuehrteWaffe(e)?.id)) + Math.round((n.gs || 0) / 2) }, onClose: () => (setSturm(!1), i(null)) }),
+      sturm && jsx(KampfProbe, { anf: { art: `AT`, wahl: gefuehrteWaffe(e), lage: [[`Berittener Sturmangriff (WdS S. 104)`, -4 - (reitet(e) === `fuss` && P(e, `Reiterkampf`) ? 3 : 0)]], tpPlus: Math.round((n.gs || 0) / 2) }, onClose: () => (setSturm(!1), i(null)) }),
       jsx(Sheet, {
         open: a,
         onClose: () => o(!1),
@@ -4036,7 +4059,7 @@ function au() {
                 });
                 (i(t),
                   (letzterWurf.value = t),
-                  heldAendern((x) => aktionBuchen(x, `at`), {
+                  heldAendern((x) => aktionNehmen(x, `at`), {
                     art: `Kampf`,
                     text: t.text,
                   }),

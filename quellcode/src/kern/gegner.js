@@ -190,6 +190,13 @@ export function gegnerAbwehr(g, { mod = 0, halb = !1, art = `PA`, lage = [], le 
   let r = w20Wurf(basis - wu + eff - lz - ma + li - mod, s, rnd);
   return { ...r, titel: `${g.name}: ${art === `AW` ? `Ausweichen` : `Parade`}`, text: r.krit ? `GLÜCKLICHE PARADE` : r.patzer ? `PATZER!` : r.ok ? `ABGEWEHRT (Wurf ${r.w})` : `NICHT ABGEWEHRT (Wurf ${r.w})`, wuerfel: [{ w: r.w }, ...(r.w2 != null ? [{ w: r.w2 }] : [])], schritte: s.schritte };
 }
+/** 1.158: Ein Gegner bindet die Waffe des Helden (WdS S. 67f.): Zuschlag auf die Parade und Gesamt-Ansage danach */
+const NICHT_BINDBAR = [`Hiebwaffen`, `Kettenstäbe`, `Kettenwaffen`, `Peitsche`, `Zweihandflegel`, `Zweihand-Hiebwaffen`, `Zweihandschwerter/-säbel`];
+export const bindbar = (talent) => !NICHT_BINDBAR.includes(talent);
+export function gegnerBinden(ansageHeld = 0, { parierwaffe = !1, ansage = 0 } = {}) {
+  let grund = Math.max(4, ansageHeld);
+  return { mod: grund + ansage, gesamt: (parierwaffe ? grund : 0) + ansage };
+}
 const teilen = (t) => String(t ?? ``).split(/[,;]\s*(?![^()]*\))/).map((x) => x.trim()).filter(Boolean);
 /** Kampfregeln und besondere Eigenschaften einzeln */
 export function gegnerFaehigkeiten(g) {

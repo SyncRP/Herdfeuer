@@ -1970,7 +1970,7 @@ test('Aktionen je Kampfrunde: Soll, Verbrauch und Zusatzaktionen (WdS S. 53f., 7
   assert.deepEqual(r, {
     leer: [2, 2, 0, ''], at: [2, 1, 0, 'at'], zwei: [2, 0, 0, 'at+pa'], drei: [2, 0, 1, 'at+pa'],
     schild: [3, 1, 0, 'pa+plus'], schildAt: [3, 1, 1, 'at+pa'], turm: 2, links: [3, 1, 0, 'at+plus'], bk: 3, bkZwei: 2, aw: [3, 1, 0, 'at+pa'],
-    ini: ['pa'], alt: [2, 1, 0, 'at'], frei: [2, 2, 0, ''], frei2: [2, 1, 0, 'at'], sturm: [2, 0, 0, 'at+pa'], doppel: [2, 1, 0, 'at'], glueck: [2, 2, 0, ''], langIni: [1, 0, 0, 'pa'], langNach: [2, 0, 0, 'at+pa'], art: ['', 'pa', 'plus', 'at'], zd: [2, 1, 1, 2],
+    ini: ['pa'], alt: [2, 1, 0, 'at'], frei: [2, 2, 0, ''], frei2: [2, 1, 0, 'at'], sturm: [2, 0, 0, 'at+pa'], doppel: [2, 1, 0, 'at'], glueck: [2, 2, 0, ''], langIni: [1, 0, 0, 'pa'], langNach: [2, 0, 0, 'at+pa'], art: ['', 'pa', 'plus', 'at'], zd: [5, 1, 1, 2],
   });
 });
 
@@ -2120,4 +2120,83 @@ test('1.157.1: Prüfrunde – Rausch, Spruchhemmung, Höchstwerte, SE mit Begabu
   assert.deepEqual(r.at, [1, 5, -1]); assert.match(r.pa, /Blutrausch/);
   assert.doesNotMatch(r.hem[0], /VERPUFFT/); assert.match(r.hem[1], /VERPUFFT/); assert.doesNotMatch(r.hem[2], /VERPUFFT/);
   assert.equal(r.ini, 2); assert.equal(r.max, 16); assert.ok(r.se[1] < r.se[0], JSON.stringify(r.se));
+});
+
+test('1.158: Laden, lange Zauber und Bewegen über Kampfrunden', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, neu = () => { const h = H.neuerHeld('L'); for (const k of Object.keys(h.eig)) h.eig[k].start = 13; h.kampf.kr.ini = 10; h.kampf.kr.nr = 1; h.kampf.fk = [{ id: 'b', name: 'Langbogen', talent: 'Bogen', ladezeit: '3', leer: true }]; return h; };
+    const kr = (h) => { const n = H.neueKampfrunde(h, () => 0.5); n.aenderung(h); return n.text; }, o = {};
+    let h = neu(); H.langBeginnen(h, { art: 'laden', name: 'Langbogen laden', w: 'b' }, 3);
+    o.a = [h.kampf.kr.lang.rest, H.aktionenStand(h).offen, h.kampf.fk[0].leer]; const t = kr(h);
+    o.b = [t, h.kampf.kr.lang, H.aktionenStand(h).offen, h.kampf.fk[0].leer];
+    h = neu(); H.handlungBuchen(h, 5, 'Paralysis'); const l = [h.kampf.kr.lang.rest]; kr(h); l.push(h.kampf.kr.lang.rest);
+    // eine Abwehr unterbricht: der Zauber verfällt, die vorgemerkten Aktionen sind frei
+    H.probeBuchen(h, 'PA', 0, ''); o.c = [l, h.kampf.kr.lang, h.kampf.kr.liste];
+    h = neu(); H.handlungBuchen(h, 1, 'Blitz'); o.d = [h.kampf.kr.lang ?? null, H.aktionenStand(h).offen];
+    h = neu(); H.bewegenBuchen(h, 3, 8); H.bewegenBuchen(h, 4, 8); const s1 = h.kampf.kr.akt; H.bewegenBuchen(h, 4, 8); o.e = [s1, h.kampf.kr.akt]; H.bewegenZurueck(h); o.e.push(h.kampf.kr.akt, h.kampf.kr.schritt);
+    h = neu(); h.kampf.talente = { Schwerter: { taw: 10, at: 5 } }; h.kampf.nk = [{ id: 's', name: 'Schwert', talent: 'Schwerter', tp: '1W6+4', tpkk: '11/4', wmAt: 0, wmPa: 0, ini: 0, dk: 'N', fuehrung: 'normal' }]; h.kampf.waffe = 's';
+    const at = () => H.kampfProbe(h, { mod: 0, man: 0, p: {}, sf: {}, art: 'AT', waffeId: 's', talent: '' }, () => 0.45).meld.rest; const v = at(); H.bewegenBuchen(h, 1, 0); o.f = v - at();
+    return o;
+  });
+  assert.deepEqual(r.a, [1, 0, true]);
+  assert.match(r.b[0], /in dieser Kampfrunde fertig \(1 Aktion\)/); assert.deepEqual(r.b.slice(1, 3), [null, 1]); assert.ok(!r.b[3]);
+  assert.deepEqual(r.c, [[3, 1], null, ['pa']]); assert.deepEqual(r.d, [null, 1]);
+  assert.deepEqual(r.e, [1, 2, 0, 0]); assert.equal(r.f, 4);
+});
+
+test('1.158: Reiten-INI, Gezielter Schlag vom Pferd, Blutrausch, Orientieren, Gezielter Schuss, Merkmalskenntnis, Binden durch Gegner', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, h = H.neuerHeld('X'), o = {}; for (const k of Object.keys(h.eig)) h.eig[k].start = 14;
+    h.ers.fertig = true; h.ap.gesamt = 5000; h.talente = { Reiten: { taw: 8 } };
+    h.kampf.talente = { Schwerter: { taw: 15, at: 8 }, Schleuder: { taw: 15, at: 15 }, Bogen: { taw: 15, at: 15 }, Wurfmesser: { taw: 9, at: 9 } };
+    h.kampf.nk = [{ id: 's', name: 'Schwert', talent: 'Schwerter', tp: '1W6+4', tpkk: '11/4', wmAt: 0, wmPa: 0, ini: 0, dk: 'N', fuehrung: 'normal' }]; h.kampf.waffe = 's'; h.sf.Finte = {};
+    const f = (l) => { let i = 0; return () => l[Math.min(i++, l.length - 1)]; };
+    const fuss = H.initiativeWurf(h, 's', () => 0.3); h.kampf.reitet = 'fuss';
+    const gut = H.initiativeWurf(h, 's', () => 0.3), pech = H.initiativeWurf(h, 's', () => 0.99); const g = structuredClone(h), p = structuredClone(h); gut.aenderung(g); pech.aenderung(p);
+    fuss.aenderung(h); o.ini = [g.kampf.kr.ini - h.kampf.kr.ini, g.kampf.kr.reitPlus, p.kampf.kr.reitFehl, H.aktionenStand(p).plaetze.map((x) => x.k)];
+    const gez = (zo) => { try { const m = H.kampfProbe(h, { mod: 0, man: 23, p: { zo }, sf: {}, art: 'AT', waffeId: 's', talent: '' }, () => 0.45); return [m.meld.rest, m.meld.paPlus, m.meld.name]; } catch (e) { return e.message; } };
+    o.pferd = [0, 1, 2, 3, 5].map(gez); h.kampf.reitet = ''; o.fuss = [0, 1, 2, 3, 5].map(gez);
+    h.energie.aup = 3; const mu = H.berechneWerte(h).probe.MU, at0 = H.berechneWerte(h).atBasis; h.kampf.kr.rausch = 'Blutrausch'; o.mu = [H.berechneWerte(h).probe.MU - mu, H.berechneWerte(h).atBasis - at0];
+    const x = structuredClone(h), k = () => { const q = H.kampfProbe(x, { mod: 0, man: 0, p: {}, sf: {}, art: 'AT', waffeId: 's', talent: '' }, () => 0.45); q.aenderung?.(x); return [x.energie.aup, x.kampf.kr.rausch ?? '']; };
+    o.keys = Object.keys(H.kampfProbe(x, { mod: 0, man: 0, p: {}, sf: {}, art: 'AT', waffeId: 's', talent: '' }, () => 0.45)); o.aup = [k(), k()];
+    delete h.kampf.kr.rausch; h.energie.aup = null; h.kampf.kr.ini = 3; h.kampf.kr.iniWund = 4; const w = H.orientieren(h, () => 0.05); w.aenderung(h); o.ori = [h.kampf.kr.ini, H.berechneWerte(h).iniEff + 2];
+    h.kampf.kr.iniWund = 0; const fk = (name, talent) => { h.kampf.fk = [{ id: 'f', name, talent, ladezeit: '2', tp: '1W6+4', reichweiten: '5/10/20/40/60' }]; h.kampf.waffe = 'f'; const q = (man) => { try { return H.kampfProbe(h, { mod: -30, man, p: { z: 1 }, sf: {}, art: 'FK', waffeId: 'f', talent: '' }, () => 0.45).meld.rest; } catch (e) { return e.message; } }; const a = q(0), b = q(3); return typeof b === 'number' ? a - b : b; };
+    o.fk = [fk('Kurzbogen', 'Bogen'), fk('Schleuder', 'Schleuder'), H.manSperre(h, 'FK', { id: 3 }, { name: 'Dolch als Wurfwaffe (improvisiert)' }, 'Wurfmesser')];
+    o.mk = ['Heilung', 'Elementar (Feuer)', 'Antimagie', 'Elementar (gesamt)', 'Dämonisch', 'Metamagie', 'Form', 'Dämonisch (Blakharaz)', ''].map(H.merkmalAP);
+    H.sfKauf(h, 'Merkmalskenntnis', 'AP').aenderung(h); o.ap = [h.ap.ausgegeben];
+    h.sf.Merkmalskenntnis.ziel = 'Antimagie'; h.sf.Merkmalskenntnis.gez = 200; h.ap.ausgegeben = 200; H.sfKauf(h, 'Merkmalskenntnis', null).aenderung(h); o.ap.push(h.ap.ausgegeben);
+    h.sf.Merkmalskenntnis = { bez: 'AP', ziel: 'Antimagie' }; H.sfKauf(h, 'Merkmalskenntnis', null).aenderung(h); o.ap.push(h.ap.ausgegeben);
+    o.bind = [H.gegnerBinden(0, { parierwaffe: true }), H.gegnerBinden(6, { parierwaffe: true, ansage: 2 }), H.gegnerBinden(0, { ansage: 3 }), H.bindbar('Hiebwaffen'), H.bindbar('Schwerter')];
+    return o;
+  });
+  assert.equal(r.ini[0], r.ini[1]); assert.ok(r.ini[1] >= 1); assert.equal(r.ini[2], true); assert.deepEqual(r.ini[3], ['pa']);
+  assert.match(r.pferd[4], /Beine/); const d = [0, 1, 2, 3].map((i) => r.pferd[i][0] - r.fuss[i][0]); assert.deepEqual(d, [2, 2, -2, 0], JSON.stringify([r.pferd, r.fuss])); assert.equal(r.pferd[0][1] - r.fuss[0][1], -2);
+  assert.deepEqual(r.mu, [5, 5]); assert.deepEqual(r.aup, [[1, 'Blutrausch'], [0, '']], JSON.stringify([r.aup, r.keys]));
+  assert.deepEqual(r.fk.slice(0, 2), [8, 16], JSON.stringify(r.fk)); assert.match(String(r.fk[2]), /nicht mit|improvis/);
+  assert.equal(r.ori[0], r.ori[1]); assert.deepEqual(r.mk, [100, 100, 200, 300, 300, 300, 200, 100, 0]); assert.deepEqual(r.ap, [0, 0, 0]);
+  assert.deepEqual(r.bind, [{ mod: 4, gesamt: 4 }, { mod: 8, gesamt: 8 }, { mod: 7, gesamt: 3 }, false, true]);
+});
+
+test('1.158: Prüfrunde – Unterbrechung in der letzten Runde, umgewandelte Aktion, Sprint, Orientieren mit einer Aktion, Merkmal verbilligt', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, o = {}, neu = () => { const h = H.neuerHeld('L'); for (const k of Object.keys(h.eig)) h.eig[k].start = 13; h.kampf.kr.ini = 10; h.kampf.kr.nr = 1; h.kampf.talente = { Schwerter: { taw: 10, at: 5 } }; h.kampf.nk = [{ id: 's', name: 'Schwert', talent: 'Schwerter', tp: '1W6+4', tpkk: '11/4', wmAt: 0, wmPa: 0, ini: 0, dk: 'N', fuehrung: 'normal' }]; h.kampf.waffe = 's'; h.kampf.fk = [{ id: 'b', name: 'Winden-Armbrust', talent: 'Armbrust', ladezeit: '8', leer: true }]; return h; };
+    const kr = (h) => { const n = H.neueKampfrunde(h, () => 0.5); n.aenderung(h); return n.text; };
+    const pr = (h, art = 'AT') => { try { return H.kampfProbe(h, { mod: 0, man: 0, p: {}, sf: {}, art, waffeId: 's', talent: '' }, () => 0.45); } catch (e) { return e.message; } };
+    let h = neu(); H.handlungBuchen(h, 4, 'Zauber'); kr(h); o.a = [h.kampf.kr.lang.rest, pr(h, 'PA').text.includes('unterbrochen')]; const t = structuredClone(h); pr(t, 'PA').aenderung(t); o.a.push(t.kampf.kr.lang, t.kampf.kr.liste); o.a.push(kr(h).includes('Zauber: fertig'), h.kampf.kr.lang);
+    h = neu(); H.langBeginnen(h, { art: 'laden', name: 'Laden', w: 'b' }, 8); kr(h); H.handlungBuchen(h, 2, 'Kurz'); o.b = [h.kampf.kr.liste, h.kampf.kr.lang, h.kampf.fk[0].teil, h.kampf.fk[0].leer];
+    h = neu(); const v = pr(h).meld.rest; H.handlungBuchen(h, 1, 'Blitz'); o.c = v - pr(h).meld.rest;
+    h = neu(); H.bewegenBuchen(h, H.KNOPF_SCHRITT, 0); H.bewegenBuchen(h, 8, 8); o.d = [h.kampf.kr.akt]; H.bewegenBuchen(h, 1, 8); o.d.push(h.kampf.kr.akt, pr(h)); H.bewegenZurueck(h); o.d.push(typeof pr(h));
+    h = neu(); H.aktionBuchen(h, 'at'); h.kampf.kr.ini = 3; H.orientieren(h, () => 0.05).aenderung(h); o.e = [h.kampf.kr.ini, h.kampf.kr.lang.art]; kr(h); o.e.push(h.kampf.kr.ini > 3);
+    h = neu(); h.kampf.kr.nr = 0; h.kampf.kr.reitFehl = true; H.rundeFolgen(h, 1).aenderung(h); o.f = h.kampf.kr.reitFehl;
+    h = neu(); h.kampf.fkm.zielen = 3; H.bewegenBuchen(h, 3, 8); H.aktionUmschalten(h, H.aktionenStand(h).plaetze.find((p) => p.weg)); o.g = [h.kampf.kr.schritt, h.kampf.kr.akt];
+    o.h = [['Einfluss', 'Antimagie'], ['Einfluss', 'Einfluss'], ['Einfluss oder Herrschaft', 'Herrschaft'], ['Elementar (Einzelelement)', 'Elementar (Feuer)'], ['Elementar (Einzelelement)', 'Elementar (gesamt)'], ['Elementar (Eis oder Wasser)', 'Elementar (Feuer)'], ['Elementar (Eis oder Wasser)', 'Elementar (Wasser)'], ['Elementar (Einzelelement außer Eis)', 'Elementar (Eis)'], ['Dämonisch (Domäne nach Wahl)', 'Dämonisch (Blakharaz)'], ['nach Wahl', 'Form'], ['Dämonisch (allgemein)', 'Dämonisch (gesamt)']].map((x) => H.merkmalPasst(...x));
+    o.i = ['Elementar Feuer', 'Blakharaz', 'Elementar'].map(H.merkmalAP); h = neu(); h.sf.Merkmalskenntnis = { bez: 'AP', ziel: 'Einfluss', gez: 0 }; const f = H.erschaffungAbschluss(h).h, a1 = f.ap.ausgegeben; H.sfKauf(f, 'Merkmalskenntnis', null).aenderung(f); o.l = [a1, f.ap.ausgegeben]; o.k = H.manSperre(neu(), 'FK', { id: 3 }, { name: 'Stein, Flasche' });
+    return o;
+  });
+  assert.deepEqual(r.a, [0, true, null, ['pa'], true, null]);
+  assert.deepEqual(r.b, [['x', 'x'], null, 6, true]); assert.equal(r.c, 4);
+  assert.deepEqual([r.d[0], r.d[1], r.d[3]], [1, 2, 'object']); assert.match(r.d[2], /Sprinten/);
+  assert.deepEqual(r.e, [3, 'orientieren', true]); assert.equal(r.f, true); assert.deepEqual(r.g, [0, 0]);
+  assert.deepEqual(r.h, [false, true, true, true, false, false, true, false, true, true, true]);
+  assert.deepEqual(r.l, [200, 0]); assert.deepEqual(r.i, [100, 100, 300]); assert.match(r.k, /nicht mit/);
 });

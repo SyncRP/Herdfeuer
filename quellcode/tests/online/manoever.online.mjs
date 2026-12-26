@@ -144,7 +144,14 @@ test('Abwehr ohne Netz gilt sofort und kommt nach', async () => {
   await setze(`aktionen/${a}/w1`, null);
 });
 
-test('Alrik heilt Berta: der Meister reicht den Zauber weiter', async () => {
+test('Alrik heilt Berta direkt, ohne das Gerät des Meisters', () => heilen(false));
+test('Mit alten Server-Regeln reicht der Meister die Heilung weiter', () => heilen(true));
+async function heilen(alteRegeln) {
+  const sperre = (r) => (r.request().method() === 'PUT' ? r.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"Permission denied"}' }) : r.continue());
+  const direkt = new RegExp(`/aktionen/${b}/`);
+  if (alteRegeln) await S.page.route(direkt, sperre);
+  else await M.page.context().setOffline(true);
+
   await S2.page.evaluate(() => { const l = JSON.parse(localStorage.getItem('dsa41.helden.v1')); l[0].energie.lep = 5; l[0].geaendert = Date.now(); localStorage.setItem('dsa41.helden.v1', JSON.stringify(l)); });
   await S2.page.reload();
   const p = S.page;
@@ -162,6 +169,30 @@ test('Alrik heilt Berta: der Meister reicht den Zauber weiter', async () => {
   await post.getByRole('button', { name: 'Übernehmen' }).click();
   await warteBis(async () => (await held(S2)).energie.lep > 5, 'geheilt');
   await blatt.getByRole('button', { name: /^Fertig/ }).click();
+  await S.page.unroute(direkt);
+  await M.page.context().setOffline(false);
+  await warteBis(async () => !(await party(`aktionen/${a}`)) && !(await party(`aktionen/${b}`)), 'aufgeräumt', 20000);
+}
+
+test('Der Oger bindet das Schwert: seine nächste Attacke leichter, die Abwehr schwerer', async () => {
+  await S.page.locator('.aktion-art').getByRole('button').first().click();
+  await S.page.evaluate(() => globalThis.__herdfeuer.heldAendern((h) => { h.kampf.waffe = 's'; h.kampf.kr.lang = null; })); await S.page.waitForTimeout(400); await S.foto('9-bind');
+  await attacke('');
+  const k = karte(); await k.locator('.switch').first().click();
+  await k.getByText('mit Parierwaffe').waitFor();
+  await wurf(M, 1); await k.getByRole('button', { name: 'Binden', exact: true }).click();
+  await warteBis(async () => (await party('kampf/gegner/g1'))?.bind?.n === 4, 'gebunden');
+  await k.getByRole('button', { name: 'Fertig' }).click();
+  await S.page.keyboard.press('Escape'); await S.page.waitForTimeout(300);
+  await M.page.getByRole('button', { name: 'Aktion', exact: true }).first().click();
+  const f = M.page.locator('.sheet').last();
+  if (await f.locator('.chip', { hasText: 'Alrik' }).count()) await f.locator('.chip', { hasText: 'Alrik' }).click();
+  await f.getByText('gebunden (WdS S. 67): AT +4').waitFor();
+  await M.foto('8-binden');
+  await wurf(M, 5); await f.getByRole('button', { name: /gegen Alrik.* würfeln/ }).click();
+  await S.page.getByText('Deine Waffe ist gebunden: Abwehr +4').waitFor({ timeout: 15000 });
+  await warteBis(async () => !(await party('kampf/gegner/g1'))?.bind, 'verbraucht');
+  await admin('DELETE', `parties/${code}/aktionen`); await M.page.keyboard.press('Escape');
 });
 
 test('Bewusstloser Held steht nicht mehr in der Zugfolge', async () => {

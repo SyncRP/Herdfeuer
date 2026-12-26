@@ -1,11 +1,11 @@
 // Herdfeuer – Meister im Kampf (seit 1.142): Kampf eröffnen, Gegner angreifen lassen, Abwehr, Zauber, Fähigkeiten
 import { heldAendern, heldWerte } from '../app.js';
-import { aktionBuchen } from '../kern/aktionen.js';
+import { aktionNehmen } from '../kern/aktionen.js';
 import { reitAusweichen } from './kampf.js';
 import { mz } from '../zeichen.js';
 import { kachel } from '../zeichen.js';
 import { Fragment, aktHeld, jsx, letzterWurf, partyDaten, partyServer, partySitzung, signal, useEffect, useState, zeigeMeldung } from '../app.js';
-import { gegnerAktionen, gegnerFlieht, gegnerGroesse, gegnerSchutz, lepAbzug, elementFolge, gegnerEig, gegnerProbe, gegnerAbwehr, gegnerAngriffe, gegnerEffekt, gegnerRS, gegnerRunde, trefferAuf, gegnerAttacke, gegnerEigenschaften, gegnerFaehigkeiten, gegnerSchaden, gegnerWesen, gegnerZauber, wundAbzug, zauberFinden } from '../kern/gegner.js';
+import { bindbar, gegnerBinden, gegnerAktionen, gegnerFlieht, gegnerGroesse, gegnerSchutz, lepAbzug, elementFolge, gegnerEig, gegnerProbe, gegnerAbwehr, gegnerAngriffe, gegnerEffekt, gegnerRS, gegnerRunde, trefferAuf, gegnerAttacke, gegnerEigenschaften, gegnerFaehigkeiten, gegnerSchaden, gegnerWesen, gegnerZauber, wundAbzug, zauberFinden } from '../kern/gegner.js';
 import { RechenSchritte } from '../kern/proben.js';
 import { EIGENSCHAFTEN, ZONEN, zauberDaten } from '../kern/werte.js';
 import { G, ModWahl, SchalterFeld, Sheet, SymbolBild, schadenSymbol, WurfErgebnis, probe3W20 } from './bausteine.js';
@@ -69,7 +69,7 @@ function KampfStart({ mit, k, fertig }) {
         // zuerst würfeln alle ihre Initiative, dann beginnt Kampfrunde 1
         neu = k?.aktiv ? { ...k, lage } : { ...(k ?? {}), war: null, aktiv: !0, kr: 1, dran: ids.some((i) => h[i] !== `nicht`) ? `ini` : (kampfReihe({}, k)[0]?.id ?? `ini`), lage };
       // 1.155: überraschte Gegner beginnen mit dem INI-Basiswert ohne Würfel (WdS S. 78)
-      if (!k?.aktiv || gegner !== !!alt.gegner) neu.gegner = Object.fromEntries(Object.entries(neu.gegner ?? {}).filter(([, g]) => g).map(([i, g]) => [i, { ...g, akt: null, malus: 0, ueberr: gegner ? { n: 0 } : null, ...(gegner ? { ini: g.iniBasis || 0 } : {}) }]));
+      if (!k?.aktiv || gegner !== !!alt.gegner) neu.gegner = Object.fromEntries(Object.entries(neu.gegner ?? {}).filter(([, g]) => g).map(([i, g]) => [i, { ...g, akt: null, malus: 0, bind: null, ueberr: gegner ? { n: 0 } : null, ...(gegner ? { ini: g.iniBasis || 0 } : {}) }]));
       kampfSetzen(`kampf`, neu).then(fertig).catch(meldeFehler);
     };
   return jsx(Fragment, { children: [
@@ -118,7 +118,7 @@ function KampfStartWache() {
     }
   }, [kr]);
   // 1.144: Zugende eines Begleiters – die Zugreihe stellt nur der Meister weiter
-  let bitte = s?.rolle === `meister` && k?.aktiv ? Object.entries(d.aktionen ?? {}).find(([, x]) => x?.zugEnde) : null;
+  let bitte = s?.rolle === `meister` && k?.aktiv ? Object.entries(d.aktionen ?? {}).find(([, x]) => x?.zugEnde && (x.zugEnde.art ?? `zugEnde`) === `zugEnde`) : null;
   useEffect(() => {
     if (!bitte) return;
     let [h, x] = bitte;
@@ -147,7 +147,7 @@ function KampfStartWache() {
   useEffect(() => {
     if (kr) for (let [h, x] of Object.entries(d.aktionen ?? {})) for (let [id, a] of Object.entries(x ?? {})) ((a?.art === `angriff` && (a.abwehr?.ok || angriffAlt(a, k))) || (a?.art === `heldAngriff` && a.abwehr?.ok)) && partyServer.value.setzen(s.code, `aktionen/${h}/${id}`, null).catch(() => {});
   }, [kr, k?.dran]);
-  // 1.155: Heilung und Zauber eines Helden für einen Mitspieler laufen über das Gerät des Meisters
+  // 1.155: Heilung für Mitspieler über das Gerät des Meisters, seit 1.158 nur noch mit alten Server-Regeln oder alter App
   let hilfe = s?.rolle === `meister` ? Object.entries(d?.aktionen ?? {}).flatMap(([h, x]) => Object.entries(x ?? {}).filter(([, a]) => a?.art === `hilfe` && a.an).map(([id, a]) => ({ h, id, a }))) : [];
   useEffect(() => {
     for (let { h, id, a } of hilfe) {
@@ -162,7 +162,7 @@ function KampfStartWache() {
 const weitergeleitet = new Set();
 /** Kampf beenden: offene Angriffe und Zauberwirkungen verschwinden mit, damit keine Meldung stehen bleibt */
 async function kampfBeenden(k) {
-  await kampfSetzen(`kampf`, { ...k, aktiv: !1, lage: null, war: null, gegner: Object.fromEntries(Object.entries(k.gegner ?? {}).map(([id, g]) => [id, g && { ...g, effekte: null }])) });
+  await kampfSetzen(`kampf`, { ...k, aktiv: !1, lage: null, war: null, gegner: Object.fromEntries(Object.entries(k.gegner ?? {}).map(([id, g]) => [id, g && { ...g, effekte: null, bind: null }])) });
   for (let [h, x] of Object.entries(partyDaten.value?.aktionen ?? {})) for (let [id, a] of Object.entries(x ?? {})) (!a?.art || [`verworfen`, `angriff`, `heldAngriff`, `zugEnde`, `schaden`].includes(a.art)) && (await kampfSetzen(`aktionen/${h}/${id}`, null));
 }
 
@@ -212,6 +212,8 @@ function HeldAngriff({ h, id, a, k }) {
     [folgeAn, setFolgeAn] = useState({}),
     [tpHand, setTpHand] = useState(null),
     [erg, setErg] = useState(null),
+    // 1.158: der Gegner bindet die Waffe des Helden
+    [bind, setBind] = useState(null),
     [eff, setEff] = useState(a.eff ?? null),
     [effAn, setEffAn] = useState(!!a.eff && !!effektKurz(a.eff)),
     // 1.144: Proben gegen elementare Nebenwirkungen
@@ -228,9 +230,11 @@ function HeldAngriff({ h, id, a, k }) {
     schutz = gegnerSchutz(g);
   let pa = wert ?? Number(g.pa) ?? 0,
     abwehren = (art) => {
-      let r = art === `keine` ? null : gegnerAbwehr({ ...g, pa }, { mod, halb: !!a.halb, art, le: leRegel(), lage: ueberz ? [[`Helden in Überzahl`, -ueberz]] : [] });
+      let b = bind && art === `PA` ? gegnerBinden(Math.max(a.ansage || 0, a.finte || 0), bind) : null,
+        r = art === `keine` ? null : gegnerAbwehr({ ...g, pa }, { mod: b ? mod - (a.finte || 0) + (a.zonePA || 0) + b.mod : mod, halb: !!a.halb, art, le: leRegel(), lage: ueberz ? [[`Helden in Überzahl`, -ueberz]] : [] });
       setErg(r);
       art === `keine` || aktionMerken(a.ziel, `pa`);
+      b && r.ok && b.gesamt > 0 && (gegnerAendern(a.ziel, (x) => ({ ...x, bind: { h, n: b.gesamt } })).catch(meldeFehler), zeigeMeldung(`Waffe gebunden: die nächste Attacke von ${g.name} auf ${a.von} ist um ${b.gesamt} erleichtert, die Abwehr dagegen um ${b.gesamt} erschwert`, !1));
       kampfSetzen(`${pfad}/abwehr`, { art, ok: !!r?.ok, text: r ? r.text : `keine Abwehr`, t: Date.now() }).catch(meldeFehler);
     },
     tp = tpHand ?? a.schaden?.tp ?? 0,
@@ -283,8 +287,11 @@ function HeldAngriff({ h, id, a, k }) {
       akt.pa > 0 && jsx(`div`, { class: `small warn-text`, role: `status`, children: `${g.name} hat in dieser Kampfrunde schon ${akt.pa === 1 ? `eine Abwehr` : `${akt.pa} Abwehraktionen`} verbraucht.` }),
       jsx(Q, { l: `Abwehrwert (PA ${g.pa ?? `–`})`, v: pa, set: setWert, min: 0, max: 40 }),
       jsx(Q, { l: `Erschwernis`, v: mod, set: setMod, min: -20, max: 40 }),
+      !a.fern && a.tal && bindbar(a.tal) && jsx(Wl, { t: `Waffe binden`, s: bind ? `Parade um ${gegnerBinden(Math.max(a.ansage || 0, a.finte || 0), bind).mod} erschwert, danach ${gegnerBinden(Math.max(a.ansage || 0, a.finte || 0), bind).gesamt} Punkte Vorteil` : `nur mit der SF Binden (WdS S. 67)`, children: jsx(SchalterFeld, { checked: !!bind, onChange: (x) => setBind(x ? { parierwaffe: !0, ansage: 0 } : null), label: `Waffe binden` }) }),
+      bind && jsx(Wl, { t: `mit Parierwaffe`, s: `die Erschwernis zählt als Ansage`, children: jsx(SchalterFeld, { checked: bind.parierwaffe, onChange: (x) => setBind({ ...bind, parierwaffe: x }), label: `mit Parierwaffe` }) }),
+      bind && jsx(Q, { l: `Eigene Ansage (nur mit Meisterparade)`, v: bind.ansage, set: (n) => setBind({ ...bind, ansage: n }), min: 0, max: 20 }),
       jsx(`div`, { class: `row angriff-knoepfe`, children: [
-        jsx(`button`, { class: `btn`, onClick: () => abwehren(`PA`), children: a.fern ? `Schildparade` : `Parade` }),
+        jsx(`button`, { class: `btn`, onClick: () => abwehren(`PA`), children: a.fern ? `Schildparade` : bind ? `Binden` : `Parade` }),
         jsx(`button`, { class: `btn`, onClick: () => abwehren(`AW`), children: `Ausweichen` }),
         jsx(`button`, { class: `btn ton`, onClick: () => abwehren(`keine`), children: `Keine Abwehr` }),
       ] }),
@@ -391,7 +398,9 @@ function GegnerAktion({ id, g, mit: helden, k, onTreffer }) {
     [sfAn, setSfAn] = useState(null),
     wirksam = sfAn ?? kannAnsage ? x : Math.floor((x + 1) / 2),
     uzZiel = k?.lage?.uz?.[beglTeilen(ziel || `x`)[0]] ?? k?.lage?.ueberzahl ?? 0,
+    bindN = !a?.fern && g.bind?.n > 0 && g.bind.h === ziel ? g.bind.n : 0,
     zielLage = [
+      ...(bindN ? [[`Waffe von ${name} gebunden (WdS S. 67)`, bindN]] : []),
       ...(mit?.[ziel]?.reitet && !/speer|spieß|hellebarde|pike|partisane|stange|stab\b/i.test(`${a?.n ?? ``}`) ? [[`${name} sitzt zu Pferd (WdS S. 103)`, -3]] : []),
       ...(mit?.[ziel]?.pos === `liegend` ? [[`${name} liegt am Boden`, 3]] : mit?.[ziel]?.pos === `kniend` ? [[`${name} kniet`, 1]] : []),
       ...(uzZiel < 0 && !a?.fern ? [[`Gegner in Überzahl`, 1]] : []),
@@ -404,9 +413,10 @@ function GegnerAktion({ id, g, mit: helden, k, onTreffer }) {
     angreifen = () => {
       let r = gegnerAttacke(g, a, { mod, ansage, x, ueberrascht: ueberr, le: leRegel(), lage: zielLage });
       setErg(r);
+      g.bind && !a.fern && gegnerAendern(id, (x) => ({ ...x, bind: null })).catch(meldeFehler);
       a.auto || ansage === `Passierschlag` || aktionMerken(id, `at`, !r.ok && ansage ? x : 0);
       r.ok &&
-        kampfSetzen(`aktionen/${beglTeilen(ziel)[0]}/${neueId()}`, { art: `angriff`, ...(mit[ziel].begl ? { begl: beglTeilen(ziel)[1], beglName: name } : {}), von: g.name, gid: id, gross: gegnerGroesse(g), rest: r.rest ?? 0, ini: (g.ini ?? 0) - wundAbzug(g), ...(ueberr || a.auto || ansage === `Passierschlag` ? { ohneAbwehr: !0, auto: !!a.auto } : {}), ...(ansage === `Passierschlag` ? { iniWurf: `1W6` } : {}), ...(/gift/i.test(`${a.zusatz} ${a.n}`) && a.sp ? { keineWunde: !0 } : {}), n: a.n, tp: a.tp || ``, tpA: a.tpA, sp: a.sp, zusatz: a.zusatz || ``, krit: r.krit, halb: r.gluck, finte: ansage === `Finte` ? wirksam : 0, plus: ansage === `Wuchtschlag` ? wirksam : 0, fern: !!a.fern, t: Date.now() }).catch(meldeFehler);
+        kampfSetzen(`aktionen/${beglTeilen(ziel)[0]}/${neueId()}`, { art: `angriff`, ...(mit[ziel].begl ? { begl: beglTeilen(ziel)[1], beglName: name } : {}), von: g.name, gid: id, gross: gegnerGroesse(g), rest: r.rest ?? 0, ini: (g.ini ?? 0) - wundAbzug(g), ...(ueberr || a.auto || ansage === `Passierschlag` ? { ohneAbwehr: !0, auto: !!a.auto } : {}), ...(ansage === `Passierschlag` ? { iniWurf: `1W6` } : {}), ...(/gift/i.test(`${a.zusatz} ${a.n}`) && a.sp ? { keineWunde: !0 } : {}), n: a.n, tp: a.tp || ``, tpA: a.tpA, sp: a.sp, zusatz: a.zusatz || ``, krit: r.krit, halb: r.gluck, finte: (ansage === `Finte` ? wirksam : 0) + bindN, ...(bindN ? { bind: bindN } : {}), plus: ansage === `Wuchtschlag` ? wirksam : 0, fern: !!a.fern, t: Date.now() }).catch(meldeFehler);
     };
   if (senden)
     return jsx(Fragment, { children: [
@@ -570,7 +580,7 @@ function KampfAbfragen() {
       if (art === `AW` && h.kampf.reitet) {
         if (!h.talente.Reiten) return zeigeMeldung(`Talent Reiten ist nicht eingetragen.`, !1);
         let x = reitAusweichen(h, heldWerte.value, 4);
-        return ((letzterWurf.value = x), heldAendern((t) => aktionBuchen(t, `pa`), { art: `Reiten`, text: `Ausweichen zu Pferd: ${x.text}` }), antwort(id, { art: `AW`, ok: !!x.ok, text: `Ausweichen zu Pferd: ${x.text}`.slice(0, 160) }));
+        return ((letzterWurf.value = x), heldAendern((t) => aktionNehmen(t, `pa`), { art: `Reiten`, text: `Ausweichen zu Pferd: ${x.text}` }), antwort(id, { art: `AW`, ok: !!x.ok, text: `Ausweichen zu Pferd: ${x.text}`.slice(0, 160) }));
       }
       setOffen({ id, anf: { art, wahl: art === `PA` ? gefuehrteWaffe(h) : null, angriff: { von: a.von, mod: a.finte || 0, halb: !!a.halb, fern: !!a.fern, wurfwaffe: !!a.wurfwaffe, gid: a.gid, rest: a.rest, ini: a.ini, plus: a.plus || 0, fertig: (r, _a, gegen) => antwort(id, { art, ok: !!r.ok && !r.meld?.gegenhalten, ...(gegen ? { gegen } : {}), text: `${r.text}`.slice(0, 160) }) } } });
     },
@@ -602,7 +612,7 @@ function KampfAbfragen() {
     jsx(`div`, { class: `kampf-abfragen`, children: [
     a?.art === `angriff` && jsx(Abfrage, {
       titel: `${a.von} greift ${a.beglName ?? `dich`} an: ${a.n}`,
-      text: [a.halb ? `${a.krit ? `Kritischer Treffer` : `Glückliche Attacke`}: Abwehr nur mit halbem Wert.` : a.begl ? `Die Attacke sitzt.` : `Die Attacke sitzt. Wehrst du sie ab?`, a.finte > 0 && `Finte: Abwehr +${a.finte}.`, !a.begl && paWarum, !richtig && `Wechsle zu deinem Party-Helden, um zu antworten.`, mehr].filter(Boolean).join(` `),
+      text: [a.halb ? `${a.krit ? `Kritischer Treffer` : `Glückliche Attacke`}: Abwehr nur mit halbem Wert.` : a.begl ? `Die Attacke sitzt.` : `Die Attacke sitzt. Wehrst du sie ab?`, a.finte > 0 && `${a.bind ? (a.finte > a.bind ? `Waffe gebunden und Finte` : `Deine Waffe ist gebunden`) : `Finte`}: Abwehr +${a.finte}.`, !a.begl && paWarum, !richtig && `Wechsle zu deinem Party-Helden, um zu antworten.`, mehr].filter(Boolean).join(` `),
       children: richtig && jsx(`div`, { class: `row angriff-knoepfe`, children: [
         a.begl && !a.fern && (h.begleiter ?? []).some((x) => x.id === a.begl && Number(x.pa) > 0) && knopf(`Parade`, () => beglWehr(id, a)),
         !a.begl && !paWarum && (gefuehrteWaffe(h)?.typ !== `fk` || schild) && knopf(`Parade`, () => probe(id, a, `PA`)),

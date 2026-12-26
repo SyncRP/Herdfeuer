@@ -55,9 +55,27 @@ test('Verdeckte Probe: der Spieler sieht kein Ergebnis, der Meister schon', asyn
   await post.getByRole('button', { name: 'Würfeln' }).click();
   await S.page.getByText('verdeckt gewürfelt').first().waitFor({ timeout: 5000 });
   const a = await warteBis(async () => Object.values((await party('anfragen')) ?? {})[0]?.antworten?.[heldId], 'Antwort');
-  assert.match(a.text, /MU|gelungen|misslungen/i);
-  assert.equal(await S.page.getByText(a.text).count(), 0, 'Ergebnis nicht beim Spieler');
-  await M.page.getByText(a.text).first().waitFor({ timeout: 10000 });
+  // 1.158: das Ergebnis steht nur im Bereich des Meisters
+  assert.equal(a.text, 'verdeckt gewürfelt');
+  const v = await warteBis(async () => Object.entries((await admin('GET', `verdeckt/${code}`)) ?? {}).find(([k]) => k.startsWith('probe-'))?.[1], 'verdeckte Antwort');
+  assert.match(v.text, /MU|gelungen|misslungen/i);
+  assert.equal(await S.page.getByText(v.text).count(), 0, 'Ergebnis nicht beim Spieler');
+  await M.page.getByText(v.text).first().waitFor({ timeout: 10000 });
+});
+
+test('Verdeckte Probe ohne Netz: das Ergebnis kommt nach und bleibt verdeckt; „beenden“ räumt auf', async () => {
+  const id = 'netz1', p = S.page;
+  await setze(`anfragen/${id}`, { art: 'Eigenschaft', name: 'KL', mod: 0, an: [heldId], verd: true, t: Date.now() });
+  const post = p.locator('.meister-post', { hasText: 'KL' }); await post.waitFor({ timeout: 15000 });
+  await p.route(/verdeckt\//, (r) => (r.request().method() === 'GET' ? r.continue() : r.abort()));
+  await post.getByRole('button', { name: 'Würfeln' }).last().click();
+  await warteBis(() => party(`anfragen/${id}/antworten/${heldId}`), 'abgehakt'); await p.waitForTimeout(1500);
+  assert.equal((await party(`anfragen/${id}/antworten/${heldId}`)).text, 'verdeckt gewürfelt');
+  await p.unroute(/verdeckt\//);
+  await warteBis(() => admin('GET', `verdeckt/${code}/probe-${id}-${heldId}`), 'nachgereicht', 20000);
+  assert.equal((await party(`anfragen/${id}/antworten/${heldId}`)).text, 'verdeckt gewürfelt');
+  for (let n = await M.page.getByRole('button', { name: 'beenden', exact: true }).count(); n > 0; n--) { await M.page.getByRole('button', { name: 'beenden', exact: true }).first().click(); await M.page.waitForTimeout(700); }
+  await warteBis(async () => !(await admin('GET', `verdeckt/${code}/probe-${id}-${heldId}`)) && !(await party('anfragen')), 'aufgeräumt');
 });
 
 test('Zurück-Taste im Meister-Modus: Hilfe → Einstellungen → Spieltisch', async () => {

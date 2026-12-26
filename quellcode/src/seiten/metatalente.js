@@ -13,7 +13,7 @@ const metaOffen = signal(!1),
     { n: `Ansitzjagd`, p: [`MU`, `IN`, `GE`], t: [...JAGD, `Sich Verstecken`], fk: !0, erg: (x) => `${x} ${x === 1 ? `Tagesration` : `Tagesrationen`} nach 90 Minuten` },
     { n: `Nahrung sammeln`, p: [`MU`, `IN`, `FF`], t: [`Wildnisleben`, `Sinnenschärfe`, `Pflanzenkunde`], ersatz: `Ackerbau`, erg: (x) => `${1 + Math.floor(x / 3)} ${x < 3 ? `Tagesration` : `Tagesrationen`}` },
     { n: `Kräuter suchen`, p: [`MU`, `IN`, `FF`], t: [`Wildnisleben`, `Sinnenschärfe`, `Pflanzenkunde`], erg: (x) => `Fund nach Zoo-Botanica, ${x} TaP*` },
-    { n: `Wache halten`, p: [`MU`, `IN`, `KO`], t: [`Selbstbeherrschung`, `Sinnenschärfe`, `Wildnisleben`], erg: () => `Die Wache verläuft aufmerksam` },
+    { n: `Wache halten`, p: [`MU`, `IN`, `KO`], t: [`Selbstbeherrschung`, `Sinnenschärfe`, `Wildnisleben`], eigen: !0, erg: () => `Die Wache verläuft aufmerksam` },
   ];
 /** Wert: Mittel der Einzeltalente, höchstens das Doppelte des niedrigsten */
 function metaWert(h, m, feld = !1) {
@@ -60,6 +60,7 @@ function MetaFenster() {
     jsx(`h3`, { children: `Jagen, Sammeln, Wache` }),
     jsx(`div`, { class: `chips`, children: META.map((x, i) => jsx(`button`, { type: `button`, class: `chip` + (i === nr ? ` on` : ``), onClick: () => (setNr(i), setErg(null)), children: x.n }, x.n)) }),
     jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: `${m.p.join(` / `)} · ${e.fehlt ? `nicht möglich, es fehlt: ${e.fehlt.join(`, `)}` : `TaW ${e.taw}`}` }),
+    m.eigen && jsx(`div`, { class: `small muted`, children: `Eigene Festlegung der App: Für die Wache nennen die Regelbücher keine feste Probe.` }),
     m.ersatz && jsx(Wl, { t: `Landwirtschaftliche Gegend`, s: `Ackerbau statt Pflanzenkunde`, children: jsx(SchalterFeld, { checked: feld, onChange: setFeld, label: `Landwirtschaftliche Gegend` }) }),
     m.fk && jsx(Q, { l: `Zuschlag des Tiers (unbekannt: +7)`, v: tier, set: setTier, min: -7, max: 20 }),
     m.fk && jsx(`div`, { class: `fl`, children: `Reichweite der Waffe` }),

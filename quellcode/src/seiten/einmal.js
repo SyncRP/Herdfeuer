@@ -8,15 +8,16 @@ const meister = () => partySitzung.value?.rolle === `meister`,
 
 // --- Senden ohne Netz: Angriffe, Abwehr und Schaden gehen nach, sobald die Verbindung wieder da ist ---
 const offenZaehler = signal(0);
-function sicherSenden(pfad, wert, versuch = 0) {
+/** `abgelehnt` springt ein, wenn der Server den Eintrag nicht erlaubt */
+function sicherSenden(pfad, wert, abgelehnt = null, versuch = 0) {
   let code = partySitzung.value?.code;
   return partyServer.value.setzen(code, pfad, wert).then(
     () => (versuch && offenZaehler.value--, !0),
     (e) => {
-      if (!e.netz) return (versuch && offenZaehler.value--, zeigeMeldung(e.message, !1), !1);
+      if (!e.netz) return (versuch && offenZaehler.value--, abgelehnt ? abgelehnt() : (zeigeMeldung(e.message, !1), !1));
       versuch || (offenZaehler.value++, zeigeMeldung(`Keine Verbindung. Wird gesendet, sobald das Netz wieder da ist.`, !1));
       if (versuch > 100 || partySitzung.value?.code !== code) return (offenZaehler.value--, !1);
-      return new Promise((ok) => setTimeout(ok, 3000)).then(() => sicherSenden(pfad, wert, versuch + 1));
+      return new Promise((ok) => setTimeout(ok, 3000)).then(() => sicherSenden(pfad, wert, abgelehnt, versuch + 1));
     },
   );
 }

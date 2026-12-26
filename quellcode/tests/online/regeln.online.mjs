@@ -111,6 +111,19 @@ test('Aktionen, Karten-Marker und Pings: eigener Held', async () => {
   assert.ok(!(await erlaubt(db('PUT', P('bildmarken/b1/h2'), spieler, { x: 1 }))));
 });
 
+test('Hilfe direkt an Mitspieler: nur neue Hilfe, nur im eigenen Namen', async () => {
+  const hilfe = { art: 'hilfeAn', von: 'Alrik', vonId: 'h1', name: 'Balsam', lep: 5, t: 1 };
+  assert.ok(await erlaubt(db('PUT', P('aktionen/h2/x1'), spieler, hilfe)), 'an den Mitspieler');
+  assert.ok(!(await erlaubt(db('PUT', P('aktionen/h2/x1'), spieler, { ...hilfe, lep: 9 }))), 'nicht überschreiben');
+  assert.ok(!(await erlaubt(db('DELETE', P('aktionen/h2/x1'), spieler))), 'nicht löschen');
+  assert.ok(!(await erlaubt(db('PUT', P('aktionen/h2/x2'), spieler, { ...hilfe, vonId: 'h2' }))), 'nicht im fremden Namen');
+  assert.ok(!(await erlaubt(db('PUT', P('aktionen/h2/x3'), spieler, { ...hilfe, vonId: null }))), 'nicht ohne Namen');
+  assert.ok(!(await erlaubt(db('PUT', P('aktionen/h2/x4'), spieler, { ...hilfe, art: 'schaden', tp: 20 }))), 'kein Schaden');
+  assert.ok(!(await erlaubt(db('PUT', P('aktionen/h2/x5'), fremder, hilfe))), 'kein Fremder');
+  assert.ok(!(await erlaubt(db('PUT', P('aktionen/gibtsnicht/x6'), spieler, hilfe))), 'nur an Mitglieder');
+  assert.ok(await erlaubt(db('DELETE', P('aktionen/h2/x1'), spieler2)), 'der Empfänger räumt auf');
+});
+
 test('Online-Speicher: jeder nur seinen eigenen Bereich', async () => {
   assert.ok(await erlaubt(db('PUT', `users/${spieler2.uid}/helden/h2`, spieler2, { name: 'Kervo' })));
   assert.ok((await db('GET', `users/${spieler2.uid}/helden/h2`, spieler2)).daten.name === 'Kervo');

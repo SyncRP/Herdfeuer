@@ -209,6 +209,15 @@ test('Gegner aus dem Kampf: aufstellen, ziehen, Reichweite, Entfernung im Fernka
   await admin('PUT', `parties/${code}/kampf/gegner/g2/aus`, true);
   await warteBis(async () => (await schritt())[0] === 4, 'Entfernung von der Karte');
   assert.equal((await schritt())[1], 0, 'der Held selbst bleibt unverändert');
+  // 1.158: die eigene Figur im Kampf ziehen kostet eine Aktion, Angriff und Abwehr werden schwerer
+  await S.page.evaluate(() => globalThis.__herdfeuer.heldAendern((h) => { h.kampf.kr.ini = 9; h.kampf.kr.nr = 1; h.kampf.kr.liste = []; h.kampf.kr.akt = 0; }));
+  const kr = () => S.page.evaluate(() => JSON.parse(localStorage.getItem('dsa41.helden.v1'))[0].kampf.kr), vor = await party(`kartemarker/${heldId}`);
+  await S.page.locator('nav.bottom').getByText('Spieltisch', { exact: true }).click(); await reiter(S, 'Karte'); await modus(S, 'Marker');
+  await feldTippen(S, vor.c - 2, vor.r);
+  await warteBis(async () => (await kr()).schritt === 2, 'zwei Schritt gebucht');
+  assert.deepEqual((await kr()).liste, ['bew']);
+  await feldTippen(S, vor.c, vor.r);
+  await warteBis(async () => (await kr()).schritt === 4, 'vier Schritt'); assert.equal((await kr()).akt, 1);
   await admin('DELETE', `parties/${code}/kampf`);
   await warteBis(async () => (await schritt())[0] === 0, 'nach dem Kampf keine Entfernung mehr');
 });
@@ -219,7 +228,7 @@ test('Rückgängig überschreibt keinen neueren Zug des Spielers und gilt nicht 
   await ziehen(M, [mitte(13, 9), mitte(13, 11)]);
   await warteBis(async () => (await party(`kartemarker/${heldId}`)).r === 11, 'Meister hat gezogen');
   await admin('PUT', `parties/${code}/kartemarker/${heldId}`, { c: 15, r: 11, t: Date.now() });
-  await p.waitForTimeout(600);
+  await p.waitForTimeout(1500);
   await p.getByRole('button', { name: 'Rückgängig' }).click();
   await p.getByText('inzwischen anders geändert').first().waitFor();
   assert.equal((await party(`kartemarker/${heldId}`)).c, 15, 'der Zug des Spielers bleibt');

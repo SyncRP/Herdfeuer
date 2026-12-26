@@ -1906,7 +1906,9 @@ function Is(e, t, n = Math.random) {
 function Ls(e, t, n) {
   let r = sfAP(e, t),
     i = e.sf[t]?.bez ?? null,
-    a = e.ers.fertig ? (n === `AP` ? r : 0) - (i === `AP` ? r : 0) : 0,
+    // 1.158: Merkmalskenntnis war früher kostenlos; erstattet wird nur, was gebucht wurde
+    mk = /^Merkmalskenntnis/.test(t),
+    a = e.ers.fertig ? (n === `AP` ? r : 0) - (i === `AP` ? (mk ? (e.sf[t].gez ?? 0) : r) : 0) : 0,
     o = e.ap.gesamt - e.ap.ausgegeben - a,
     s =
       n === null
@@ -1929,10 +1931,25 @@ function Ls(e, t, n) {
             : (e.sf[t] = {
                 bez: n,
               }),
+          mk && e.sf[t] && (e.sf[t].gez = n === `AP` && e.ers.fertig ? r : 0),
           (e.ap.ausgegeben += a));
       },
     }
   );
+}
+/** Merkmal, Gelände oder Waffe einer SF; bei der Merkmalskenntnis hängen die Kosten am Merkmal (WdZ S. 26) */
+function sfZielSetzen(name, ziel) {
+  let h = aktHeld.value,
+    alt = sfAP(h, name),
+    neu = sfAP({ ...h, sf: { ...h.sf, [name]: { ...h.sf[name], ziel } } }, name),
+    e = h.sf[name],
+    // beim schon früher erworbenen Merkmal bleibt das Konto, wie es ist
+    d = /^Merkmalskenntnis/.test(name) && e.bez === `AP` && h.ers.fertig && e.gez !== void 0 ? neu - e.gez : 0;
+  if (d > 0 && h.ap.gesamt - h.ap.ausgegeben < d && !confirm(`${name}: ${ziel} kostet ${neu} AP, frei sind ${h.ap.gesamt - h.ap.ausgegeben}. Trotzdem erwerben?`)) return !1;
+  heldAendern((x) => {
+    x.sf[name].ziel = ziel;
+    d && ((x.ap.ausgegeben += d), (x.sf[name].gez = neu));
+  }, d ? { art: `Sonderfertigkeit`, text: `${name}: ${ziel}, ${d > 0 ? `${d} AP ausgegeben` : `${-d} AP erstattet`}` } : void 0);
 }
 
 function zs(e, t) {
@@ -2437,6 +2454,8 @@ function oc(e) {
     (t.ap.gesamt += n - (t.ers.gebucht?.n ?? 0)),
     (t.ap.ausgegeben += r - (t.ers.gebucht?.r ?? 0)),
     (t.ers.gebucht = { n, r }),
+    // 1.158: was für die Merkmalskenntnis gebucht wurde, lässt sich später erstatten
+    Object.keys(t.sf).forEach((k) => /^Merkmalskenntnis/.test(k) && (t.sf[k].gez = t.sf[k].bez === `AP` ? sfAP(t, k) : 0)),
     (t.energie = { lep: null, aup: null, asp: null, kap: null }),
     (t.ers.fertig = !0),
     (t.ers.schritt = 2),
@@ -6200,6 +6219,7 @@ export {
   Ns,
   Is,
   Ls,
+  sfZielSetzen,
   zs,
   Bs,
   Gs,

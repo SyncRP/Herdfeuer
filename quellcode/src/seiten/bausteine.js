@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: bausteine (seit 1.93.4 aus app.js ausgelagert)
+import { umwandelnFrei } from '../kern/manoever.js';
 import { eineHand, rauschTP, reiterMods, reiterTP, reitet } from '../kern/reiter.js';
 import { rueckText, xr } from '../app.js';
 import { patzerFolge } from '../kern/kampf.js';
@@ -85,13 +86,14 @@ import {
   fkEntfIndex,
   fkSchritt,
   fkLadezeit,
+  rauschAusdauer,
   fkReichweiten,
   geschossRegel,
   munitionVorrat,
   munitionAbziehen,
   geschossName,
 } from '../kern/kampf.js';
-import { aktionBuchen, probeBuchen } from '../kern/aktionen.js';
+import { aktionNehmen, imKampf, langUnterbricht, nachHandlung, probeBuchen } from '../kern/aktionen.js';
 import {
   $i,
   Bi,
@@ -860,7 +862,7 @@ function kampftalentWerte(e, t) {
     let a = _n.get(r);
     if (!a) continue;
     let o0 = effektiveBE(a.be, t.beEff),
-      // 1.156: zu Pferd trägt das Tier mit, eBE halbiert (WdS S. 102)
+      // 1.156: zu Pferd trägt das Tier mit, eBE halbiert (WdS S. 103)
       o = reitet(e) && o0 > 0 ? runden(o0 / 2) : o0,
       s = Hr(e, `AT/PA (Wert)`, r),
       // 1.131: Effekte auf den Kampftalentwert; die Punkte gehen in die Attacke (Lanzenreiten kennt nur AT)
@@ -1020,6 +1022,7 @@ function gi(e, t, n = Math.random) {
   {
     let eh = eineHand(e, u === `PA` && t.neben && t.neben !== `keine` ? null : (c?.w ?? l?.w), u === `PA` && t.neben && t.neben !== `keine` ? t.neben : ``);
     if (eh) throw new q(eh);
+    sprintSperre(e);
     if (e.kampf.kr?.rausch === `Blutrausch` && (u === `PA` || u === `AW`)) throw new q(`Im Blutrausch wehrst du nicht ab (WdH S. 261).`);
     if (reitet(e) && u === `PA` && t.neben === `Parierwaffe` && !(reitet(e) === `reiter` && P(e, `Kriegsreiterei`))) throw new q(`Zu Pferd parierst du mit der Parierwaffe nur gegen Reiter und mit Kriegsreiterei (WdS S. 102).`);
     if (reitet(e) && u === `AW`) throw new q(`Zu Pferd weichst du mit einer Reiten-Probe aus (Kampf → Reiterkampf → Ausweichen).`);
@@ -1343,7 +1346,7 @@ function gi(e, t, n = Math.random) {
           text: `Fernkampf vom Pferd: Reiten-Probe misslungen – die Schuss-Aktion ist verloren (kein Sturz). ${o.text}`,
           wuerfel: o.wuerfel,
           schritte: i.schritte,
-          aenderung: (h) => aktionBuchen(h, `at`),
+          aenderung: (h) => aktionNehmen(h, `at`),
         };
     }
   }
@@ -1363,7 +1366,10 @@ function gi(e, t, n = Math.random) {
   let D,
     zielwert = 0,
     // 1.155: Lage des Ziels (am Boden, überrumpelt) gilt nur für diesen Wurf (WdS S. 58)
-    lage = (t.lage ?? []).reduce((z, [n, v]) => (i.z(n, mitVorzeichen(v)), z + v), 0);
+    // 1.158: Bewegen in derselben Kampfrunde erschwert Angriff und Abwehr um 4 (WdS S. 54)
+    bew = u !== `FK` && e.kampf.kr.schritt > 0 && imKampf(e) && !reitet(e) && !aktionFrei(y.name) ? 4 : 0,
+    nach4 = u !== `FK` && !bew && nachHandlung(e) && !aktionFrei(y.name) && !/^umgewandelte/.test(y.name ?? ``) && !umwandelnFrei(e, c?.w?.talent),
+    lage = [...(t.lage ?? []), ...(bew ? [[`Bewegen in dieser Kampfrunde (WdS S. 54)`, -4]] : nach4 ? [[`zweite Aktion nach einer längeren Handlung (WdS S. 54)`, -4]] : [])].reduce((z, [n, v]) => (i.z(n, mitVorzeichen(v)), z + v), 0);
   u === `FK` && t.mod + y.erschw + w > h
     ? (i.z(
         `Erschwernisse (${t.mod + y.erschw + w}) größer als FK-Wert (${h})`,
@@ -1439,6 +1445,9 @@ function gi(e, t, n = Math.random) {
         ce && (J(e, `aup`, -ce), (e.kampf.kr.aup += ce)),
         te && ((e.kampf.mpBonus = 0), (e.kampf.mpNurAT = !1)),
         // 1.134: Ausweichen kostet Initiative (WdS S. 67)
+        u === `AT` && rauschAusdauer(e),
+        // 1.158: geschossen – nachladen und neu zielen
+        u === `FK` && l && imKampf(e) && ((e.kampf.fkm.zielen = 0), fkLadezeit(e, l.w).n > 0 && e.kampf.fk.forEach((w) => w.id === l.w.id && (w.leer = !0))),
         awI && e.kampf.kr.ini != null && (e.kampf.kr.ini -= awI),
         (u === `PA` || u === `AW`) && D.ok && (y.mp || y.mpAT) && ((e.kampf.mpBonus = y.mp || y.mpAT), (e.kampf.mpNurAT = !y.mp)),
         (e.kampf.ansageMalus = D.ok ? 0 : ansageMalus(e, y)),
@@ -1448,6 +1457,8 @@ function gi(e, t, n = Math.random) {
         t && munitionAbziehen(t, P(e, `Eisenhagel`) && Yr.includes(d) ? Math.max(1, e.kampf.fkm.hagel || 1) : 1);
       }
     }));
+  imKampf(e) && langUnterbricht(e, u, t.man, y.name, D.typ === 2 && (u === `PA` || (u === `AW` && !!b))) && (le += ` – ${e.kampf.kr.lang.name} unterbrochen, war noch nicht fertig`);
+  u === `AT` && e.kampf.kr.rausch === `Blutrausch` && (le += ` – Blutrausch: −2 AuP${r.aup <= 2 ? `, damit endet er entkräftet` : ``}`);
   let O = {
     titel: g,
     ok: D.ok,
@@ -1465,6 +1476,10 @@ function gi(e, t, n = Math.random) {
       folgen: y.folgen ?? null,
       iniWurf: y.iniWurf ?? ``,
       hinweis: [y.hinweis, l && u === `FK` && geschossRegel(l.w)?.rs && geschossRegel(l.w).rsF == null && geschossRegel(l.w).rs, y.zone != null && [4, 13, 23].includes(t.man) && `Zone: ${ZONEN[y.zone]}`].filter(Boolean).join(` `),
+      // 1.158: für das Binden durch den Gegner (WdS S. 67)
+      zonePA: y.paPlus ?? 0,
+      ansage: y.name && u === `AT` && !/^Klingen/.test(y.name) ? Math.max(0, y.ansage ?? (y.erschw || 0) - Math.max(0, y.ohne ?? 0)) : 0,
+      tal: u === `AT` ? (c?.w?.talent ?? ``) : ``,
       ohneSchaden: !!y.ohneSchaden,
       ziele: y.ziele ?? 1,
       wurfwaffe: u === `FK` && !!l && ![`Bogen`, `Armbrust`, `Belagerungswaffen`, `Blasrohr`].includes(l.w.talent),
@@ -1630,12 +1645,18 @@ function vi(e, t, n, r = Math.random) {
 }
 
 // 1.133: Eine Wunde senkt die laufende Initiative sofort (WdS S. 55, Kopfwunde zusätzlich 2W6, S. 108)
+/** Wer sprintet, greift nicht an und wehrt nicht ab (WdS S. 54) */
+function sprintSperre(h) {
+  if (h.kampf.kr.sprint && imKampf(h) && !reitet(h)) throw new q(`Beim Sprinten kannst du weder angreifen noch abwehren (WdS S. 54). Zu weit gezogen? Unter „Initiative, Atem holen und mehr“ nimmst du das Bewegen zurück.`);
+}
+const aktionFrei = (name) => name === `Passierschlag`;
 function wundINI(e, vorher, extra) {
   let ini = e.kampf.kr?.ini;
   if (ini == null) return [];
   let d = Math.max(0, vorher - berechneWerte(e).iniEff) + extra;
   if (!d) return [];
   e.kampf.kr.ini = ini - d;
+  extra && (e.kampf.kr.iniWund = (e.kampf.kr.iniWund || 0) + extra);
   return [`Initiative sinkt um ${d} auf ${ini - d}`];
 }
 function yi(e, t, n = Math.random) {
@@ -1834,6 +1855,12 @@ function yi(e, t, n = Math.random) {
   };
 }
 
+/** Reiten-Probe im Kampf mit den üblichen Zuschlägen (WdS S. 101) */
+function reitenInKampf(e, r, n = Math.random) {
+  let a = new RechenSchritte(),
+    x = talentProbe(e, r, `Reiten`, { ohneBE: !0, mod: Ii(e, 0, a) }, n);
+  return { ...x, sturz: !x.ok && (x.typ === -1 || (x.fehl ?? 0) >= 10 || (x.wuerfel ?? []).filter((w) => w.w === 20).length >= 2), schritte: [...a.schritte, ...(x.schritte ?? [])] };
+}
 function initiativeWurf(e, t, n = Math.random) {
   let r = berechneWerte(e),
     i = new RechenSchritte(),
@@ -1882,6 +1909,12 @@ function initiativeWurf(e, t, n = Math.random) {
     regelAn(e, `Ueberzahl`) &&
     (i.z(`Überzahl (${c} Köpfe, WdS S. 80)`, mitVorzeichen(c)), (o += c)),
     i.z(`= INI-Wert`, o));
+  // 1.158: zu Pferd zählt die Hälfte der TaP* einer Reiten-Probe mit (WdS S. 101)
+  let reit = reitet(e) && e.talente?.Reiten ? reitenInKampf(e, r, n) : null,
+    reitPlus = reit?.ok ? runden((reit.punkte ?? 0) / 2) : 0,
+    reitSetzen = (h) => ((h.kampf.kr.reitPlus = reitPlus), (h.kampf.kr.reitFehl = !!reitet(h) && !!reit && !reit.ok), (h.kampf.kr.iniWund = 0)),
+    reitText = reit ? (reit.ok ? `; Reiten-Probe: INI +${reitPlus}` : `; Reiten-Probe misslungen: in dieser Kampfrunde keine Angriffsaktion${reit.sturz ? `. Du stürzt vom Pferd (Reiterkampf → Sturz, WdS S. 100)` : ``}`) : ``;
+  reit && (reit.schritte.forEach((x) => i.z(`Reiten-Probe: ${x.text}`, x.wert)), i.z(`Reiten-Probe: halbe TaP*`, reit.ok ? `+${reitPlus}` : `misslungen`), (o += reitPlus));
   let l = e.kampf.kr;
   if (regelAn(e, `Ueberr`) && l.ueberr) {
     let t = bi(e, r, -2 * l.ueberrN, i, n);
@@ -1899,8 +1932,9 @@ function initiativeWurf(e, t, n = Math.random) {
             },
           ],
           schritte: i.schritte,
-          text: `Initiative (überrascht): ${o} ohne W6 – ${t.text}; zu Beginn jeder weiteren KR erneut (je 2 leichter)`,
+          text: `Initiative (überrascht): ${o} ohne W6 – ${t.text}; zu Beginn jeder weiteren KR erneut (je 2 leichter)${reitText}`,
           aenderung: (e) => {
+            reitSetzen(e);
             ((e.kampf.kr.ueberrPA = 0),
               e.kampf.kr.ueberrN++,
               (e.kampf.kr.ini = o));
@@ -1940,9 +1974,9 @@ function initiativeWurf(e, t, n = Math.random) {
             },
           ],
       schritte: i.schritte,
-      text: `Initiative: ${o} + ${u ? `2W6 (${d}+${f})` : `1W6 (${d})`} = ${p}${p < 0 ? ` – INI unter 0: Angriffsaktion entfällt` : ``}`,
+      text: `Initiative: ${o} + ${u ? `2W6 (${d}+${f})` : `1W6 (${d})`} = ${p}${p < 0 ? ` – INI unter 0: Angriffsaktion entfällt` : ``}${reitText}`,
       aenderung: (e) => {
-        ((e.kampf.kr.ini = p),
+        (reitSetzen(e), (e.kampf.kr.ini = p),
           l.ueberr &&
             ((e.kampf.kr.ueberr = ``),
             (e.kampf.kr.ueberrN = 0),
@@ -1996,7 +2030,7 @@ function Ei(e, t, n = Math.random) {
       titel: `Aktion Taktik`,
       text: `Taktik${t.aufheben ? ` (Überzahl aufheben, +${i})` : ``}: ${o}${e.kampf.kr.taktik ? ` – Hinweis: in diesem Kampf wurde Taktik bereits eingesetzt (einmal pro Kampf)` : ``}. ${a.text}`,
       aenderung: (e) => {
-        ((e.kampf.kr.taktik = !0), aktionBuchen(e, `x`));
+        ((e.kampf.kr.taktik = !0), aktionNehmen(e, `x`));
       },
     }
   );
@@ -2045,6 +2079,8 @@ function Ni(e, t, n = Math.random) {
   am && (i.z(`misslungene Ansage davor (WdS S. 59)`, mitVorzeichen(-am)), (s += am));
   let mpb = t.art === `AT` || !e.kampf.mpNurAT ? e.kampf.mpBonus || 0 : 0;
   mpb && (i.z(`Meisterparade-Bonus aus letzter Parade`, mitVorzeichen(mpb)), (s -= mpb));
+  if (e.kampf.kr.schritt > 0 && imKampf(e) && !reitet(e)) (sprintSperre(e), i.z(`Bewegen in dieser Kampfrunde (WdS S. 54)`, `−4`), (s += 4));
+  else if (nachHandlung(e)) (i.z(`zweite Aktion nach einer längeren Handlung (WdS S. 54)`, `−4`), (s += 4));
   t.mod && i.z(`Erschwernis (eingegeben)`, mitVorzeichen(-t.mod));
   let d = ai(e, t.art, i),
     f = 0;
@@ -2075,7 +2111,8 @@ function Ni(e, t, n = Math.random) {
       })),
       schritte: i.schritte,
       aenderung: (e) => {
-        p.typ === 2 && t.art === `PA` || aktionBuchen(e, t.art === `PA` ? `pa` : `at`);
+        p.typ === 2 && t.art === `PA` || aktionNehmen(e, t.art === `PA` ? `pa` : `at`);
+        t.art === `AT` && rauschAusdauer(e);
         mpb && ((e.kampf.mpBonus = 0), (e.kampf.mpNurAT = !1));
         e.kampf.ansageMalus = p.ok ? 0 : u ? ansageMalus(e, { name: l.name, erschw: u + l.erschw }) : 0;
         bgn && e.magie.blutgeist?.einmal && Object.assign(e.magie.blutgeist, { at: 0, pa: 0, einmal: !1 });
@@ -4169,14 +4206,16 @@ function wirkungDauer(wk) {
   return { rest: m ? Number(m[1]) * (/woche/i.test(m[2]) ? 7 : 1) : Math.max(1, wk.p), einheit };
 }
 // 1.105: Wirkung auf Werte aus dem Katalog – auf den Helden oder einen Begleiter anwenden
-/** 1.155: Zauber und Heilung für Mitspieler – der Meister reicht sie weiter */
+/** 1.158: Zauber und Heilung für Mitspieler gehen direkt an sie; ohne die neuen Server-Regeln reicht der Meister sie weiter */
 function MitspielerHilfe({ h, daten, label, sperre = !1, nachher }) {
   let s = partySitzung.value,
     mit = s?.rolle === `spieler` && s.heldId === h.id ? Object.entries(partyDaten.value?.mitglieder ?? {}).filter(([id, m]) => id !== h.id && m?.held) : [],
     [weg, setWeg] = useState([]);
   if (!mit.length) return null;
   return mit.map(([id, m]) => jsx(`button`, { class: `btn ton`, style: `margin:6px 6px 0 0`, disabled: sperre || weg.includes(id), onClick: () => {
-    sicherSenden(`aktionen/${h.id}/${Date.now().toString(36)}${id.slice(0, 4)}`, JSON.parse(JSON.stringify({ art: `hilfe`, an: id, von: h.name || `Held`, ...daten(), t: Date.now() }))).then((ok) => ok && zeigeMeldung(`An ${m.held} geschickt`, !1));
+    let post = JSON.parse(JSON.stringify({ von: h.name || `Held`, vonId: h.id, ...daten(), t: Date.now() })),
+      nr = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}${h.id.slice(0, 4)}`;
+    sicherSenden(`aktionen/${id}/${nr}`, { ...post, art: `hilfeAn` }, () => sicherSenden(`aktionen/${h.id}/${nr}`, { ...post, art: `hilfe`, an: id })).then((ok) => ok && zeigeMeldung(`An ${m.held} geschickt`, !1));
     (setWeg([...weg, id]), nachher?.());
   }, children: weg.includes(id) ? mz(`${label(m.held)} ✓`) : label(m.held) }, id));
 }
@@ -4425,6 +4464,7 @@ function WirkungBlock({ w }) {
 }
 
 export {
+  reitenInKampf,
   VNWahl,
   gespannWaffe,
   FokusFalle,

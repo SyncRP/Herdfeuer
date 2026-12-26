@@ -71,6 +71,7 @@ import {
 } from './bausteine.js';
 import {
   Ls,
+  sfZielSetzen,
 } from './held.js';
 import {
   mitHelden,
@@ -1284,7 +1285,7 @@ function Hp() {
                               class: `t sf-kopf`,
                               children: [
                                 jsx(`span`, { class: `grow`, children: t.name }),
-                                jsx(`span`, { class: `sf-kosten` + (sfVerbilligt(e, t.name) ? ` verb` : ``), title: sfVerbilligt(e, t.name) ? `Verbilligt durch ${sfVerbilligt(e, t.name).quelle} (halbe Kosten, WdH): ${sfAP(e, t.name)} statt ${t.ap} AP` : `Kosten: ${t.ap} AP, bei Bezahlung mit GP ${Math.ceil(t.ap / 50)} GP`, children: n?.rkp ? `aus ${n.rkp}` : t.ap ? `${sfAP(e, t.name)} AP · ${Math.ceil(sfAP(e, t.name) / 50)} GP${sfVerbilligt(e, t.name) ? ` · ½` : ``}` : `frei` }),
+                                jsx(`span`, { class: `sf-kosten` + (sfVerbilligt(e, t.name) ? ` verb` : ``), title: sfVerbilligt(e, t.name) ? `Verbilligt durch ${sfVerbilligt(e, t.name).quelle} (halbe Kosten, WdH): ${sfAP(e, t.name)} statt ${sfAP(e, t.name) * 2} AP` : /^Merkmalskenntnis/.test(t.name) && !sfAP(e, t.name) ? `je nach Merkmal 100, 200 oder 300 AP (WdZ S. 26)` : `Kosten: ${sfAP(e, t.name)} AP, bei Bezahlung mit GP ${Math.ceil(sfAP(e, t.name) / 50)} GP`, children: n?.rkp ? `aus ${n.rkp}` : /^Merkmalskenntnis/.test(t.name) && !sfAP(e, t.name) ? `100–300 AP` : t.ap || /^Merkmalskenntnis/.test(t.name) ? `${sfAP(e, t.name)} AP · ${Math.ceil(sfAP(e, t.name) / 50)} GP${sfVerbilligt(e, t.name) ? ` · ½` : ``}` : `frei` }),
                                 jsx(WikiLink, { name: t.name }),
                               ],
                             }),
@@ -1300,7 +1301,7 @@ function Hp() {
                             }),
                             n &&
                               // 1.156: Ziel, z. B. Merkmal, Gelände oder Waffe
-                              /\bZiel\b|nach Wahl|Merkmal|Gelände|Akklimat|Waffenmeister|Waffenspez|Talentspez/.test(`${t.name} ${t.text}`) && jsx(`input`, { class: `f`, style: `margin-top:8px`, value: n.ziel ?? ``, placeholder: `Gilt für …`, "aria-label": `Ziel von ${t.name}`, onChange: (ev) => heldAendern((h) => { h.sf[t.name].ziel = ev.target.value.trim(); }) }),
+                              /\bZiel\b|nach Wahl|Merkmal|Gelände|Akklimat|Waffenmeister|Waffenspez|Talentspez/.test(`${t.name} ${t.text}`) && jsx(`input`, { class: `f`, style: `margin-top:8px`, value: n.ziel ?? ``, placeholder: `Gilt für …`, "aria-label": `Ziel von ${t.name}`, onChange: (ev) => sfZielSetzen(t.name, ev.target.value.trim()) === !1 && (ev.target.value = n.ziel ?? ``) }),
                               n &&
                               jsx(`div`, {
                                 class: `seg`,

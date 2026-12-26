@@ -2170,7 +2170,9 @@ async function wuerfeKuerzen(e, t) {
       r = istMeister.value,
       i = Object.entries((t ? verdecktWuerfe.value : partyDaten.value?.wuerfe) ?? {})
         .sort((e, t) => (t[1]?.t ?? 0) - (e[1]?.t ?? 0))
-        .slice(WUERFE_MAX);
+        .slice(WUERFE_MAX)
+        // Ergebnisse noch offener verdeckter Proben bleiben
+        .filter(([k]) => !Object.keys(partyDaten.value?.anfragen ?? {}).some((x) => k.startsWith(`probe-${x}-`)));
     for (let [a, o] of i)
       (r || o?.uid === n) &&
         (t ? await partyServer.value.verdecktSetzen(e, a, null) : await partyServer.value.setzen(e, `wuerfe/${a}`, null));
@@ -2897,11 +2899,12 @@ function MeisterKarte({ mitglieder: mit }) {
                       style: `align-items:center`,
                       children: [
                         jsx(`b`, { class: `grow`, children: `${a.name}${a.mod ? ` ${mitVorzeichen(a.mod)}` : ``}${a.verd ? ` (verdeckt)` : ``}` }),
-                        jsx(`button`, { class: `btn txt`, onClick: () => kampfSetzen(`anfragen/${id}`, null).catch(mm()), children: `beenden` }),
+                        jsx(`button`, { class: `btn txt`, onClick: () => (Object.keys(verdecktWuerfe.value ?? {}).filter((w) => w.startsWith(`probe-${id}-`)).forEach((w) => partyServer.value.verdecktSetzen(partySitzung.value.code, w, null).catch(() => {})), kampfSetzen(`anfragen/${id}`, null).catch(mm())), children: `beenden` }),
                       ],
                     }),
                     an.map((h) => {
-                      let r = a.antworten?.[h];
+                      // 1.158: das Ergebnis einer verdeckten Probe liegt im Bereich, den nur der Meister lesen darf
+                      let r = a.verd ? (verdecktWuerfe.value?.[`probe-${id}-${h}`] ?? a.antworten?.[h]) : a.antworten?.[h];
                       return jsx(
                         `div`,
                         {
@@ -3015,6 +3018,7 @@ function ProbeAnfordern({ an, alle, mit, fertig, empf }) {
       jsx(`datalist`, { id: `probe-liste`, children: liste.map((e) => jsx(`option`, { value: e }, e)) }),
       jsx(ModWahl, { value: mod, onChange: setMod }),
       jsx(Wl, { t: `Verdeckt`, s: `Nur du siehst das Ergebnis`, children: jsx(SchalterFeld, { checked: verd, onChange: setVerd, label: `Verdeckte Probe` }) }),
+      verd && jsx(AlteApp, { an, mit, ab: `1.156.0`, text: (n, viele) => `${n} ${viele ? `haben` : `hat`} eine ältere App. Dort steht das Ergebnis trotzdem auf dem Schirm.` }),
       jsx(`button`, {
         class: `btn block`,
         style: `margin-top:14px`,
@@ -3033,6 +3037,11 @@ function ProbeAnfordern({ an, alle, mit, fertig, empf }) {
   });
 }
 
+/** 1.158: warnt, wenn jemand eine App-Version nutzt, die das noch nicht kann */
+function AlteApp({ an, mit, ab, text }) {
+  let l = an.map((i) => mit?.[i]).filter((m) => m?.held && versionVergleich(ab, m.v || `0`) > 0).map((m) => m.held);
+  return l.length ? jsx(`div`, { class: `small warn-text`, role: `status`, style: `margin-top:8px`, children: text(l.join(`, `), l.length > 1) }) : null;
+}
 // Spieler: Nachrichten des Meisters (Schaden, Zustände, Proben)
 // 1.81: angeforderte Proben können die eigene Spezialisierung nutzen
 function anfrageSpez(h, a) {
@@ -3051,6 +3060,23 @@ function anfrageSfListe(h, a) {
   return l.filter((x) => x.abfrage === `fragen` && !x.eigen);
 }
 
+/** Antwort auf eine Probe des Meisters. Verdeckt geht das Ergebnis in den Bereich, den nur er lesen darf. */
+async function probeAntworten(s, id, a, antwort, name) {
+  let offen = (x) => sicherSenden(`anfragen/${id}/antworten/${s.heldId}`, x),
+    mv = partyDaten.value?.info?.v;
+  if (!a.verd || !partyServer.value.verdecktSetzen || versionVergleich(`1.158.0`, mv || `0`) > 0) return offen(antwort);
+  // erst abhaken, damit niemand zweimal würfelt; danach das Ergebnis, bei Netzausfall mit derselben Kennung noch einmal
+  if (!(await offen({ ok: !1, text: `verdeckt gewürfelt`, t: antwort.t }))) return;
+  for (let v = 0; v < 100 && partySitzung.value?.code === s.code; v++) {
+    try {
+      return void (await partyServer.value.verdecktSetzen(s.code, `probe-${id}-${s.heldId}`, { ...antwort, uid: await meineUid(), von: name || `Held`, titel: a.name, verdeckt: !0 }));
+    } catch (e) {
+      // abgelehnt nach einem Netzfehler heißt: schon angekommen; gleich abgelehnt: der Server kennt den Bereich nicht
+      if (!e.netz) return void (v || offen(antwort));
+      await new Promise((ok) => setTimeout(ok, 3000));
+    }
+  }
+}
 function anfrageWuerfeln(h, a, rnd = Math.random, spez = !1, sf = {}) {
   let w = berechneWerte(h),
     r;
@@ -3118,7 +3144,7 @@ function MeisterPost() {
                         : a.art === `schaden`
                         ? `${a.beglName ? `${a.beglName}: ` : ``}Treffer: ${a.tp} ${a.tpA ? `TP(A)` : `TP`}${a.zone >= 0 ? ` · ${ZONEN[a.zone]}` : ``}${a.rs ? `` : ` · ohne RS`}`
                         : a.art === `hilfeAn`
-                        ? `${a.von} hilft dir: ${a.name}${a.lep ? ` (+${a.lep} LeP)` : ``}${a.wunde ? (Number(a.wunde) > 1 ? `, schließt ${Number(a.wunde)} Wunden` : `, schließt eine Wunde`) : ``}${a.behandlung ? ` (+${a.behandlung} LeP bei der nächsten Regeneration)` : ``}`
+                        ? `${d.mitglieder?.[a.vonId]?.held ?? a.von} hilft dir: ${a.name}${a.lep ? ` (+${a.lep} LeP)` : ``}${a.wunde ? (Number(a.wunde) > 1 ? `, schließt ${Number(a.wunde)} Wunden` : `, schließt eine Wunde`) : ``}${a.behandlung ? ` (+${a.behandlung} LeP bei der nächsten Regeneration)` : ``}`
                         : `${a.beglName ? `${a.beglName}: ` : ``}Zustand: ${a.name}${a.wirkung ? ` (${a.wirkung})` : ``}`,
                   }),
                   a.text && jsx(`div`, { class: `small muted`, children: a.text }),
@@ -3212,9 +3238,7 @@ function MeisterPost() {
                   } catch (e) {
                     r = { ok: !1, text: e.message };
                   }
-                  partyServer.value
-                    .setzen(s.code, `anfragen/${id}/antworten/${s.heldId}`, { ok: !!r.ok, text: String(r.text).slice(0, 160) + (a.verd && a.art === `Zauber` && r.punkte !== void 0 ? ` (Kosten ${r.ok ? `voll` : `halb`})` : ``), punkte: r.punkte ?? null, t: Date.now() })
-                    .catch((e) => zeigeMeldung(e.message, !1));
+                  probeAntworten(s, id, a, { ok: !!r.ok, text: String(r.text).slice(0, 160) + (a.verd && a.art === `Zauber` && r.punkte !== void 0 ? ` (Kosten ${r.ok ? `voll` : `halb`})` : ``), punkte: r.punkte ?? null, t: Date.now() }, h.name);
                 },
                 children: `Würfeln`,
               }),
@@ -4433,8 +4457,22 @@ function PartyRegeln() {
 }
 
 // 1.85: Die eigene Party steht oben (Code, QR, Einladen); Seltenes ist eingeklappt oder steht unten.
+/** 1.158: Einladungslink geöffnet, während schon eine Party läuft */
+function EinladungOffen() {
+  let [weg, setWeg] = useState(!1),
+    c = einladungGemerkt();
+  if (weg || !c || partyListe.value.some((p) => p.code === c)) return null;
+  return jsx(`div`, { class: `card`, children: [
+    jsx(`b`, { children: `Einladung zur Party ${c}` }),
+    jsx(`div`, { class: `small muted`, style: `margin:4px 0 10px`, children: `Deine jetzige Party bleibt erhalten. Du kannst in mehreren sein.` }),
+    jsx(`div`, { class: `row`, style: `gap:8px;justify-content:flex-start`, children: [
+      jsx(`button`, { class: `btn`, onClick: () => lfAktiv(null), children: `Zum Beitritt` }),
+      jsx(`button`, { class: `btn txt`, onClick: () => (einladungVergessen(), setWeg(!0)), children: `Verwerfen` }),
+    ] }),
+  ] });
+}
 function PartySeite() {
-  return partySitzung.value ? jsx(PartyVerbunden, {}) : jsx(Fragment, { children: [jsx(MeinePartys, {}), jsx(PartyBeitreten, {})] });
+  return partySitzung.value ? jsx(Fragment, { children: [jsx(EinladungOffen, {}), jsx(PartyVerbunden, {})] }) : jsx(Fragment, { children: [jsx(MeinePartys, {}), jsx(PartyBeitreten, {})] });
 }
 
 // Checkliste für den Meister, bis die Runde startklar ist (ersetzt den Menüpunkt „Einrichtungs-Assistent“)

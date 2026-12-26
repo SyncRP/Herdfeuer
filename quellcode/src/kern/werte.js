@@ -996,6 +996,7 @@ function effektZeilen(e, k) {
 function eigModListe(e, t) {
   let n = [];
   [`MU`, `KL`, `IN`].includes(t) && n.push(...wzListe(e, `geist`));
+  t === `MU` && e.kampf?.kr?.rausch === `Blutrausch` && n.push([`Blutrausch (WdH S. 261)`, 5]);
   t === `GE` && n.push(...wzListe(e, `ge`));
   [`KO`, `KK`].includes(t) && n.push(...wzListe(e, `kokk`));
   if (t === `KO` && regelAn(e, `Erschoepfung`)) {
@@ -1051,6 +1052,8 @@ function berechneWerte(e) {
     (y.GE -= _.ge),
     (y.KO -= _.kokk + v),
     (y.KK -= _.kokk));
+  // 1.158: Blutrausch hebt den Mut um 5 (WdH S. 261); der AT-Zuschlag steht schon im AT-Basiswert
+  e.kampf.kr?.rausch === `Blutrausch` && (y.MU += 5);
   let b =
       e.magiebegabt ||
       r?.typ === `magie` ||
@@ -1168,7 +1171,7 @@ function berechneWerte(e) {
   let he =
       re +
       me -
-      // zu Pferd zählt die BE für die INI nur halb (WdS S. 102)
+      // zu Pferd zählt die BE für die INI nur halb (WdS S. 103)
       (P(e, `Rüstungsgewöhnung III`) ? Math.floor(pe / 2) : e.kampf.reitet ? runden(pe / 2) : pe) -
       _.ini,
     ge = 0;
@@ -1718,11 +1721,36 @@ function professionGP(name, tiefe = 0) {
     b = (PROFESSION_VORGABEN[name] ?? PROFESSION_VORGABEN[PROF_FIX[name]])?.basis;
   return (p?.gp ?? 0) + (b && b !== name && tiefe < 4 ? professionGP(b, tiefe + 1) : 0);
 }
+/** Gilt die Verbilligung („Einfluss oder Herrschaft“, „Elementar (Einzelelement)“) für dieses Merkmal? */
+function merkmalPasst(vorgabe, ziel) {
+  let v = String(vorgabe ?? ``).toLowerCase(),
+    z = String(ziel ?? ``).toLowerCase(),
+    kopf = /[a-zäöüß]+/.exec(z)?.[0];
+  if (!v || !kopf) return !v;
+  if (!v.includes(kopf.replace(/en$/, ``))) return !merkmalAP(v) && /wahl|beliebig/.test(v);
+  if (!/^(dämonisch|elementar)/.test(kopf)) return !0;
+  let teil = z.replace(kopf, ``).replace(/[^a-zäöüß ]/g, ` `).trim(),
+    gesamt = !teil || /gesamt|allgemein/.test(teil),
+    vTeil = v.slice(v.indexOf(kopf) + kopf.length).replace(/ oder (?!wasser|eis|erz|luft|feuer|humus).*/, ``);
+  if (gesamt) return !/[a-zäöüß]/.test(vTeil.replace(/gesamt|allgemein/g, ``));
+  if (/außer/.test(vTeil) && vTeil.split(`außer`)[1].includes(teil)) return !1;
+  return vTeil.includes(teil) || /einzelelement|ein element|wahl|domäne/.test(vTeil);
+}
 function sfVerbilligt(h, name) {
   let n = String(name).replace(/ \((2|3)\.\)$/, ``);
-  return herkunftVorgaben(h).sfVerb.find((x) => x.name === name || x.name === n) ?? null;
+  return herkunftVorgaben(h).sfVerb.find((x) => (x.name === name || x.name === n) && (n !== `Merkmalskenntnis` || merkmalPasst(x.ziel, h.sf?.[name]?.ziel))) ?? null;
 }
 // AP-Kosten einer SF für diesen Helden (verbilligt = halbe Kosten)
+// 1.158: Merkmalskenntnis 100/200/300 AP je nach Kategorie des Merkmals (WdZ S. 26)
+const DOMAENEN = /blakharaz|belhalhar|charyptoroth|lolgramoth|thargunitoth|amazeroth|nagrach|asfaloth|tasfarelel|belzhorash|mishkhara|agrimoth|belkelel/i;
+function merkmalAP(ziel) {
+  let z = String(ziel ?? ``);
+  if (/^\s*(dämonisch|elementar)/i.test(z)) return /[a-zäöü]/i.test(z.replace(/dämonisch|elementar|gesamt|allgemein/gi, ``)) ? 100 : 300;
+  if (DOMAENEN.test(z)) return 100;
+  if (/limbus|metamagie|temporal/i.test(z)) return 300;
+  if (/antimagie|beschwörung|eigenschaft|einfluss|\bform\b|hellsicht|herrschaft|kraft|objekt|umwelt/i.test(z)) return 200;
+  return /geisterwesen|heilung|herbeirufung|illusion|schaden|telekinese|verständigung|feuer|wasser|luft|erz|humus|\beis\b/i.test(z) ? 100 : 0;
+}
 function sfAP(h, name) {
   let ap = sfDaten.get(name)?.ap ?? 0;
   // K49: Waffenspezialisierung kostet 20 × Aktivierungsfaktor des Kampftalents (WdS S. 76)
@@ -1732,6 +1760,7 @@ function sfAP(h, name) {
       n = [`A*`, `A`, `B`, `C`, `D`, `E`, `F`, `G`, `H`].indexOf(t?.spalte);
     n >= 0 && (ap = 4 * rn.aktivierung[n]);
   }
+  if (!ap && /^Merkmalskenntnis/.test(name)) ap = merkmalAP(h.sf?.[name]?.ziel);
   return sfVerbilligt(h, name) ? Math.ceil(ap / 2) : ap;
 }
 function Vs(e) {
@@ -1786,6 +1815,8 @@ export {
   rkpAnwenden,
   rkpSchluessel,
   sfAP,
+  merkmalAP,
+  merkmalPasst,
   sfVerbilligt,
   EFFEKT_WERTE,
   effektListe,

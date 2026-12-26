@@ -63,7 +63,7 @@ const pfad = (id) => `aktionen/${partySitzung.value.heldId}/${id}`;
 function meldeDaten(t) {
   let m = t?.meld;
   return m
-    ? { finte: m.paPlus, ohneAbwehr: m.ohneAbwehr, treff: m.treff, folgen: m.folgen, iniWurf: m.iniWurf, hinweis: m.hinweis, ohneSchaden: m.ohneSchaden, wurfwaffe: m.wurfwaffe, man: m.name }
+    ? { finte: m.paPlus, ohneAbwehr: m.ohneAbwehr, treff: m.treff, folgen: m.folgen, iniWurf: m.iniWurf, hinweis: m.hinweis, ohneSchaden: m.ohneSchaden, wurfwaffe: m.wurfwaffe, man: m.name, ansage: m.ansage || 0, zonePA: m.zonePA || 0, tal: m.tal || `` }
     : {};
 }
 /** Lage des Ziels, die den eigenen Wurf ändert (WdS S. 58) */

@@ -1,9 +1,13 @@
 // Herdfeuer – Oberfläche: karte (seit 1.93.4 aus app.js ausgelagert)
 import { Zeichen, mz } from '../zeichen.js';
 import { gegnerWesen } from '../kern/gegner.js';
+import { bewegenBuchen, imKampf } from '../kern/aktionen.js';
 import { karteDaten, karteMerken, karteSchreiben, karteTun, karteVergessen, karteVor, karteZurueck, karten, kartenLaden, nebelSetzen, nebelVerdeckt, verlaufLeeren, verlaufStand } from './kartenwerk.js';
 import {
   FARB_NAMEN,
+  aktHeld,
+  heldAendern,
+  heldWerte,
   Fragment,
   HEX_FARBE,
   HEX_GELAENDE,
@@ -603,6 +607,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
       let alt = marker[id],
         dist = alt ? hexAbstand([alt.c, alt.r], cr) : null;
       (schreib([[`kartemarker/${id}`, { c: cr[0], r: cr[1], t: Date.now() }]]),
+        !meister && dist > 0 && aktHeld.value?.id === id && d?.kampf?.aktiv && imKampf(aktHeld.value) && !aktHeld.value.kampf.reitet && heldAendern((h) => bewegenBuchen(h, dist, heldWerte.value.gs), { art: `Kampf`, text: `Bewegen auf der Karte: ${dist} Schritt` }),
         dist !== null && zeigen(`${mitglieder?.[id]?.held || `Marker`}: ${dist} Schritt`));
     },
     // 1.69.1: Treffer über die echte (gedrehte) Objektfläche, kleinstes Objekt zuerst

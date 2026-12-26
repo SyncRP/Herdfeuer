@@ -43,6 +43,9 @@ import { ZielWahl, hilfsZiel, kampfZiel, angriffMelden, gegnerMR, zielFrisch, zi
 const { zauberAufGegner } = gegnerKern;
 import * as aktionenKern from './kern/aktionen.js';
 import { handlungBuchen, imKampf, zauberAktionen } from './kern/aktionen.js';
+import { orientieren } from './kern/kampf.js';
+import { merkmalAP, merkmalPasst } from './kern/werte.js';
+import { Ls as sfKauf, sfZielSetzen } from './seiten/held.js';
 import { KampfAbfragen, iniFehlt } from './seiten/gegnerkampf.js';
 import * as beglKern from './seiten/begleiterkampf.js';
 const { BegleiterIniWache, BegleiterWurf } = beglKern;
@@ -3429,7 +3432,7 @@ function Eo() {
                                 // 1.136: Bezahlung mit LeP (Borbaradianer, je 2 AsP 1 LeP) oder aus dem Blutvorrat
                                 let ganz = n;
                                 // 1.149: Zaubern verbraucht Aktionen der Kampfrunde
-                                k === `zau` && imKampf(t) && handlungBuchen(t, zauberDauerAkt());
+                                k === `zau` && imKampf(t) && handlungBuchen(t, zauberDauerAkt(), Te);
                                 k === `zau` && repOpt.blut && (n = blutZahlen(t, n));
                                 k === `zau` && repOpt.lepZahlen && n > 0 && (J(t, `lep`, -runden(n / 2)), (n = 0));
                                 let vp = k === `zau` && repOpt.pforten ? Math.max(0, n - berechneWerte(t).asp) : 0;
@@ -3472,7 +3475,7 @@ function Eo() {
       // 1.154: ein Doppeltipp schickt den Zauber nur einmal
       if (fertigVon === _) return;
       _ && (fertigVon = _);
-      magisch && !x && (kostenJetzt > 0 ? buchen() : imKampf(t) && heldAendern((h) => handlungBuchen(h, k === `zau` ? zauberDauerAkt() : 2), { art: `Kampf`, text: `${Te}: Aktion verbraucht` }));
+      magisch && !x && (kostenJetzt > 0 ? buchen() : imKampf(t) && heldAendern((h) => handlungBuchen(h, k === `zau` ? zauberDauerAkt() : 2, k === `zau` ? Te : ``), { art: `Kampf`, text: `${Te}: Aktion verbraucht` }));
       if (zg) {
         // 1.155: Schaden nur, wenn der Zauber das Ziel selbst verletzt; Reversalis ohne Standardwirkung
         let revers = /\(Reversalis\)$/.test(wk?.name ?? ``),
@@ -7526,7 +7529,7 @@ var FIREBASE_REGELN = `{
       "wuerfe": { "$w": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || (!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid))" } },
       "bilder": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" } },
       "kampf": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "dran": { ".write": "auth != null && data.exists() && root.child('parties').child($code).child('mitglieder').child(data.val()).child('uid').val() === auth.uid" }, "kr": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child(root.child('parties').child($code).child('kampf/dran').val() + '').child('uid').val() === auth.uid" } },
-      "aktionen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
+      "aktionen": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)", "$a": { ".write": "auth != null && $a !== 'zugEnde' && !data.exists() && newData.child('art').val() === 'hilfeAn' && newData.child('vonId').isString() && root.child('parties').child($code).child('mitglieder').child($id).child('uid').exists() && root.child('parties').child($code).child('mitglieder').child(newData.child('vonId').val()).child('uid').val() === auth.uid" } } },
       "bildmarken": { "$b": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid", "$id": { ".write": "auth != null && root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid" } } },
       "karte": { ".write": "auth != null && root.child('parties').child($code).child('info/meisterUid').val() === auth.uid" },
       "kartemarker": { "$id": { ".write": "auth != null && (root.child('parties').child($code).child('info/meisterUid').val() === auth.uid || root.child('parties').child($code).child('mitglieder').child($id).child('uid').val() === auth.uid)" } },
@@ -10399,6 +10402,10 @@ var Rm = document.getElementById(`app`);
 // Test-Schnittstelle (nur mit ?test in der Adresse)
 /[?&]test\b/.test(location.search) &&
   (globalThis.__herdfeuer = {
+    // 1.158
+    manSperre: mi, merkmalPasst,
+    heldLoeschen: (id) => (heldLoeschenId.value = id),
+    orientieren, neueKampfrunde, merkmalAP, sfKauf, sfZielSetzen,
     // 1.156
     reiterMods,
     reiterSperre,
