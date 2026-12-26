@@ -2145,6 +2145,7 @@ function fkLadezeit(h, w) {
 
 export { orientieren, patzerFolge, patzerAnwenden, fkAusserReichweite, waffenlosFolge, AM_BODEN };
 export {
+  zeitVergeht,
   geschossName,
   munitionVorrat,
   munitionAbziehen,
@@ -2215,3 +2216,19 @@ export {
   Li,
   Ri,
 };
+
+/** 1.157: Zeit außerhalb des Kampfes – laufende Effekte ablaufen lassen; gibt die beendeten Namen zurück */
+function zeitVergeht(h, { stunden = 0, tage = 0 }) {
+  let je = { Aktionen: 1 / 2400, KR: 1 / 1200, Minuten: 1 / 60, SR: 1 / 12, Stunden: 1 },
+    std = stunden + Math.max(0, tage - 1) * 24,
+    ende = [],
+    weiter = (l) =>
+      (l ?? []).flatMap((x) => {
+        if (!(x.rest > 0) || x.rest >= 999) return [x];
+        let rest = x.einheit === `Tage` ? x.rest - tage : je[x.einheit] ? Math.ceil(x.rest - std / je[x.einheit] - 1e-9) : x.rest;
+        return rest > 0 ? [rest === x.rest ? x : { ...x, rest }] : (ende.push(x.name), []);
+      });
+  h.kampf.effekte = weiter(h.kampf.effekte);
+  for (let b of h.begleiter ?? []) b.effekte?.length && (b.effekte = weiter(b.effekte));
+  return ende;
+}

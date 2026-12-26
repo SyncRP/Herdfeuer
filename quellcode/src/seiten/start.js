@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: start (seit 1.93.4 aus app.js ausgelagert)
+import { einladungGemerkt } from '../app.js';
 import { mz } from '../zeichen.js';
 import {
   Af,
@@ -742,7 +743,7 @@ function StartAnmeldung({ kompakt = !1 } = {}) {
     class: `start-anmeldung`,
     children: [
       a && !a.anonym
-        ? jsx(`div`, { class: `small`, children: [`Angemeldet als `, jsx(`b`, { children: a.name || a.email }), ` – Helden und Partys werden mit dem Konto abgeglichen.`] })
+        ? jsx(`div`, { class: `small`, children: [`Angemeldet als `, jsx(`b`, { children: a.name || a.email }), ` – deine Helden werden mit dem Konto abgeglichen. Partys öffnest du auf anderen Geräten mit dem Code.`] })
         : jsx(Fragment, {
             children: [
               !kompakt && jsx(`div`, { class: `start-trenner`, children: jsx(`span`, { children: `Anmelden (freiwillig)` }) }),
@@ -774,8 +775,8 @@ function StartSeite() {
       jsx(`img`, { src: `icon.svg`, alt: ``, width: `76`, height: `76`, class: `start-logo` }),
       jsx(`h1`, { class: `start-titel`, children: `Herdfeuer` }),
       jsx(`p`, { class: `start-sub`, children: `Heldenbogen und Spieltisch für Das Schwarze Auge 4.1` }),
-      Df &&
-        jsx(`div`, { class: `start-einladung`, children: [`Du wurdest zur Party `, jsx(`b`, { children: Df }), ` eingeladen. Lege deinen Helden an – danach trittst du der Party bei.`] }),
+      (Df || einladungGemerkt()) &&
+        jsx(`div`, { class: `start-einladung`, children: [`Du wurdest zur Party `, jsx(`b`, { children: Df || einladungGemerkt() }), ` eingeladen. Lege deinen Helden an – danach trittst du der Party bei.`] }),
       jsx(`div`, { class: `start-frage`, children: `Wie spielst du heute?` }),
       jsx(`button`, {
         class: `start-wahl`,
@@ -789,7 +790,7 @@ function StartSeite() {
               jsx(`span`, { children: `Helden erschaffen oder einlesen, würfeln mit Rechenweg, Kampf, Magie – und einer Party beitreten.` }),
             ],
           }),
-          jsx(`span`, { class: `start-pfeil`, children: `›` }),
+          jsx(`span`, { class: `start-pfeil`, children: mz(`›`) }),
         ],
       }),
       jsx(`button`, {
@@ -804,7 +805,7 @@ function StartSeite() {
               jsx(`span`, { children: `Party gründen, Kampf leiten, Karten und Bilder teilen, NSC würfeln – ohne eigenen Helden.` }),
             ],
           }),
-          jsx(`span`, { class: `start-pfeil`, children: `›` }),
+          jsx(`span`, { class: `start-pfeil`, children: mz(`›`) }),
         ],
       }),
       jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: `Du kannst später jederzeit im Menü „Mehr“ umschalten.` }),
@@ -1078,7 +1079,7 @@ function KontoZeile({ onOeffnen }) {
           jsx(`div`, { class: `s`, children: an ? `Konto, Online-Speicher und Sicherungen` : `Nicht angemeldet – nur auf diesem Gerät` }),
         ],
       }),
-      jsx(`span`, { class: `muted`, children: `›` }),
+      jsx(`span`, { class: `muted`, children: mz(`›`) }),
     ],
   });
 }

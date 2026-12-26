@@ -1395,7 +1395,7 @@ function Gl() {
         }),
       laeuft && !mk && jsx(`div`, { class: `runden-knoepfe`, children: [
         jsx(`button`, { class: `btn ton`, onClick: c, children: `Kampf beenden` }),
-        jsx(`button`, { class: `btn mit-weiter`, onClick: o, children: [`Nächste Runde`, jsx(Zeichen, { z: `weiter` })] }),
+        jsx(`button`, { class: `btn mit-weiter`, onClick: o, children: [`Nächste KR`, jsx(Zeichen, { z: `weiter` })] }),
       ] }),
       laeuft &&
         jsx(`button`, {
@@ -4285,7 +4285,7 @@ function pu() {
           onClick: () => setAuf(!auf),
           children: [
             jsx(`span`, { children: i ? `Fehler` : `Offen` }),
-            jsx(`b`, { style: { color: i ? `var(--bad)` : pr.length ? `var(--warn)` : `var(--ok)` }, children: pr.length ? [pr.length, ` ▾`] : mz(`keine ✓`) }),
+            jsx(`b`, { style: { color: i ? `var(--bad)` : pr.length ? `var(--warn)` : `var(--ok)` }, children: pr.length ? [pr.length, mz(` ▾`)] : mz(`keine ✓`) }),
           ],
         }),
       ],

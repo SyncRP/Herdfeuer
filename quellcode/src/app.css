@@ -27,6 +27,7 @@
   --accent-soft: #f3e6c2;
   --ok: #2e7d32;
   --bad: #c62828;
+  --bad-c: #fff;
   --warn: #995a00;
   --lep: #c42f2f;
   --aup: #3a8f5c;
@@ -63,6 +64,7 @@
   --accent-soft: #3a3120;
   --ok: #7bd88f;
   --bad: #ff8a80;
+  --bad-c: #2a0d0b;
   --warn: #f2b36b;
   --lep: #ff6b6b;
   --aup: #6ccf8e;
@@ -88,6 +90,7 @@
     --accent-soft: #3a3120;
     --ok: #7bd88f;
     --bad: #ff8a80;
+  --bad-c: #2a0d0b;
     --warn: #f2b36b;
     --lep: #ff6b6b;
     --aup: #6ccf8e;
@@ -252,7 +255,7 @@ button {
 }
 .sb-badge {
   background: var(--bad);
-  color: #fff;
+  color: var(--bad-c);
   text-align: center;
   border-radius: 10px;
   min-width: 20px;
@@ -321,7 +324,7 @@ nav.bottom button .ic {
 }
 nav.bottom .badge {
   background: var(--bad);
-  color: #fff;
+  color: var(--bad-c);
   text-align: center;
   border-radius: 9px;
   min-width: 17px;
@@ -440,7 +443,7 @@ h2.sec {
   color: var(--text);
 }
 .btn.txt {
-  color: var(--accent);
+  color: var(--text);
   background: 0 0;
   padding: 10px 12px;
 }
@@ -1349,7 +1352,7 @@ nav.bottom button .ic {
   display: flex;
 }
 .notiz-datum {
-  color: var(--accent);
+  color: var(--muted);
   font-size: var(--fs-hinweis);
   font-weight: 600;
 }
@@ -1510,7 +1513,7 @@ nav.bottom button {
 .zugfolge li { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-top: 1px solid var(--line); }
 .zugfolge li:first-child { border-top: 0; }
 .zugfolge li.eigen { background: var(--accent-soft); border-radius: 10px; }
-.zugfolge .nr { width: 24px; text-align: center; font-weight: 700; color: var(--accent); }
+.zugfolge .nr { width: 24px; text-align: center; font-weight: 700; color: var(--text); }
 
 /* 1.16: Notizbuch */
 .notizbuch { background: #fbf6e6; border-radius: 6px 14px 14px 6px; box-shadow: 0 2px 10px #0002, inset 10px 0 0 #e7dcbc; padding: 0 0 0 30px; position: relative; }
@@ -1919,7 +1922,7 @@ main.mit-leiste { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
 .spaet-zeile { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 10px; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 12px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .spaet-zeile .grow > span { display: block; }
 .ers-erkl { margin: 6px 4px 0; }
-.ers-erkl summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+.ers-erkl summary { cursor: pointer; color: var(--text); font-weight: 600; }
 .ers-erkl div { margin-top: 6px; line-height: 1.45; }
 /* 1.42: Assistent ohne untere Leiste */
 nav.bottom.im-assistent { display: none; }
@@ -2000,7 +2003,7 @@ button.hud-port:active .hud-bild { transform: scale(.95); }
 /* 1.48: aufklappbare Heldenkarte für den Meister */
 .spielkarte-klapp > [role=button] { cursor: pointer; display: block; border-radius: 16px; }
 .spielkarte-klapp > [role=button]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.spielkarte-klapp .klapp-hinweis { text-align: center; color: var(--accent); font-weight: 600; margin: -6px 0 10px; }
+.spielkarte-klapp .klapp-hinweis { text-align: center; color: var(--text); font-weight: 600; margin: -6px 0 10px; }
 .spielkarte-klapp.auf > [role=button] .card { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
 .werte-erweitert { margin-top: -4px; }
 .werte-block { margin-bottom: 14px; }
@@ -2031,7 +2034,7 @@ button.hud-port:active .hud-bild { transform: scale(.95); }
 .nz-leiste::-webkit-scrollbar { display: none; }
 .nz-leiste .nz-knopf { flex: none; min-width: 38px; height: 38px; padding: 0 9px; border: 0; border-radius: 10px; background: transparent; color: var(--text); display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: inherit; font-size: var(--fs-text); cursor: pointer; }
 .nz-leiste .nz-knopf:active, .nz-leiste .nz-knopf.an { background: color-mix(in srgb, var(--accent) 20%, transparent); }
-.nz-leiste .nz-heute { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-weight: 700; }
+.nz-leiste .nz-heute { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); font-weight: 700; }
 .nz-i { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .nz-mark .nz-i { stroke: #d6a700; }
 .nz-buchst { font-size: var(--fs-text); line-height: 1; }
@@ -2130,7 +2133,7 @@ button.hud-port:active .hud-bild { transform: scale(.95); }
 .eff-zeile.endet b { color: var(--bad, #e5534b); }
 .eff-neu { margin-top: 10px; }
 .wurf-statistik { margin: 4px 0 10px; }
-.wurf-statistik summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+.wurf-statistik summary { cursor: pointer; color: var(--text); font-weight: 600; }
 .uebergabe-qr { margin-top: 12px; text-align: center; }
 .sm-zeile { flex-wrap: wrap; }
 .sm-zeile > .grow { flex: 1 0 100%; }
@@ -2196,8 +2199,8 @@ button.hud-port:active .hud-bild { transform: scale(.95); }
 /* 1.56: Meldungen mit laufendem Rand */
 @property --mw { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 .meldung, :root[data-theme="dark"] .meldung { --mc: #e3a008; color: var(--text); border: 2px solid transparent; background: linear-gradient(var(--bg), var(--bg)) padding-box, conic-gradient(from var(--mw), color-mix(in srgb, var(--mc) 45%, transparent) 0 55%, var(--mc) 78%, color-mix(in srgb, var(--mc) 45%, transparent) 100%) border-box; animation: pilleRein .22s ease-out, meldungLauf 2.4s linear infinite; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .meldung { color: var(--text); background: linear-gradient(var(--bg), var(--bg)) padding-box, conic-gradient(from var(--mw), color-mix(in srgb, var(--mc) 45%, transparent) 0 55%, var(--mc) 78%, color-mix(in srgb, var(--mc) 45%, transparent) 100%) border-box; } :root:not([data-theme="light"]) .meldung button { color: var(--accent); } }
-:root[data-theme="dark"] .meldung button, .meldung button { color: var(--accent); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .meldung { color: var(--text); background: linear-gradient(var(--bg), var(--bg)) padding-box, conic-gradient(from var(--mw), color-mix(in srgb, var(--mc) 45%, transparent) 0 55%, var(--mc) 78%, color-mix(in srgb, var(--mc) 45%, transparent) 100%) border-box; } :root:not([data-theme="light"]) .meldung button { color: var(--text); } }
+:root[data-theme="dark"] .meldung button, .meldung button { color: var(--text); }
 .meldung.ok { --mc: #2ea043; }
 .meldung.info { --mc: #e3a008; }
 .meldung.fehler { --mc: #e5534b; }
@@ -2238,7 +2241,7 @@ button.hud-port:active .hud-bild { transform: scale(.95); }
 .neuerungen { font-size: var(--fs-klein); }
 .neuerungen ul { margin: 4px 0 8px; padding-left: 18px; }
 .neuerungen li { margin: 2px 0; }
-.neu-version { font-weight: 700; margin-top: 6px; color: var(--accent); }
+.neu-version { font-weight: 700; margin-top: 6px; color: var(--text); }
 /* 1.60.1: Update-Hinweis wie die Systemmeldungen (App-Hintergrund, grüner laufender Rand) */
 .update-hinweis, :root[data-theme="dark"] .update-hinweis { --mc: #2ea043; color: var(--text); border: 2px solid transparent; background: linear-gradient(var(--bg), var(--bg)) padding-box, conic-gradient(from var(--mw), color-mix(in srgb, var(--mc) 45%, transparent) 0 55%, var(--mc) 78%, color-mix(in srgb, var(--mc) 45%, transparent) 100%) border-box; animation: meldungLauf 2.4s linear infinite; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .update-hinweis { background: linear-gradient(var(--bg), var(--bg)) padding-box, conic-gradient(from var(--mw), color-mix(in srgb, var(--mc) 45%, transparent) 0 55%, var(--mc) 78%, color-mix(in srgb, var(--mc) 45%, transparent) 100%) border-box; } }
@@ -2255,7 +2258,7 @@ button.hud-port:active .hud-bild { transform: scale(.95); }
 .neu-punkte li { display: contents; }
 .neu-punkte li > span:last-child { line-height: 1.45; }
 .neu-art { align-self: start; justify-self: start; font-size: var(--fs-mini); font-weight: 700; line-height: 1; padding: 4px 8px; border-radius: 999px; margin-top: 1px; border: 1px solid currentColor; }
-.neu-art.neu { color: var(--accent); }
+.neu-art.neu { color: var(--text); }
 .neu-art.besser { color: var(--ok); }
 .neu-art.fix { color: var(--muted); }
 .neu-aelter { margin-top: 14px; }
@@ -2349,7 +2352,7 @@ button.hud-port:active .hud-bild { transform: scale(.95); }
 .nz-reiter::-webkit-scrollbar { display: none; }
 .nz-reiter-knopf { flex: none; border: 1px solid transparent; border-bottom: 0; border-radius: 10px 10px 0 0; background: transparent; color: var(--muted); font: inherit; font-size: var(--fs-klein); font-weight: 600; padding: 7px 12px; cursor: pointer; white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 .nz-reiter-knopf.an { background: var(--surface2); color: var(--text); border-color: var(--line); box-shadow: inset 0 2px 0 var(--accent); }
-.nz-reiter-neu { color: var(--accent); }
+.nz-reiter-neu { color: var(--text); }
 .nz-reiter-name { flex: none; width: 150px; font: inherit; font-size: var(--fs-klein); font-weight: 600; padding: 6px 10px; border-radius: 10px 10px 0 0; border: 1px solid var(--accent); background: var(--surface2); color: var(--text); }
 .nz-reiter-info { display: flex; align-items: center; gap: 6px; font-size: var(--fs-hinweis); margin: -2px 0 8px; }
 /* 1.78: Tinte im Dunkelmodus nicht von der alten Notizbuch-Regel überschreiben lassen (heller Text auf hellem Papier) */
@@ -2441,7 +2444,7 @@ button.check-punkt:focus-visible { outline: 2px solid var(--accent); outline-off
 .imp-tabelle th, .imp-tabelle td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--line); }
 .imp-tabelle th:first-child { text-align: left; }
 .imp-tabelle thead th { font-weight: 500; color: var(--muted); font-size: 0.85em; }
-.imp-tabelle tr.abw td:nth-child(2) { color: var(--accent); font-weight: 600; }
+.imp-tabelle tr.abw td:nth-child(2) { color: var(--text); font-weight: 600; }
 .imp-offen { border-left: 3px solid var(--accent); }
 .imp-spez { margin: 12px 0 4px; padding-top: 12px; border-top: 1px solid var(--line); }
 
@@ -2475,7 +2478,7 @@ html.scroll-gesperrt { overflow: hidden; }
 .ers-schritte button:disabled { opacity: .55; }
 .ers-schritte .nr { width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; font-size: var(--fs-mini); font-weight: 700; background: var(--surface2); font-variant-numeric: tabular-nums; }
 .ers-schritte .fertig button { color: var(--text); }
-.ers-schritte .fertig .nr { background: var(--accent-soft); color: var(--accent); }
+.ers-schritte .fertig .nr { background: var(--accent-soft); color: var(--text); }
 .ers-schritte .akt button { background: var(--accent-soft); color: var(--text); font-weight: 600; }
 .ers-schritte .akt .nr { background: var(--accent); color: var(--surface); }
 .ers-schritte button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -2493,7 +2496,7 @@ html.scroll-gesperrt { overflow: hidden; }
 .ers-problemliste li.offen::before { color: var(--warn); }
 .ers-lead { margin: 4px 2px 12px; line-height: 1.5; }
 .ers-hilfe { margin: 2px 2px 12px; font-size: var(--fs-klein); color: var(--muted); }
-.ers-hilfe summary { cursor: pointer; color: var(--accent); font-weight: 600; list-style: none; }
+.ers-hilfe summary { cursor: pointer; color: var(--text); font-weight: 600; list-style: none; }
 .ers-hilfe summary::-webkit-details-marker { display: none; }
 .ers-hilfe summary::before { content: 'ⓘ '; }
 .ers-hilfe[open] summary { margin-bottom: 6px; }
@@ -2502,12 +2505,12 @@ html.scroll-gesperrt { overflow: hidden; }
 .ers-punkt + .ers-punkt { border-top: 1px solid var(--line); }
 .ers-punkt .t { font-weight: 600; }
 /* Wiki-Links und SF-Kosten */
-.wiki-link { flex: none; align-self: center; font-size: var(--fs-mini); font-weight: 600; color: var(--accent); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; margin: 0 6px; }
+.wiki-link { flex: none; align-self: center; font-size: var(--fs-mini); font-weight: 600; color: var(--text); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; margin: 0 6px; }
 .wiki-link:focus-visible { outline: 2px solid var(--accent); }
 .sf-kopf { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .sf-kopf > .grow { flex: 1 1 9em; overflow-wrap: anywhere; }
 h1, h2, h3, .t, .hud, .sb-held, .kopf-name { overflow-wrap: anywhere; }
-.sf-kosten { flex: none; font-size: var(--fs-hinweis); font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 2px 8px; font-variant-numeric: tabular-nums; }
+.sf-kosten { flex: none; font-size: var(--fs-hinweis); font-weight: 600; color: var(--text); background: var(--accent-soft); border-radius: 999px; padding: 2px 8px; font-variant-numeric: tabular-nums; }
 .eff-werte { margin-top: 8px; }
 .eff-wert { align-items: center; gap: 8px; padding: 4px 0; }
 .eff-chip { background: var(--accent-soft); color: var(--text); }
@@ -2527,7 +2530,7 @@ h1, h2, h3, .t, .hud, .sb-held, .kopf-name { overflow-wrap: anywhere; }
 .vorgaben { background: var(--surface2); border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
 .vorgaben-kopf { font-weight: 600; margin-bottom: 6px; }
 .vorgaben-wahl { margin-top: 8px; }
-.rkp-marke { margin-left: 6px; font-size: var(--fs-mini); font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 1px 7px; vertical-align: 1px; }
+.rkp-marke { margin-left: 6px; font-size: var(--fs-mini); font-weight: 600; color: var(--text); background: var(--accent-soft); border-radius: 999px; padding: 1px 7px; vertical-align: 1px; }
 .sf-kosten.verb { background: color-mix(in srgb, var(--ok) 18%, var(--surface)); color: var(--ok); }
 .lage-achtung { background: color-mix(in srgb, var(--bad) 14%, var(--surface)); border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; font-size: var(--fs-klein); }
 .glueck-titel { font-weight: 600; margin: 10px 0 2px; }
@@ -2583,7 +2586,6 @@ h1, h2, h3, .t, .hud, .sb-held, .kopf-name { overflow-wrap: anywhere; }
 .vorgaben-wahl .f { width: 100%; }
 
 /* 1.122: Marke im hellen Design kräftiger (Kontrast ≥ 4,5) */
-.rkp-marke { color: color-mix(in srgb, var(--accent) 80%, var(--text, currentColor)); }
 
 /* 1.141: Magie – Favoritenzeile, Schrittfolge */
 .sm-leiste { display: flex; align-items: center; gap: 8px; min-height: 48px; margin: 8px 0; padding: 2px 4px 2px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
@@ -2665,7 +2667,7 @@ body:has(.m-spalten) .topbar { max-width: none; padding-inline: max(24px, calc(5
 .kampf-abfragen > .angriff-post.warte { border-left-color: var(--line); background: var(--surface); }
 .kampf-abfragen > .angriff-post.ok { border-left-color: var(--ok); background: color-mix(in srgb, var(--ok) 16%, var(--surface)); }
 .kampf-abfragen > .meister-post { outline: 0; }
-.ziel-frage { color: var(--accent); font-weight: 600; }
+.ziel-frage { color: var(--text); font-weight: 600; }
 .chips + .chips { margin-top: 10px; }
 .zugfolge li.fertig { opacity: .6; }
 /* 1.142: Karte zuerst, Auswahl darunter als wischbare Zeile */
@@ -2843,7 +2845,7 @@ main:has(.m-spalten:not(.eine)) { padding-bottom: 0; }
 /* 1.147: zwei Spalten ohne untere Leiste */
 nav.bottom.weg { display: none; }
 .kopf-mehr { position: relative; }
-.kopf-mehr .badge { position: absolute; top: 0; right: 4px; min-width: 16px; padding: 1px 4px; border-radius: 9px; background: var(--bad); color: #fff; font-size: var(--fs-mini); line-height: 1.2; }
+.kopf-mehr .badge { position: absolute; top: 0; right: 4px; min-width: 16px; padding: 1px 4px; border-radius: 9px; background: var(--bad); color: var(--bad-c); font-size: var(--fs-mini); line-height: 1.2; }
 body:has(nav.bottom.weg) .wurf-pille { bottom: 14px; }
 body:has(nav.bottom.weg) { --pille-unten: 14px; }
 /* 1.148: gezeichnete Zeichen statt Emojis, in Schriftgröße */
@@ -2956,3 +2958,13 @@ body:has(.hex-voll) .kampf-abfragen { position: fixed; inset: calc(env(safe-area
 .notiz-pille.weg { transform: translateY(24px); opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .notiz-pille { transition: none; } }
 body { overflow-wrap: break-word; }
+
+/* 1.157: am Laptop sind Knöpfe nur so breit wie ihr Text */
+@media (min-width: 700px) {
+  .ers-nav { justify-content: flex-end; }
+  .ers-nav .btn, .kampf-abfragen .btn, .angriff-post .btn, .sheet .row > .btn.grow { flex: 0 0 auto; }
+  .sheet .btn.block:not(.txt) { width: fit-content; }
+}
+.meldung { top: calc(env(safe-area-inset-top) + 66px); }
+.ansage { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.tal-pfeil svg.i, .klapp-hinweis svg.i, .muted > svg.i.zi { vertical-align: -3px; }

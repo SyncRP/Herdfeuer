@@ -1,4 +1,5 @@
 // Herdfeuer – Meister im Kampf (seit 1.142): Kampf eröffnen, Gegner angreifen lassen, Abwehr, Zauber, Fähigkeiten
+import { mz } from '../zeichen.js';
 import { kachel } from '../zeichen.js';
 import { Fragment, aktHeld, jsx, letzterWurf, partyDaten, partyServer, partySitzung, signal, useEffect, useState, zeigeMeldung } from '../app.js';
 import { gegnerAktionen, gegnerFlieht, gegnerGroesse, gegnerSchutz, lepAbzug, elementFolge, gegnerEig, gegnerProbe, gegnerAbwehr, gegnerAngriffe, gegnerEffekt, gegnerRS, gegnerRunde, trefferAuf, gegnerAttacke, gegnerEigenschaften, gegnerFaehigkeiten, gegnerSchaden, gegnerWesen, gegnerZauber, wundAbzug, zauberFinden } from '../kern/gegner.js';
@@ -405,7 +406,7 @@ function GegnerAktion({ id, g, mit: helden, k, onTreffer }) {
     };
   if (senden)
     return jsx(Fragment, { children: [
-      jsx(`button`, { class: `btn txt`, style: `padding-left:0`, onClick: () => setSenden(null), children: `‹ ${g.name}` }),
+      jsx(`button`, { class: `btn txt`, style: `padding-left:0`, onClick: () => setSenden(null), children: [mz(`‹`), ` ${g.name}`] }),
       senden.art === `probe`
         ? jsx(ProbeAnfordern, { an: ziel ? [beglTeilen(ziel)[0]] : Object.keys(helden ?? {}), alle: !ziel, mit, fertig: () => (setSenden(null), zeigeMeldung(`Probe angefordert`, !1)) })
         : jsx(SchadenSenden, { an: ziel ? [ziel] : ids.filter((i) => !mit[i].begl), mit, vor: senden, fertig: () => setSenden(null) }),

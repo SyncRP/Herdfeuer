@@ -1010,7 +1010,7 @@ function HudZustand({ kopf: e = !0, onErholung: _erhOeffnen }) {
                               class: `chip warn chip-knopf`,
                               "aria-label": `${e} – Auswirkungen anzeigen`,
                               onClick: () => setWundSheet(!0),
-                              children: [e, ` ›`],
+                              children: [e, mz(` ›`)],
                             },
                             e,
                           )

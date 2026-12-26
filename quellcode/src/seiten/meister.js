@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: meister (seit 1.93.4 aus app.js ausgelagert)
+import { GegnerForm } from './party.js';
 import { tpZerlegen } from '../kern/gegner.js';
 import { wesenIni } from '../kern/wesen.js';
 import { GeraetWache } from './einmal.js';
@@ -251,9 +252,9 @@ function Kalender() {
       jsx(`div`, {
         class: `kal-kopf`,
         children: [
-          jsx(`button`, { class: `icon-btn`, "aria-label": `vorheriger Monat`, onClick: () => blaettern(-1), children: `‹` }),
+          jsx(`button`, { class: `icon-btn`, "aria-label": `vorheriger Monat`, onClick: () => blaettern(-1), children: mz(`‹`) }),
           jsx(`div`, { class: `grow`, style: `text-align:center`, children: [jsx(`b`, { children: AV_MONATE[vm][0] }), vm < 12 && jsx(`span`, { class: `small muted`, children: ` · ${AV_MONATE[vm][1]}` }), jsx(`div`, { class: `small muted`, children: `${vj} BF` })] }),
-          jsx(`button`, { class: `icon-btn`, "aria-label": `nächster Monat`, onClick: () => blaettern(1), children: `›` }),
+          jsx(`button`, { class: `icon-btn`, "aria-label": `nächster Monat`, onClick: () => blaettern(1), children: mz(`›`) }),
         ],
       }),
       ansicht && (vj !== k.j || vm !== k.m) && jsx(`button`, { class: `btn txt block`, onClick: () => (setAnsicht(null), setWahl(null)), children: `Zurück zu heute` }),
@@ -449,7 +450,7 @@ function Meisterschirm() {
           {
             class: `card schirm-karte`,
             children: [
-              jsx(`button`, { class: `schirm-kopf`, onClick: () => (schirmOffen.value = offen && !q ? `` : t), children: [jsx(`b`, { class: `grow`, children: t }), jsx(`span`, { class: `muted`, children: offen ? `▾` : `▸` })] }),
+              jsx(`button`, { class: `schirm-kopf`, onClick: () => (schirmOffen.value = offen && !q ? `` : t), children: [jsx(`b`, { class: `grow`, children: t }), jsx(`span`, { class: `muted`, children: mz(offen ? `▾` : `▸`) })] }),
               offen &&
                 jsx(Fragment, {
                   children: [
@@ -513,6 +514,7 @@ function NscKarte() {
   let [her, setHer] = useState(``),
     [gs, setGs] = useState(``),
     [akt, setAkt] = useState(null),
+    [geg, setGeg] = useState(null),
     liste = nscListe.value;
   return jsx(`div`, {
     class: `card`,
@@ -532,7 +534,7 @@ function NscKarte() {
           class: `list`,
           style: `margin-top:10px`,
           children: liste.map((n) =>
-            jsx(`button`, { class: `item`, style: `text-align:left;width:100%`, onClick: () => setAkt({ ...n, _alt: !0 }), children: [jsx(`div`, { class: `grow`, children: [jsx(`div`, { children: n.name }), jsx(`div`, { class: `small muted`, children: `${n.beruf} · ${n.herkunft} · ${n.alter} J.` })] }), `›`] }, n.id),
+            jsx(`button`, { class: `item`, style: `text-align:left;width:100%`, onClick: () => setAkt({ ...n, _alt: !0 }), children: [jsx(`div`, { class: `grow`, children: [jsx(`div`, { children: n.name }), jsx(`div`, { class: `small muted`, children: `${n.beruf} · ${n.herkunft} · ${n.alter} J.` })] }), mz(`›`)] }, n.id),
           ),
         }),
       jsx(Sheet, {
@@ -559,13 +561,15 @@ function NscKarte() {
                 class: `row`,
                 style: `gap:8px;margin-top:14px`,
                 children: [
+                  // 1.157: mit eigenen Werten in den Kampf
+                  partySitzung.value && jsx(`button`, { class: `btn ton grow`, onClick: () => (setGeg({ id: null, name: akt.name || `NSC`, lepMax: 30, at: 12, pa: 8, rs: 1, ws: 6, iniBasis: 10, iniWurf: `1W6`, ini: null, tp: `1W6+4`, notiz: [akt.beruf, akt.eigenart].filter(Boolean).join(`, `) }), setAkt(null)), children: `In den Kampf` }),
                   !akt._alt && jsx(`button`, { class: `btn ton grow`, onClick: () => setAkt(nscErzeugen({ herkunft: her, geschlecht: gs })), children: `Neu würfeln` }),
-                  akt._alt && jsx(`button`, { class: `btn ton grow`, style: `color:var(--bad)`, onClick: () => (nscSpeichern(liste.filter((e) => e.id !== akt.id)), setAkt(null)), children: `Löschen` }),
+                  akt._alt && jsx(`button`, { class: `btn ton grow`, style: `color:var(--bad)`, onClick: () => { let alt = liste; nscSpeichern(liste.filter((e) => e.id !== akt.id)); setAkt(null); zeigeMeldung(`${akt.name} gelöscht`, () => nscSpeichern(alt)); }, children: `Löschen` }),
                   jsx(`button`, {
                     class: `btn grow`,
                     onClick: () => {
                       let { _alt, ...n } = akt;
-                      (nscSpeichern([n, ...liste.filter((e) => e.id !== n.id)]), setAkt(null));
+                      (nscSpeichern([{ ...n, name: n.name?.trim() || `NSC` }, ...liste.filter((e) => e.id !== n.id)]), setAkt(null));
                     },
                     children: `Speichern`,
                   }),
@@ -574,6 +578,7 @@ function NscKarte() {
             ],
           }),
       }),
+      jsx(Sheet, { open: !!geg, onClose: () => setGeg(null), children: geg && jsx(GegnerForm, { g: geg, set: setGeg, k: partyDaten.value?.kampf }) }),
     ],
   });
 }
@@ -693,7 +698,7 @@ function MeisterApp() {
             onClick: () => (meisterProfilOffen.value = !0),
             "aria-label": `Profilmenü`,
             children: [
-              jsx(`h1`, { children: [`Meister `, jsx(`span`, { class: `muted`, style: `font-size:var(--fs-text)`, children: `▾` })] }),
+              jsx(`h1`, { children: [`Meister `, jsx(`span`, { class: `muted`, style: `font-size:var(--fs-text)`, children: mz(`▾`) })] }),
               jsx(`span`, { class: `sub`, children: s ? d?.info?.name || `Party ${s.code}` : `keine Party geöffnet` }),
             ],
           }),
@@ -716,7 +721,7 @@ function MeisterApp() {
               jsx(`button`, {
                 class: `item`,
                 onClick: () => ((meisterProfilOffen.value = !1), setze(`party`)),
-                children: [jsx(`div`, { class: `grow`, children: [jsx(`div`, { class: `t`, children: `Party wählen` }), jsx(`div`, { class: `s`, children: s ? d?.info?.name || `Party ${s.code}` : `keine Party geöffnet` })] }), jsx(`span`, { class: `muted`, children: `›` })],
+                children: [jsx(`div`, { class: `grow`, children: [jsx(`div`, { class: `t`, children: `Party wählen` }), jsx(`div`, { class: `s`, children: s ? d?.info?.name || `Party ${s.code}` : `keine Party geöffnet` })] }), jsx(`span`, { class: `muted`, children: mz(`›`) })],
               }),
             ],
           }),
@@ -728,7 +733,7 @@ function MeisterApp() {
           neben[sicht] &&
             jsx(Fragment, {
               children: [
-                jsx(`button`, { class: `btn txt`, style: `padding-left:0`, onClick: () => setze([`konto`, `hilfe`, `fehler`].includes(sicht) ? `einst` : `tisch`), children: `‹ Zurück` }),
+                jsx(`button`, { class: `btn txt`, style: `padding-left:0`, onClick: () => setze([`konto`, `hilfe`, `fehler`].includes(sicht) ? `einst` : `tisch`), children: mz(`‹ Zurück`) }),
                 sicht !== `setup` && jsx(`h2`, { style: `margin:4px 4px 12px;font-size:var(--fs-seite)`, children: neben[sicht] }),
               ],
             }),
@@ -807,10 +812,9 @@ function MeldungZeile() {
   return m
     ? jsx(`div`, {
         class: `meldung ` + (m.art || `info`),
-        role: m.art === `fehler` ? `alert` : `status`,
         children: [
           jsx(`span`, { children: m.text }),
-          m.undo && jsx(`button`, { onClick: xr, children: `Rückgängig` }),
+          m.undo && jsx(`button`, { onClick: () => (typeof m.undo === `function` ? (m.undo(), (meldungAktuell.value = null)) : xr()), children: `Rückgängig` }),
           jsx(`button`, { "aria-label": `schließen`, onClick: () => (meldungAktuell.value = null), children: mz(`✕`) }),
         ],
       }, m.id)
@@ -830,7 +834,7 @@ function HeldLoeschenDialog() {
         class: `row`,
         children: [
           jsx(`button`, { class: `btn ton grow`, onClick: sheetSchliessen, children: `Abbrechen` }),
-          jsx(`button`, { class: `btn grow`, style: `background:var(--bad);color:#fff`, onClick: () => (hr(h.id), sheetSchliessen()), children: `Löschen` }),
+          jsx(`button`, { class: `btn grow`, style: `background:var(--bad);color:var(--bad-c)`, onClick: () => (hr(h.id), sheetSchliessen()), children: `Löschen` }),
         ],
       }),
     ],
@@ -1149,9 +1153,12 @@ function sitzungsEreignisse(a, b) {
   for (let [hid, akt] of Object.entries(b.aktionen ?? {}))
     for (let id of neu(a.aktionen?.[hid], akt)) {
       let x = akt[id];
-      if (x.art === `rast`) {
+      if (![`rast`, `schaden`, `zustand`, `auffuellen`, `hilfeAn`].includes(x?.art) && !(x?.art == null && x?.name)) continue;
+      if (x.art === `auffuellen`) ev.push(`Alles aufgefüllt bei ${name(hid)}`);
+      else if (x.art === `hilfeAn`) ev.push(`${x.von} hilft ${name(hid)}: ${x.name}`);
+      else if (x.art === `rast`) {
         gesehen.has(id) || (gesehen.add(id), ev.push(`🌙 Nachtruhe für die Gruppe`));
-      } else ev.push(x.art === `schaden` ? `Treffer an ${name(hid)}: ${x.tp} ${x.tpA ? `TP(A)` : `TP`}${x.text ? ` – ${x.text}` : ``}` : `Zustand an ${name(hid)}: ${x.name}`);
+      } else ev.push(x.art === `schaden` ? `Treffer an ${x.beglName ?? name(hid)}: ${x.tp} ${x.tpA ? `TP(A)` : `TP`}${x.text ? ` – ${x.text}` : ``}` : `Zustand an ${name(hid)}: ${x.name}`);
     }
   for (let id of neu(a.bilder, b.bilder)) ev.push(`Bild geteilt${b.bilder[id].titel ? `: ${b.bilder[id].titel}` : ``}`);
   let ca = a.info?.kalender,
@@ -1480,8 +1487,8 @@ function SzenenKlaenge() {
       jsx(`div`, {
         class: `klang-transport`,
         children: [
-          jsx(`button`, { class: `btn` + (laeuft && !klangPause.value ? `` : ` ton`), disabled: !laeuft, "aria-label": klangPause.value ? `Abspielen` : `Pausieren`, onClick: klangPauseUmschalten, children: klangPause.value || !laeuft ? `▶ Abspielen` : `❚❚ Pause` }),
-          jsx(`button`, { class: `btn ton`, disabled: !laeuft, onClick: klangAllesStopp, children: `■ Stoppen` }),
+          jsx(`button`, { class: `btn` + (laeuft && !klangPause.value ? `` : ` ton`), disabled: !laeuft, "aria-label": klangPause.value ? `Abspielen` : `Pausieren`, onClick: klangPauseUmschalten, children: klangPause.value || !laeuft ? mz(`▶ Abspielen`) : `Pause` }),
+          jsx(`button`, { class: `btn ton`, disabled: !laeuft, onClick: klangAllesStopp, children: mz(`■ Stoppen`) }),
         ],
       }),
       jsx(`div`, {
@@ -1502,7 +1509,7 @@ function SzenenKlaenge() {
         jsx(`div`, {
           class: `klang-datei` + (sp[f.id] ? ` an` : ``),
           children: [
-            jsx(`button`, { class: `btn` + (sp[f.id] ? `` : ` ton`), "aria-label": `${f.name} ${sp[f.id] ? `anhalten` : `abspielen`}`, onClick: () => klangDateiAbspielen(f.id).catch((e) => setFehler(e.message)), children: sp[f.id] ? `❚❚` : `▶` }),
+            jsx(`button`, { class: `btn` + (sp[f.id] ? `` : ` ton`), "aria-label": `${f.name} ${sp[f.id] ? `anhalten` : `abspielen`}`, onClick: () => klangDateiAbspielen(f.id).catch((e) => setFehler(e.message)), children: sp[f.id] ? mz(`■`) : mz(`▶`) }),
             jsx(`div`, { class: `grow`, style: `min-width:0`, children: [jsx(`div`, { class: `klang-name`, children: f.name }), jsx(KlangRegler, { id: f.id, label: f.name })] }),
             jsx(`button`, {
               class: `btn txt`,
@@ -1580,7 +1587,7 @@ function WesenWahl({ arten, onWahl, nur }) {
                   class: `wesen-kopf`,
                   "aria-expanded": offen === w.n,
                   onClick: () => setOffen(offen === w.n ? null : w.n),
-                  children: [jsx(`span`, { class: `grow`, children: [jsx(`b`, { children: w.n }), jsx(`span`, { class: `small muted`, style: `display:block`, children: `${WESEN_ART[w.k]} · ${wesenKurz(w)}` })] }), jsx(`span`, { class: `wesen-pfeil`, "aria-hidden": `true`, children: `›` })],
+                  children: [jsx(`span`, { class: `grow`, children: [jsx(`b`, { children: w.n }), jsx(`span`, { class: `small muted`, style: `display:block`, children: `${WESEN_ART[w.k]} · ${wesenKurz(w)}` })] }), jsx(`span`, { class: `wesen-pfeil`, "aria-hidden": `true`, children: mz(`›`) })],
                 }),
                 offen === w.n &&
                   jsx(`div`, {

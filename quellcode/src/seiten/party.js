@@ -1,4 +1,6 @@
 // Herdfeuer – Oberfläche: party (seit 1.93.4 aus app.js ausgelagert)
+import { vnDaten } from '../kern/werte.js';
+import { einladungGemerkt, einladungVergessen } from '../app.js';
 import { Zaehler } from './bausteine.js';
 import { J, _i } from '../kern/kampf.js';
 import { Zeichen, kachel, mz } from '../zeichen.js';
@@ -809,7 +811,8 @@ async function Yd() {
       erstellt: Date.now(),
     });
     let e = await r.lesen(`${i}/info/name`);
-    (await r.setzen(i, null),
+    // 1.157: löschen darf man nur den eigenen Zweig, nicht die ganze Party
+    (await r.setzen(`${i}/info`, null),
       t.push({
         name: `Datenbank`,
         ok: e === `Verbindungstest`,
@@ -1295,6 +1298,8 @@ function lfAktiv(e) {
   (partySitzung.value === e || partyGleich(partySitzung.value, e)) && e
     ? null
     : ((partySitzung.value = e),
+      // 1.157: die zuletzt benutzte Party steht vorn, damit sie nach dem Neuladen und beim Moduswechsel wieder aktiv ist
+      e && partyListe.value.some((t) => partyGleich(t, e)) && !partyGleich(partyListe.value[0], e) && partyListeSpeichern([e, ...partyListe.value.filter((t) => !partyGleich(t, e))]),
       e ? localStorage.setItem(ef, JSON.stringify(e)) : localStorage.removeItem(ef),
       cf());
 }
@@ -1339,7 +1344,9 @@ async function partyBeitreten(e, t, n) {
     rolle: t,
     heldId: n,
     name: t === `meister` ? `Meister` : ``,
+    seit: Date.now(),
   }),
+    einladungVergessen(),
     t === `spieler` && partyEigenenHeldSenden());
 }
 
@@ -1356,7 +1363,8 @@ async function partyVerlassen() {
 async function pf(e) {
   let t = partySitzung.value;
   t &&
-    (await partyServer.value.setzen(t.code, `mitglieder/${e}`, null),
+    (await partyServer.value.setzen(t.code, `info/entfernt/${e}`, Date.now()),
+    await partyServer.value.setzen(t.code, `mitglieder/${e}`, null),
     await partyServer.value.setzen(t.code, `belohnungen/${e}`, null));
 }
 
@@ -1393,7 +1401,7 @@ async function gf(e) {
       erledigen(t, e.id);
       let r = nd(t, e);
       return ((n = r.hinweise), r.text);
-    })
+    }, !0)
   )
     throw Error(
       `Der Held dieser Party ist auf diesem Gerät nicht mehr vorhanden.`,
@@ -1490,7 +1498,7 @@ function PartyBeitreten() {
     [r, i] = useState(!1),
     [a, o] = useState(``),
     [s, c] = useState(``),
-    [l, u] = useState(Df),
+    [l, u] = useState(Df || einladungGemerkt()),
     _mm = appModus.value === `meister`,
     [d, f] = useState(_mm ? `meister` : `spieler`),
     [p, m] = useState(e?.id ?? ``),
@@ -1948,7 +1956,7 @@ function SpielKarte(p) {
         "aria-label": `${m?.held || `Held`}: Werte ${auf ? `zuklappen` : `aufklappen`}`,
         onClick: () => setAuf(!auf),
         onKeyDown: (e) => (e.key === `Enter` || e.key === ` `) && (e.preventDefault(), setAuf(!auf)),
-        children: [jsx(SpielKarteBasis, p), jsx(`div`, { class: `klapp-hinweis small`, children: auf ? `▴ Werte zuklappen` : m?.details ? `▾ Alle Werte anzeigen` : `▾ Mehr anzeigen` })],
+        children: [jsx(SpielKarteBasis, p), jsx(`div`, { class: `klapp-hinweis small`, children: mz(auf ? `▴ Werte zuklappen` : m?.details ? `▾ Alle Werte anzeigen` : `▾ Mehr anzeigen`) })],
       }),
       auf &&
         jsx(`div`, {
@@ -2533,7 +2541,7 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
               {
                 class: (eig && (e.id === eig || e.besitzer === eig) ? `eigen` : ``) + (k?.aktiv && i === dranIdx ? ` dran` : war.has(e.id) ? ` fertig` : ``) + (e.art === `gegner` ? ` gegner` : ``),
                 children: [
-                  jsx(`span`, { class: `nr`, children: k?.aktiv && i === dranIdx ? `▶` : war.has(e.id) ? mz(`✓`) : i + 1 }),
+                  jsx(`span`, { class: `nr`, children: k?.aktiv && i === dranIdx ? mz(`▶`) : war.has(e.id) ? mz(`✓`) : i + 1 }),
                   e.art === `held`
                     ? jsx(Avatar, { bild: e.m.bild || portraitPfad(e.m.klasse, e.m.geschlecht), name: e.name, groesse: 32 })
                     : jsx(`span`, { class: `gegner-punkt`, children: e.art === `begl` ? mz(`🐾`) : mz(`☠`) }),
@@ -2559,7 +2567,7 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
       meister && jsx(`button`, { type: `button`, class: `gegner-neu`, onClick: () => setNeu({ id: null, name: ``, lepMax: 30, at: 12, pa: 8, rs: 1, ws: 6, iniBasis: 10, iniWurf: `1W6`, ini: null, tp: `1W6+4`, notiz: ``, anzahl: 1 }), children: [Icon.plus, `Gegner hinzufügen`] }),
       meister && k?.aktiv && jsx(`div`, { class: `runden-knoepfe`, children: [
         jsx(`button`, { class: `btn ton`, onClick: () => confirm(`Kampf beenden? Offene Angriffe und Zauberwirkungen auf Gegner verschwinden, die Initiative aller Helden wird gelöscht.`) && kampfBeenden(k).catch(mm()), children: `Kampf beenden` }),
-        !iniPhase && reihe.length > 0 && dranIdx < 0 && !letzter && jsx(`button`, { class: `btn mit-weiter`, onClick: weiter, children: [`Weiter`, jsx(Zeichen, { z: `weiter` })] }),
+        !iniPhase && reihe.length > 0 && dranIdx < 0 && !letzter && jsx(`button`, { class: `btn mit-weiter`, onClick: weiter, children: [`Zugfolge beginnen`, jsx(Zeichen, { z: `weiter` })] }),
         !iniPhase && reihe.length > 0 && jsx(`button`, { class: letzter ? `btn mit-weiter` : `btn ton`, "aria-label": letzter ? `Nächste Kampfrunde (KR ${(k.kr || 1) + 1})` : `Nächste KR`, onClick: () => (!Object.values(partyDaten.value?.aktionen ?? {}).some((x) => Object.values(x ?? {}).some((a) => [`angriff`, `heldAngriff`].includes(a?.art) && !a.abwehr?.ok)) || confirm(`Es sind noch Angriffe offen. Trotzdem die nächste Kampfrunde starten?`)) && (letzter || confirm(`Es waren noch nicht alle dran. Trotzdem die nächste Kampfrunde starten?`)) && neueRunde(), children: [letzter ? `Kampfrunde ${(k.kr || 1) + 1}` : `Nächste KR`, letzter && jsx(Zeichen, { z: `weiter` })] }),
       ] }),
       jsx(Sheet, { open: start, onClose: () => setStart(!1), children: start && jsx(KampfStart, { mit, k, fertig: () => setStart(!1) }) }),
@@ -2724,7 +2732,7 @@ function VersionsHinweis({ d }) {
         class: `hinweis versions-hinweis`,
         children: [
           jsx(`span`, { children: `Deine App (${__APP_VERSION__}) ist älter als die der Runde (${neueste}).` }),
-          jsx(`button`, { class: `btn klein`, onClick: () => ((updateLaeuft.value = !0), swRegistrierung?.update().finally(() => setTimeout(() => jetztAktualisieren(!1), 1500))), children: `Jetzt aktualisieren` }),
+          jsx(`button`, { class: `btn klein`, onClick: () => ((updateLaeuft.value = !0), Promise.resolve(swRegistrierung?.update()).catch(() => {}).finally(() => setTimeout(() => jetztAktualisieren(!1), 1500))), children: `Jetzt aktualisieren` }),
         ],
       })
     : null;
@@ -2745,6 +2753,7 @@ function MeisterKarte({ mitglieder: mit }) {
     [nUmst, setNUmst] = useState(0),
     [nRaum, setNRaum] = useState(``),
     [nStd, setNStd] = useState(8),
+    [nTag, setNTag] = useState(!0),
     // 1.141: Schaden trifft meist einen – niemand vorgewählt; Proben merken sich die letzte Auswahl
     vorwahl = (f) => {
       if (ids.length < 2) return {};
@@ -2756,6 +2765,8 @@ function MeisterKarte({ mitglieder: mit }) {
       } catch {}
       return ids.some((e) => alt[e] !== !1) ? alt : {};
     },
+    // 1.157: Begleiter auch außerhalb des Kampfs treffen
+    begl = Object.fromEntries(ids.flatMap((h) => Object.values(mit[h]?.begleiter ?? {}).filter((b) => b?.id).map((b) => [`${h}~${b.id}`, { held: `${b.n || `Begleiter`} (${mit[h].held})` }]))),
     anfragen = Object.entries(partyDaten.value?.anfragen ?? {}).filter(([, a]) => a).sort((a, b) => b[1].t - a[1].t),
     empf = (titel) =>
       ids.length > 0 &&
@@ -2837,6 +2848,7 @@ function MeisterKarte({ mitglieder: mit }) {
               jsx(`label`, { class: `fl`, children: `Besonderer Raum` }),
               jsx(SchlafRaum, { value: nRaum, onChange: setNRaum }),
               jsx(Q, { l: `Stunden Schlaf`, v: nStd, set: setNStd, min: 0, max: 24 }),
+              jsx(Wl, { t: `Kalender einen Tag weiter`, s: `Effekte und Zustände mit Tagen laufen dann mit ab`, children: jsx(SchalterFeld, { checked: nTag, onChange: setNTag, label: `Kalender einen Tag weiter` }) }),
               jsx(`button`, {
                 class: `btn block`,
                 style: `margin-top:14px`,
@@ -2845,6 +2857,7 @@ function MeisterKarte({ mitglieder: mit }) {
                   try {
                     let id = `r` + Date.now().toString(36);
                     for (let h of wahl) await kampfSetzen(`aktionen/${h}/${id}`, { art: `rast`, text: `Der Meister ruft zur Nachtruhe`, umst: nUmst, stunden: nStd, ...(nRaum ? { raum: nRaum } : {}), t: Date.now() });
+                    if (nTag && partyDaten.value?.info?.kalender) { let k = kalenderDaten(), [j, m, t] = avWeiter(k.j, k.m, k.t); await kalenderSetzen(``, { ...k, j, m, t }); }
                     (zeigeMeldung(`Nachtruhe ${anHelden(wahl.length)} gesendet`, !1, `ok`), sheetSchliessen());
                   } catch (e) {
                     zeigeMeldung(e.message, !1);
@@ -2871,7 +2884,7 @@ function MeisterKarte({ mitglieder: mit }) {
                       class: `row`,
                       style: `align-items:center`,
                       children: [
-                        jsx(`b`, { class: `grow`, children: `${a.name}${a.mod ? ` ${mitVorzeichen(a.mod)}` : ``}` }),
+                        jsx(`b`, { class: `grow`, children: `${a.name}${a.mod ? ` ${mitVorzeichen(a.mod)}` : ``}${a.verd ? ` (verdeckt)` : ``}` }),
                         jsx(`button`, { class: `btn txt`, onClick: () => kampfSetzen(`anfragen/${id}`, null).catch(mm()), children: `beenden` }),
                       ],
                     }),
@@ -2894,7 +2907,7 @@ function MeisterKarte({ mitglieder: mit }) {
           ],
         }),
       jsx(Lf, { open: bel, an: wahl, onClose: () => setBel(!1), empf: empf(`An wen?`) }),
-      jsx(Sheet, { open: sch, onClose: () => setSch(!1), children: sch && jsx(SchadenSenden, { an: wahl, mit, fertig: () => setSch(!1), empf: empf(`Wen trifft es?`) }) }),
+      jsx(Sheet, { open: sch, onClose: () => setSch(!1), children: sch && jsx(SchadenSenden, { an: [...wahl, ...Object.keys(begl).filter((x) => aus[x] === !0)], mit: { ...mit, ...begl }, fertig: () => setSch(!1), empf: jsx(Fragment, { children: [empf(`Wen trifft es?`), Object.keys(begl).length > 0 && jsx(`div`, { class: `chips`, style: `margin-top:6px`, children: Object.entries(begl).map(([x, b]) => jsx(`button`, { type: `button`, class: `chip` + (aus[x] === !0 ? ` on` : ``), "aria-pressed": aus[x] === !0, onClick: () => setAus({ ...aus, [x]: aus[x] !== !0 }), children: b.held }, x)) })] }) }) }),
       jsx(Sheet, { open: pro, onClose: () => setPro(!1), children: pro && jsx(ProbeAnfordern, { an: wahl, alle: wahl.length === ids.length, mit, fertig: () => setPro(!1), empf: empf(`Wer soll würfeln?`) }) }),
     ],
   });
@@ -2977,6 +2990,7 @@ function ProbeAnfordern({ an, alle, mit, fertig, empf }) {
   let [art, setArt] = useState(`Talent`),
     [name, setName] = useState(``),
     [mod, setMod] = useState(0),
+    [verd, setVerd] = useState(!1),
     liste = If(art).map((e) => e.name);
   return jsx(Fragment, {
     children: [
@@ -2988,6 +3002,7 @@ function ProbeAnfordern({ an, alle, mit, fertig, empf }) {
       jsx(`input`, { class: `f`, list: `probe-liste`, value: name, placeholder: art === `Eigenschaft` ? `z. B. MU` : art === `Talent` ? `z. B. Sinnenschärfe` : `z. B. Odem Arcanum`, onInput: (e) => setName(e.target.value) }),
       jsx(`datalist`, { id: `probe-liste`, children: liste.map((e) => jsx(`option`, { value: e }, e)) }),
       jsx(ModWahl, { value: mod, onChange: setMod }),
+      jsx(Wl, { t: `Verdeckt`, s: `Nur du siehst das Ergebnis`, children: jsx(SchalterFeld, { checked: verd, onChange: setVerd, label: `Verdeckte Probe` }) }),
       jsx(`button`, {
         class: `btn block`,
         style: `margin-top:14px`,
@@ -2995,7 +3010,7 @@ function ProbeAnfordern({ an, alle, mit, fertig, empf }) {
         onClick: async () => {
           try {
             let id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-            (await kampfSetzen(`anfragen/${id}`, { art, name, mod, an: alle ? null : an, t: Date.now() }), fertig());
+            (await kampfSetzen(`anfragen/${id}`, { art, name, mod, an: alle ? null : an, ...(verd ? { verd: !0 } : {}), t: Date.now() }), fertig());
           } catch (e) {
             zeigeMeldung(e.message, !1);
           }
@@ -3147,7 +3162,7 @@ function MeisterPost() {
             class: `post-zeile`,
             style: `flex-wrap:wrap`,
             children: [
-              jsx(`div`, { class: `grow`, children: `Probe: ${a.name}${a.mod ? ` ${mitVorzeichen(a.mod)}` : ``}` }),
+              jsx(`div`, { class: `grow`, children: `Probe: ${a.name}${a.mod ? ` ${mitVorzeichen(a.mod)}` : ``}${a.verd ? ` · verdeckt, das Ergebnis sieht nur der Meister` : ``}` }),
               richtig &&
                 anfrageSpez(h, a) &&
                 jsx(`label`, {
@@ -3177,7 +3192,7 @@ function MeisterPost() {
                 onClick: () => {
                   let r;
                   try {
-                    ((r = anfrageWuerfeln(h, a, Math.random, !!spezAn[id], sfAn[id] ?? {})), ul(r, `Probe`));
+                    ((r = anfrageWuerfeln(h, a, Math.random, !!spezAn[id], sfAn[id] ?? {})), a.verd ? zeigeMeldung(`${a.name} verdeckt gewürfelt. Das Ergebnis sieht der Meister.`, !1, `ok`) : ul(r, `Probe`));
                     if (a.art === `Zauber`) {
                       let voll = Number.parseInt(zauberDaten.get(a.name)?.kosten) || 0, n = r.ok ? voll : Math.ceil(voll / 2);
                       n > 0 && confirm(`${a.name}: ${n} AsP abziehen?`) && heldAendern((t) => J(t, `asp`, -n), { art: `AsP`, text: `${a.name}: −${n} AsP` });
@@ -3207,8 +3222,8 @@ function heldDetails(e) {
     kampf: Object.entries(e.kampf?.talente ?? {}).map(([n, t]) => `${n} ${t.taw}`),
     zauber: Object.entries(e.zauber ?? {}).map(([n, t]) => `${n} ${t.zfw}`),
     liturgien: Object.keys(e.liturgien ?? {}),
-    sf: Object.keys(e.sf ?? {}),
-    vn: Object.keys(e.vn ?? {}),
+    sf: Object.entries(e.sf ?? {}).map(([n, v]) => `${n}${v?.ziel ? ` (${v.ziel})` : ``}`),
+    vn: Object.entries(e.vn ?? {}).map(([n, v]) => `${n}${vnDaten.get(n)?.stufig && v?.stufe ? ` ${v.stufe}` : ``}${v?.ziel ? ` (${v.ziel})` : ``}`),
     eig: Object.fromEntries(EIGENSCHAFTEN.map((t) => [t, (e.eig?.[t]?.start ?? 0) + (e.eig?.[t]?.gest ?? 0)])),
     inventar: (e.verw?.inventar ?? []).map((t) => `${t.anzahl > 1 ? t.anzahl + `× ` : ``}${t.name}`),
     waffen: [...(e.kampf?.nk ?? []), ...(e.kampf?.fk ?? [])].map((t) => t.name).filter(Boolean),
@@ -3401,8 +3416,8 @@ function ReiterReihenfolge() {
             class: `item`,
             children: [
               jsx(`span`, { class: `grow`, children: [jsx(`span`, { class: `muted`, children: `${i + 1}. ` }), REITER_NAMEN[k]] }),
-              jsx(`button`, { class: `btn ton reiter-pfeil`, disabled: laeuft || i === 0, "aria-label": `${REITER_NAMEN[k]} nach oben`, onClick: () => schiebe(i, -1), children: `▲` }),
-              jsx(`button`, { class: `btn ton reiter-pfeil`, disabled: laeuft || i === folge.length - 1, "aria-label": `${REITER_NAMEN[k]} nach unten`, onClick: () => schiebe(i, 1), children: `▼` }),
+              jsx(`button`, { class: `btn ton reiter-pfeil`, disabled: laeuft || i === 0, "aria-label": `${REITER_NAMEN[k]} nach oben`, onClick: () => schiebe(i, -1), children: mz(`▲`) }),
+              jsx(`button`, { class: `btn ton reiter-pfeil`, disabled: laeuft || i === folge.length - 1, "aria-label": `${REITER_NAMEN[k]} nach unten`, onClick: () => schiebe(i, 1), children: mz(`▼`) }),
             ],
           }, k),
         ),
@@ -3592,7 +3607,7 @@ function ZweiSpalten({ schluessel, tabs, links: vorgabe, setLinks, standard, art
       "aria-label": seite === `links` ? `Linke Spalte` : `Rechte Spalte`,
       children: [
         jsx(`div`, { class: `sp-kopf`, children: [jsx(`div`, { class: `sp-reiter`, children: leiste(seite, t, (x) => waehle(seite, x)) }), (seite === `rechts` || !zwei) && knoepfe] }),
-        inhalt(t),
+        inhalt(t, seite),
       ],
     }, seite);
   return jsx(Fragment, { children: [
@@ -4163,6 +4178,7 @@ function RegelnAbgleich() {
           ? `Regeln der Party übernommen (${a.length})`
           : `Regeln der Party abgelehnt`
       ),
+      !0,
     ),
       i(o));
   };
@@ -4389,6 +4405,7 @@ function PartyRegeln() {
                           (e.regelnGesehen = `${partySitzung.value.code}:${t.t}`),
                           `Regeln der Party übernommen (${c.length})`
                         ),
+                        !0,
                       ),
                       a(!1)
                     ),
@@ -4415,7 +4432,7 @@ function MeisterCheckliste({ spieler, onEinladen }) {
     konto = !!(a && !a.anonym),
     punkte = [
       [`Server`, srv, `Ohne Server läuft die Party nur auf diesem Gerät.`, () => (meisterSicht.value = `konto`)],
-      [`Konto`, konto, `Mit Konto öffnest du die Party auch auf anderen Geräten.`, () => (meisterSicht.value = `konto`)],
+      [`Konto`, konto, `Mit demselben Konto und dem Party-Code öffnest du die Party auch auf anderen Geräten.`, () => (meisterSicht.value = `konto`)],
       [`Spieler`, spieler > 0, `Noch niemand beigetreten – zeig den QR-Code.`, onEinladen],
     ];
   if (punkte.every((p) => p[1])) return null;
@@ -4448,7 +4465,7 @@ function MeinePartys() {
       jsx(`b`, { children: [`Meine Partys (${l.length})`, jsx(InfoI, { text: `Aktiv ist die Party des gerade gewählten Helden. Wechselst du den Helden, wechselt die Party mit.` })] }),
       jsx(`div`, {
         class: `list`,
-        children: l.map((e) => {
+        children: [...l].sort((x, y) => String(x.titel || x.code).localeCompare(String(y.titel || y.code))).map((e) => {
           let akt = partyGleich(e, a);
           return jsx(
             `div`,
@@ -4477,6 +4494,13 @@ function MeinePartys() {
                   jsx(`button`, {
                     class: `btn ton`,
                     onClick: () => {
+                      // die Rolle der Party bestimmt den Modus
+                      let modus = e.rolle === `meister` ? `meister` : `spieler`;
+                      if (appModus.value !== modus) {
+                        partyListeSpeichern([e, ...partyListe.value.filter((t) => !partyGleich(t, e))]);
+                        e.rolle === `spieler` && alleHelden.value.some((t) => t.id === e.heldId) && pr(e.heldId);
+                        return modusSetzen(modus);
+                      }
                       e.rolle === `spieler` && e.heldId && e.heldId !== h?.id && alleHelden.value.some((t) => t.id === e.heldId)
                         ? (pr(e.heldId), lfAktiv(e))
                         : lfAktiv(e);

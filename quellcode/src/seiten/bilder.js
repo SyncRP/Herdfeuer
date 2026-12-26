@@ -453,8 +453,8 @@ function BildBubble() {
             class: `row`,
             style: `gap:8px;margin-top:8px`,
             children: [
-              jsx(`button`, { class: `btn ton grow`, disabled: i === 0, onClick: () => setNr(i - 1), children: `‹ Neuer` }),
-              jsx(`button`, { class: `btn ton grow`, disabled: i >= liste.length - 1, onClick: () => setNr(i + 1), children: `Älter ›` }),
+              jsx(`button`, { class: `btn ton grow`, disabled: i === 0, onClick: () => setNr(i - 1), children: mz(`‹ Neuer`) }),
+              jsx(`button`, { class: `btn ton grow`, disabled: i >= liste.length - 1, onClick: () => setNr(i + 1), children: mz(`Älter ›`) }),
             ],
           }),
         jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `Zoomen: + / −, Doppeltippen oder mit zwei Fingern. Mit „Markieren“ zeichnest du auf dem Bild – alle in der Gruppe und der Meister sehen es. Bleibt verfügbar, bis der Meister das Teilen beendet.` }),

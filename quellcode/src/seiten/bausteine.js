@@ -431,7 +431,7 @@ function Lr({
           }),
           jsx(`span`, {
             class: `muted`,
-            children: `▾`,
+            children: mz(`▾`),
           }),
         ],
       }),
@@ -662,7 +662,7 @@ function SpaetKnopf() {
         onClick: () => setO(!0),
         children: [
           jsx(`span`, { class: `grow`, children: [jsx(`span`, { children: `Magie oder Weihe nachträglich erhalten` }), jsx(`span`, { class: `small muted`, children: `Für Helden, die erst im Spiel Zauberkräfte oder Karmaenergie bekommen` })] }),
-          jsx(`span`, { class: `muted`, children: `›` }),
+          jsx(`span`, { class: `muted`, children: mz(`›`) }),
         ],
       }),
       o && jsx(SpaetSheet, { open: !0, onClose: () => setO(!1) }),

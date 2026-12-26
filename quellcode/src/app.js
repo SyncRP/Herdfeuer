@@ -1,5 +1,6 @@
 const __APP_VERSION__ = `1.15.1`;
 // Spieldaten (seit 1.94 in src/daten/)
+import { KalenderWache } from './seiten/einmal.js';
 import { eineHand, reiterMods, reiterSperre } from "./kern/reiter.js";
 import { META, metaWert } from "./seiten/metatalente.js";
 import { Lo, Ns, nc } from "./seiten/held.js";
@@ -2352,6 +2353,10 @@ function mr(e) {
   );
 }
 function hr(e) {
+  // 1.157: ein gelöschter Held verlässt auch seine Partys
+  for (let p of partyListe.value.filter((x) => x.rolle === `spieler` && x.heldId === e)) partyServer.value.setzen(p.code, `mitglieder/${e}`, null).catch(() => {});
+  partyListe.value.some((x) => x.rolle === `spieler` && x.heldId === e) && partyListeSpeichern(partyListe.value.filter((x) => !(x.rolle === `spieler` && x.heldId === e)));
+  partySitzung.value?.rolle === `spieler` && partySitzung.value.heldId === e && lfAktiv(null);
   ((alleHelden.value = alleHelden.value.filter((t) => t.id !== e)),
     ur.value === e && (ur.value = alleHelden.value[0]?.id ?? null),
     heldenSpeichern());
@@ -2408,7 +2413,7 @@ function heldAendern(e, t, still = !1) {
     (alleHelden.value = alleHelden.value.map((e) => (e.id === r.id ? r : e))),
     heldenSpeichern());
 }
-function br(e, t) {
+function br(e, t, fest = !1) {
   let n = alleHelden.value.find((t) => t.id === e);
   if (!n) return !1;
   let r = structuredClone(n),
@@ -2421,7 +2426,8 @@ function br(e, t) {
       text: i,
     }),
     r.protokoll.length > 500 && (r.protokoll.length = 500),
-    (_r = {
+    // 1.157: fest = vom Meister (Regeln, Belohnung), nicht rückgängig zu machen
+    (_r = fest ? null : {
       heldId: r.id,
       vorher: n,
       nachher: r.geaendert,
@@ -2429,7 +2435,7 @@ function br(e, t) {
     }),
     (alleHelden.value = alleHelden.value.map((e) => (e.id === r.id ? r : e))),
     heldenSpeichern(),
-    zeigeMeldung(i, !0),
+    zeigeMeldung(i, !fest),
     !0
   );
 }
@@ -7650,7 +7656,7 @@ var Gd = class {
       });
       if (!r.ok)
         throw Error(
-          `Server antwortet ${r.status}${r.status === 401 ? ` (keine Berechtigung – Regeln der Datenbank prüfen)` : ``}`,
+          `Server antwortet ${r.status}${r.status === 401 ? ` (keine Berechtigung). Die Party gehört einem anderen Gerät oder die Server-Regeln sind veraltet` : ``}`,
         );
       return r;
     }
@@ -7710,7 +7716,7 @@ var Gd = class {
                 r.addEventListener(`cancel`, () => {
                   (n(
                     `fehler`,
-                    `Zugriff verweigert – Regeln der Datenbank prüfen`,
+                    `Keine Berechtigung: Die Server-Regeln sind veraltet oder die Party gehört einem anderen Gerät`,
                   ),
                     l(15e3));
                 }),
@@ -7906,7 +7912,8 @@ function partyHeldFolgen() {
   if (h === _letzterHeldParty && partySitzung.value?.rolle !== `meister`) return;
   _letzterHeldParty = h;
   let a = partySitzung.value,
-    p = partyListe.value.find((e) => e.rolle === `spieler` && e.heldId && e.heldId === h) ?? null;
+    // 1.157: ist die laufende Party schon eine dieses Helden, bleibt sie
+    p = (a?.rolle === `spieler` && a.heldId === h && partyListe.value.some((e) => partyGleich(e, a)) ? a : null) ?? partyListe.value.find((e) => e.rolle === `spieler` && e.heldId && e.heldId === h) ?? null;
   p ? partyGleich(a, p) || lfAktiv(p) : a && (a.rolle === `meister` || a.heldId !== h) && lfAktiv(null);
 }
 
@@ -7934,6 +7941,12 @@ function partyEigenenHeldSenden(neu = !1) {
   if (!e || e.rolle !== `spieler` || !e.heldId) return;
   let t = alleHelden.value.find((t) => t.id === e.heldId);
   if (!t) return;
+  // 1.157: der Meister hat den Helden entfernt → nicht wieder eintragen
+  if ((partyDaten.value?.info?.entfernt?.[e.heldId] ?? 0) > (e.seit ?? 0)) {
+    partyListeSpeichern(partyListe.value.filter((x) => !partyGleich(x, e)));
+    lfAktiv(null);
+    return zeigeMeldung(`Der Meister hat ${t.name || `deinen Helden`} aus der Party genommen.`, !1);
+  }
   // erst die Partydaten abwarten (höchstens 5 s), sonst überschreibt dieses Gerät die Zählung der anderen
   if (!partyDaten.value && statWarten < 5) {
     (statWarten++, clearTimeout(yf), (yf = setTimeout(partyEigenenHeldSenden, 1000)));
@@ -8069,10 +8082,19 @@ var istMeister = computed(() => partySitzung.value?.rolle === `meister` && appMo
   },
   Ef = /[?&]party=/.test(location.search) ? wd(location.search) : null,
   Df = Ef?.code ?? ``,
+  // 1.157: die Einladung übersteht das Neuladen (24 Stunden), bis man beigetreten ist
+  einladungGemerkt = () => {
+    try {
+      let e = JSON.parse(localStorage.getItem(`dsa41.einladung`) || `null`);
+      return e && Date.now() - e.t < 864e5 ? e.code : ``;
+    } catch { return ``; }
+  },
+  einladungVergessen = () => localStorage.removeItem(`dsa41.einladung`),
   Of = signal(null);
 
 if (Ef) {
   kf(Ef);
+  try { Df && localStorage.setItem(`dsa41.einladung`, JSON.stringify({ code: Df, t: Date.now() })); } catch {}
   try {
     history.replaceState(null, ``, location.pathname);
   } catch {}
@@ -8795,16 +8817,24 @@ var wp = [
       `Deine Party auf einen Blick: Bild, Name, Herkunft und Aussehen jedes Helden, Energie, Zustand und Wunden. Im Kampf steht oben die Zugreihenfolge nach Initiative. Sonderfertigkeiten, Inventar und Talente der anderen bleiben privat.`,
     ],
     [
+      `Karte`,
+      `Der Meister legt unter „Karte“ Gelände, Wege und Objekte an, löscht Linien mit dem Radierer, verdeckt Bereiche und speichert Karten. Du bewegst nur deine eigene Figur; im Kampf zeigt die Karte die Reichweite deiner Bewegung und die Entfernung zum Ziel.`,
+    ],
+    [
+      `Aktionen je Kampfrunde`,
+      `Jeder Held hat eine Angriffs- und eine Abwehraktion, manche Sonderfertigkeiten geben eine dritte. Verbrauchte Aktionen werden oben auf der Kampfseite abgehakt. Die App warnt, wenn keine mehr frei ist, sperrt aber nichts. „Zug beenden“ gibt an den Nächsten weiter, „Nächste KR“ stellt der Meister weiter.`,
+    ],
+    [
       `Status`,
       `Alles für deinen Helden in der Spielrunde: Energie, Eigenschaften, Kampfwerte mit INI-Wurf zum Kampfbeginn, Wunden und eine Suche für jede Probe. Jeden Bereich kannst du über seine Überschrift einklappen – die App merkt sich das. Eigenschaft oder Talent antippen = würfeln.`,
     ],
     [
       `Kampf`,
-      `In einer Party startet der Meister den Kampf, legt die Bedingungen fest und zählt die Kampfrunden; du würfelst dann nur deine Initiative. Greift dich ein Gegner an, erscheint oben eine Meldung mit Parade und Ausweichen. Unter „Aktion“ wählst du dein Ziel: Trifft deine Attacke, wehrt der Meister für den Gegner ab, danach würfelst du den Schaden und er trägt ihn ein. „Zauber“ und „Liturgien“ stehen dort neben den Waffen und wirken ebenso auf das Ziel. Begleiter kämpfen mit eigener Initiative mit und lassen sich als Ziel wählen; der Schalter „Kämpft mit“ beim Begleiter nimmt sie aus. Ohne Party beginnst du den Kampf hier selbst. Darunter Waffe wählen und Attacke, Parade oder Ausweichen würfeln – angeboten werden nur Manöver, die dein Held beherrscht. „Treffer erhalten …“ zieht Schaden ab und trägt Wunden ein. Ganz unten bearbeitest du Kampftalente, Waffen und Rüstung – Waffen, Rüstungen, Schilde und Parierwaffen wählst du direkt aus dem Aventurischen Arsenal, die Werte werden eingetragen.`,
+      `In einer Party startet der Meister den Kampf, legt die Bedingungen fest und zählt die Kampfrunden; du würfelst dann nur deine Initiative. Greift dich ein Gegner an, erscheint oben eine Meldung mit Parade und Ausweichen. Unter „Aktion“ wählst du dein Ziel: Trifft deine Attacke, wehrt der Meister für den Gegner ab, danach würfelst du den Schaden und er trägt ihn ein. „Zauber“ und „Liturgien“ stehen dort neben den Waffen und wirken ebenso auf das Ziel. Begleiter kämpfen mit eigener Initiative mit und lassen sich als Ziel wählen; der Schalter „Kämpft mit“ beim Begleiter nimmt sie aus. Ohne Party beginnst du den Kampf hier selbst. Darunter Waffe wählen und Attacke, Parade oder Ausweichen würfeln – angeboten werden nur Manöver, die dein Held beherrscht. Im Reiterkampf stellst du „Pferd gegen Fuß“ oder „gegen Reiter“ ein, dann rechnen alle Angriffe damit. „Treffer erhalten“ zieht Schaden ab und trägt Wunden ein. Ganz unten bearbeitest du Kampftalente, Waffen und Rüstung – Waffen, Rüstungen, Schilde und Parierwaffen wählst du direkt aus dem Aventurischen Arsenal, die Werte werden eingetragen.`,
     ],
     [
       `Talente`,
-      `Alle Talente nach Gruppen. Gelernte Talente antippen = Probe. „Bearbeiten“ blendet neben jedem Talent einen Stift ein; er öffnet Werte, Steigern und Spezialisierungen. „Gelernt / Alle“ schaltet die Liste um.`,
+      `Alle Talente nach Gruppen. Gelernte Talente antippen = Probe. „Bearbeiten“ blendet neben jedem Talent einen Stift ein; er öffnet Werte, Steigern und Spezialisierungen. „Gelernt / Alle“ schaltet die Liste um. „Fallen suchen und entschärfen“ und „Jagen, Sammeln, Wache“ öffnen Proben aus mehreren Talenten. Nach „Heilkunde Wunden“ behandelst du dich oder einen Mitspieler.`,
     ],
     [
       `Magie`,
@@ -8842,7 +8872,7 @@ var wp = [
     ],
     [
       `Spielen`,
-      `Auf dem Spieltisch würfeln: Eigenschaft oder Talent antippen. Das Ergebnis erklärt jeden Zuschlag. Jede Aktion lässt sich direkt danach mit „Rückgängig“ zurücknehmen.`,
+      `Unter Status würfeln: Eigenschaft oder Talent antippen. Das Ergebnis erklärt jeden Zuschlag. Die letzte Änderung an deinem Helden nimmst du mit „Rückgängig“ zurück. Belohnungen und Regeln vom Meister bleiben.`,
     ],
     [
       `Nach dem Abenteuer`,
@@ -9279,7 +9309,21 @@ var appModus = signal(
     })(),
   ),
   meisterSicht = signal(`tisch`),
-  meisterMenue = signal(!1);
+  meisterMenue = signal(!1),
+  meisterTief = !1,
+  meisterZurueck = !1;
+// 1.157: Zurück-Taste im Meister-Modus führt aus den Unterseiten zurück statt aus der App
+effektAusfuehren(() => {
+  let tief = appModus.value === `meister` && ![`tisch`, `setup`].includes(meisterSicht.value);
+  tief && !meisterTief
+    ? (history.pushState({ meister: meisterSicht.value }, ``), (meisterTief = !0))
+    : !tief && meisterTief && ((meisterTief = !1), meisterZurueck || history.back(), (meisterZurueck = !1));
+});
+window.addEventListener(`popstate`, () => {
+  if (Nr.length || !meisterTief || appModus.value !== `meister`) return;
+  if ([`konto`, `hilfe`, `fehler`].includes(meisterSicht.value)) return ((meisterTief = !1), (meisterSicht.value = `einst`));
+  ((meisterZurueck = !0), (meisterSicht.value = `tisch`), window.scrollTo(0, 0));
+});
 
 function modusSetzen(m) {
   appModus.value = m;
@@ -9566,7 +9610,7 @@ function HauptApp() {
                   jsx(`span`, {
                     class: `muted`,
                     style: `font-size:var(--fs-text)`,
-                    children: `▾`,
+                    children: mz(`▾`),
                   }),
                 ],
               }),
@@ -9644,6 +9688,7 @@ function HauptApp() {
           jsx(KampfAbfragen, {}),
           jsx(KartenEntfernung, {}),
           jsx(ErledigtWache, {}),
+          jsx(KalenderWache, {}),
           jsx(GeraetWache, {}),
           jsx(StartWahl, {}),
           !n.ers.fertig &&
@@ -9654,7 +9699,7 @@ function HauptApp() {
                 offeneSicht.value = `ers`;
               },
             }),
-          offeneSicht.value
+          offeneSicht.value && !(breit && n.ers.fertig && m.length > 1 && [`ausr`, `inv`, `vn`, `sf`, `zus`].includes(offeneSicht.value))
             ? jsx(ZusatzSicht, {})
             : jsx(Fragment, {
                 children: breit && n.ers.fertig && m.length > 1
@@ -9665,9 +9710,10 @@ function HauptApp() {
                       tabs: m,
                       links: h,
                       standard: [`tisch`, `kampf`],
-                      setLinks: (x) => x !== h && Tm(x),
+                      setLinks: (x) => (x !== h || offeneSicht.value) && Tm(x),
                       leiste: (seite, t, waehle) => jsx(`div`, { class: `tisch-reiter`, role: `tablist`, children: m.map(([k, l, ic]) => jsx(`button`, { role: `tab`, class: t === k ? `on` : ``, "aria-selected": t === k, title: l, onClick: () => waehle(k), children: [ic, jsx(`span`, { children: l })] }, k)) }),
-                      inhalt: (t) => jsx(SeitenInhalt, { h: t }, t),
+                      // 1.157: Ausrüstung, Vor-/Nachteile und Zustände öffnen in der linken Spalte
+                      inhalt: (t, seite) => (seite === `links` && offeneSicht.value ? jsx(ZusatzSicht, {}, `zusatz`) : jsx(SeitenInhalt, { h: t }, t)),
                     })
                   : jsx(SeitenInhalt, { h }),
               }),
@@ -9773,14 +9819,13 @@ function HauptApp() {
           `div`,
           {
             class: `meldung ` + (meldungAktuell.value.art || `info`),
-            role: meldungAktuell.value.art === `fehler` ? `alert` : `status`,
             children: [
               jsx(`span`, {
                 children: mz(meldungAktuell.value.text),
               }),
               meldungAktuell.value.undo &&
                 jsx(`button`, {
-                  onClick: xr,
+                  onClick: () => { let u = meldungAktuell.value?.undo; typeof u === `function` ? (u(), (meldungAktuell.value = null)) : xr(); },
                   children: `Rückgängig`,
                 }),
               jsx(`button`, {
@@ -10186,7 +10231,7 @@ function MeisterEinstellungen() {
               jsx(`button`, {
                 class: `item einst-item`,
                 onClick: () => ((meisterSicht.value = k), window.scrollTo(0, 0)),
-                children: [jsx(`span`, { class: `einst-ico`, children: SICHT_ICONS[k] ?? Icon.pfeil }), jsx(`div`, { class: `grow`, children: [jsx(`div`, { children: t }), jsx(`div`, { class: `small muted`, children: u })] }), jsx(`span`, { class: `muted`, children: `›` })],
+                children: [jsx(`span`, { class: `einst-ico`, children: SICHT_ICONS[k] ?? Icon.pfeil }), jsx(`div`, { class: `grow`, children: [jsx(`div`, { children: t }), jsx(`div`, { class: `small muted`, children: u })] }), jsx(`span`, { class: `muted`, children: mz(`›`) })],
               }, k),
             ),
           }),
@@ -10238,7 +10283,17 @@ function NeuerungenSheet() {
 // später in der Sitzung nur ein Hinweis, installiert wird beim nächsten Start (oder per „Jetzt installieren“).
 var UPDATE_STARTFENSTER = 2e4,
   updateLaeuft = signal(!1);
+/** 1.157: Meldungen für Vorleseprogramme; der Bereich steht immer da, sonst wird nichts angesagt */
+function Ansage() {
+  return jsx(`div`, { class: `ansage`, role: `status`, "aria-live": `polite`, children: meldungAktuell.value?.text ?? `` });
+}
 function UpdateLaeuft() {
+  // 1.157: kommt der Neustart nicht, gibt die App nach 15 s wieder frei
+  useEffect(() => {
+    if (!updateLaeuft.value) return;
+    let t = setTimeout(() => ((updateLaeuft.value = !1), zeigeMeldung(`Keine neue Version gefunden. Schließe die App ganz und öffne sie neu.`, !1)), 15e3);
+    return () => clearTimeout(t);
+  }, [updateLaeuft.value]);
   return updateLaeuft.value
     ? jsx(`div`, { class: `update-laeuft`, role: `status`, children: [jsx(`div`, { class: `update-funke`, "aria-hidden": `true` }), jsx(`b`, { children: `Herdfeuer wird aktualisiert …` }), jsx(`div`, { class: `small muted`, children: `Dein Stand ist gesichert.` })] })
     : null;
@@ -10308,7 +10363,7 @@ var Rm = document.getElementById(`app`);
 ((Rm.textContent = ``),
   Ce(
     jsx(Fragment, {
-      children: [jsx(Wurzel, {}), jsx(Lm, {}), jsx(UpdateLaeuft, {}), jsx(NeuigkeitenSheet, {}), jsx(NeuerungenSheet, {}), jsx(ImportNachfrage, {})],
+      children: [jsx(Wurzel, {}), jsx(Lm, {}), jsx(UpdateLaeuft, {}), jsx(Ansage, {}), jsx(NeuigkeitenSheet, {}), jsx(NeuerungenSheet, {}), jsx(ImportNachfrage, {})],
     }),
     Rm,
   ),
@@ -10498,6 +10553,8 @@ export { o as t };
 
 // Für die Seiten-Module (src/seiten/) freigegeben
 export {
+  einladungGemerkt,
+  einladungVergessen,
   rueckText,
   signal,
   aktiverReiter,

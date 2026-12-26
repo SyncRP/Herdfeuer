@@ -204,7 +204,7 @@ function RegelAuswahl() {
                     }),
                     jsx(`span`, {
                       class: `muted`,
-                      children: o ? `▴` : `▾`,
+                      children: mz(o ? `▴` : `▾`),
                     }),
                   ],
                 }),
@@ -664,7 +664,7 @@ function HeldenVerwalten() {
               }),
               jsx(`button`, {
                 class: `btn grow`,
-                style: `background:var(--bad);color:#fff`,
+                style: `background:var(--bad);color:var(--bad-c)`,
                 onClick: () => {
                   (hr(e), sheetSchliessen());
                 },
@@ -689,7 +689,7 @@ function ZusatzSicht() {
             onClick: () => {
               ((offeneSicht.value = null), window.scrollTo(0, 0));
             },
-            children: e === `ers` ? mz(`✕ Später weitermachen`) : `‹ Zurück`,
+            children: e === `ers` ? mz(`✕ Später weitermachen`) : mz(`‹ Zurück`),
           }),
           e !== `ers` &&
             jsx(`div`, {
@@ -944,7 +944,7 @@ function FehlerSeite() {
       e.length === 0
         ? jsx(`div`, {
             class: `leer`,
-            children: `Keine Fehler aufgezeichnet. 👍`,
+            children: `Keine Fehler aufgezeichnet.`,
           })
         : jsx(Fragment, {
             children: [
@@ -1062,7 +1062,7 @@ function Einstellungen() {
                         }),
                       jsx(`span`, {
                         class: `muted`,
-                        children: `›`,
+                        children: mz(`›`),
                       }),
                     ],
                   },
@@ -1130,14 +1130,14 @@ function LeisteEinstellen() {
                   disabled: a === 0,
                   "aria-label": `${LEISTE_NAME[i.k]} nach vorne`,
                   onClick: () => n(a, -1),
-                  children: `▲`,
+                  children: mz(`▲`),
                 }),
                 jsx(`button`, {
                   class: `icon-btn`,
                   disabled: a === e.length - 1,
                   "aria-label": `${LEISTE_NAME[i.k]} nach hinten`,
                   onClick: () => n(a, 1),
-                  children: `▼`,
+                  children: mz(`▼`),
                 }),
               ],
             },

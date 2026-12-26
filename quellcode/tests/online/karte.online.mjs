@@ -221,7 +221,7 @@ test('Rückgängig überschreibt keinen neueren Zug des Spielers und gilt nicht 
   await admin('PUT', `parties/${code}/kartemarker/${heldId}`, { c: 15, r: 11, t: Date.now() });
   await p.waitForTimeout(600);
   await p.getByRole('button', { name: 'Rückgängig' }).click();
-  await p.getByText('inzwischen anders geändert').waitFor();
+  await p.getByText('inzwischen anders geändert').first().waitFor();
   assert.equal((await party(`kartemarker/${heldId}`)).c, 15, 'der Zug des Spielers bleibt');
   await admin('PUT', `parties/${code}/kartemarker/${heldId}`, { c: 13, r: 9, t: Date.now() });
   const t = await party('karte/t');

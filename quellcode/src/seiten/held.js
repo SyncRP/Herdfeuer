@@ -1,3 +1,5 @@
+import { partyDaten } from '../app.js';
+import { zeitVergeht } from '../kern/kampf.js';
 import { kachel, mz } from '../zeichen.js';
 import { traegtMetall } from '../kern/repraesentation.js';
 import { berufVon } from '../daten/handwerker.js';
@@ -762,6 +764,7 @@ function qo(e, t, n, r) {
 
 function Jo(e, t, n = Math.random) {
   let r = structuredClone(e),
+    vorbei = zeitVergeht(r, { stunden: t.stunden ?? 8 }),
     i = berechneWerte(r),
     a = new RechenSchritte(),
     o = vnWirkung(r, `REG_LeP`),
@@ -815,6 +818,7 @@ function Jo(e, t, n = Math.random) {
     entz && (a.z(`Auf Entzug: keine Regeneration (WdH S. 271)`, `0`), (f = 0), (r.erschoepfung = (r.erschoepfung ?? 0) + entz), a.z(`Auf Entzug: Erschöpfung`, `+${entz}`)),
     a.z(`= LeP-Regeneration`, f),
     J(r, `lep`, f, !0));
+  vorbei.length && a.z(`Über Nacht geendet: ${vorbei.join(`, `)}`, ``);
   let h = `LeP +${f}`;
   if (i.magiebegabt) {
     let _mr = P(r, `Meisterliche Regeneration`),
@@ -1101,13 +1105,8 @@ function rs(e, t = Math.random) {
       a.push(`AuP −${e}`),
       berechneWerte(n).eig.KO <= 0 && a.push(`KO 0: der Held verhungert!`));
   }
-  let o = [];
-  for (let e of n.verw.zustaende)
-    e.aktiv &&
-      e.rest !== null &&
-      (e.rest--,
-      e.rest <= 0 &&
-        ((e.rest = 0), (e.aktiv = !1), o.push(`${e.name} (${e.art}) endet`)));
+  // 1.157: in der Party zählt der Kalender des Meisters die Tage, sonst dieser Knopf
+  let o = spielerGebunden(e) && partyDaten.value?.info?.kalender ? [] : tageVergehen(n, 1);
   let s = `Tag beendet: ${a.length ? a.join(`, `) : `keine Mangelfolgen`}${o.length ? ` | ` + o.join(`; `) : ``}`;
   return {
     erg: {
@@ -1122,6 +1121,13 @@ function rs(e, t = Math.random) {
   };
 }
 
+/** Tage vergehen: Krankheiten, Zustände und Effekte mit Dauer laufen ab */
+function tageVergehen(h, tage) {
+  let o = zeitVergeht(h, { tage }).map((n) => `${n} endet`);
+  for (let e of h.verw.zustaende)
+    e.aktiv && e.rest !== null && e.rest !== undefined && ((e.rest -= tage), e.rest <= 0 && ((e.rest = 0), (e.aktiv = !1), o.push(`${e.name} (${e.art}) endet`)));
+  return o;
+}
 function is(e) {
   let t = structuredClone(e),
     n = t.verw.vers;
@@ -6148,6 +6154,7 @@ function figurSchluessel(e, t) {
 }
 
 export {
+  tageVergehen,
   Do,
   jo,
   Mo,

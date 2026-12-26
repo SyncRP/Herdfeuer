@@ -1,6 +1,7 @@
 // Herdfeuer – alles, was genau einmal zählen darf: Post vom Meister, Einträge bei Gegnern, Gerätewechsel (seit 1.154)
-import { jsx, alleHelden, partyDaten, partyEigenenHeldSenden, partyServer, partySitzung, signal, useEffect, zeigeMeldung } from '../app.js';
-import { meineUid } from './party.js';
+import { aktHeld, heldAendern, jsx, alleHelden, partyDaten, partyEigenenHeldSenden, partyServer, partySitzung, signal, useEffect, zeigeMeldung } from '../app.js';
+import { avTagIndex, meineUid } from './party.js';
+import { tageVergehen } from './held.js';
 
 const meister = () => partySitzung.value?.rolle === `meister`,
   gleich = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -137,4 +138,20 @@ globalThis.addEventListener?.(
   !0,
 );
 
-export { ErledigtWache, GeraetWache, erledigen, sicherSenden, offenZaehler, fremdesGeraet, gegnerAendern, gegnerStand, geraetMelden, istErledigt };
+/** 1.157: stellt der Meister den Kalender weiter, laufen beim Helden Effekte und Zustände mit Tagen ab */
+function KalenderWache() {
+  let s = partySitzung.value,
+    k = partyDaten.value?.info?.kalender,
+    h = s?.rolle === `spieler` && aktHeld.value?.id === s.heldId ? aktHeld.value : null,
+    tag = k ? avTagIndex(k.j, k.m, k.t) : null;
+  useEffect(() => {
+    if (!h || tag == null) return;
+    let alt = h.verw.kalTag;
+    if (alt?.code === s.code && alt.tag === tag) return;
+    let tage = alt?.code === s.code ? Math.min(400, tag - alt.tag) : 0,
+      ende = tage > 0 ? tageVergehen(structuredClone(h), tage) : [];
+    heldAendern((x) => { x.verw.kalTag = { code: s.code, tag }; tage > 0 && tageVergehen(x, tage); }, ende.length ? { art: `Kalender`, text: `${tage === 1 ? `Ein Tag vergeht` : `${tage} Tage vergehen`}: ${ende.join(`, `)}` } : void 0, !ende.length);
+  }, [h?.id, tag, s?.code]);
+  return null;
+}
+export { KalenderWache, ErledigtWache, GeraetWache, erledigen, sicherSenden, offenZaehler, fremdesGeraet, gegnerAendern, gegnerStand, geraetMelden, istErledigt };

@@ -1048,6 +1048,7 @@ function Vp() {
                 jsx(WikiLink, { name: t.name }),
                 jsx(SchalterFeld, {
                   checked: !!n,
+                  label: t.name,
                   disabled: !!n?.rkp,
                   onChange: (e) => {
                     (heldAendern(
@@ -1121,6 +1122,7 @@ function Vp() {
               e.vn[a.name] &&
                 (a.wirkung === `BEGABUNG` ||
                   a.wirkung === `UNFAEHIG` ||
+                  /^(Miserable|Herausragende) Eigenschaft|^Feste Gewohnheit/.test(a.name) ||
                   a.name.includes(`[`)) &&
                 jsx(Fragment, {
                   children: [

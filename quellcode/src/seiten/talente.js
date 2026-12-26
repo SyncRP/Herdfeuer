@@ -476,8 +476,8 @@ function Sl() {
         onInput: a,
         placeholder: `Talent suchen …`,
       }),
-      e.ers.fertig && (!i.trim() || /fall/i.test(i)) && jsx(`button`, { class: `btn txt`, style: `padding-left:0`, onClick: () => (fallenOffen.value = `such`), children: `Fallen suchen und entschärfen` }),
-      e.ers.fertig && (!i.trim() || /jag|samm|wach|kräut/i.test(i)) && jsx(`button`, { class: `btn txt`, style: `padding-left:0;margin-left:16px`, onClick: () => (metaOffen.value = !0), children: `Jagen, Sammeln, Wache` }),
+      e.ers.fertig && (!i.trim() || /fall/i.test(i)) && jsx(`button`, { class: `btn txt`, style: `padding-left:0;margin-right:16px`, onClick: () => (fallenOffen.value = `such`), children: `Fallen suchen und entschärfen` }),
+      e.ers.fertig && (!i.trim() || /jag|samm|wach|kräut/i.test(i)) && jsx(`button`, { class: `btn txt`, style: `padding-left:0;margin-right:16px`, onClick: () => (metaOffen.value = !0), children: `Jagen, Sammeln, Wache` }),
       jsx(MetaFenster, {}),
       c.length === 0 &&
         jsx(`div`, {
@@ -514,7 +514,7 @@ function Sl() {
                   jsx(`span`, { class: `small muted`, children: r.length }),
                   jsx(`span`, {
                     class: `tal-pfeil`,
-                    children: zu[n] ? `›` : `⌄`,
+                    children: mz(zu[n] ? `›` : `⌄`),
                   }),
                 ],
               }),
