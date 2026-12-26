@@ -18,11 +18,19 @@ export function reiterMods(h, w, art) {
   zweihaendig(w) ? l.push(r === `fuss` && art === `AT` ? [`Zweihandwaffe zu Pferd gegen Fußkämpfer (WdS S. 102)`, -8] : [`Zweihandwaffe zu Pferd (WdS S. 102)`, k]) : h.kampf.neben === `Schild` && l.push([`Schild zu Pferd (WdS S. 102)`, k]);
   return l;
 }
+/** Kampfrausch: nur Wuchtschlag und darauf aufbauende Manöver; Blutrausch: keine (WdH S. 254, 261) */
+const RAUSCH = [`Wuchtschlag`, `Niederwerfen`, `Sturmangriff`, `Hammerschlag`, `Befreiungsschlag`, `Schildspalter`];
+export const rauschSperre = (h, name) => {
+  let x = h.kampf?.kr?.rausch;
+  return !x || name === `keins` ? `` : x === `Blutrausch` ? `im Blutrausch keine Manöver` : RAUSCH.includes(name) || UM.includes(name) ? `` : `im Kampfrausch nicht möglich`;
+};
+export const rauschTP = (h) => ({ Kampfrausch: 1, Blutrausch: 5 })[h.kampf?.kr?.rausch] ?? 0;
 /** +2 TP mit Hiebwaffen, Säbeln und Schwertern gegen Fußkämpfer */
 export const reiterTP = (h, w) => (reitet(h) === `fuss` && P(h, `Reiterkampf`) && [`Hiebwaffen`, `Säbel`, `Schwerter`].includes(w?.talent) ? 2 : 0);
 export function reiterSperre(h, name) {
   let r = reitet(h);
   if (!r) return ``;
+  if (name === `Sturmangriff`) return `zu Pferd über die Karte „Reiterkampf“`;
   if (NIE.includes(name)) return `zu Pferd nicht möglich`;
   if (KRIEG.includes(name) && !(r === `reiter` && P(h, `Kriegsreiterei`))) return `zu Pferd nur gegen Reiter und mit Kriegsreiterei`;
   return UM.includes(name) && !P(h, `Reiterkampf`) ? `zu Pferd nur mit Reiterkampf` : ``;

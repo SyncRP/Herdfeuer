@@ -1,4 +1,7 @@
 // Herdfeuer – Meister im Kampf (seit 1.142): Kampf eröffnen, Gegner angreifen lassen, Abwehr, Zauber, Fähigkeiten
+import { heldAendern, heldWerte } from '../app.js';
+import { aktionBuchen } from '../kern/aktionen.js';
+import { reitAusweichen } from './kampf.js';
 import { mz } from '../zeichen.js';
 import { kachel } from '../zeichen.js';
 import { Fragment, aktHeld, jsx, letzterWurf, partyDaten, partyServer, partySitzung, signal, useEffect, useState, zeigeMeldung } from '../app.js';
@@ -389,6 +392,7 @@ function GegnerAktion({ id, g, mit: helden, k, onTreffer }) {
     wirksam = sfAn ?? kannAnsage ? x : Math.floor((x + 1) / 2),
     uzZiel = k?.lage?.uz?.[beglTeilen(ziel || `x`)[0]] ?? k?.lage?.ueberzahl ?? 0,
     zielLage = [
+      ...(mit?.[ziel]?.reitet && !/speer|spieß|hellebarde|pike|partisane|stange|stab\b/i.test(`${a?.n ?? ``}`) ? [[`${name} sitzt zu Pferd (WdS S. 103)`, -3]] : []),
       ...(mit?.[ziel]?.pos === `liegend` ? [[`${name} liegt am Boden`, 3]] : mit?.[ziel]?.pos === `kniend` ? [[`${name} kniet`, 1]] : []),
       ...(uzZiel < 0 && !a?.fern ? [[`Gegner in Überzahl`, 1]] : []),
     ],
@@ -434,7 +438,7 @@ function GegnerAktion({ id, g, mit: helden, k, onTreffer }) {
           ansage && ansage !== `Passierschlag` && jsx(Wl, { t: `${g.name} beherrscht ${ansage}`, s: `sonst wirkt nur die halbe Ansage`, children: jsx(SchalterFeld, { checked: sfAn ?? kannAnsage, onChange: setSfAn, label: ansage }) }),
         ] }),
         jsx(Wl, { t: `Ziel ist überrumpelt`, s: `Attacke um 5 erleichtert, keine Abwehr (WdS S. 58)`, children: jsx(SchalterFeld, { checked: ueberr, onChange: setUeberr, label: `Ziel überrumpelt` }) }),
-        zielLage.map(([t, v]) => jsx(`div`, { class: `small muted`, children: `${t}: AT +${v}` }, t)),
+        zielLage.map(([t, v]) => jsx(`div`, { class: `small muted`, children: `${t}: AT ${v > 0 ? `+` : `−`}${Math.abs(v)}` }, t)),
         akt.at > 0 && jsx(`div`, { class: `small warn-text`, role: `status`, style: `margin-top:8px`, children: `${g.name} hat in dieser Kampfrunde schon ${akt.at === 1 ? `eine Attacke` : `${akt.at} Attacken`} verbraucht.` }),
         jsx(ModWahl, { value: mod, onChange: setMod }),
         ((k?.lage?.sicht && k.lage.sicht !== `klar`) || (k?.lage?.wasser && k.lage.wasser !== `trocken`)) && jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: `${lageText({ sicht: k.lage.sicht, wasser: k.lage.wasser })}: Einen Abzug für den Gegner trägst du hier selbst ein, viele Wesen sehen im Dunkeln.` }),
@@ -561,8 +565,15 @@ function KampfAbfragen() {
       partyDaten.value?.aktionen?.[s.heldId]?.[id]?.art === `angriff` && sicherSenden(`${pfad(id)}/abwehr`, x);
     },
     weg = (id) => partyServer.value.setzen(s.code, pfad(id), null).catch(meldeFehler),
-    probe = (id, a, art) =>
-      setOffen({ id, anf: { art, wahl: art === `PA` ? gefuehrteWaffe(h) : null, angriff: { von: a.von, mod: a.finte || 0, halb: !!a.halb, fern: !!a.fern, wurfwaffe: !!a.wurfwaffe, gid: a.gid, rest: a.rest, ini: a.ini, plus: a.plus || 0, fertig: (r, _a, gegen) => antwort(id, { art, ok: !!r.ok && !r.meld?.gegenhalten, ...(gegen ? { gegen } : {}), text: `${r.text}`.slice(0, 160) }) } } }),
+    probe = (id, a, art) => {
+      // 1.157.1: zu Pferd weicht das Reittier aus (Reiten-Probe), die Antwort geht wie sonst an den Meister
+      if (art === `AW` && h.kampf.reitet) {
+        if (!h.talente.Reiten) return zeigeMeldung(`Talent Reiten ist nicht eingetragen.`, !1);
+        let x = reitAusweichen(h, heldWerte.value, 4);
+        return ((letzterWurf.value = x), heldAendern((t) => aktionBuchen(t, `pa`), { art: `Reiten`, text: `Ausweichen zu Pferd: ${x.text}` }), antwort(id, { art: `AW`, ok: !!x.ok, text: `Ausweichen zu Pferd: ${x.text}`.slice(0, 160) }));
+      }
+      setOffen({ id, anf: { art, wahl: art === `PA` ? gefuehrteWaffe(h) : null, angriff: { von: a.von, mod: a.finte || 0, halb: !!a.halb, fern: !!a.fern, wurfwaffe: !!a.wurfwaffe, gid: a.gid, rest: a.rest, ini: a.ini, plus: a.plus || 0, fertig: (r, _a, gegen) => antwort(id, { art, ok: !!r.ok && !r.meld?.gegenhalten, ...(gegen ? { gegen } : {}), text: `${r.text}`.slice(0, 160) }) } } });
+    },
     beglWehr = (id, a) => {
       let b = (h.begleiter ?? []).find((x) => x.id === a.begl),
         r = b && gegnerAbwehr(begleiterGegner(b), { mod: a.finte || 0, halb: !!a.halb });

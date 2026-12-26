@@ -238,7 +238,7 @@ function No(e, t, n) {
     : o
       ? {
           v: -1,
-          text: `Vorschlag −1 wegen ${o} (nicht kumulativ mit SE, Hauszauber oder Merkmalskenntnis – die größte Erleichterung zählt)`,
+          text: `Vorschlag −1 wegen ${o} (nicht zusammen mit anderen Vorteilen, SF oder Professionsboni; Spezielle Erfahrung kommt dazu)`,
           unf: !1,
           beg: !0,
         }
@@ -336,8 +336,8 @@ function Po(e, t, n, r) {
         (o = e.kampf.talente[r]?.taw ?? null),
         (c = e.kampf.talente[r]?.se ?? 0),
         (u = `Kampftalent ${r}`),
-        // höchste Eigenschaft der Basiswerte +3 (WdS S. 13)
-        (s = p(_n.get(r).art === `FK` ? [`IN`, `FF`, `KK`] : [`MU`, `GE`, `KK`], f)));
+        // Höchstwert: GE oder KK +3, im Fernkampf auch FF (WdS S. 18)
+        (s = p(_n.get(r).art === `FK` ? [`FF`, `GE`, `KK`] : [`GE`, `KK`], f)));
     else if (n === `rk`) {
       let t = e.magie.rk.find((e) => e.id === r);
       ((a = t.spalte), (o = t.rkw), (c = t.se ?? 0), (u = t.name));
@@ -444,15 +444,13 @@ function Fo(e, t, n, r) {
       (i.fehler = `Ein Lehrmeister braucht mindestens TaW 7 in Lehren (WdS S. 167).`),
       i
     );
-  // 1.156: Begabung und Spezielle Erfahrung sind nicht kumulativ, die größte Erleichterung zählt (WdS S. 167)
+  // 1.157.1: Begabung schließt nur andere Vorteile, SF und Professionsboni aus, Spezielle Erfahrung zählt dazu (WdH S. 249f.)
   i.seEinsatz = Math.max(0, Math.min(r.seEinsatz, n.se, a));
-  let schon = r.verschiebung < 0 && n.begabung;
-  schon && i.seEinsatz && i.warn.push(`Begabung und Spezielle Erfahrung zählen nicht zusammen – die Erfahrung bringt hier nichts.`);
   let c = n.wert ?? 0,
     l = n.wert === null;
   for (let e = 1; e <= a; e++) {
     let t = s === 1 ? -1 : s === 3 ? (!l && c + 1 > 10 ? 2 : 1) : 0;
-    e <= i.seEinsatz && !schon && --t;
+    e <= i.seEinsatz && --t;
     let n = t ? Mo(o, t).sp : o,
       r;
     (l
@@ -789,7 +787,8 @@ function Jo(e, t, n = Math.random) {
     inBonus = -verw + (schlafk ? 1 : t.raum === `meditation` ? 2 : 0) + arB;
   // Die luxuriöse Schlafstätte ersetzt Lagerplatz und einen eingegebenen Schlafplatz-Bonus
   schlafk && ((l = 0), (d = !1), (t = { ...t, umst: Math.min(0, t.umst || 0) }));
-  delete r.verw.behandlung;
+  // der Behandlungsbonus bleibt bis zur nächsten echten Regeneration
+  kurz || t.krank || delete r.verw.behandlung;
   a.z(`LeP: 1W6`, f);
   // 1.64: alle gewürfelten Würfel anzeigen (LeP-W6, KO-W20, AsP-W6, IN-W20)
   let wl = [{ w: f, s: 6, lbl: `LeP 1W6` }];
@@ -1783,7 +1782,7 @@ function Ns(e, t, n = Math.random) {
   if (t.art === 2 || t.art === 4)
     (p = `${t.art === 4 ? `Wundfieber-Probe` : `Ansteckung (${c}, Stufe ${s})`}: KO-Probe ${f ? `gelungen – keine Ansteckung` : `misslungen – der Held erkrankt${t.art === 4 ? ` an Wundfieber (Stufe 6, Beginn nach 1 Tag)` : ``} (steht unter Zustände)`}`,
       // 1.156: die Krankheit gleich eintragen
-      f || r.verw.zustaende.push({ id: Kn(), name: t.art === 4 ? `Wundfieber` : c, art: `Krankheit`, wirkung: ``, stufe: t.art === 4 ? `6` : String(s), beginn: t.art === 4 ? `nach 1 Tag` : ``, dauer: null, rest: null, aktiv: !0, notiz: `` }));
+      f || r.verw.zustaende.push({ id: Kn(), name: t.art === 4 ? `Wundfieber` : c, art: `Krankheit`, wirkung: ``, stufe: t.art === 4 ? `6` : String(s), beginn: t.art === 4 ? `nach 1 Tag` : ``, dauer: null, rest: null, aktiv: !1, notiz: `noch nicht ausgebrochen – beim Ausbruch aktiv setzen` }));
   else {
     let e = _i(t.schaden || `0`, n).summe;
     ((e = Math.max(0, e)),
@@ -4068,7 +4067,7 @@ function ErholungSheet({ open: e, onClose: t, start: _start }) {
               }),
             jsx(Q, { l: `Kälte (Punkte weniger LeP und AsP)`, v: kalt, set: setKalt, min: 0, max: 8 }),
             !!n.vn?.Heimwehkrank && r.magiebegabt && jsx(Wl, { t: `Fern der Heimat`, s: `Heimwehkrank: 1 AsP weniger (WdH S. 264)`, children: jsx(SchalterFeld, { checked: heimweh, onChange: setHeimweh, label: `Fern der Heimat` }) }),
-            Number(n.verw.behandlung) > 0 && jsx(`div`, { class: `small`, style: `margin-top:8px`, children: `Heilkunde Wunden: +${n.verw.behandlung} LeP in dieser Nacht.` }),
+            Number(n.verw.behandlung) > 0 && jsx(`div`, { class: `small`, style: `margin-top:8px`, children: `Heilkunde Wunden: +${n.verw.behandlung} LeP bei der nächsten LeP-Regeneration (nicht, solange der Held krank ist).` }),
             !!n.vn?.Sucht &&
               jsx(Wl, {
                 t: `Auf Entzug`,
@@ -5064,7 +5063,11 @@ function wc() {
       }),
       jsx(Sheet, {
         open: !!r,
-        onClose: () => n(null),
+        onClose: () => {
+          let z = aktHeld.value.verw.zustaende.find((x) => x.id === t);
+          z && !z.name?.trim() && heldAendern((h) => (h.verw.zustaende = h.verw.zustaende.filter((x) => x.id !== t)));
+          n(null);
+        },
         children:
           r &&
           jsx(Fragment, {

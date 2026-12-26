@@ -166,7 +166,8 @@ function impTabellen(blaetter) {
             }
           }
           let v = wc >= 0 ? impZahl(row[wc]) : null;
-          if (v === null || v < 0 || v > 35) continue;
+          // 1.157.1: auch negative Talentwerte (Startwerte der Herkunft)
+          if (v === null || v < -10 || v > 35) continue;
           if (f[0] === `kt`) {
             let ap = atpa >= 0 ? /^(\d{1,2})\s*\/\s*(\d{1,2})$/.exec(String(row[atpa] ?? ``)) : null;
             r.kt[f[1]] = { taw: v, at: ap ? Number(ap[1]) : null, pa: ap ? Number(ap[2]) : null };
@@ -225,10 +226,10 @@ function impText(text, quelle) {
       let f = impFinde(teile.slice(0, n).join(` `));
       if (!f) continue;
       let zahlen = z.slice(teile.slice(0, n).join(` `).length).match(/-?\d{1,2}(?!\d)/g);
-      if (f[0] === `vn` || f[0] === `sf`) r[f[0]][f[1]] = !0;
+      if (f[0] === `vn` || f[0] === `sf`) r[f[0]][f[1]] = f[0] === `vn` && zahlen && Number(zahlen[0]) > 0 && Number(zahlen[0]) <= 20 ? { stufe: Number(zahlen[0]) } : !0;
       else if (zahlen) {
         let v = Number(zahlen[zahlen.length - 1]);
-        v >= 0 && v <= 30 && (f[0] === `kt` ? (r.kt[f[1]] = { taw: v, at: null, pa: null }) : (r[f[0]][f[1]] = v));
+        v >= -10 && v <= 30 && (f[0] === `kt` ? (r.kt[f[1]] = { taw: v, at: null, pa: null }) : (r[f[0]][f[1]] = v));
       }
       break;
     }
@@ -453,7 +454,9 @@ function heldAusImport(r, auswahl = {}) {
         n = tu();
       kat && Rl(n, kat);
       n.name = ru.n;
-      kat || (n.notiz = `Eingelesen – Werte bitte eintragen`);
+      // RS vom Bogen gilt ohne Katalogtreffer für den ganzen Oberkörper
+      if (!kat && ru.rs != null) { n.rs = n.rs.map((x, i) => (i >= 1 && i <= 3 ? ru.rs : x)); n.be = ru.be ?? 0; }
+      kat || (n.notiz = ru.rs != null ? `Eingelesen – RS auf Brust, Rücken und Bauch gelegt, bitte prüfen` : `Eingelesen – Werte bitte eintragen`);
       h.kampf.ruestung.push(n);
     }
   // 1.91: was gelesen wurde, für die Rückfragen nach dem Einlesen

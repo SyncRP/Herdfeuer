@@ -53,6 +53,8 @@ export async function spielerTrittBei(app, S, code, held = {}) {
 /** Öffnet einen Reiter am Spieltisch (Kampf, Karte, Meister, …). */
 export async function reiter(g, name) {
   const p = g.page;
+  // ein Tipp an derselben Stelle direkt nach „Fertig“ gilt als Doppeltipp (1.157.1)
+  await p.waitForTimeout(460);
   // Meister am Handy (seit 1.141): vier Bereiche in der unteren Leiste, der Rest unter „Mehr“
   if (await p.getByRole('navigation', { name: 'Meister-Bereiche' }).isVisible()) {
     const unten = p.getByRole('navigation', { name: 'Meister-Bereiche' }).getByRole('button', { name, exact: true });

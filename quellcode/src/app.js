@@ -1,5 +1,6 @@
 const __APP_VERSION__ = `1.15.1`;
 // Spieldaten (seit 1.94 in src/daten/)
+import { spurenLoeschen } from './seiten/party.js';
 import { KalenderWache } from './seiten/einmal.js';
 import { eineHand, reiterMods, reiterSperre } from "./kern/reiter.js";
 import { META, metaWert } from "./seiten/metatalente.js";
@@ -2141,22 +2142,38 @@ function rkpNachtragen(h) {
 }
 var HELDEN_KEY = `dsa41.helden.v1`,
   cr = `dsa41.aktiv`;
+/** 1.157.1: beschädigte Helden beiseitelegen, statt mit ihnen abzustürzen; ihre Kennungen bleiben gemerkt, damit der Online-Abgleich sie nicht löscht */
+function defekteIds() {
+  try { return new Set(JSON.parse(localStorage.getItem(`dsa41.helden.defekt`) || `[]`).map((x) => x?.id).filter(Boolean)); } catch { return new Set(); }
+}
+function heldenPruefen(liste) {
+  let kaputt = [],
+    gut = (liste ?? []).flatMap((h) => {
+      try {
+        h = structuredClone(h);
+        // leere Einträge in den Listen entfernen
+        for (let l of [h.talente, h.zauber, h.liturgien, h.sf, h.vn, h.kampf?.talente]) for (let k of Object.keys(l ?? {})) l[k] == null && delete l[k];
+        let x = rkpNachtragen(or(h));
+        berechneWerte(x);
+        return [x];
+      } catch (f) {
+        return (console.warn(`beschädigter Held`, f), kaputt.push(h), []);
+      }
+    });
+  if (kaputt.length) {
+    try {
+      let alt = JSON.parse(localStorage.getItem(`dsa41.helden.defekt`) || `[]`);
+      localStorage.setItem(`dsa41.helden.defekt`, JSON.stringify([...kaputt, ...(Array.isArray(alt) ? alt : []).filter((x) => !kaputt.some((y) => y?.id === x?.id))].slice(0, 10)));
+    } catch {}
+    setTimeout(() => zeigeMeldung(`${kaputt.length === 1 ? `Ein Held ist beschädigt und wurde` : `${kaputt.length} Helden sind beschädigt und wurden`} beiseitegelegt. Lade eine Sicherung unter „Sicherungen“.`, !1), 1500);
+  }
+  return gut;
+}
 function lr() {
   try {
     let e = localStorage.getItem(HELDEN_KEY);
     if (!e) return [];
-    // 1.156: ein beschädigter Eintrag nimmt die anderen Helden nicht mit; er bleibt als Kopie liegen
-    let kaputt = [],
-      gut = JSON.parse(e).flatMap((h) => {
-        try {
-          let x = rkpNachtragen(or(structuredClone(h)));
-          berechneWerte(x);
-          return [x];
-        } catch (f) {
-          return (console.error(f), kaputt.push(h), []);
-        }
-      });
-    kaputt.length && (localStorage.setItem(`dsa41.helden.defekt`, JSON.stringify(kaputt)), setTimeout(() => zeigeMeldung(`${kaputt.length === 1 ? `Ein Held ist beschädigt und wurde` : `${kaputt.length} Helden sind beschädigt und wurden`} beiseitegelegt. Lade eine Sicherung unter „Sicherungen“.`, !1), 1500));
+    let gut = heldenPruefen(JSON.parse(e));
     return gut;
   } catch {
     try { localStorage.setItem(`dsa41.helden.defekt`, localStorage.getItem(HELDEN_KEY) ?? ``); } catch {}
@@ -2294,7 +2311,8 @@ globalThis.addEventListener?.(`storage`, (ev) => {
   try {
     let neu = JSON.parse(ev.newValue),
       hier = alleHelden.value,
-      liste = neu.map((n) => { let h = hier.find((x) => x.id === n.id); return h && (h.geaendert || 0) >= (n.geaendert || 0) ? h : or(n); });
+      liste = neu.map((n) => { let h = hier.find((x) => x.id === n.id); return h && (h.geaendert || 0) >= (n.geaendert || 0) ? h : n; });
+    liste = liste.flatMap((h) => (hier.includes(h) ? [h] : heldenPruefen([h])));
     alleHelden.value = [...liste, ...hier.filter((h) => !neu.some((n) => n.id === h.id) && (h.geaendert || 0) > Date.now() - 5000)];
   } catch {}
 });
@@ -2334,7 +2352,7 @@ document.addEventListener(`visibilitychange`, () => {
       sicherungStand.value && sicherungAnlegen().catch(() => {}));
 });
 function fr(e) {
-  ((alleHelden.value = e.map(or)),
+  ((alleHelden.value = heldenPruefen(e)),
     ur.value &&
       !alleHelden.value.some((e) => e.id === ur.value) &&
       (ur.value = alleHelden.value[0]?.id ?? null),
@@ -2354,7 +2372,7 @@ function mr(e) {
 }
 function hr(e) {
   // 1.157: ein gelöschter Held verlässt auch seine Partys
-  for (let p of partyListe.value.filter((x) => x.rolle === `spieler` && x.heldId === e)) partyServer.value.setzen(p.code, `mitglieder/${e}`, null).catch(() => {});
+  for (let p of partyListe.value.filter((x) => x.rolle === `spieler` && x.heldId === e)) spurenLoeschen(p.code, e).then(() => partyServer.value.setzen(p.code, `mitglieder/${e}`, null)).catch(() => {});
   partyListe.value.some((x) => x.rolle === `spieler` && x.heldId === e) && partyListeSpeichern(partyListe.value.filter((x) => !(x.rolle === `spieler` && x.heldId === e)));
   partySitzung.value?.rolle === `spieler` && partySitzung.value.heldId === e && lfAktiv(null);
   ((alleHelden.value = alleHelden.value.filter((t) => t.id !== e)),
@@ -2555,7 +2573,7 @@ function sheetZurueck(e, t) {
     let n = ++Pr;
     Nr.push(n);
     let r = (e) => {
-      e.key === `Escape` && Nr[Nr.length - 1] === n && history.back();
+      e.key === `Escape` && Nr[Nr.length - 1] === n && sheetSchliessen();
     };
     (window.addEventListener(`keydown`, r),
       history.pushState(
@@ -3450,7 +3468,7 @@ function Eo() {
           ...(kostenJetzt > 0 ? [{ art: k === `zau` ? `asp` : `kap`, wert: kostenJetzt, lbl: k === `zau` ? `AsP` : `KaP` }] : []),
         ]
       : void 0,
-    fertig = () => {
+    fertig = (schliesst = !1) => {
       // 1.154: ein Doppeltipp schickt den Zauber nur einmal
       if (fertigVon === _) return;
       _ && (fertigVon = _);
@@ -3475,13 +3493,13 @@ function Eo() {
         }, zielId);
         zeigeMeldung(`${A} auf ${zg.name} an den Meister geschickt`, !1);
       }
-      sheetSchliessen();
+      schliesst === !0 || sheetSchliessen();
     };
   return jsx(Sheet, {
     open: !0,
     onClose: () => {
       // 1.155: ein gewürfelter Zauber verschwindet nicht einfach mit dem Fenster
-      if (magisch && !x && _ && fertigVon !== _ && !globalThis.__ohneFrage && (kostenJetzt > 0 || zg) && confirm(`${Te} ist gewürfelt, aber noch nicht abgerechnet.\n\nOK: jetzt abrechnen${zg ? ` und an den Meister schicken` : ``}.\nAbbrechen: Wurf verwerfen.`)) return void fertig();
+      if (magisch && !x && _ && fertigVon !== _ && !globalThis.__ohneFrage && (kostenJetzt > 0 || zg) && confirm(`${Te} ist gewürfelt, aber noch nicht abgerechnet.\n\nOK: jetzt abrechnen${zg ? ` und an den Meister schicken` : ``}.\nAbbrechen: Wurf verwerfen.`)) fertig(!0);
       zielFrisch();
       offeneProbe.value = null;
     },
@@ -7942,9 +7960,12 @@ function partyEigenenHeldSenden(neu = !1) {
   let t = alleHelden.value.find((t) => t.id === e.heldId);
   if (!t) return;
   // 1.157: der Meister hat den Helden entfernt → nicht wieder eintragen
-  if ((partyDaten.value?.info?.entfernt?.[e.heldId] ?? 0) > (e.seit ?? 0)) {
+  if ((partyDaten.value?.info?.entfernt?.[e.heldId] ?? 0) > (e.entf ?? 0)) {
     partyListeSpeichern(partyListe.value.filter((x) => !partyGleich(x, e)));
     lfAktiv(null);
+    // gehört der Held noch zu einer anderen Party, wird diese aktiv
+    _letzterHeldParty = void 0;
+    setTimeout(partyHeldFolgen, 0);
     return zeigeMeldung(`Der Meister hat ${t.name || `deinen Helden`} aus der Party genommen.`, !1);
   }
   // erst die Partydaten abwarten (höchstens 5 s), sonst überschreibt dieses Gerät die Zählung der anderen
@@ -8057,6 +8078,7 @@ function Sf() {
       (alleHelden.value,
         heldWerte.value,
         partySitzung.value,
+        partyDaten.value?.info?.entfernt,
         clearTimeout(yf),
         (yf = setTimeout(partyEigenenHeldSenden, 800)));
     }));
@@ -8670,7 +8692,7 @@ async function sp() {
     else {
       rp = !0;
       try {
-        let e = Uf(alleHelden.value, $f.helden, $f.geloescht, ep);
+        let e = Uf(alleHelden.value, $f.helden, $f.geloescht, new Set([...ep].filter((id) => !defekteIds().has(id))));
         ((ep = new Set(e.liste.map((e) => e.id))),
           localStorage.setItem(Jf(Zf), JSON.stringify([...ep])),
           e.geaendert && fr(e.liste));

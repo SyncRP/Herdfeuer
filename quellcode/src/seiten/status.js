@@ -3633,7 +3633,11 @@ function pl() {
       }),
       jsx(Sheet, {
         open: !!r,
-        onClose: () => n(null),
+        onClose: () => {
+          let z = aktHeld.value.magie.rk.find((x) => x.id === t);
+          z?.name === `Ritualkenntnis ()` && !z.rkw && heldAendern((h) => (h.magie.rk = h.magie.rk.filter((x) => x.id !== t)));
+          n(null);
+        },
         children:
           r &&
           jsx(Fragment, {
@@ -4983,6 +4987,7 @@ function vl({ af: e, onClose: t }) {
               ausgeloest && e.spruch && jsx(ZielSenden, { name: e.spruch, wirkung: zauberDaten.get(e.spruch)?.wirkung ?? ``, wd: zauberDaten.get(e.spruch)?.wd ?? ``, p: e.zfp ?? 0, w: e.zfp ?? 0 }),
               ausgeloest && e.spruch && EFFEKT_KATALOG[e.spruch] && jsx(`div`, { class: `wirkung-block`, style: `margin-top:10px`, children: jsx(KatalogWirkung, { wk: { name: e.spruch, p: e.zfp ?? 0, k: `ZfP*` }, zfw: e.zfp ?? 0, bezahlt: !0 }) }),
               ausgeloest && e.spruch && !EFFEKT_KATALOG[e.spruch] && jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `${e.spruch}: ${zauberDaten.get(e.spruch)?.wirkung ?? `Wirkung laut Buch`} (ZfP* ${e.zfp ?? 0})` }),
+              /einmalig/i.test(`${e.art} ${e.notiz}`) ? jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: `Einmaliger Spruchspeicher: lässt sich nicht wieder aufladen (WdA).` }) :
               jsx(`div`, {
                 class: `card`,
                 style: `background:var(--surface2);box-shadow:none`,

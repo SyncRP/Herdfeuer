@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: meister (seit 1.93.4 aus app.js ausgelagert)
+import { FokusFalle } from './bausteine.js';
 import { GegnerForm } from './party.js';
 import { tpZerlegen } from '../kern/gegner.js';
 import { wesenIni } from '../kern/wesen.js';
@@ -762,8 +763,10 @@ function MeisterApp() {
           children: [
             jsx(ScrollSperre, {}),
             jsx(`div`, { class: `scrim`, onClick: () => (meisterMenue.value = !1) }),
+            jsx(FokusFalle, {}),
             jsx(`nav`, {
               class: `schublade`,
+              tabIndex: -1,
               "aria-label": `Meister-Menü`,
               children: [
                 jsx(`div`, {

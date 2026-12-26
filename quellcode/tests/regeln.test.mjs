@@ -2101,3 +2101,23 @@ test('1.156: Kampf vom Pferd, eine Hand, Meta-Talente, Miserable Eigenschaft, Mu
   assert.deepEqual(r.n, ['Sprachen kennen: Garethi', 'Lesen/Schreiben: Kusliker Zeichen', 'Sprachen kennen: Tulamidya']);
   assert.deepEqual(r.an, ['Krankheit']); assert.notEqual(r.zust, 'in Ordnung');
 });
+
+test('1.157.1: Prüfrunde – Rausch, Spruchhemmung, Höchstwerte, SE mit Begabung, INI zu Pferd, Kalender, beschädigter Held', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, h = H.neuerHeld('P'); for (const k of Object.keys(h.eig)) h.eig[k].start = 13;
+    h.eig.MU.start = 16; h.ers.fertig = true; h.ap.gesamt = 9999;
+    h.kampf.talente = { Schwerter: { taw: 10, at: 5 } }; h.kampf.nk = [{ id: 's', name: 'Schwert', talent: 'Schwerter', tp: '1W6+4', tpkk: '11/4', wmAt: 0, wmPa: 0, ini: 0, dk: 'N', fuehrung: 'normal' }]; h.kampf.waffe = 's';
+    const W = () => H.berechneWerte(h), v = W(); h.kampf.kr.rausch = 'Kampfrausch'; const kr = W(); h.kampf.kr.rausch = 'Blutrausch'; const br = W();
+    let pa; try { H.kampfProbe(h, { mod: 0, man: 0, p: {}, sf: {}, art: 'PA', waffeId: 's', talent: '' }); } catch (e) { pa = e.message; } delete h.kampf.kr.rausch;
+    h.vn.Spruchhemmung = { stufe: 1 }; h.magiebegabt = true; h.zauber = { 'Ignifaxius Flammenstrahl': { zfw: 8 } };
+    const z = (l) => { let i = 0; return H.zauberProbe(h, W(), 'Ignifaxius Flammenstrahl', { mod: 0, sf: {} }, () => ((l[i++ % l.length] ?? 5) - 0.5) / 20).text; };
+    const hem = [z([1, 1, 9]), z([5, 5, 9]), z([20, 20, 9])];
+    h.kampf.be = 0; h.be = 4; const iniF = W().iniEff; h.kampf.reitet = 'fuss'; const iniP = W().iniEff; h.kampf.reitet = '';
+    h.talente.Klettern = { taw: 7, se: 1 }; h.vn['Begabung für [Talent]'] = { ziel: 'Klettern' };
+    const inf = H.steigerInfo(h, 'tal', 'Klettern'), f = (se) => H.steigern(h, W(), inf, { stufen: 1, verschiebung: inf.vorschlag, seEinsatz: se, lern: 0, lehren: 10 }).kosten;
+    return { at: [kr.atBasis - v.atBasis, br.atBasis - v.atBasis, kr.paBasis - v.paBasis], pa, hem, ini: iniP - iniF, max: H.steigerInfo(h, 'kt', 'Schwerter').max, se: [f(0), f(1)] };
+  });
+  assert.deepEqual(r.at, [1, 5, -1]); assert.match(r.pa, /Blutrausch/);
+  assert.doesNotMatch(r.hem[0], /VERPUFFT/); assert.match(r.hem[1], /VERPUFFT/); assert.doesNotMatch(r.hem[2], /VERPUFFT/);
+  assert.equal(r.ini, 2); assert.equal(r.max, 16); assert.ok(r.se[1] < r.se[0], JSON.stringify(r.se));
+});

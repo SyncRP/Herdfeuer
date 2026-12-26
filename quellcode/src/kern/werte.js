@@ -577,7 +577,7 @@ function teilBE(i, zonen) {
   let k = zonen ? ruestKatalog(i) : null;
   if (!k) return i.be || 0;
   let g = i.rs.reduce((z, v, n) => z + (v || 0) * On[n], 0) / 20;
-  return Math.max(0, g - (k.sterne === 2 ? 2 : k.sterne === 1 ? (g < 1 ? g / 2 : 1) : 0));
+  return Math.max(0, g - (k.sterne === 2 ? 2 : k.sterne === 1 ? (g < 1 || k.name === `Löwenmähne` ? g / 2 : 1) : 0));
 }
 function ruestungWerte(e, zonen = !0) {
   let t = [0, 0, 0, 0, 0, 0, 0, 0],
@@ -1118,6 +1118,7 @@ function berechneWerte(e) {
     E = runden((aB.MU + aB.GE + aB.KK) / 5) + e.mods.at + effektSumme(e, `at`),
     D = runden((aB.IN + aB.GE + aB.KK) / 5) + e.mods.pa + effektSumme(e, `pa`),
     ie = runden((aB.IN + aB.FF + aB.KK) / 5) + e.mods.fk + effektSumme(e, `fk`),
+    rsch = e.kampf.kr?.rausch,
     ae =
       runden(a.KO / 2) +
       vnWirkung(e, `EISERN`) +
@@ -1133,6 +1134,8 @@ function berechneWerte(e) {
     n && n.typ === `BE (Wert)` && (se = Math.max(se, Number(n.wert) || 0));
   }
   vnWirkungS(e, `Körpergebundene Kraft`) && e.magie.haarKurz && (w = aspVoll - runden(aspVoll / 5));
+  // 1.157.1: Kampfrausch AT +1, PA/FK −1, Blutrausch AT +5 (WdH S. 254, 261)
+  rsch && ((E += rsch === `Blutrausch` ? 5 : 1), rsch === `Kampfrausch` && (D--, ie--));
   let ce = ruestungWerte(e.kampf, regelAn(e, `Zonen`)).be,
     le = e.kampf,
     ue =
@@ -1165,7 +1168,8 @@ function berechneWerte(e) {
   let he =
       re +
       me -
-      (P(e, `Rüstungsgewöhnung III`) ? Math.floor(pe / 2) : pe) -
+      // zu Pferd zählt die BE für die INI nur halb (WdS S. 102)
+      (P(e, `Rüstungsgewöhnung III`) ? Math.floor(pe / 2) : e.kampf.reitet ? runden(pe / 2) : pe) -
       _.ini,
     ge = 0;
   for (let t of Object.keys(e.sf)) {
@@ -1187,7 +1191,7 @@ function berechneWerte(e) {
             ? 2
             : +(ve < C / 2),
     Ce =
-      !regelAn(e, `NiedrigAU`) || ee <= 0
+      !regelAn(e, `NiedrigAU`) || ee <= 0 || rsch
         ? 0
         : ye < ee / 4
           ? 2

@@ -60,7 +60,8 @@ function gegnerStand(id) {
   let da = partyDaten.value?.kampf?.gegner?.[id] ?? null,
     e = eigene[id];
   if (!e || e.code !== partySitzung.value?.code) return da;
-  if (gleich(da, e.vorher)) return e.wert;
+  // der Server meldet noch einen Zwischenstand unserer eigenen Änderungen
+  if (e.kette.some((x) => gleich(da, x))) return e.wert;
   delete eigene[id];
   return da;
 }
@@ -73,7 +74,12 @@ function gegnerAendern(id, fn) {
       if (!n) return null;
       let vorher = partyDaten.value?.kampf?.gegner?.[id] ?? null;
       await partyServer.value.setzen(code, `kampf/gegner/${id}`, n);
-      gleich(partyDaten.value?.kampf?.gegner?.[id], vorher) && (eigene[id] = { code, vorher, wert: n });
+      // 1.157.1: alle Stände merken, die noch eintreffen können – sonst ging bei schnellen Treffern einer verloren
+      let alt = eigene[id]?.code === code ? eigene[id] : null,
+        kette = [...(alt ? [...alt.kette, alt.wert] : []), vorher],
+        jetzt = partyDaten.value?.kampf?.gegner?.[id];
+      if (!gleich(jetzt, n) && kette.some((x) => gleich(jetzt, x))) eigene[id] = { code, kette, wert: n };
+      else delete eigene[id];
       return n;
     });
   schlange = lauf.catch(() => {});
@@ -126,11 +132,16 @@ function GeraetWache() {
 
 // --- Doppeltipp: derselbe Knopf reagiert erst nach einem Augenblick wieder ---
 let letzter = { el: null, t: 0 };
+let tipp = { t: 0, ort: [0, 0], fenster: 0 };
 globalThis.addEventListener?.(
   `click`,
   (e) => {
     let el = e.target?.closest?.(`button.btn`),
       jetzt = Date.now();
+    // 1.157.1: der zweite Tipp eines Doppeltipps auf „Fertig“ trifft nicht die Seite unter dem Fenster
+    let ort = [e.clientX, e.clientY], fenster = document.querySelectorAll(`.sheet`).length;
+    if (e.isTrusted && jetzt - tipp.t < 450 && fenster < tipp.fenster && Math.hypot(ort[0] - tipp.ort[0], ort[1] - tipp.ort[1]) < 30) return (e.stopPropagation(), e.preventDefault());
+    e.isTrusted && (tipp = { t: jetzt, ort, fenster });
     if (!el) return;
     if (el === letzter.el && jetzt - letzter.t < 400 && e.isTrusted) return (e.stopPropagation(), e.preventDefault());
     letzter = { el, t: jetzt };
@@ -147,7 +158,8 @@ function KalenderWache() {
   useEffect(() => {
     if (!h || tag == null) return;
     let alt = h.verw.kalTag;
-    if (alt?.code === s.code && alt.tag === tag) return;
+    // zurückgestellte Tage zählen beim erneuten Vorstellen nicht noch einmal
+    if (alt?.code === s.code && alt.tag >= tag) return;
     let tage = alt?.code === s.code ? Math.min(400, tag - alt.tag) : 0,
       ende = tage > 0 ? tageVergehen(structuredClone(h), tage) : [];
     heldAendern((x) => { x.verw.kalTag = { code: s.code, tag }; tage > 0 && tageVergehen(x, tage); }, ende.length ? { art: `Kalender`, text: `${tage === 1 ? `Ein Tag vergeht` : `${tage} Tage vergehen`}: ${ende.join(`, `)}` } : void 0, !ende.length);

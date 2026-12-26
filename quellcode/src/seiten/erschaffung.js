@@ -1,3 +1,5 @@
+import { nc } from './held.js';
+import { talentDaten } from '../kern/werte.js';
 import { _n } from '../kern/werte.js';
 import { mz } from '../zeichen.js';
 import { HANDWERK_BERUFE, berufVon } from '../daten/handwerker.js';
@@ -937,7 +939,8 @@ function wdhVorschlag(e) {
 /** 1.156: gebuchte Zeilen der alten Profession wieder abziehen */
 function paketZurueck(h) {
   for (let z of h.ers.pakete.filter((x) => x.quelle === `Profession` && x.gebucht)) {
-    let n = String(z.name).trim().toLowerCase(),
+    // wie beim Buchen: „Lesen/Schreiben: …“, „Sprachen kennen: …“
+    let n = String(nc(z, h)).trim().toLowerCase(),
       ziel = z.art === `Kampftalent` ? h.kampf.talente : z.art === `Zauber` ? h.zauber : z.art === `SF` ? h.sf : h.talente,
       k = Object.keys(ziel ?? {}).find((x) => x.toLowerCase() === n),
       feld = z.art === `Zauber` ? `zfw` : `taw`;
@@ -946,7 +949,8 @@ function paketZurueck(h) {
     let x = ziel[k];
     ((x[feld] = (x[feld] ?? 0) - z.wert), (x.pk = (x.pk ?? 0) - z.wert));
     z.art === `Kampftalent` && (x.at = Math.max(0, Math.min(x[feld], (x.at ?? 0) - (_n.get(k)?.art === `NK` ? Math.floor((z.wert + 1) / 2) : 0))));
-    x.pk <= 0 && x[feld] <= 0 && delete ziel[k];
+    // Basistalente bleiben auf 0 stehen
+    x.pk <= 0 && x[feld] <= 0 && (talentDaten.get(k)?.basis || [`Raufen`, `Ringen`].includes(k) ? ((x[feld] = 0), delete x.pk) : delete ziel[k]);
   }
   h.ers.pakete = h.ers.pakete.filter((x) => x.quelle !== `Profession`);
 }

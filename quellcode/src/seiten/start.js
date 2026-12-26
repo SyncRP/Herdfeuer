@@ -560,7 +560,7 @@ function Lf({ open: e, an: t, onClose: n, empf: _empf }) {
         onClick: async () => {
           (o(``), c(!0));
           try {
-            (await belohnungSenden(t, r), i(Qu()), sheetSchliessen());
+            (await belohnungSenden(t, r), i(Qu()), zeigeMeldung(t.length === 1 ? `Belohnung gesendet` : `Belohnung an ${t.length} Helden gesendet`, !1, `ok`), sheetSchliessen());
           } catch (e) {
             o(fehlerText(e));
           } finally {

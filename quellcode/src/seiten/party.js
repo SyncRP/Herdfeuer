@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: party (seit 1.93.4 aus app.js ausgelagert)
+import { wundenSchliessen } from './bausteine.js';
 import { vnDaten } from '../kern/werte.js';
 import { einladungGemerkt, einladungVergessen } from '../app.js';
 import { Zaehler } from './bausteine.js';
@@ -237,7 +238,9 @@ function partyStatus(e, t) {
     zug: e.kampf?.kr?.zug ?? null,
     mr: t.mr ?? null,
     // 1.153: Bewegungsweite auf der Karte
-    gs: t.gs ?? null,
+    // zu Pferd zählt die GS des Reittiers
+    gs: e.kampf?.reitet ? Number(e.kampf.reittier?.gs) || t.gs : (t.gs ?? null),
+    reitet: e.kampf?.reitet || null,
     // 1.155: liegend oder kniend, für die Attacken der Gegner
     pos: e.kampf?.ks?.pos && e.kampf.ks.pos !== `stehend` ? e.kampf.ks.pos : null,
     klasse: heldKlasse(e, t),
@@ -1335,7 +1338,8 @@ async function partyGruenden(e, t) {
 
 async function partyBeitreten(e, t, n) {
   let r = partyCodeNorm(e);
-  if (!(await partyServer.value.lesen(r, `info`)))
+  let info = await partyServer.value.lesen(r, `info`);
+  if (!info)
     throw Error(
       `Party ${r} nicht gefunden${partyServer.value.art === `lokal` ? ` (ohne Server nur auf diesem Gerät)` : ``}.`,
     );
@@ -1344,17 +1348,21 @@ async function partyBeitreten(e, t, n) {
     rolle: t,
     heldId: n,
     name: t === `meister` ? `Meister` : ``,
-    seit: Date.now(),
+    // Stand beim Beitritt: nur ein späteres Entfernen zählt, ohne die Uhren der Geräte zu vergleichen
+    entf: info.entfernt?.[n] ?? 0,
   }),
     einladungVergessen(),
     t === `spieler` && partyEigenenHeldSenden());
 }
 
+/** 1.157.1: offene Post und Marken eines Helden, immer vor dem Mitglied löschen (danach fehlen dem Spieler die Rechte) */
+const spurenLoeschen = (code, id) => Promise.all([`aktionen`, `kartemarker`, `begleitermarker`].map((x) => partyServer.value.setzen(code, `${x}/${id}`, null).catch(() => {})));
 async function partyVerlassen() {
   let e = partySitzung.value;
   e && partyListeSpeichern(partyListe.value.filter((t) => !partyGleich(t, e)));
   if (e?.rolle === `spieler` && e.heldId)
     try {
+      await spurenLoeschen(e.code, e.heldId);
       await partyServer.value.setzen(e.code, `mitglieder/${e.heldId}`, null);
     } catch {}
   lf(null);
@@ -1364,6 +1372,7 @@ async function pf(e) {
   let t = partySitzung.value;
   t &&
     (await partyServer.value.setzen(t.code, `info/entfernt/${e}`, Date.now()),
+    await spurenLoeschen(t.code, e),
     await partyServer.value.setzen(t.code, `mitglieder/${e}`, null),
     await partyServer.value.setzen(t.code, `belohnungen/${e}`, null));
 }
@@ -2857,7 +2866,10 @@ function MeisterKarte({ mitglieder: mit }) {
                   try {
                     let id = `r` + Date.now().toString(36);
                     for (let h of wahl) await kampfSetzen(`aktionen/${h}/${id}`, { art: `rast`, text: `Der Meister ruft zur Nachtruhe`, umst: nUmst, stunden: nStd, ...(nRaum ? { raum: nRaum } : {}), t: Date.now() });
-                    if (nTag && partyDaten.value?.info?.kalender) { let k = kalenderDaten(), [j, m, t] = avWeiter(k.j, k.m, k.t); await kalenderSetzen(``, { ...k, j, m, t }); }
+                    if (nTag) { let k = kalenderDaten();
+                      // noch nie gestellt: erst den heutigen Tag festhalten, damit bei den Helden genau ein Tag vergeht
+                      if (!partyDaten.value?.info?.kalender) { await kalenderSetzen(``, k); await new Promise((f) => setTimeout(f, 1500)); }
+                      let  [j, m, t] = avWeiter(k.j, k.m, k.t); await kalenderSetzen(``, { ...k, j, m, t }); }
                     (zeigeMeldung(`Nachtruhe ${anHelden(wahl.length)} gesendet`, !1, `ok`), sheetSchliessen());
                   } catch (e) {
                     zeigeMeldung(e.message, !1);
@@ -3059,7 +3071,7 @@ function trefferNehmen(h, a, id = null) {
   if (a.begl) {
     let b = (h.begleiter ?? []).find((x) => x.id === a.begl),
       text = b ? (a.art === `schaden` ? begleiterTreffer(structuredClone(b), a) : `${b.name}: ${a.name}`) : `Diesen Begleiter gibt es nicht mehr.`;
-    b && heldAendern((e) => { id && erledigen(e, id); let z = e.begleiter.find((x) => x.id === a.begl); a.art === `schaden` ? begleiterTreffer(z, a) : (z.notiz = [z.notiz, `${a.name}${a.wirkung ? ` (${a.wirkung})` : ``}`].filter(Boolean).join(` · `)); }, { art: `Begleiter`, text: `Vom Meister: ${text}` });
+    b && heldAendern((e) => { id && erledigen(e, id); let z = e.begleiter.find((x) => x.id === a.begl); a.art === `schaden` ? begleiterTreffer(z, a) : (a.eff && (z.effekte = [...(z.effekte ?? []), { ...a.eff, id: Kn(), name: a.name }]), z.notiz = [z.notiz, `${a.name}${a.wirkung ? ` (${a.wirkung})` : ``}`].filter(Boolean).join(` · `)); }, { art: `Begleiter`, text: `Vom Meister: ${text}` });
     return zeigeMeldung(text, !1);
   }
   let t = yi(h, { tp: a.tp, tpA: !!a.tpA, zone: a.zone >= 0 ? a.zone : regelAn(h, `Zonen`) ? null : 7, rsAbziehen: !!a.rs, art: a.trArt ?? ``, keineWunde: !!a.keineWunde, ignorieren: !1 }),
@@ -3106,7 +3118,7 @@ function MeisterPost() {
                         : a.art === `schaden`
                         ? `${a.beglName ? `${a.beglName}: ` : ``}Treffer: ${a.tp} ${a.tpA ? `TP(A)` : `TP`}${a.zone >= 0 ? ` · ${ZONEN[a.zone]}` : ``}${a.rs ? `` : ` · ohne RS`}`
                         : a.art === `hilfeAn`
-                        ? `${a.von} hilft dir: ${a.name}${a.lep ? ` (+${a.lep} LeP)` : ``}${a.wunde ? `, schließt eine Wunde` : ``}${a.behandlung ? ` (+${a.behandlung} LeP bei der nächsten Regeneration)` : ``}`
+                        ? `${a.von} hilft dir: ${a.name}${a.lep ? ` (+${a.lep} LeP)` : ``}${a.wunde ? (Number(a.wunde) > 1 ? `, schließt ${Number(a.wunde)} Wunden` : `, schließt eine Wunde`) : ``}${a.behandlung ? ` (+${a.behandlung} LeP bei der nächsten Regeneration)` : ``}`
                         : `${a.beglName ? `${a.beglName}: ` : ``}Zustand: ${a.name}${a.wirkung ? ` (${a.wirkung})` : ``}`,
                   }),
                   a.text && jsx(`div`, { class: `small muted`, children: a.text }),
@@ -3134,7 +3146,7 @@ function MeisterPost() {
                           // 1.155: Heilung und Zauber von Mitspielern, Zustände mit Werten
                           if (a.lep > 0) J(e, `lep`, Math.min(a.lep, Math.max(0, berechneWerte(e).lepMax - berechneWerte(e).lep)));
                           a.behandlung > 0 && (e.verw.behandlung = Math.max(Number(e.verw.behandlung) || 0, Math.min(15, Number(a.behandlung) || 0)));
-                          a.wunde && ((i) => i >= 0 && e.wunden[i]--)(e.wunden.findIndex((x) => x > 0));
+                          a.wunde && wundenSchliessen(e, Number(a.wunde) || 1);
                           a.eff && (e.kampf.effekte = [...(e.kampf.effekte ?? []), { ...a.eff, id: Kn(), name: a.name }]);
                           a.eff?.mods?.aup && typeof e.energie.aup === `number` && (e.energie.aup += a.eff.mods.aup);
                           if (a.art === `hilfeAn` || (a.eff && !a.wirkung)) return;
@@ -3195,13 +3207,13 @@ function MeisterPost() {
                     ((r = anfrageWuerfeln(h, a, Math.random, !!spezAn[id], sfAn[id] ?? {})), a.verd ? zeigeMeldung(`${a.name} verdeckt gewürfelt. Das Ergebnis sieht der Meister.`, !1, `ok`) : ul(r, `Probe`));
                     if (a.art === `Zauber`) {
                       let voll = Number.parseInt(zauberDaten.get(a.name)?.kosten) || 0, n = r.ok ? voll : Math.ceil(voll / 2);
-                      n > 0 && confirm(`${a.name}: ${n} AsP abziehen?`) && heldAendern((t) => J(t, `asp`, -n), { art: `AsP`, text: `${a.name}: −${n} AsP` });
+                      a.verd ? zeigeMeldung(`${a.name} verdeckt gewürfelt. Wie viele AsP es kostet, sagt dir der Meister.`, !1, `ok`) : n > 0 && confirm(`${a.name}: ${n} AsP abziehen?`) && heldAendern((t) => J(t, `asp`, -n), { art: `AsP`, text: `${a.name}: −${n} AsP` });
                     }
                   } catch (e) {
                     r = { ok: !1, text: e.message };
                   }
                   partyServer.value
-                    .setzen(s.code, `anfragen/${id}/antworten/${s.heldId}`, { ok: !!r.ok, text: String(r.text).slice(0, 160), punkte: r.punkte ?? null, t: Date.now() })
+                    .setzen(s.code, `anfragen/${id}/antworten/${s.heldId}`, { ok: !!r.ok, text: String(r.text).slice(0, 160) + (a.verd && a.art === `Zauber` && r.punkte !== void 0 ? ` (Kosten ${r.ok ? `voll` : `halb`})` : ``), punkte: r.punkte ?? null, t: Date.now() })
                     .catch((e) => zeigeMeldung(e.message, !1));
                 },
                 children: `Würfeln`,
@@ -4683,6 +4695,7 @@ function GlueckStatistik() {
 }
 
 export {
+  spurenLoeschen,
   GlueckStatistik,
   partyCodeNeu,
   partyStatus,

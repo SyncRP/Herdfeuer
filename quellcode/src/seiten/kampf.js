@@ -1,5 +1,5 @@
 // Herdfeuer – Oberfläche: kampf (seit 1.93.4 aus app.js ausgelagert)
-import { reitet } from '../kern/reiter.js';
+import { reitet, reiterTP } from '../kern/reiter.js';
 import { spezKosten } from './talente.js';
 import { zielSchritt } from './kartenwerk.js';
 import { sicherSenden } from './einmal.js';
@@ -1229,14 +1229,22 @@ function KampfRuf() {
   ] });
 }
 
+/** Ausweichen zu Pferd: übliche Reiten-Zuschläge, dazu ungekürzt +4 bzw. +8 (WdS S. 101, 103) */
+function reitAusweichen(h, w, plus) {
+  let a = new RechenSchritte(),
+    m = Ii(h, 0, a);
+  a.z(plus > 4 ? `Ausweichen vor Stangenwaffe` : `Ausweichen vor Nahkampfwaffe`, `+${plus}`);
+  let x = talentProbe(h, w, `Reiten`, { ohneBE: !0, mod: m + plus });
+  return { ...x, schritte: [...a.schritte, ...x.schritte] };
+}
 /** Kampfrausch willentlich mit Selbstbeherrschung +10, Blutrausch ohne Probe */
 function rauschUmschalten(h) {
   let an = h.kampf.kr.rausch;
   if (an) return { titel: an, ok: !0, text: `${an} beendet: Abzüge durch Wunden und niedrige LeP gelten wieder`, aenderung: (x) => { delete x.kampf.kr.rausch; } };
-  if (!h.vn?.Kampfrausch) return { titel: `Blutrausch`, ok: !0, text: `Blutrausch: keine Abzüge durch Wunden und niedrige LeP, greift blind an`, aenderung: (x) => { x.kampf.kr.rausch = `Blutrausch`; } };
+  if (!h.vn?.Kampfrausch) return { titel: `Blutrausch`, ok: !0, text: `Blutrausch: AT und TP +5, keine Abwehr, keine Manöver, Talente und Zauber +7; MU gilt um 5 erhöht, je Attacke 2 AuP`, aenderung: (x) => { x.kampf.kr.rausch = `Blutrausch`; } };
   if (!h.talente?.Selbstbeherrschung) throw new q(`Talent Selbstbeherrschung ist nicht aktiviert.`);
-  let r = talentProbe(h, berechneWerte(h), `Selbstbeherrschung`, { mod: 10 });
-  return { ...r, titel: `Kampfrausch`, text: `Kampfrausch (Selbstbeherrschung +10): ${r.ok ? `gelungen, keine Abzüge durch Wunden und niedrige LeP` : `misslungen`}. ${r.text}`, aenderung: (x) => { r.ok && (x.kampf.kr.rausch = `Kampfrausch`); } };
+  let lp = Y(3), r = talentProbe(h, berechneWerte(h), `Selbstbeherrschung`, { mod: 10 });
+  return { ...r, titel: `Kampfrausch`, text: `Kampfrausch (Selbstbeherrschung +10): ${r.ok ? `gelungen: AT und TP +1, PA und FK −1, nur Wuchtschlag und darauf aufbauende Manöver (+2), keine Abzüge durch Wunden, niedrige LeP und AuP` : `misslungen`}. LeP −${lp}, Erschöpfung +1. ${r.text}`, aenderung: (x) => { (J(x, `lep`, -lp), x.erschoepfung++, r.ok && (x.kampf.kr.rausch = `Kampfrausch`)); } };
 }
 /** Zustehende und verbrauchte Aktionen dieser Kampfrunde */
 function heldAktionen(h) {
@@ -1417,7 +1425,7 @@ function Gl() {
           }),
           // 1.148.3: selten gebraucht, deshalb nicht mehr oben auf der Karte
           laeuft && jsx(`button`, { class: `btn ton kachel`, onClick: s, children: kachel(`wind`, `Atem holen`) }),
-          laeuft && t.ini !== null && jsx(`button`, { class: `btn ton kachel`, onClick: () => h(() => orientieren(e)), children: kachel(`auge`, `Orientieren`) }),
+          laeuft && t.ini !== null && jsx(`button`, { class: `btn ton kachel`, onClick: () => h(() => orientieren(e, Math.random, nahkampfWerte(e, heldWerte.value).find((x) => x.w.id === e.kampf.waffe)?.ini ?? null)), children: kachel(`auge`, `Orientieren`) }),
           // 1.156: Kampfrausch und Blutrausch heben Abzüge durch Wunden und niedrige LeP auf (WdH S. 254, 261)
           laeuft && (e.vn?.Kampfrausch || e.vn?.Blutrausch || t.rausch) && jsx(`button`, { class: `btn ton kachel`, onClick: () => h(() => rauschUmschalten(e)), children: kachel(`flamme`, t.rausch ? `${t.rausch} beenden` : e.vn?.Kampfrausch ? `Kampfrausch` : `Blutrausch`) }),
           regelAn(e, `Taktik`) &&
@@ -3319,7 +3327,11 @@ function ru() {
       }),
       jsx(Sheet, {
         open: !!a,
-        onClose: () => i(null),
+        onClose: () => {
+          let z = aktHeld.value.kampf.ruestung.find((x) => x.id === a?.id);
+          z && !z.name?.trim() && heldAendern((h) => (h.kampf.ruestung = h.kampf.ruestung.filter((x) => x.id !== z.id)));
+          i(null);
+        },
         children:
           a &&
           jsx(Fragment, {
@@ -3880,18 +3892,27 @@ function au() {
             // Ausweichen des Pferdes: +4, diese Erschwernis halbiert Reiterkampf nicht (WdS S. 102)
             onClick: () => {
               if (!e.talente.Reiten) return b(0, `Ausweichen`);
-              let x = talentProbe(e, t, `Reiten`, { ohneBE: !0, mod: 4 });
-              (i({ ...x, text: `Ausweichen zu Pferd (+4; gegen Stangenwaffen +8): ${x.text}` }), (letzterWurf.value = x), heldAendern(() => {}, { art: `Reiten`, text: `Ausweichen zu Pferd: ${x.text}` }));
+              let x = reitAusweichen(e, t, 4);
+              (i({ ...x, text: `Ausweichen zu Pferd (+4): ${x.text}` }), (letzterWurf.value = x), heldAendern(() => {}, { art: `Reiten`, text: `Ausweichen zu Pferd: ${x.text}` }));
             },
             children: kachel(`weiter`, `Ausweichen`),
+          }),
+          reitet(e) && jsx(`button`, {
+            class: `btn ton kachel`,
+            onClick: () => {
+              if (!e.talente.Reiten) return b(0, `Ausweichen`);
+              let x = reitAusweichen(e, t, 8);
+              (i({ ...x, text: `Ausweichen zu Pferd gegen Stangenwaffe (+8): ${x.text}` }), (letzterWurf.value = x), heldAendern(() => {}, { art: `Reiten`, text: `Ausweichen zu Pferd: ${x.text}` }));
+            },
+            children: kachel(`weiter`, `… vor Stange`),
           }),
           jsx(`button`, {
             class: `btn ton kachel`,
             onClick: () => {
               // 1.156: die Körperbeherrschungsprobe würfelt die App mit
-              let kb = e.talente.Körperbeherrschung ? talentProbe(e, heldWerte.value, `Körperbeherrschung`, { mod: 0 }) : null,
+              let kb = e.talente.Körperbeherrschung ? talentProbe(e, heldWerte.value, `Körperbeherrschung`, { mod: Number(n.gs) || 0 }) : null,
                 wu = kb?.ok ? [Y(6)] : [Y(6), Y(6)], sp = wu.reduce((a, b) => a + b, 0) + 4,
-                t = `Sturz vom Pferd: ${sp} SP(A) (${kb?.ok ? `1W6+4, Körperbeherrschung gelungen` : `2W6+4${kb ? `, Körperbeherrschung misslungen` : ``}`}). Du liegst am Boden.`;
+                t = `Sturz vom Pferd: ${sp} SP(A) (${kb?.ok ? `1W6+4, Körperbeherrschung gelungen` : `2W6+4${kb ? `, Körperbeherrschung misslungen` : ``}`}). Du liegst am Boden, neue INI mit −5.`;
               (i({
                 titel: `Sturz`,
                 ok: !1,
@@ -3903,6 +3924,8 @@ function au() {
                   (t) => {
                     J(t, `aup`, -sp, !0);
                     t.kampf.reitet = ``;
+                    // neue INI als Fußkämpfer mit −5 (WdS S. 101)
+                    t.kampf.kr.ini !== null && (t.kampf.kr.ini = berechneWerte(t).iniEff + Y(6) - 5);
                     t.kampf.kr.ini !== null && (t.kampf.effekte = [...(t.kampf.effekte ?? []).filter((x) => x.name !== AM_BODEN.name), { id: Fn(), einheit: `KR`, mods: { at: AM_BODEN.at, pa: AM_BODEN.pa }, name: AM_BODEN.name, rest: AM_BODEN.rest }]);
                   },
                   {
@@ -3929,7 +3952,7 @@ function au() {
         children: `Berittener Sturmangriff: gelingt die Reiten-Probe (+6), AT +4, TP +2 + halbe GS des Reittiers (WdS S. 103).`,
       }),
       r?.sturm && jsx(`button`, { class: `btn block`, style: `margin-top:10px`, onClick: () => setSturm(!0), children: `Attacke des Sturmangriffs` }),
-      sturm && jsx(KampfProbe, { anf: { art: `AT`, wahl: gefuehrteWaffe(e), lage: [[`Berittener Sturmangriff (WdS S. 103)`, 4]], tpPlus: 2 + Math.round((n.gs || 0) / 2) }, onClose: () => (setSturm(!1), i(null)) }),
+      sturm && jsx(KampfProbe, { anf: { art: `AT`, wahl: gefuehrteWaffe(e), lage: [[`Berittener Sturmangriff (WdS S. 104)`, 4 - (reitet(e) === `fuss` && P(e, `Reiterkampf`) ? 3 : 0)]], tpPlus: 2 - reiterTP(e, e.kampf.nk.find((x) => x.id === gefuehrteWaffe(e)?.id)) + Math.round((n.gs || 0) / 2) }, onClose: () => (setSturm(!1), i(null)) }),
       jsx(Sheet, {
         open: a,
         onClose: () => o(!1),
@@ -4300,6 +4323,7 @@ function pu() {
 
 export { kampfUnfaehig };
 export {
+  reitAusweichen,
   KampfRuf,
   heldAktionen,
   KampfrundenAbgleich,

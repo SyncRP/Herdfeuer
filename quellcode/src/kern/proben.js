@@ -31,7 +31,8 @@ function sfBoni(e, t, n, r) {
     };
   return (
     n === `TAL` || n === `ZAU`
-      ? (s(`Niedrige LeP`, 3 * t.maliLeP),
+      ? (e.kampf?.kr?.rausch === `Blutrausch` && s(`Blutrausch (WdH S. 261)`, 7),
+        s(`Niedrige LeP`, 3 * t.maliLeP),
         s(`Niedrige AuP`, 3 * t.maliAuP),
         n === `ZAU`
           ? (t.wunden > 0 && s(`${t.wunden} Wunde(n) je +2`, 2 * t.wunden),

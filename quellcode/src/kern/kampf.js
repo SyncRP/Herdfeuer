@@ -1,5 +1,5 @@
 // Herdfeuer – Rechenkern: kampf (seit 1.93.3 aus app.js ausgelagert)
-import { reiterSperre, reitet } from './reiter.js';
+import { rauschSperre, reiterSperre, reitet } from './reiter.js';
 import { Mn, P, _n, berechneWerte, jn, kn, regelAn, sfDaten, vnWirkungS, effektiveBE, runden } from './werte.js';
 import { RechenSchritte, Y, mitVorzeichen } from './proben.js';
 import { ARSENAL_DATEN } from '../daten/arsenal.js';
@@ -947,7 +947,9 @@ var di = [
     },
   ];
 function mi(e, t, n, w, tal, be = 0) {
-  let sp = (n.id && t !== `FK` && reiterSperre(e, n.name)) || (n.id ? manoeverSperre(e, t, n.id, w, tal, be) : ``);
+  // 1.157.1: Gezielter Schuss geht nicht mit diesen Waffen (WdS S. 111)
+  if (t === `FK` && n.id === 3 && /efferdbart|fledermaus|granatapfel|lasso|stabschleuder|wurfnetz/i.test(w?.name ?? ``)) return `nicht mit ${w.name}`;
+  let sp = (n.id && t !== `FK` && (rauschSperre(e, n.name) || reiterSperre(e, n.name))) || (n.id ? manoeverSperre(e, t, n.id, w, tal, be) : ``);
   // 1.156: improvisierte Waffe – nur Wuchtschlag und Bruchtest-Parade (WdS S. 74, 115)
   if (!sp && n.id && t !== `FK` && w?.fuehrung === `improvisiert` && regelAn(e, `Waffen`) && !P(e, `Improvisierte Waffen`) && !(t === `AT` ? n.id === 2 : n.id === 6)) sp = `nicht mit improvisierten Waffen`;
   if (sp && t !== `FK`) return sp;
@@ -1714,12 +1716,14 @@ function atemHolen(e) {
   };
 }
 /** Aktion Orientieren: INI wie mit gewürfelter 6 (WdS S. 55); Aufmerksamkeit: eine Aktion, keine Probe */
-function orientieren(h, rnd = Math.random) {
-  let w = berechneWerte(h), a = P(h, `Aufmerksamkeit`), s = new RechenSchritte();
+function orientieren(h, rnd = Math.random, iniWaffe = null) {
+  if ((h.kampf.effekte ?? []).some((x) => x.name === AM_BODEN.name && x.rest > 0) || h.kampf.ks?.pos === `liegend`) throw new q(`Am Boden kannst du dich nicht orientieren (WdS S. 55).`);
+  if (h.kampf.kr.rausch === `Blutrausch`) throw new q(`Im Blutrausch ist Orientieren nicht möglich (WdH S. 261).`);
+  let w = berechneWerte(h), mali = w.maliLeP + w.maliAuP, pf = reitet(h) ? 1 : 0, a = P(h, `Aufmerksamkeit`), s = new RechenSchritte();
   if (h.kampf.kr.ini == null) throw new q(`Orientieren geht erst nach der Initiative.`);
-  let voll = (w.iniEff ?? w.ini) + 6, k = Math.floor((h.talente?.Kriegskunst?.taw ?? 0) / 2), z = w.eig.IN + k, p = a ? 0 : Y(20, rnd), ok = a || p === 1 || (p !== 20 && p <= z),
+  let voll = (iniWaffe ?? w.iniEff ?? w.ini) + 6, k = Math.floor((h.talente?.Kriegskunst?.taw ?? 0) / 2), z = w.eig.IN + k - mali + pf, p = a ? 0 : Y(20, rnd), ok = a || p === 1 || (p !== 20 && p <= z),
     neu = ok ? Math.max(h.kampf.kr.ini, voll) : h.kampf.kr.ini;
-  a ? s.z(`SF Aufmerksamkeit: eine Aktion, keine IN-Probe`, ``) : (s.z(`IN`, w.eig.IN), k && s.z(`Kriegskunst (halber TaW)`, `+${k}`), s.z(`Wurf (W20)`, p));
+  a ? s.z(`SF Aufmerksamkeit: eine Aktion, keine IN-Probe`, ``) : (s.z(`IN`, w.eig.IN), k && s.z(`Kriegskunst (halber TaW)`, `+${k}`), mali && s.z(`niedrige LeP/AuP`, `−${mali}`), pf && s.z(`zu Pferd: bessere Übersicht (WdS S. 103)`, `+1`), s.z(`Wurf (W20)`, p));
   s.z(`INI-Basiswert + 6`, voll);
   return { titel: `Orientieren`, ok, wuerfel: a ? [] : [{ w: p, eig: `IN` }], schritte: s.schritte, text: `Orientieren (${a ? `eine Aktion` : `zwei Aktionen`}): ${ok ? (neu > h.kampf.kr.ini ? `INI steigt auf ${neu}` : `INI bleibt ${neu}`) : `IN-Probe misslungen, INI bleibt ${neu}`}`,
     aenderung: (x) => ((x.kampf.kr.ini = neu), a ? aktionBuchen(x, `x`) : handlungBuchen(x, 2)) };
@@ -2139,7 +2143,7 @@ function fkLadezeit(h, w) {
     let zus = !h.sf[sf].ausEffekt && be <= 4 && (h.kampf?.effekte ?? []).find((x) => x.rest > 0 && x.sf?.some((k) => k.startsWith(`Schnellladen`)));
     zus && ((n = Math.max(1, n - 1)), posten.push([`${zus.name}: SF schon beherrscht, −1 Aktion (mind. 1; FF-Probe)`, n]));
   }
-  n && reitet(h) && ((n = Math.ceil(n * 1.5)), posten.push([`zu Pferd: anderthalbfach (WdS S. 103)`, n]));
+  n && reitet(h) && !P(h, `Berittener Schütze`) && ((n = Math.ceil(n * 1.5)), posten.push([`zu Pferd: anderthalbfach (WdS S. 103)`, n]));
   return { n, roh, halb, posten, text: [`${roh}`, ...posten.map(([t, v]) => `${t} → ${v}`)].join(`; `) };
 }
 
@@ -2225,7 +2229,8 @@ function zeitVergeht(h, { stunden = 0, tage = 0 }) {
     weiter = (l) =>
       (l ?? []).flatMap((x) => {
         if (!(x.rest > 0) || x.rest >= 999) return [x];
-        let rest = x.einheit === `Tage` ? x.rest - tage : je[x.einheit] ? Math.ceil(x.rest - std / je[x.einheit] - 1e-9) : x.rest;
+        // kurze Wirkungen überdauern keinen Tageswechsel
+        let rest = x.einheit === `Tage` ? x.rest - tage : tage > 0 && x.einheit !== `Stunden` && je[x.einheit] ? 0 : je[x.einheit] ? Math.ceil(x.rest - std / je[x.einheit] - 1e-9) : x.rest;
         return rest > 0 ? [rest === x.rest ? x : { ...x, rest }] : (ende.push(x.name), []);
       });
   h.kampf.effekte = weiter(h.kampf.effekte);

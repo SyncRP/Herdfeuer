@@ -62,7 +62,7 @@ test('Zwei Treffer zugleich auf denselben Gegner: beide zählen', async () => {
   await reiter(M, 'Kampf');
   await setze('kampf', { aktiv: true, kr: 1, dran: 'g1', gegner: { g1: { name: 'Oger', lep: 60, lepMax: 60, ws: 20, rs: 0, at: 10, pa: 5, ini: 9 } } });
   await M.page.getByText('Oger').first().waitFor();
-  await M.page.evaluate(() => Promise.all([7, 5, 3].map((n) => globalThis.__herdfeuer.gegnerAendern('g1', (g) => ({ ...g, lep: g.lep - n })))));
+  await M.page.evaluate(() => Promise.all([7, 1, 1, 1, 1, 1, 1, 1, 1].map((n) => globalThis.__herdfeuer.gegnerAendern('g1', (g) => ({ ...g, lep: g.lep - n })))));
   assert.equal((await party('kampf/gegner/g1')).lep, 45);
 });
 

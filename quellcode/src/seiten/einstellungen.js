@@ -1,4 +1,6 @@
 // Herdfeuer – Oberfläche: einstellungen (seit 1.93.4 aus app.js ausgelagert)
+import { FokusFalle } from './bausteine.js';
+import { einladungGemerkt } from '../app.js';
 import { mz } from '../zeichen.js';
 import {
   DarstellungKarte,
@@ -711,7 +713,8 @@ function ZusatzSicht() {
           e === `ers` &&
             jsx(ErschaffungSeite, {
               fertig: () => {
-                ((offeneSicht.value = null), window.scrollTo(0, 0));
+                // 1.157.1: mit offener Einladung geht es direkt zum Beitritt
+                ((offeneSicht.value = einladungGemerkt() && !partySitzung.value ? `party` : null), window.scrollTo(0, 0));
               },
             }),
           e === `inv` && jsx(_c, {}),
@@ -1314,8 +1317,10 @@ function Schublade({
         class: `scrim`,
         onClick: () => history.back(),
       }),
+      jsx(FokusFalle, {}),
       jsx(`nav`, {
         class: `schublade`,
+        tabIndex: -1,
         "aria-label": `Hauptmenü`,
         children: [
           jsx(`div`, {
