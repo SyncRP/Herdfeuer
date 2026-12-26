@@ -1297,6 +1297,36 @@ function partyListeSpeichern(l) {
   ((partyListe.value = l), localStorage.setItem(PARTYS_KEY, JSON.stringify(l)));
 }
 
+/** 1.159: Partys über das Konto abgleichen (users/uid/partys). Entfernt wird nur mit Vermerk ({ weg: Zeit }), nie, weil etwas fehlt.
+ *  `bekannt` = { Schlüssel: entf } der Einträge, die hier und auf dem Server zusammen standen. */
+const partySchluessel = (p) => `${p.code}_${p.rolle}_${p.heldId || `x`}`.replace(/[^\w-]/g, `_`);
+function partyAbgleich(lokal, fern, bekannt = {}, geloescht = {}) {
+  let hier = new Map(lokal.map((p) => [partySchluessel(p), p])),
+    dort = new Map(Object.entries(fern ?? {}).filter(([, p]) => p?.code && p?.rolle && !p.weg)),
+    vermerk = (k) => !!fern?.[k]?.weg,
+    entf = (p) => Number(p?.entf) || 0,
+    geaendert = !1,
+    hoch = [],
+    liste = lokal.flatMap((p) => {
+      let k = partySchluessel(p), d = dort.get(k);
+      // auf einem anderen Gerät verlassen
+      if (vermerk(k) && k in bekannt) return ((geaendert = !0), []);
+      // neu beigetreten, nachdem der Meister den Helden entfernt hatte: der spätere Beitritt gilt
+      if (d && entf(d) > entf(p)) return ((geaendert = !0), [{ ...p, entf: entf(d) }]);
+      (!d || entf(p) > entf(d)) && hoch.push([k, p]);
+      return [p];
+    }),
+    neu = [],
+    weg = [];
+  for (let [k, d] of dort)
+    if (!hier.has(k)) {
+      if (k in bekannt && entf(d) <= bekannt[k]) weg.push(k);
+      else d.rolle === `spieler` && geloescht[d.heldId] ? weg.push(k) : neu.push({ ...d });
+    }
+  liste = [...liste, ...neu];
+  return { liste, hoch, weg, geaendert: geaendert || neu.length > 0, bekannt: Object.fromEntries([...liste.filter((p) => dort.has(partySchluessel(p))).map((p) => [partySchluessel(p), entf(p)]), ...weg.map((k) => [k, entf(dort.get(k))])]) };
+}
+
 function lfAktiv(e) {
   (partySitzung.value === e || partyGleich(partySitzung.value, e)) && e
     ? null
@@ -1364,8 +1394,27 @@ async function partyVerlassen() {
     try {
       await spurenLoeschen(e.code, e.heldId);
       await partyServer.value.setzen(e.code, `mitglieder/${e.heldId}`, null);
-    } catch {}
+    } catch {
+      // ohne Netz: das Mitglied wird entfernt, sobald wieder eine Verbindung besteht
+      rausMerken([...rausListe(), { code: e.code, heldId: e.heldId }]);
+    }
   lf(null);
+}
+const RAUS_KEY = `dsa41.partys.raus`,
+  rausListe = () => { try { return JSON.parse(localStorage.getItem(RAUS_KEY) || `[]`); } catch { return []; } },
+  rausMerken = (l) => (l.length ? localStorage.setItem(RAUS_KEY, JSON.stringify(l)) : localStorage.removeItem(RAUS_KEY));
+/** 1.159: ohne Netz verlassene Partys nachholen; wer inzwischen wieder beigetreten ist, bleibt */
+async function partyRausNachholen() {
+  for (let x of rausListe()) {
+    if (!partyListe.value.some((p) => p.code === x.code && p.heldId === x.heldId))
+      try {
+        await spurenLoeschen(x.code, x.heldId);
+        await partyServer.value.setzen(x.code, `mitglieder/${x.heldId}`, null);
+      } catch (e) {
+        if (e?.netz) return;
+      }
+    rausMerken(rausListe().filter((y) => y.code !== x.code || y.heldId !== x.heldId));
+  }
 }
 
 async function pf(e) {
@@ -2509,11 +2558,12 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
         ],
       }),
     // 1.143: Zauberwirkungen am Gegner; der Meister kann sie vorzeitig beenden
-    wirkungen = (id, g) =>
-      Object.values(g.effekte ?? {}).filter(Boolean).map((x, i, l) => jsx(`span`, { class: `gegner-wirkung small`, children: [
+    wirkungen = (id, g) => [
+      meister && g.zaubert && jsx(`span`, { class: `gegner-wirkung small`, children: (k?.kr || 1) >= g.zaubert.kr ? `${g.zaubert.n} ist fertig: „Aktion“ → „Zauber“` : `zaubert ${g.zaubert.n} bis KR ${g.zaubert.kr}` }, `zaubert`),
+      ...Object.values(g.effekte ?? {}).filter(Boolean).map((x, i, l) => jsx(`span`, { class: `gegner-wirkung small`, children: [
         `${x.name}: ${[effektKurz(x), restText(x.rest)].filter(Boolean).join(`, `)}`,
         meister && jsx(`button`, { class: `btn txt`, "aria-label": `${x.name} beenden`, onClick: () => kampfSetzen(`kampf/gegner/${id}/effekte`, l.length > 1 ? l.filter((_, j) => j !== i) : null).catch(mm()), children: mz(`✕`) }),
-      ] }, x.name)),
+      ] }, x.name))],
     werte = (g) => {
       let f = gegnerEffektiv(g);
       return `LeP ${g.lep ?? g.lepMax}/${g.lepMax} · AT ${f.at ?? `–`} · PA ${f.pa ?? `–`} · RS ${f.rs}${f.wunden ? ` · ${f.wunden === 1 ? `1 Wunde` : `${f.wunden} Wunden`}` : ``}${f.kampfunfaehig ? ` · kampfunfähig` : ``}`;
@@ -4031,7 +4081,8 @@ function PartyVerbunden() {
             `Party verlassen?` +
               (e.rolle === `spieler`
                 ? ` Dein Held verschwindet aus der Gruppenübersicht.`
-                : ``),
+                : ``) +
+              (anmeldung.value && !anmeldung.value.anonym ? ` Das gilt auf allen Geräten, auf denen du mit diesem Konto angemeldet bist.` : ``),
           ) && partyVerlassen();
         },
         children: `Party verlassen`,
@@ -4768,6 +4819,8 @@ export {
   meisterKennungSichern,
   partyGleich,
   partyListeSpeichern,
+  partyAbgleich,
+  partyRausNachholen,
   lfAktiv,
   lf,
   partyFuerHeld,

@@ -1,3 +1,4 @@
+import { basiswertPosten, prof2Boni } from '../kern/werte.js';
 // Herdfeuer – Oberfläche: bausteine (seit 1.93.4 aus app.js ausgelagert)
 import { umwandelnFrei } from '../kern/manoever.js';
 import { eineHand, rauschTP, reiterMods, reiterTP, reitet } from '../kern/reiter.js';
@@ -5,7 +6,7 @@ import { rueckText, xr } from '../app.js';
 import { patzerFolge } from '../kern/kampf.js';
 import { partyDaten, partySitzung } from '../app.js';
 import { sicherSenden } from './einmal.js';
-import { fkAusserReichweite } from '../kern/kampf.js';
+import { fkAusserReichweite, zielBonus } from '../kern/kampf.js';
 import { entfernungKarte } from './kartenwerk.js';
 import { mz } from '../zeichen.js';
 import { bundPunkte, folgeZuschlag, nachteilProbe, patzerAnpassen, repEigenschaften, repProbe, spontanRep, traegtMetall, zauberRep } from '../kern/repraesentation.js';
@@ -93,7 +94,7 @@ import {
   munitionAbziehen,
   geschossName,
 } from '../kern/kampf.js';
-import { aktionNehmen, imKampf, langUnterbricht, nachHandlung, probeBuchen } from '../kern/aktionen.js';
+import { aktionNehmen, imKampf, langUnterbricht, nachHandlung, probeBuchen, schussNach, zweiterSchuss } from '../kern/aktionen.js';
 import {
   $i,
   Bi,
@@ -1290,10 +1291,11 @@ function gi(e, t, n = Math.random) {
     if (fkAusserReichweite(e)) throw new q(`Das Ziel ist ${fkSchritt(e)} Schritt entfernt und damit außer Reichweite (höchstens ${fkReichweiten(e).at(-1)} Schritt).`);
     let _fn = [];
     w = si(e, _fn);
-    let t = e.kampf.fkm;
+    let t = e.kampf.fkm, zb = zielBonus(e);
+    zb && i.z(`Zielen (${t.zielen} ${t.zielen === 1 ? `Aktion` : `Aktionen`})`, mitVorzeichen(zb));
     (i.z(
-      `Fernkampf-Modifikatoren (${t.maxEntf ? `günstigste Entfernung` : fkSchritt(e) > 0 && fkReichweiten(e) ? `${jn.entf[fkEntfIndex(e)]}, ${fkSchritt(e)} Schritt${entfernungKarte(e) ? ` laut Karte` : ``}` : t.entf}, Ziel ${t.gr}, ${t.deck}, ${t.bew}, ${t.sicht}, ${t.schuss})`,
-      mitVorzeichen(-w),
+      `Fernkampf-Modifikatoren (${t.maxEntf ? `günstigste Entfernung` : fkSchritt(e) > 0 && fkReichweiten(e) ? `${jn.entf[fkEntfIndex(e)]}, ${fkSchritt(e)} Schritt${entfernungKarte(e) ? ` laut Karte` : ``}` : t.entf}, Ziel ${t.gr}, Deckung ${t.deck}, Bewegung ${t.bew}, Sicht ${t.sicht}, ${t.schuss})`,
+      mitVorzeichen(-w - zb),
     ),
       _fn.forEach((e) => i.z(e, `eingerechnet`)),
       geschossRegel(l?.w)?.probe && (i.z(`Geschoss ${l.w.geschoss} (Arsenal S. ${geschossRegel(l.w).seite})`, mitVorzeichen(-geschossRegel(l.w).probe)), (w += geschossRegel(l.w).probe)),
@@ -1367,9 +1369,11 @@ function gi(e, t, n = Math.random) {
     zielwert = 0,
     // 1.155: Lage des Ziels (am Boden, überrumpelt) gilt nur für diesen Wurf (WdS S. 58)
     // 1.158: Bewegen in derselben Kampfrunde erschwert Angriff und Abwehr um 4 (WdS S. 54)
+    fkNach = u === `FK` && !aktionFrei(y.name) ? schussNach(e) : ``,
     bew = u !== `FK` && e.kampf.kr.schritt > 0 && imKampf(e) && !reitet(e) && !aktionFrei(y.name) ? 4 : 0,
     nach4 = u !== `FK` && !bew && nachHandlung(e) && !aktionFrei(y.name) && !/^umgewandelte/.test(y.name ?? ``) && !umwandelnFrei(e, c?.w?.talent),
-    lage = [...(t.lage ?? []), ...(bew ? [[`Bewegen in dieser Kampfrunde (WdS S. 54)`, -4]] : nach4 ? [[`zweite Aktion nach einer längeren Handlung (WdS S. 54)`, -4]] : [])].reduce((z, [n, v]) => (i.z(n, mitVorzeichen(v)), z + v), 0);
+    zweit = u === `FK` ? zweiterSchuss(e, d) : null,
+    lage = [...(t.lage ?? []), ...(zweit ? [zweit] : []), ...(fkNach ? [[fkNach, -4]] : bew ? [[`Bewegen in dieser Kampfrunde (WdS S. 54)`, -4]] : nach4 ? [[`zweite Aktion nach einer längeren Handlung (WdS S. 54)`, -4]] : [])].reduce((z, [n, v]) => (i.z(n, mitVorzeichen(v)), z + v), 0);
   u === `FK` && t.mod + y.erschw + w > h
     ? (i.z(
         `Erschwernisse (${t.mod + y.erschw + w}) größer als FK-Wert (${h})`,
@@ -1447,7 +1451,7 @@ function gi(e, t, n = Math.random) {
         // 1.134: Ausweichen kostet Initiative (WdS S. 67)
         u === `AT` && rauschAusdauer(e),
         // 1.158: geschossen – nachladen und neu zielen
-        u === `FK` && l && imKampf(e) && ((e.kampf.fkm.zielen = 0), fkLadezeit(e, l.w).n > 0 && e.kampf.fk.forEach((w) => w.id === l.w.id && (w.leer = !0))),
+        u === `FK` && l && imKampf(e) && ((e.kampf.fkm.zielen = 0), (e.kampf.kr.fk = (e.kampf.kr.fk || 0) + 1), fkLadezeit(e, l.w).n > 0 && e.kampf.fk.forEach((w) => w.id === l.w.id && (w.leer = !0))),
         awI && e.kampf.kr.ini != null && (e.kampf.kr.ini -= awI),
         (u === `PA` || u === `AW`) && D.ok && (y.mp || y.mpAT) && ((e.kampf.mpBonus = y.mp || y.mpAT), (e.kampf.mpNurAT = !y.mp)),
         (e.kampf.ansageMalus = D.ok ? 0 : ansageMalus(e, y)),
@@ -1728,6 +1732,7 @@ function yi(e, t, n = Math.random) {
       w2 = KO + d,
       w3 = runden(1.5 * KO) + d,
       l = (e) => String(e).replace(`.`, `,`);
+    for (let [n, w] of basiswertPosten(e, r).ws.posten) i.z(`Wundschwelle: ${n}`, mitVorzeichen(w));
     i.z(`Wundschwellen (1 / 2 / 3 Wunden bei SP über)`, `${l(ws)} / ${l(w2)} / ${l(w3)}`);
     c = s > w3 ? 3 : s > w2 ? 2 : +(s > ws);
     let ex = art === `krit` ? +(c > 0) : art === `stich` ? 1 : art === `todes` ? 2 : 0;
@@ -1876,6 +1881,8 @@ function initiativeWurf(e, t, n = Math.random) {
     c && (i.z(`Rasse ${e.rasse}`, mitVorzeichen(c)), (l += c));
     let pIni = professionDaten.get(e.profession)?.ini ?? 0;
     pIni && (i.z(`Profession ${e.profession}`, mitVorzeichen(pIni)), (l += pIni));
+    let p2 = prof2Boni(e).ini;
+    p2 && (i.z(`zweite Profession (Hälfte)`, mitVorzeichen(p2)), (l += p2));
     for (let [t, n] of rrL(e, `INI`)) (i.z(t, mitVorzeichen(n)), (l += n));
     {
       let x2 = (e.kampf?.effekte ?? []).filter((x) => x.rest > 0 && x.x2?.includes(`ini`));
@@ -2785,6 +2792,7 @@ function Fa(e, t, n, r, i = Math.random, wahl = {}) {
   let o = new RechenSchritte();
   (o.z(`${a.name} (RkW)`, a.rkw),
     r && o.z(`Erschwernis (eingegeben)`, mitVorzeichen(r)));
+  for (let [t, v] of wahl.posten ?? []) v && (o.z(t, mitVorzeichen(v)), (r += v));
   // 1.120: Grunderschwernis aus dem Ritualkatalog, Grad-Erhöhung bei Schamanen (WdZ S. 155)
   kat && !wahl.aktivierung && kat.m && (o.z(kat.g ? `Grad ${kat.g} (WdZ S. ${kat.s})` : `${kat.n} (WdZ S. ${kat.s})`, mitVorzeichen(kat.m)), (r += kat.m));
   kat?.g && wahl.grad > 0 && (o.z(`um ${wahl.grad} Grad erhöht (je +2)`, mitVorzeichen(2 * wahl.grad)), (r += 2 * wahl.grad));

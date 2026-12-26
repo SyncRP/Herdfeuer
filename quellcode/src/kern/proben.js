@@ -43,9 +43,7 @@ function sfBoni(e, t, n, r) {
               ))
           : a > 0 && !o && s(`${a} aufrechterhaltene(r) Zauber`, 3 * a))
       : (n === `EIG` || n === `FK` || n === `AT`) &&
-        (s(`Niedrige LeP`, t.maliLeP),
-        s(`Niedrige AuP`, t.maliAuP),
-        a > 0 && !o && s(`${a} aufrechterhaltene(r) Zauber`, a)),
+        [[`Niedrige LeP`, t.maliLeP], [`Niedrige AuP`, t.maliAuP], [`${a} aufrechterhaltene(r) Zauber`, a > 0 && !o ? a : 0]].forEach(([x, v]) => (n === `EIG` ? s(x, v) : v && (r?.z(x, mitVorzeichen(-v)), (i += v)))),
     i
   );
 }

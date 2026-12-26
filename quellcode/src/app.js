@@ -14,7 +14,7 @@ import { SchutzgeistBlock, ZauberHalten, ZauberUnterbrechen } from './seiten/zau
 import { beschwoerungZahlen, bindbar, bundsaenger, dienstKosten, druidenrache, nachtBindung, ottaBeginnen, racheZurueck, skelettKosten } from './kern/beschwoerung.js';
 import { blutErlaubt, blutRitual, blutVorrat, blutZahlen, istBeschwoerung } from './kern/blutmagie.js';
 import { ZIEL_STUFEN, folgeZuschlag, istMetall, kraftkontrolleMoeglich, metallMalus, zauberRep } from './kern/repraesentation.js';
-import { kostenAuswerten, kostenRep } from './kern/magie.js';
+import { festeKosten, katalogDauer, kostenAuswerten, kostenOhneErfolg, kostenRep } from './kern/magie.js';
 import { waffenlosFolge } from './kern/kampf.js';
 import { trefferAuf as trefferAufKern } from './kern/gegner.js';
 import { impEigSetzen } from './seiten/einlesen.js';
@@ -39,12 +39,16 @@ import { WESEN } from './daten/bestiarium.js';
 import * as gegnerKern from './kern/gegner.js';
 import { ErledigtWache, GeraetWache, gegnerAendern, fremdesGeraet, geraetMelden, istErledigt } from './seiten/einmal.js';
 import { KartenEntfernung } from './seiten/kartenwerk.js';
-import { ZielWahl, hilfsZiel, kampfZiel, angriffMelden, gegnerMR, zielFrisch, zielGegner, zielOffen } from './seiten/heldangriff.js';
-const { zauberAufGegner } = gegnerKern;
+import { ZielWahl, hilfsZiel, kampfGegner, kampfZiel, weitereZiele, angriffMelden, gegnerMR, zielFrisch, zielGegner, zielOffen } from './seiten/heldangriff.js';
+const { OHNE_SCHADEN_AM_ZIEL, zauberAufGegner } = gegnerKern;
 import * as aktionenKern from './kern/aktionen.js';
-import { handlungBuchen, imKampf, zauberAktionen } from './kern/aktionen.js';
+import { handlungBuchen, imKampf, misslungenAktionen, wirkungVormerken, zauberAktionen } from './kern/aktionen.js';
 import { orientieren } from './kern/kampf.js';
-import { merkmalAP, merkmalPasst } from './kern/werte.js';
+import { ZAUBERZEICHEN, zeichenSF } from './daten/zauberzeichen.js';
+import { gegnerZauberWerte, gegnerZauberWirkung } from './seiten/gegnerkampf.js';
+import { zeichenDauer, zeichenKomplex, zeichenText, zeichenVon } from './kern/zauberzeichen.js';
+import { fuellFelder } from './seiten/kartenwerk.js';
+import { basiswertPosten, merkmalAP, merkmalPasst, prof2Boni, zauberKaufen, zauberKaufStand, zauberKaufListe } from './kern/werte.js';
 import { Ls as sfKauf, sfZielSetzen } from './seiten/held.js';
 import { KampfAbfragen, iniFehlt } from './seiten/gegnerkampf.js';
 import * as beglKern from './seiten/begleiterkampf.js';
@@ -377,6 +381,8 @@ import {
   meisterKennungSichern,
   partyGleich,
   partyListeSpeichern,
+  partyAbgleich,
+  partyRausNachholen,
   partyNorm,
   partyStatus,
   regelAnwenden,
@@ -3267,6 +3273,7 @@ function Eo() {
     [C, ee] = useState(!1),
     [te, w] = useState(!1),
     [T, ne] = useState(Ta()),
+    [flaeche, setFlaeche] = useState({}),
     [re, D] = useState(`KL`),
     [ie, ae] = useState(``),
     [oe, se] = useState(!1),
@@ -3293,6 +3300,8 @@ function Eo() {
         ee(!1),
         w(!1),
         ne(Ta()),
+        setFlaeche({}),
+        (weitereZiele.value = []),
         ae(``),
         se(!1),
         le(0),
@@ -3390,7 +3399,7 @@ function Eo() {
     Le = ba(t, n, k === `zau`);
   // 1.143: Kosten laufen über „Fertig“, ein eigener Knopf entfällt
   let kostenJetzt = k === `zau` && _?.ok && wirkungKostenNeu.value?.asp != null && !x ? kostenRep(t, A, wirkungKostenNeu.value.asp, !0, Ie, repOpt) : y,
-    zauberDauerAkt = () => zauberAktionen(zauberDaten.get(A)?.zd, Ie, Ie ? T.anzahl : {}),
+    zauberDauerAkt = () => ((n) => (_?.ok ? n : misslungenAktionen(t, n)))(zauberAktionen(zauberDaten.get(A)?.zd, Ie, Ie ? T.anzahl : {})),
     magisch = !!_ && (k === `zau` || (k === `lit` && !!A)),
     buchen = () => {
 
@@ -3464,6 +3473,8 @@ function Eo() {
     zg = magisch && _.ok ? zielGegner(t, zielId) : null,
     wk = _?.wirkung,
     sch = wk?.schaden?.filter((q) => /^(TP|SP)/.test(q.art)) ?? [],
+    // 1.159: Ziele mit ihrem Schaden (nur bei Flächenzaubern vom ersten Wert verschieden)
+    opferListe = !zg ? [] : wk?.abstand ? [[zielId, wk.abstand[0].tp], ...Object.entries(flaeche).filter(([id, n]) => n > 0 && id !== zielId).map(([id, n]) => [id, wk.abstand[n - 1]?.tp ?? 0])].filter(([, tp]) => tp > 0) : [zielId, ...(k === `zau` && T.anzahl[15] ? weitereZiele.value : [])].map((id) => [id]),
     symbole = magisch
       ? [
           ...sch.map((q) => schadenSymbol(q.wert, q.art)),
@@ -3482,19 +3493,29 @@ function Eo() {
           vari = k === `zau` ? zauberVariante(A, zauberVarWahl[A] ?? ``) : null,
           s0 = !revers && !OHNE_SCHADEN_AM_ZIEL.test(A) ? sch[0] : null,
           elem = wk?.element ?? wk?.sonder?.element ?? ``,
-          eff = zauberAufGegner(wk?.name ?? A, { p: wk?.p ?? _.punkte ?? 0, tp: s0?.wert ?? 0, element: elem, mods: wk?.mods ?? {}, dauer: wk ? wirkungDauer(EFFEKT_KATALOG[wk.name]?.dauer ? { ...wk, wd: EFFEKT_KATALOG[wk.name].dauer } : wk) : null });
-        // Spontane Modifikation „Wirkungsdauer“
-        /Wirkungsdauer verdoppelt|doppelte Wirkungsdauer/i.test(_.text ?? ``) && (eff.rest = Math.min(999, eff.rest * 2));
-        angriffMelden(t, {
+          kd = wk ? katalogDauer(wk.name, { p: wk.p, w: wk.wert }) : null,
+          // Nebenwirkungen richten sich nach dem Schaden am jeweiligen Ziel
+          effFuer = (tp) => {
+            let eff = zauberAufGegner(wk?.name ?? A, { p: wk?.p ?? _.punkte ?? 0, w: wk?.wert ?? 0, tp, element: elem, mods: wk?.mods ?? {}, dauer: wk ? wirkungDauer(kd ? { ...wk, wd: kd } : wk) : null });
+            // Spontane Modifikation „Wirkungsdauer“
+            /Wirkungsdauer verdoppelt|doppelte Wirkungsdauer/i.test(_.text ?? ``) && (eff.rest = Math.min(999, eff.rest * 2));
+            return eff;
+          };
+        let meld = (sw) => ({
           n: A,
           ...(vari ? { variante: vari.rev ? `Reversalis` : vari.name } : {}),
           zauber: !0,
           ...(elem ? { element: elem, p: wk?.p ?? 0 } : {}),
-          ...(s0 ? { schaden: { tp: s0.wert, tpA: /\(A\)/.test(s0.art), sp: /^SP/.test(s0.art), ...(/^Fulminictus/.test(A) ? { keineWunde: !0 } : {}) } } : {}),
-          eff,
-          text: [wk?.teile?.map((q) => q.t ?? q.wert).join(``), wk?.neben].filter(Boolean).join(` `).slice(0, 400),
-        }, zielId);
-        zeigeMeldung(`${A} auf ${zg.name} an den Meister geschickt`, !1);
+          ...(s0 ? { schaden: { tp: sw ?? s0.wert, tpA: /\(A\)/.test(s0.art), sp: /^SP/.test(s0.art), ...(/^Fulminictus/.test(A) ? { keineWunde: !0 } : {}) } } : {}),
+          eff: effFuer(s0 ? (sw ?? s0.wert) : 0),
+          text: [sw != null && s0 && sw !== s0.wert ? `Schaden ${sw} TP nach Abstand vom Zentrum.` : wk?.teile?.map((q) => q.t ?? q.wert).join(``), sw === s0?.wert || sw == null ? wk?.neben : ``].filter(Boolean).join(` `).slice(0, 400),
+        });
+        // 1.159: mehrere Gegner (WdZ S. 24) und Flächenzauber mit Schaden nach Abstand; lange Zauber wirken erst am Ende
+        let ziele = opferListe.map(([id, tp]) => ({ id, zn: zielGegner(t, id)?.name ?? ``, daten: meld(tp) })).filter((q) => q.zn),
+          spaeter = !1;
+        k === `zau` && heldAendern((h) => { spaeter = wirkungVormerken(h, Te, ziele); });
+        spaeter || ziele.forEach((q) => angriffMelden(t, q.daten, q.id));
+        zeigeMeldung(spaeter ? `${A} wirkt am Ende der Zauberdauer` : `${A} auf ${ziele.map((q) => q.zn).join(`, `)} an den Meister geschickt`, !1);
       }
       schliesst === !0 || sheetSchliessen();
     };
@@ -3560,7 +3581,7 @@ function Eo() {
                   onChange: o,
                 }),
               }),
-            [`zau`, `lit`].includes(k) && A && jsx(ZielWahl, { held: t, noetig: angriffsZauber, onWahl: (q) => Ae && u(q ? gegnerMR(q) : 0) }),
+            [`zau`, `lit`].includes(k) && A && jsx(ZielWahl, { held: t, noetig: angriffsZauber, anzahl: k === `zau` && T.anzahl[15] ? Math.max(2, T.zahl[15] ?? 2) : 1, onWahl: (q) => Ae && u(q ? gegnerMR(q) : 0), onWeitere: (ids) => Ae && k === `zau` && kampfGegner(t).length > 1 && ids.length > 0 && u(Math.max(0, ...ids.map((id) => gegnerMR(zielGegner(t, id)) || 0))) }),
             Ae &&
               jsx(Fragment, {
                 children: [
@@ -4117,7 +4138,7 @@ function Eo() {
                     let alt = i.wirkung?.kosten?.asp;
                     i.ok && alt != null && n !== alt && (i.text += ` (nach Repräsentation ${n} AsP)`);
                     return n;
-                  })(kostenRep(t, A, i.ok && i.wirkung?.kosten?.asp != null ? i.wirkung.kosten.asp : zauberDaten.get(A).kosten, i.ok || !!i.volleKosten, Ie, repOpt))),
+                  })(kostenRep(t, A, i.ok && i.wirkung?.kosten?.asp != null ? i.wirkung.kosten.asp : ((i.ok ? null : kostenOhneErfolg(A, t.zauber[A]?.zfw ?? 0)) ?? zauberDaten.get(A).kosten), i.ok || !!i.volleKosten, Ie, repOpt))),
                   (wirkungKostenNeu.value = null),
                   k === `lit` && b(A ? i.kap : 0),
                   ee((i.einsen ?? 0) === 3 && (k === `tal` || k === `zau`)),
@@ -4135,7 +4156,7 @@ function Eo() {
               },
               children: zielFehlt ? `Zuerst das Ziel wählen` : `Würfeln`,
             }),
-            k === `zau` && !_ && A && !repOpt.pforten && !repOpt.blut && !repOpt.lepZahlen && ((n0) => n0 > n.asp && jsx(`div`, { class: `hinweis`, role: `alert`, children: `Der Zauber kostet mindestens ${n0} AsP, du hast ${n.asp}. Ohne Verbotene Pforten oder Blutmagie gelingt er nicht.` }))(kostenRep(t, A, String(zauberDaten.get(A)?.kosten ?? ``).replace(/^.*?(\d+).*$/, `$1`), !0, Ie, repOpt)),
+            k === `zau` && !_ && A && !repOpt.pforten && !repOpt.blut && !repOpt.lepZahlen && ((n0) => (festeKosten(A) ?? n0) > n.asp && ((n0 = festeKosten(A) ?? n0), !0) && jsx(`div`, { class: `hinweis`, role: `alert`, children: `Der Zauber kostet mindestens ${n0} AsP, du hast ${n.asp}. Ohne Verbotene Pforten oder Blutmagie gelingt er nicht.` }))(kostenRep(t, A, String(zauberDaten.get(A)?.kosten ?? ``).replace(/^.*?(\d+).*$/, `$1`), !0, Ie, repOpt)),
             k === `tal` &&
               [`Sinnenschärfe`, `Schlösser Knacken`, `Feinmechanik`, `Zwergennase`, `Gefahreninstinkt`].includes(A) &&
               jsx(`button`, {
@@ -4166,6 +4187,13 @@ function Eo() {
               e: _,
               symbole,
             }),
+            zg && wk?.abstand && kampfGegner(t).length > 1 && jsx(`div`, { class: `card`, style: `background:var(--surface2);box-shadow:none`, children: [
+              jsx(`div`, { class: `small`, children: `${zg.name} steht im Zentrum (${wk.abstand[0].tp} TP). Wer steht noch in der Fläche?` }),
+              ...kampfGegner(t).filter(([id]) => id !== zielId).map(([id, g]) => jsx(`label`, { class: `row`, style: `gap:8px;align-items:center;margin-top:8px`, children: [
+                jsx(`span`, { class: `grow`, children: g.name }),
+                jsx(`select`, { class: `f`, style: `width:auto`, value: flaeche[id] ?? 0, onChange: (e) => { let n = Number(e.target.value); setFlaeche((x) => ({ ...x, [id]: n })); }, children: [jsx(`option`, { value: 0, children: `nicht betroffen` }), ...wk.abstand.filter((x) => x.tp > 0).map((x) => jsx(`option`, { value: x.schritt, children: `${x.schritt} Schritt: ${x.tp} TP` }, x.schritt))] }),
+              ] }, id)),
+            ] }),
             k === `tal` && A === `Heilkunde Wunden` && _.ok && jsx(HeilkundeFolge, { h: t, tap: _.punkte ?? 0 }),
             [`tal`, `eig`].includes(k) && jsx(SchutzgeistBlock, { stand, erg: _, onErg: (x) => (v(x), ee((x.einsen ?? 0) === 3 && k === `tal`)) }),
             C &&
@@ -4238,6 +4266,7 @@ function Eo() {
                       }),
                     ],
                   }),
+                  k === `zau` && T.anzahl[15] > 0 && jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `Mehrere Opfer: Kosten je Opfer nach Liber Cantiones anpassen (Grundkosten: ${zauberDaten.get(A)?.kosten} AsP).` }),
                   ie &&
                     jsx(`div`, {
                       class: `hinweis`,
@@ -4253,6 +4282,7 @@ function Eo() {
                   class: `btn ton grow`,
                   onClick: () => {
                     v(null);
+                    setFlaeche({});
                     S(!1);
                   },
                   children: magisch && !x && kostenJetzt > 0 ? `Neu, ohne Abzug` : `Neue Probe`,
@@ -4260,7 +4290,7 @@ function Eo() {
                 jsx(`button`, {
                   class: `btn grow`,
                   onClick: fertig,
-                  children: !magisch || x || kostenJetzt <= 0 ? (zg ? `Fertig – an ${zg.name}` : `Fertig`) : `Fertig (−${kostenJetzt} ${k === `zau` ? `AsP` : `KaP`})`,
+                  children: !magisch || x || kostenJetzt <= 0 ? (zg ? `Fertig – an ${opferListe.length > 1 ? `${opferListe.length} Gegner` : zg.name}` : `Fertig`) : `Fertig (−${kostenJetzt} ${k === `zau` ? `AsP` : `KaP`})`,
                 }),
               ],
             }),
@@ -5900,7 +5930,7 @@ var wdhPakete = signal(null),
 function wdhPaketeLaden() {
   return (
     wdhLaden ||
-      (wdhLaden = fetch(`daten/wdh-pakete-1.json`)
+      (wdhLaden = fetch(`daten/wdh-pakete-2.json`)
         .then((e) => (e.ok ? e.json() : {}))
         .then((e) => (wdhPakete.value = e))
         .catch(() => ((wdhLaden = null), (wdhPakete.value = {})))),
@@ -8006,8 +8036,7 @@ function partyEigenenHeldSenden(neu = !1) {
 // 1.94: Statistik – zählt jeden W20/W6 dieses Geräts (gesamt und je Kalendertag)
 var fertigVon = null;
 // 1.155: Zauber, die sich immer gegen einen Gegner richten; und solche, deren Schaden nicht sofort am Ziel entsteht (LC)
-const ZAUBER_AUF_GEGNER = /faxius|sphaero|^(Fulminictus|Herzschlag ruhe|Kulminatio|Zorn der Elemente|Plumbumbarum|Seelenfeuer|Corpofrigo|Hexengalle)/,
-  OHNE_SCHADEN_AM_ZIEL = /^(Leidensbund|Ignifugo|Hexenkrallen|Wand aus|Herzschlag ruhe|Kulminatio)/;
+const ZAUBER_AUF_GEGNER = /faxius|sphaero|^(Fulminictus|Herzschlag ruhe|Kulminatio|Zorn der Elemente|Plumbumbarum|Seelenfeuer|Corpofrigo|Hexengalle)/;
 var wirkungKostenNeu = signal(null);
 var WSTAT_KEY = `dsa41.wuerfelstat`,
   wuerfelStat = signal((() => { try { return JSON.parse(localStorage.getItem(WSTAT_KEY) || `null`) ?? { g: { w20: Array(20).fill(0), w6: Array(6).fill(0) }, tage: {} }; } catch { return { g: { w20: Array(20).fill(0), w6: Array(6).fill(0) }, tage: {} }; } })()),
@@ -8498,6 +8527,8 @@ function impIndex() {
   let idx = new Map(),
     add = (k, v) => k.length >= 3 && !idx.has(k) && idx.set(k, v);
   for (let [a, n] of x) add(impNorm(n), [a, n]);
+  // 1.159: Zauberzeichen auch ohne „Zauberrune“ oder „Arkanoglyphe“ davor
+  for (let z of ZAUBERZEICHEN) for (let n of [z.n, `Zauberzeichen ${z.n}`, `Runenkunde ${z.n}`]) add(impNorm(n), [`sf`, zeichenSF(z)]);
   for (let [a, n] of x) a === `zau` && add(impNorm(n.split(/[\s,!]/)[0]), [a, n]);
   return (_impIndex = { idx, liste: [...idx.entries()] });
 }
@@ -8689,6 +8720,33 @@ var qf = signal({
   ap = () =>
     !!(firebaseKonfig.value && anmeldung.value && !anmeldung.value.anonym);
 
+/** 1.159: Partys auf allen Geräten des Kontos */
+async function partysAbgleichen() {
+  let schl = `dsa41.partys.bekannt.` + Zf,
+    bekannt = {},
+    lies = (k, sonst) => { try { return JSON.parse(localStorage.getItem(k) || `null`) ?? sonst; } catch { return sonst; } };
+  bekannt = lies(schl, {});
+  // ein anderes Konto auf diesem Gerät: seine Partys bleiben seine
+  let besitz = localStorage.getItem(`dsa41.partys.konto`);
+  if (besitz && besitz !== Zf) {
+    localStorage.setItem(`dsa41.partys.von.${besitz}`, JSON.stringify(partyListe.value));
+    partyListeSpeichern(lies(`dsa41.partys.von.${Zf}`, []));
+    partySitzung.value && !partyListe.value.some((p) => partyGleich(p, partySitzung.value)) && lfAktiv(null);
+  }
+  localStorage.setItem(`dsa41.partys.konto`, Zf);
+  let a = partyAbgleich(partyListe.value, $f.partys, bekannt, Object.fromEntries(Object.entries($f.geloescht ?? {}).filter(([id]) => !$f.helden?.[id] && !alleHelden.value.some((h) => h.id === id))));
+  localStorage.setItem(schl, JSON.stringify(a.bekannt));
+  if (a.geaendert) {
+    _letzterHeldParty = null;
+    let akt = partySitzung.value,
+      neu = akt && a.liste.find((p) => partyGleich(p, akt));
+    partyListeSpeichern(a.liste);
+    akt && !neu && lfAktiv(null);
+    neu && neu !== akt && (neu.entf ?? 0) !== (akt.entf ?? 0) && ((partySitzung.value = neu), localStorage.setItem(ef, JSON.stringify(neu)));
+  }
+  for (let [k, p] of a.hoch) await Xf.setzen(`users/${Zf}/partys/${k}`, JSON.parse(JSON.stringify(p)));
+  for (let k of a.weg) await Xf.setzen(`users/${Zf}/partys/${k}`, { weg: Date.now() });
+}
 async function sp() {
   if (Xf && $f) {
     if (rp) ip = !0;
@@ -8706,6 +8764,7 @@ async function sp() {
         for (let t of e.cloudLoeschen)
           (await Xf.setzen(`users/${Zf}/helden/${t}`, null),
             await Xf.setzen(`users/${Zf}/geloescht/${t}`, Date.now()));
+        await partysAbgleichen();
         qf.value = {
           s: `ok`,
           zuletzt: Date.now(),
@@ -8741,6 +8800,7 @@ function cp() {
             (($f = {
               helden: e?.helden ?? {},
               geloescht: e?.geloescht ?? {},
+              partys: e?.partys ?? {},
             }),
               sp());
           },
@@ -8759,6 +8819,8 @@ var lp = !1;
 function up() {
   lp ||
     ((lp = !0),
+    addEventListener(`online`, () => partyRausNachholen()),
+    setTimeout(partyRausNachholen, 4000),
     effektAusfuehren(() => {
       (firebaseKonfig.value,
         anmeldung.value?.uid,
@@ -8767,7 +8829,7 @@ function up() {
         cp());
     }),
     effektAusfuehren(() => {
-      (alleHelden.value, clearTimeout(np), (np = setTimeout(sp, 1500)));
+      (alleHelden.value, partyListe.value, clearTimeout(np), (np = setTimeout(sp, 1500)));
     }),
     // 1.90: nach einem Update einmal einen Online-Sicherungspunkt „vor Update“ anlegen, sobald angemeldet
     effektAusfuehren(() => {
@@ -8791,6 +8853,7 @@ async function dp() {
     ? (($f = {
         helden: n?.helden ?? {},
         geloescht: n?.geloescht ?? {},
+        partys: n?.partys ?? {},
       }),
       await sp())
     : ((Xf = e),
@@ -8799,6 +8862,7 @@ async function dp() {
       ($f = {
         helden: n?.helden ?? {},
         geloescht: n?.geloescht ?? {},
+        partys: n?.partys ?? {},
       }),
       await sp(),
       (Xf = null),
@@ -10403,7 +10467,7 @@ var Rm = document.getElementById(`app`);
 /[?&]test\b/.test(location.search) &&
   (globalThis.__herdfeuer = {
     // 1.158
-    manSperre: mi, merkmalPasst,
+    manSperre: mi, gegnerZauberWirkung, gegnerZauberWerte, katalogDauer, kostenOhneErfolg, basiswertPosten, rkpAnwenden, zweiterSchuss: aktionenKern.zweiterSchuss, partyAbgleich, partyListe, partyListeSpeichern, fuellFelder, zeichenKomplex, zeichenText, zeichenDauer, zeichenVon, prof2Boni, zauberKaufen, zauberKaufStand, zauberKaufListe, merkmalPasst,
     heldLoeschen: (id) => (heldLoeschenId.value = id),
     orientieren, neueKampfrunde, merkmalAP, sfKauf, sfZielSetzen,
     // 1.156

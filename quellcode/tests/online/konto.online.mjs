@@ -99,6 +99,18 @@ test('Sicherungspunkt erstellen und wiederherstellen', async () => {
   await A.foto('3-sicherung');
 });
 
+test('1.159: Partys gehen über das Konto auf das zweite Gerät und beim Verlassen wieder weg', async () => {
+  const partys = (g) => g.page.evaluate(() => JSON.parse(localStorage.getItem('dsa41.partys') || '[]').map((p) => p.code));
+  const da = async () => Object.values((await cloud('partys')) ?? {}).filter((p) => !p.weg).length;
+  await A.page.evaluate((id) => { const H = __herdfeuer; H.partyListeSpeichern([{ code: 'KTEST1', rolle: 'spieler', heldId: id, name: '', titel: 'Kontorunde' }, { code: 'KTEST2', rolle: 'meister', name: 'M' }]); }, heldId);
+  await warteBis(async () => (await da()) === 2, 'Partys im Konto');
+  await warteBis(async () => (await partys(B)).length === 2, 'Partys auf Gerät 2', 15000);
+  await B.page.evaluate(() => __herdfeuer.partyListeSpeichern(__herdfeuer.partyListe.value.filter((p) => p.code !== 'KTEST2')));
+  await warteBis(async () => (await da()) === 1, 'Party aus dem Konto entfernt');
+  await warteBis(async () => (await partys(A)).join() === 'KTEST1', 'auf Gerät 1 entfernt', 15000);
+  await A.page.evaluate(() => __herdfeuer.partyListeSpeichern([])); await warteBis(async () => (await da()) === 0, 'alles entfernt');
+});
+
 test('Ohne Anmeldung kein Zugriff auf den Online-Speicher', async () => {
   const fremd = await fetch(`http://127.0.0.1:9000/users/${uid}.json?ns=demo-herdfeuer-default-rtdb`);
   assert.equal(fremd.status, 401, 'ohne Anmeldung kein Zugriff');

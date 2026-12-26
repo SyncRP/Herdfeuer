@@ -51,7 +51,9 @@ export function gegnerGroesse(g) {
 /** Angaben zu Resistenz, Immunität und Verwundbarkeit */
 export const gegnerSchutz = (g) => teilen(gegnerWesen(g)?.eig).filter((x) => /resisten|immun|verwundbar|körperlos|formlos/i.test(x));
 /** Aktionen, die ein Gegner in dieser Kampfrunde schon verbraucht hat */
-export const gegnerAktionen = (g, kr) => (g?.akt?.kr === kr ? g.akt : { kr, at: 0, pa: 0 });
+export const gegnerAktionen = (g, kr) => (g?.akt?.kr === kr ? g.akt : { kr, at: zauberBelegt(g, kr) > 0 ? 1 : 0, pa: zauberBelegt(g, kr) > 1 ? 1 : 0 });
+/** 1.159: Aktionen, die ein laufender Zauber in dieser Kampfrunde belegt (zwei, in der letzten oft nur eine) */
+export const zauberBelegt = (g, kr) => { let z = g?.zaubert; return !z || kr > z.kr ? 0 : kr === z.kr ? (z.akt % 2 ? 1 : 2) : 2; };
 /** Elementare Nebenwirkung auf einen Gegner (LC S. 123): laufende Wirkung und Proben, die er ablegen muss */
 export function elementFolge(element, tp, p = 0) {
   let z = Math.floor(tp / 10),
@@ -75,15 +77,18 @@ export function gegnerProbe(wert, mod, rnd = Math.random) {
   let w = Y(20, rnd);
   return { w, ok: w === 1 || (w !== 20 && w <= wert - mod) };
 }
+// 1.155: Diese Zauber verletzen ihr Ziel nicht unmittelbar
+export const OHNE_SCHADEN_AM_ZIEL = /^(Leidensbund|Ignifugo|Hexenkrallen|Wand aus|Herzschlag ruhe|Kulminatio)/;
 /** Wirkung eines gelungenen Zaubers auf Werte des Gegners, soweit die App feste Zahlen kennt. */
-export function zauberAufGegner(name, { p = 0, tp = 0, element = ``, mods = {}, dauer = null } = {}) {
+export function zauberAufGegner(name, { p = 0, w: zfw = 0, tp = 0, element = ``, mods = {}, dauer = null } = {}) {
   let f = Math.floor,
     k = {
       'Corpofrigo Kälteschock': { at: -4, pa: -4, ini: -4, kr: p },
       'Plumbumbarum schwerer Arm': { at: -p, ini: -p },
       Fesselranken: { at: -f(p / 2), pa: -f(p / 2), fk: -f(p / 2), ini: -f(p / 2) },
       'Große Verwirrung': { fk: -Math.round(p / 4), pa: -Math.round(p / 4), ini: -Math.round(p / 4) },
-      'Blitz dich find': { fk: -p },
+      // LC: ZfP* gleichmäßig auf AT und PA, bei ungerader Zahl zuerst AT, dazu INI −ZfW
+      'Blitz dich find': { at: -Math.ceil(p / 2), pa: -f(p / 2), ini: -zfw, fk: -p },
     }[name] ?? (element ? elementFolge(element, tp, p).eff : Object.fromEntries([`at`, `pa`, `fk`, `ini`, `rs`].filter((x) => mods[x]).map((x) => [x, mods[x]]))),
     je = { Aktionen: 0.5, KR: 1, Minuten: 20, SR: 100, Stunden: 1200, Tage: 9999 }[dauer?.einheit] ?? 1,
     { kr, ...w } = k;

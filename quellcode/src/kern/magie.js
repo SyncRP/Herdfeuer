@@ -106,7 +106,8 @@ var wa = [
       name: `Mehrere Gegner`,
       erschw: 0,
       zfp: 0,
-      akt: 0,
+      // WdZ S. 24: jede Änderung des Zielobjekts kostet eine Aktion
+      akt: 1,
       zahl: `Gegner`,
       hinweis: `+ Anzahl; MR = höchste MR`,
     },
@@ -855,6 +856,18 @@ var WIRKUNG_SONDER = {
   // LC S. 258: 11 AsP (Bor: 1W20 AsP bzw. 1W20/2 LeP)
   'Tlalucs Odem Pestgestank': { text: () => `Alle in der Wolke (Kegel bis 7 Schritt): ZfP* SP(A), misslungene KO-Probe: 1W6 SR bewusstlos. Der Beschwörer selbst: 1W6 SP(A) und CH −2 für eine Stunde.` },
 };
+/** 1.159: Dauer aus dem Katalog mit eingesetzten Werten; null, wenn sie erst gewählt wird */
+const katalogDauer = (name, { p = 0, w = 0 } = {}) => { let d = EFFEKT_KATALOG[name]?.dauer; return d && !/\bx\b/.test(d.split(` `)[0]) ? katalogEffekt(name, { p, w }).dauer : null; };
+/** Höchstzahl der Würfel oder eingesetzten AsP; 0 = nicht wählbar */
+const wirkungAnzahlMax = (name, w) => { let s = WIRKUNG_SONDER[name]; return s?.anzahl && !s.max ? Math.max(1, w) : 0; };
+/** Kosten, die erst mit dem Schaden feststehen, für misslungene Proben: gewürfelt wie bei 0 ZfP* */
+function kostenOhneErfolg(name, w, anzahl = null, rnd = Math.random) {
+  if (!WIRKUNG_SONDER[name]?.kosten) return null;
+  let wk = wirkungAuswerten(zauberDaten.get(name)?.wirkung ?? ``, { k: `ZfP*`, p: 0, w, anzahl, name }, rnd);
+  wk.name = name;
+  return kostenAuswerten(zauberDaten.get(name)?.kosten, wk, rnd)?.asp ?? null;
+}
+const festeKosten = (name) => { let a = WIRKUNG_SONDER[name]?.kosten?.asp; return typeof a === `number` ? a : null; };
 // Kosten nach gelungener Probe: AsP (Zahl, Würfel oder gleich dem Schaden), LeP, Erschöpfung
 function kostenAuswerten(text, wk, rnd = Math.random) {
   let s = WIRKUNG_SONDER[wk.name]?.kosten, roh = String(text ?? ``), schaden = wk.schaden.reduce((a, x) => a + x.wert, 0),
@@ -930,7 +943,7 @@ function katalogEffekt(name, { p = 0, w = 0, x = 0, y = 0, eig = ``, tal = ``, t
   };
 }
 function effektText(x) {
-  let t = [], namen = { at: `AT`, pa: `PA`, fk: `FK`, ini: `INI`, mr: `MR`, gs: `GS`, aw: `Ausweichen`, tp: `Nahkampf-TP`, rs: `RS`, be: `BE`, probe: `alle Proben`, talent: `Talentproben`, zauber: `Zauberproben`, aup: `AuP` };
+  let t = [], namen = { at: `AT`, pa: `PA`, fk: `FK`, ini: `INI`, mr: `MR`, gs: `GS`, aw: `Ausweichen`, tp: `Nahkampf-TP`, rs: `RS`, ws: `Wundschwelle`, be: `BE`, probe: `alle Proben`, talent: `Talentproben`, zauber: `Zauberproben`, aup: `AuP` };
   for (let [k, v] of Object.entries(x.mods ?? {})) t.push(`${k.startsWith(`t:`) ? k.slice(2) : k.startsWith(`taw:`) ? `TaW ${k.slice(4)}` : (namen[k] ?? k)} ${v > 0 ? `+` : `−`}${Math.abs(v)}`);
   x.x2?.includes(`gs`) && t.push(`GS ×2`);
   x.halb?.includes(`gs`) && t.push(`GS halbiert`);
@@ -1004,6 +1017,10 @@ export {
   kostenRep,
   katalogEffekt,
   effektText,
+  katalogDauer,
+  wirkungAnzahlMax,
+  kostenOhneErfolg,
+  festeKosten,
   effektFormel,
   kostenAuswerten,
   ELEMENT_NEBEN,

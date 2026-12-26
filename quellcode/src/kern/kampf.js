@@ -282,6 +282,8 @@ function fkSichtKl(e, t, notiz = []) {
   }
   return c;
 }
+/** Bonus der Zielaktionen: je zwei +1, Scharf- und Meisterschützen je eine; höchstens 4 (WdS S. 94, 96) */
+const zielBonus = (e) => Math.min(4, P(e, `Scharfschütze`) || P(e, `Meisterschütze`) ? e.kampf.fkm.zielen || 0 : Math.floor((e.kampf.fkm.zielen || 0) / 2));
 function si(e, notiz = []) {
   let t = e.kampf.fkm,
     g = ni(jn.getuemmel, t.getuemmel ?? jn.getuemmel[0]),
@@ -302,7 +304,7 @@ function si(e, notiz = []) {
     (n >= 5 ? -2 : 8 - 2 * n) +
     [0, 0, 4, 2][ni(jn.schuss, t.schuss)] +
     (t.schuss === `Schnellschuss` ? (i ? 0 : r ? 1 : 2) : 0) -
-    Math.min(4, r || i ? t.zielen : Math.floor(t.zielen / 2)) +
+    zielBonus(e) +
     k +
     w +
     t.sonst
@@ -1597,7 +1599,7 @@ function rundeFolgen(e, soll, t = Math.random) {
       text: `Kampfrunde ${soll}`,
       aenderung: (h) => {
         let rf = !h.kampf.kr.nr && !!h.kampf.kr.reitFehl;
-        ((h.kampf.kr.nr = soll), aktionenLeeren(h), (h.kampf.kr.reitFehl = rf), (h.kampf.kr.lang = null), (h.kampf.kr.aup = 0));
+        ((h.kampf.kr.nr = soll), aktionenLeeren(h), (h.kampf.kr.reitFehl = rf), (h.kampf.kr.lang = null), delete h.kampf.kr.wirkt, (h.kampf.kr.aup = 0));
       },
     };
   return neueKampfrunde(e, t);
@@ -1649,8 +1651,8 @@ function neueKampfrunde(e, t = Math.random) {
   return {
     text: i,
     aenderung: (e) => {
-      ((e.kampf.effekte = (e.kampf.effekte ?? []).map((x) => (x.einheit === `KR` ? { ...x, rest: x.rest - 1 } : x)).filter((x) => x.rest > 0)),
-        (e.begleiter ?? []).forEach((b) => b.effekte?.length && (b.effekte = b.effekte.map((x) => (x.einheit === `KR` ? { ...x, rest: x.rest - 1 } : x)).filter((x) => x.rest > 0))),
+      ((e.kampf.effekte = (e.kampf.effekte ?? []).map((x) => (x.einheit === `KR` && x.rest < 999 ? { ...x, rest: x.rest - 1 } : x)).filter((x) => x.rest > 0)),
+        (e.begleiter ?? []).forEach((b) => b.effekte?.length && (b.effekte = b.effekte.map((x) => (x.einheit === `KR` && x.rest < 999 ? { ...x, rest: x.rest - 1 } : x)).filter((x) => x.rest > 0))),
         e.kampf.kr.nr++,
         aktionenLeeren(e),
         (e.kampf.kr.aup = 0),
@@ -2239,6 +2241,7 @@ export {
   J,
   bi,
   neueKampfrunde,
+  zielBonus,
   rundeFolgen,
   lageUebernehmen,
   lageLoesen,

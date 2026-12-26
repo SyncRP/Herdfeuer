@@ -3,6 +3,8 @@ import { ritualVon, ritualWerte, ritualKenntnis } from '../daten/rituale.js';
 import { STABZAUBER } from '../daten/stabzauber.js';
 import { KULTUR_VORGABEN, RASSE_VORGABEN } from '../daten/vorgaben.js';
 import { PROFESSION_VORGABEN } from '../daten/professionsvorgaben.js';
+import { ZAUBERZEICHEN, zeichenSF } from '../daten/zauberzeichen.js';
+import { ZAUBERKAUF, ZAUBERKAUF_ELFEN, ZAUBERKAUF_PROF, ZAUBERKAUF_SPALTE } from '../daten/zauberkauf.js';
 import { berufVon, handwerkArt } from '../daten/handwerker.js';
 import { PROF_TAL, PROF_TAL_BASIS } from '../daten/professionstalente.js';
 // Herdfeuer – Rechenkern: werte (seit 1.93.3 aus app.js ausgelagert)
@@ -961,7 +963,7 @@ function wzText(e, t) {
     : `Wunden`;
 }
 // 1.94: Werte aus laufenden Effekten (Spieltisch) und aktiven Zuständen (Status)
-var EFFEKT_WERTE = [[`MU`, `MU`], [`KL`, `KL`], [`IN`, `IN`], [`CH`, `CH`], [`FF`, `FF`], [`GE`, `GE`], [`KO`, `KO`], [`KK`, `KK`], [`at`, `AT`], [`pa`, `PA`], [`fk`, `FK`], [`ini`, `INI`], [`aw`, `Ausweichen`], [`tp`, `Nahkampf-TP`], [`rs`, `RS`], [`be`, `BE`], [`mr`, `MR`], [`gs`, `GS`], [`probe`, `alle Proben`], [`talent`, `Talentproben`], [`zauber`, `Zauberproben`]];
+var EFFEKT_WERTE = [[`MU`, `MU`], [`KL`, `KL`], [`IN`, `IN`], [`CH`, `CH`], [`FF`, `FF`], [`GE`, `GE`], [`KO`, `KO`], [`KK`, `KK`], [`at`, `AT`], [`pa`, `PA`], [`fk`, `FK`], [`ini`, `INI`], [`aw`, `Ausweichen`], [`tp`, `Nahkampf-TP`], [`rs`, `RS`], [`ws`, `Wundschwelle`], [`be`, `BE`], [`mr`, `MR`], [`gs`, `GS`], [`probe`, `alle Proben`], [`talent`, `Talentproben`], [`zauber`, `Zauberproben`]];
 function effektListe(e) {
   let l = [];
   for (let x of e.kampf?.effekte ?? []) x.rest > 0 && l.push({ name: x.name, mods: x.mods ?? {}, rest: x.rest, einheit: x.einheit, quelle: `Effekt` });
@@ -992,6 +994,38 @@ function effektSumme(e, k) {
 }
 function effektZeilen(e, k) {
   return effektListe(e).filter((x) => Number(x.mods[k])).map((x) => [x.name, Number(x.mods[k])]);
+}
+/** 1.159: alle Posten eines Basiswerts mit Namen: { formel, posten: [[Name, Wert]] }; die Formel ist der Rest */
+function basiswertPosten(e, w = berechneWerte(e)) {
+  let quelle = [[`Rasse`, rassenDaten.get(e.rasse), e.rasse], [`Kultur`, hn.get(e.kultur), e.kultur], [`Profession`, professionDaten.get(e.profession), e.profession]],
+    p2 = prof2Boni(e),
+    s = (k, ausser = []) => [...quelle.filter(([q]) => !ausser.includes(q)).map(([q, d, n]) => [`${q} ${n}`, Number(d?.[k]) || 0]), [`zweite Profession (Hälfte)`, p2[k] ?? 0]],
+    hand = (k) => [[`zugekauft`, e.zukauf?.[k] ?? 0], [`Anpassung von Hand`, e.mods?.[k] ?? 0]],
+    alter = (k) => [[`Alter`, -(e.verw?.alter?.[k] ?? 0)]],
+    v = regelAn(e, `Erschoepfung`) ? Math.max(0, e.erschoepfung - w.eig.KO) : 0,
+    rausch = e.kampf?.kr?.rausch,
+    m = e.magie ?? {},
+    l = {
+      lep: [...s(`lep`), ...rrL(e, `LeP`), ...hand(`lep`), ...(regelAn(e, `LePPerm`) ? [[`dauerhafter LeP-Verlust`, -(e.kampf.lepPerm || 0)]] : []), ...alter(`lep`)],
+      aup: [...s(`aup`), ...rrL(e, `AuP`), ...hand(`aup`), ...alter(`aup`), ...effektZeilen(e, `aup`), [`Überanstrengung`, -2 * v]],
+      asp: w.magiebegabt ? [...s(`asp`, [`Kultur`]).slice(0, 2), ...rrL(e, `AsP`), [`Zauberhaar`, e.vn?.Zauberhaar && !m.haarKurz ? 7 : 0], ...hand(`asp`), [`Große Meditation`, m.grosseMed ?? 0], [`Druidenrache`, m.rache?.asp ?? 0], [`dauerhaft ausgegeben`, -(m.aspPerm || 0)]] : [],
+      kap: w.geweiht ? [[`zugekauft`, e.zukauf?.kap ?? 0], [`Anpassung von Hand`, e.mods?.kap ?? 0], [`Karmaqueste`, e.karma?.queste ?? 0], [`Spätweihe`, e.karma?.spaet ?? 0], [`dauerhaft verloren`, -(e.karma?.permVerl ?? 0)]] : [],
+      mr: [...s(`mr`), ...rrL(e, `MR`), ...hand(`mr`), ...effektZeilen(e, `mr`)],
+      ini: [...s(`ini`, [`Kultur`]), ...rrL(e, `INI`), [`Anpassung von Hand`, e.mods?.ini ?? 0], ...effektZeilen(e, `ini`)],
+      at: [[`Anpassung von Hand`, e.mods?.at ?? 0], ...effektZeilen(e, `at`), ...(rausch ? [[rausch, rausch === `Blutrausch` ? 5 : 1]] : [])],
+      pa: [[`Anpassung von Hand`, e.mods?.pa ?? 0], ...effektZeilen(e, `pa`), ...(rausch === `Kampfrausch` ? [[rausch, -1]] : [])],
+      fk: [[`Anpassung von Hand`, e.mods?.fk ?? 0], ...effektZeilen(e, `fk`), ...(rausch === `Kampfrausch` ? [[rausch, -1]] : [])],
+      ws: [...rrL(e, `EISERN`), ...rrL(e, `GLAS`), [`Anpassung von Hand`, e.mods?.ws ?? 0], ...effektZeilen(e, `ws`), [`Überanstrengung`, -Math.floor(v / 2)]],
+      gs: [...rrL(e, `GS`), [`Anpassung von Hand`, e.mods?.gs ?? 0], ...effektZeilen(e, `gs`)],
+    },
+    ges = { lep: w.lepMax, aup: w.aupMax, asp: w.aspMax, kap: w.kapMax, mr: w.mr, ini: w.iniBasis, at: w.atBasis, pa: w.paBasis, fk: w.fkBasis, ws: w.ws, gs: w.gs };
+  // Verdoppelte und halbierte Werte als eigener Posten mit dem Namen des Effekts
+  let faktor = (k, art) => (e.kampf?.effekte ?? []).find((x) => x.rest > 0 && x[art]?.includes(k))?.name,
+    iniX = effektX2(e, `ini`) ? (w.iniBasis - (e.mods?.ini ?? 0) - effektZeilen(e, `ini`).reduce((a, [, n]) => a + n, 0)) / 2 : 0;
+  iniX && l.ini.push([`${faktor(`ini`, `x2`)}, verdoppelt`, iniX]);
+  effektX2(e, `gs`) && !effektHalb(e, `gs`) && l.gs.push([`${faktor(`gs`, `x2`)}, verdoppelt`, Math.floor(w.gs / 2)]);
+  effektHalb(e, `gs`) && !effektX2(e, `gs`) && l.gs.push([`${faktor(`gs`, `halb`)}, halbiert`, -w.gs]);
+  return Object.fromEntries(Object.entries(l).map(([k, p]) => { let posten = p.filter(([, n]) => n); return [k, { rest: ges[k] - posten.reduce((a, [, n]) => a + n, 0), posten }]; }));
 }
 function eigModListe(e, t) {
   let n = [];
@@ -1059,7 +1093,8 @@ function berechneWerte(e) {
       r?.typ === `magie` ||
       Object.keys(e.vn).some((e) => /zauberer/i.test(e)),
     x = e.geweiht || r?.typ === `geweiht` || vnWirkungS(e, `Geweiht`),
-    S = (e) => (t?.[e] ?? 0) + (n?.[e] ?? 0) + (r?.[e] ?? 0),
+    p2 = prof2Boni(e),
+    S = (e) => (t?.[e] ?? 0) + (n?.[e] ?? 0) + (r?.[e] ?? 0) + (p2[e] ?? 0),
     C =
       runden((aE.KO * 2 + aE.KK) / 2) +
       S(`lep`) +
@@ -1115,7 +1150,7 @@ function berechneWerte(e) {
       e.mods.mr +
       effektSumme(e, `mr`),
     re =
-      (runden((aB.MU * 2 + aB.IN + aB.GE) / 5) + (t?.ini ?? 0) + (r?.ini ?? 0) + vnWirkung(e, `INI`)) * (effektX2(e, `ini`) ? 2 : 1) +
+      (runden((aB.MU * 2 + aB.IN + aB.GE) / 5) + (t?.ini ?? 0) + (r?.ini ?? 0) + p2.ini + vnWirkung(e, `INI`)) * (effektX2(e, `ini`) ? 2 : 1) +
       e.mods.ini +
       effektSumme(e, `ini`),
     E = runden((aB.MU + aB.GE + aB.KK) / 5) + e.mods.at + effektSumme(e, `at`),
@@ -1126,7 +1161,8 @@ function berechneWerte(e) {
       runden(a.KO / 2) +
       vnWirkung(e, `EISERN`) +
       vnWirkung(e, `GLAS`) +
-      e.mods.ws -
+      e.mods.ws +
+      effektSumme(e, `ws`) -
       Math.floor(v / 2),
     oe = (a.GE <= 10 ? 7 : a.GE <= 15 ? 8 : 9) + vnWirkung(e, `GS`) + e.mods.gs + effektSumme(e, `gs`),
     se = 0;
@@ -1540,7 +1576,7 @@ function herkunftVorgaben(h) {
         ? ((alt.stufe = Math.max(alt.stufe, stufe)), alt.quelle.includes(quelle) || (alt.quelle += ` + ${quelle}`), ziel && !alt.ziel && (alt.ziel = ziel))
         : erg.vn.push({ name, stufe, ziel, quelle });
     };
-  for (let [quelle, d] of [[`Rasse`, RASSE_VORGABEN[h.rasse]], [`Kultur`, KULTUR_VORGABEN[h.kultur]], [`Profession`, professionVorgaben(h.profession)]]) {
+  for (let [quelle, d] of [[`Rasse`, RASSE_VORGABEN[h.rasse]], [`Kultur`, KULTUR_VORGABEN[h.kultur]], [`Profession`, professionVorgaben(h.profession)], [`2. Profession`, prof2Vorgaben(h)]]) {
     if (!d) continue;
     for (let v of d.vn ?? []) {
       let m = v[0] === `Meisterhandwerk` && String(v[2] ?? ``).match(/^(.+?)\s+und\s+(zwei|drei|eine?n?)\s+(?:weitere\s+)?nach Wahl$/);
@@ -1600,13 +1636,20 @@ function rkpAnwenden(h) {
   let v = herkunftVorgaben(h),
     alt = {};
   for (let [n, x] of Object.entries(h.vn)) x?.rkp && ((alt[n] = x), delete h.vn[n]);
+  // 1.159: selbst gewählte Stufen stehen in `eigen` und kommen zurück, wenn die Vorgabe wegfällt
+  for (let [n, x] of Object.entries(alt)) x.eigen && !v.vn.some((y) => y.name === n) && (h.vn[n] = { ...x.eigen, stufe: (x.stufe ?? 0) > (x.rkpStufe ?? 0) ? x.stufe : x.eigen.stufe });
   for (let x of v.vn) {
     let vorher = h.vn[x.name] ?? alt[x.name],
       d = vnDaten.get(x.name),
-      basis = d?.typ === `S` ? x.stufe : d?.stufig ? Math.max(1, x.stufe) : x.stufe;
+      basis = d?.typ === `S` ? x.stufe : d?.stufig ? Math.max(1, x.stufe) : x.stufe,
+      mitStufe = d?.typ === `S` || d?.stufig,
+      // über die Vorgabe hinaus gesteigert oder vorher schon selbst gewählt
+      eigen = !vorher ? null : !vorher.rkp ? vorher : (vorher.eigen ?? null),
+      selbst = !vorher ? 0 : vorher.rkp ? ((vorher.stufe ?? 0) > (vorher.rkpStufe ?? 0) ? vorher.stufe : (eigen?.stufe ?? 0)) : (vorher.stufe ?? 0);
     h.vn[x.name] = {
       ...(vorher ?? {}),
-      stufe: d?.typ === `S` || d?.stufig ? Math.max(basis, vorher?.stufe ?? 0) : 0,
+      ...(eigen ? { eigen: structuredClone(eigen) } : {}),
+      stufe: mitStufe ? Math.max(basis, selbst) : 0,
       ...(x.ziel ? { ziel: x.ziel } : {}),
       ausRKP: !0,
       rkp: x.quelle,
@@ -1688,6 +1731,8 @@ function rkpAnwenden(h) {
       h.kampf.nk.push({ id: Fn(), name: `${w.name} (natürlich)`, talent: `Raufen`, tp: w.tp, tpkk: ``, ini: 0, wmAt: 0, wmPa: 0, bf: null, dk: `H`, gewicht: 0, notiz: w.ausdauer ? `Richtet TP(A) an (WdH S. 255)` : `Natürliche Waffe (WdH S. 255)`, spez: !1, fuehrung: `normal`, pers: { at: !1, pa: !1, ini: !1 }, talent2: ``, natuerlich: !0 });
     h.kampf.natRS = natRSAusVN(h);
   }
+  // 1.159: Startzauber nach Punkten gehören zur Profession; bei einem Wechsel fallen unpassende wieder weg
+  if (h.zauber && h.ers && !h.ers.fertig) { let l = zauberKaufListe(h); for (let [n, z] of Object.entries(h.zauber)) z?.kauf != null && !l.includes(n) && zauberKaufen(h, n, null); }
   h.ers.rkpFuer = rkpSchluessel(h);
 }
 function rkpSchluessel(h) {
@@ -1751,6 +1796,8 @@ function merkmalAP(ziel) {
   if (/antimagie|beschwörung|eigenschaft|einfluss|\bform\b|hellsicht|herrschaft|kraft|objekt|umwelt/i.test(z)) return 200;
   return /geisterwesen|heilung|herbeirufung|illusion|schaden|telekinese|verständigung|feuer|wasser|luft|erz|humus|\beis\b/i.test(z) ? 100 : 0;
 }
+const ZEICHEN_SF = new Set(ZAUBERZEICHEN.filter((z) => !z.mitSF).map(zeichenSF)),
+  istZeichenSF = (n) => ZEICHEN_SF.has(n);
 function sfAP(h, name) {
   let ap = sfDaten.get(name)?.ap ?? 0;
   // K49: Waffenspezialisierung kostet 20 × Aktivierungsfaktor des Kampftalents (WdS S. 76)
@@ -1761,6 +1808,12 @@ function sfAP(h, name) {
     n >= 0 && (ap = 4 * rn.aktivierung[n]);
   }
   if (!ap && /^Merkmalskenntnis/.test(name)) ap = merkmalAP(h.sf?.[name]?.ziel);
+  // 1.159: Zauberzeichen – je TaP Malen/Zeichnen über 10 ein AP weniger, dazu Gedächtnis und Akademie (SRD S. 61)
+  if (istZeichenSF(name)) {
+    /Gehörnte/.test(name) && h.sf?.[`Bann- und Schutzkreis gegen Niedere Dämonen`] && (ap = 50);
+    ap = Math.max(0, ap - Math.max(0, (h.talente?.[`Malen/Zeichnen`]?.taw ?? 0) - 10));
+    ap = Math.ceil(ap * (h.vn?.[`Eidetisches Gedächtnis`] ? 0.5 : h.vn?.[`Gutes Gedächtnis`] ? 0.75 : 1) * (h.vn?.[`Akademische Ausbildung (Magier)`] ? 0.75 : 1));
+  }
   return sfVerbilligt(h, name) ? Math.ceil(ap / 2) : ap;
 }
 function Vs(e) {
@@ -1784,6 +1837,59 @@ function prof2Werte(h) {
   let basis = professionGP(p.art === `veteran` ? p.name || h.profession : p.name),
     plus = p.art === `breit` ? 7 : 3;
   return { gp: basis + plus, ap: (basis + plus) * 50, akt: 8 };
+}
+/** 1.159: halbe Boni der zweiten Profession auf LeP, AuP, MR und INI (WdH S. 248, 257). `auto` setzt die Wahl in der App; ältere Helden behalten ihre Handeinträge. */
+function prof2Boni(h) {
+  let p = h?.prof2,
+    d = p?.auto && p.art !== `frei` ? professionDaten.get(p.art === `veteran` ? p.name || h.profession : p.name) : null,
+    halb = (k) => (d ? runden((d[k] ?? 0) / 2) : 0);
+  // MR der Zauberer und Geweihten stammt aus Voll-/Halbzauberer bzw. Geweiht und zählt nicht doppelt
+  return { lep: halb(`lep`), aup: halb(`aup`), mr: d?.typ ? 0 : halb(`mr`), ini: halb(`ini`) };
+}
+/** Vorgaben der zweiten Profession: automatische Vor-/Nachteile, ihre SF verbilligt (WdH S. 248, 257) */
+function prof2Vorgaben(h) {
+  let p = h?.prof2;
+  if (!p?.auto || p.art === `frei`) return null;
+  let v = professionVorgaben(p.art === `veteran` ? p.name || h.profession : p.name);
+  if (!v) return null;
+  let erst = professionVorgaben(h.profession),
+    sfVerb = [...(v.sf ?? []), ...(v.sfWahl ?? []).flat(), ...(v.sfVerb ?? [])].filter(([n]) => !(erst?.sf ?? []).some(([m]) => m === n)).map(([n, z]) => [n, z ?? null]);
+  return p.art === `veteran` ? { sfVerb } : { vn: v.vn, wahl: v.wahl, sfVerb };
+}
+// --- 1.159: Startzauber nach Punkten (Elfen, Kristallomanten; WdH S. 163–166, 173) ---
+const zauberKaufVon = (h) => ZAUBERKAUF[ZAUBERKAUF_PROF[h?.profession] ?? h?.profession] ?? null;
+function zauberKaufListe(h) {
+  let k = zauberKaufVon(h),
+    volk = `${h.kultur} ${h.rasse} ${h.profession}`,
+    nur = { "Leib des Eises": /firn|schnee/i, "Pfeil des Eises": /firn|schnee/i, Firnlauf: /firn|schnee/i, Wipfellauf: /wald|wipfel/i, "Weiße Mähn' und gold'ner Huf": k?.punkte === 80 ? /steppe/i : /steppe|aue/i };
+  return k ? [...(k.elf ? ZAUBERKAUF_ELFEN : []), ...k.liste].filter((n) => !nur[n] || !k.elf || nur[n].test(volk)).sort((a, b) => a.localeCompare(b)) : [];
+}
+const kaufKategorie = (n, haus) => Math.max(1, [`A`, `B`, `C`, `D`, `E`].indexOf(ZAUBERKAUF_SPALTE[n] ?? zauberDaten.get(n)?.spalte) + 1 - (haus ? 1 : 0));
+function zauberKaufStand(h) {
+  let k = zauberKaufVon(h),
+    l = Object.entries(h.zauber ?? {}).filter(([, z]) => z?.kauf != null).map(([n, z]) => ({ n, w: z.kauf, haus: !!z.kaufHaus, leit: !!z.kaufLeit, kosten: (z.kauf + 1) * kaufKategorie(n, z.kaufHaus) })),
+    summe = l.reduce((a, x) => a + x.kosten, 0),
+    haus = l.filter((x) => x.haus).length,
+    fehler = [
+      summe > k.punkte && `Startzauber: ${summe} von ${k.punkte} Punkten vergeben`,
+      l.length > k.max && `Startzauber: höchstens ${k.max} Zauber (${l.length} gewählt)`,
+      haus > k.haus && `Startzauber: höchstens ${k.haus} Hauszauber (${haus} gewählt)`,
+      !k.elf && l.length > 0 && !l.some((x) => x.haus && /^(Arcanovi|Applicatus)/.test(x.n)) && `Startzauber: Arcanovi oder Applicatus muss ein Hauszauber sein`,
+    ].filter(Boolean);
+  return { k, l, summe, haus, fehler };
+}
+/** Startwert setzen (null = abwählen); spätere Steigerungen bleiben erhalten */
+function zauberKaufen(h, n, w, haus = !1) {
+  let z = h.zauber[n],
+    alt = z?.kauf ?? 0;
+  if (w === null) {
+    if (!z) return;
+    let rest = (z.zfw ?? 0) - alt;
+    if (rest > 0 || z.ueb) Object.assign(z, { zfw: Math.max(0, rest), pk: Math.max(0, (z.pk ?? 0) - alt), hauszauber: !1 });
+    else delete h.zauber[n];
+    return void (h.zauber[n] && (delete z.kauf, delete z.kaufHaus));
+  }
+  h.zauber[n] = { ...(z ?? {}), zfw: Math.max(0, (z?.zfw ?? 0) - alt) + w, pk: Math.max(0, (z?.pk ?? 0) - alt) + w, kauf: w, kaufHaus: haus, hauszauber: haus };
 }
 var prof2Text = (h) => (h?.prof2?.art ? [h.prof2.art === `veteran` ? `Veteran` : h.prof2.name, h.prof2.art === `frei` ? `Hausregel` : PROF2_ARTEN[h.prof2.art]].filter(Boolean).join(` · `) : ``),
   profMitBeruf = (h) => (handwerkWahl(h)?.beruf ? `${h.profession} (${h.ers.handwerk.beruf})` : h?.profession),
@@ -1919,6 +2025,14 @@ export {
   PROF2_ARTEN,
   prof2Werte,
   prof2Text,
+  basiswertPosten,
+  istZeichenSF,
+  prof2Boni,
+  zauberKaufVon,
+  zauberKaufListe,
+  zauberKaufStand,
+  zauberKaufen,
+  kaufKategorie,
   professionMitZweiter,
   Ks,
   qs,

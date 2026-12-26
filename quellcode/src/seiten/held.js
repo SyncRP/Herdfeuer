@@ -105,6 +105,9 @@ import {
   hn,
   prof2Werte,
   professionDaten,
+  zauberKaufStand,
+  istZeichenSF,
+  zauberKaufVon,
   qs,
   rassenDaten,
   regelAn,
@@ -1907,8 +1910,9 @@ function Ls(e, t, n) {
   let r = sfAP(e, t),
     i = e.sf[t]?.bez ?? null,
     // 1.158: Merkmalskenntnis war früher kostenlos; erstattet wird nur, was gebucht wurde
-    mk = /^Merkmalskenntnis/.test(t),
-    a = e.ers.fertig ? (n === `AP` ? r : 0) - (i === `AP` ? (mk ? (e.sf[t].gez ?? 0) : r) : 0) : 0,
+    // 1.159: auch Zauberzeichen, ihr Preis hängt an Malen/Zeichnen
+    mk = /^Merkmalskenntnis/.test(t) || istZeichenSF(t),
+    a = e.ers.fertig ? (n === `AP` ? r : 0) - (i === `AP` ? (mk ? (e.sf[t].gez ?? (istZeichenSF(t) ? (sfDaten.get(t)?.ap ?? r) : 0)) : r) : 0) : 0,
     o = e.ap.gesamt - e.ap.ausgegeben - a,
     s =
       n === null
@@ -2136,10 +2140,13 @@ function Qs(e, t) {
   );
   // 1.156: offene Paketzeilen, Mindest-Sozialstatus, fehlende Zauber
   let offenP = (e.ers.pakete ?? []).filter((x) => !x.gebucht && x.name?.trim()).length,
-    soMin = professionDaten.get(e.profession)?.soMin;
+    // 1.159: mit Breitgefächerter Bildung gilt der höhere Mindestwert (WdH S. 248)
+    soMin = Math.max(professionDaten.get(e.profession)?.soMin ?? -1, e.prof2?.auto && e.prof2.art === `breit` ? (professionDaten.get(e.prof2.name)?.soMin ?? -1) : -1);
   offenP && n.push({ s: `offen`, t: `${offenP === 1 ? `Eine Paketzeile ist` : `${offenP} Paketzeilen sind`} noch nicht gebucht (Schritt „Pakete“)` });
-  typeof soMin == `number` && (Number(e.so) || 0) < soMin && n.push({ s: `fehler`, t: `Sozialstatus ${Number(e.so) || 0} liegt unter dem Mindestwert ${soMin} der Profession` });
-  (e.vn?.Vollzauberer || e.vn?.Halbzauberer) && !Object.keys(e.zauber ?? {}).length && n.push({ s: `offen`, t: `Noch keine Zauber gewählt: Zauber in der Magie-Ansicht aktivieren (WdH S. 165f.)` });
+  (Number(e.so) || 0) < soMin && n.push({ s: `fehler`, t: `Sozialstatus ${Number(e.so) || 0} liegt unter dem Mindestwert ${soMin} der Profession` });
+  (e.vn?.Vollzauberer || e.vn?.Halbzauberer) && !Object.keys(e.zauber ?? {}).length && n.push({ s: `offen`, t: `Noch keine Zauber gewählt${zauberKaufVon(e) ? `: im Schritt „Zauber/Liturgien“ nach Punkten wählen` : `: Zauber in der Magie-Ansicht aktivieren`}` });
+  let zk = zauberKaufVon(e) && zauberKaufStand(e);
+  zk?.fehler.forEach((t) => n.push({ s: `fehler`, t }));
   let c = Zs(e, t);
   (n.push(
     c.text
@@ -2426,9 +2433,16 @@ function ac(e, t) {
     r = 0;
   for (let e of t
     .replace(/;/g, `,`)
-    .split(`,`)
+    // Kommas in Klammern trennen nicht
+    .split(/,(?![^()]*\))/)
     .map((e) => e.trim())
-    .filter(Boolean))
+    .filter(Boolean)) {
+    // Handgeld geht in den Geldbeutel
+    let g = /^Handgeld \((\d+) Silbertaler\)$/.exec(e);
+    if (g) {
+      n.verw.geld.S = (n.verw.geld.S || 0) + Number(g[1]);
+      continue;
+    }
     (n.verw.inventar.push({
       id: Kn(),
       name: e,
@@ -2439,6 +2453,7 @@ function ac(e, t) {
       notiz: `Startausrüstung – Gewicht/Wert bitte ergänzen`,
     }),
       r++);
+  }
   return {
     h: n,
     n: r,
@@ -2455,7 +2470,7 @@ function oc(e) {
     (t.ap.ausgegeben += r - (t.ers.gebucht?.r ?? 0)),
     (t.ers.gebucht = { n, r }),
     // 1.158: was für die Merkmalskenntnis gebucht wurde, lässt sich später erstatten
-    Object.keys(t.sf).forEach((k) => /^Merkmalskenntnis/.test(k) && (t.sf[k].gez = t.sf[k].bez === `AP` ? sfAP(t, k) : 0)),
+    Object.keys(t.sf).forEach((k) => (/^Merkmalskenntnis/.test(k) || istZeichenSF(k)) && (t.sf[k].gez = t.sf[k].bez === `AP` ? sfAP(t, k) : 0)),
     (t.energie = { lep: null, aup: null, asp: null, kap: null }),
     (t.ers.fertig = !0),
     (t.ers.schritt = 2),

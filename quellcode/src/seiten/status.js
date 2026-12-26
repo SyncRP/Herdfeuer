@@ -12,7 +12,7 @@ import { AnrufungKosten, BindungsKarte, DienstKosten, OttaBlatt, RacheKnopf } fr
 import { Blutgeist, BlutmagieBlatt, GrosseMeditation, MagieAnalyse, istBesessener } from './magiewerk.js';
 import { STABZAUBER, stabzauberVon, komplexitaetZuschlag } from '../daten/stabzauber.js';
 import { _i } from '../kern/kampf.js';
-import { Fn, effektZeilen } from '../kern/werte.js';
+import { Fn, basiswertPosten } from '../kern/werte.js';
 import {
   Dd,
   EIG_FARBEN,
@@ -2003,30 +2003,25 @@ function $c() {
 }
 
 function el() {
+  let bp = basiswertPosten(aktHeld.value, heldWerte.value),
+    // Grundformel und jeder Bonus oder Malus mit Namen
+    weg = (k, formel) => `${formel} = ${String(bp[k].rest).replace(`.`, `,`)}${bp[k].posten.map(([n, w]) => ` ${w > 0 ? `+` : `−`} ${Math.abs(w)} (${n})`).join(``)}`;
   let e = aktHeld.value,
     t = heldWerte.value,
     [n, r] = useState(!1),
     [_fo, _setFo] = useState(null),
     i = [
-      [`Lebensenergie`, t.lepMax, `(KO+KO+KK)/2`],
-      [`Ausdauer`, t.aupMax, `(MU+KO+GE)/2${effektZeilen(e, `aup`).map(([n, w]) => ` ${w > 0 ? `+` : `−`} ${Math.abs(w)} (${n})`).join(``)}`],
-      [
-        `Astralenergie`,
-        t.aspMax,
-        t.magiebegabt ? `(MU+IN+CH)/2${e.magie.grosseMed ? ` + ${e.magie.grosseMed} (Große Meditation)` : ``}` : `nicht magiebegabt`,
-      ],
-      [
-        `Karmaenergie`,
-        t.kapMax,
-        t.geweiht ? `Startwert der Weihe` : `nicht geweiht`,
-      ],
-      [`Magieresistenz`, t.mr, `(MU+KL+KO)/5`],
-      [`INI-Basis`, t.iniBasis, `(MU+MU+IN+GE)/5`],
-      [`AT-Basis`, t.atBasis, `(MU+GE+KK)/5`],
-      [`PA-Basis`, t.paBasis, `(IN+GE+KK)/5`],
-      [`FK-Basis`, t.fkBasis, `(IN+FF+KK)/5`],
-      [`Wundschwelle`, String(t.ws).replace(`.`, `,`), `KO/2`],
-      [`Geschwindigkeit`, t.gs, `nach GE`],
+      [`Lebensenergie`, t.lepMax, weg(`lep`, `(KO+KO+KK)/2`)],
+      [`Ausdauer`, t.aupMax, weg(`aup`, e.vn?.Fettleibig ? `(MU+KO+GE)/2, durch Fettleibig halbiert,` : `(MU+KO+GE)/2`)],
+      [`Astralenergie`, t.aspMax, t.magiebegabt ? weg(`asp`, e.sf?.[`Gefäß der Sterne`] ? `(MU+IN+CH+CH)/2` : `(MU+IN+CH)/2`) : `nicht magiebegabt`],
+      [`Karmaenergie`, t.kapMax, t.geweiht ? weg(`kap`, `Startwert der Weihe`) : `nicht geweiht`],
+      [`Magieresistenz`, t.mr, weg(`mr`, `(MU+KL+KO)/5`)],
+      [`INI-Basis`, t.iniBasis, weg(`ini`, `(MU+MU+IN+GE)/5`)],
+      [`AT-Basis`, t.atBasis, weg(`at`, `(MU+GE+KK)/5`)],
+      [`PA-Basis`, t.paBasis, weg(`pa`, `(IN+GE+KK)/5`)],
+      [`FK-Basis`, t.fkBasis, weg(`fk`, `(IN+FF+KK)/5`)],
+      [`Wundschwelle`, String(t.ws).replace(`.`, `,`), weg(`ws`, `KO/2`)],
+      [`Geschwindigkeit`, t.gs, weg(`gs`, `nach GE, abzüglich Behinderung und Wunden,`)],
     ],
     a = (t) => ({
       wert: e.mods[t],

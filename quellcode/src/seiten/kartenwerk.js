@@ -126,6 +126,25 @@ const nebelVerdeckt = (n, c, r) => (n ? (n.alles ? !n.auf?.[`${c},${r}`] : !!n.z
     return Object.keys(neu).length ? neu : null;
   };
 
+// --- 1.159: zusammenhängende Felder mit gleichem Gelände ---
+/** Alle Felder, die vom Startfeld aus über gleiches Gelände erreichbar sind */
+const fuellFelder = (felder, [c, r], spalten, zeilen) => {
+    let art = felder?.[`${c},${r}`] ?? null,
+      l = new Set([`${c},${r}`]),
+      q = [[c, r]];
+    while (q.length) {
+      let [x, y] = q.pop(),
+        v = y & 1 ? 1 : 0;
+      for (let [a, b] of [[x - 1, y], [x + 1, y], [x - 1 + v, y - 1], [x + v, y - 1], [x - 1 + v, y + 1], [x + v, y + 1]]) {
+        let f = `${a},${b}`;
+        a < 0 || b < 0 || a >= spalten || b >= zeilen || l.has(f) || (felder?.[f] ?? null) !== art || (l.add(f), q.push([a, b]));
+      }
+    }
+    return [...l];
+  },
+  /** Zauberfläche noch wirksam? bis = letzte Kampfrunde, leer = bis zum Entfernen */
+  flaecheAktiv = (f, kampf) => !!f && (!f.bis || (!!kampf?.aktiv && (f.kt ?? 0) === (kampf.lage?.t ?? 0) && (kampf.kr || 1) <= f.bis));
+
 // --- Entfernung Held → gewähltes Ziel ---
 /** Schritt zwischen dem Marker des Helden und der Figur eines Gegners; null, wenn einer fehlt oder im Nebel steht */
 function zielSchritt(h, ziel) {
@@ -190,4 +209,4 @@ async function karteVergessen(id) {
   await kartenLaden();
 }
 
-export { KartenEntfernung, entfernungKarte, entfernungVonHand, karteDaten, karteMerken, karteSchreiben, karteTun, karteVergessen, karteVor, karteZurueck, karten, kartenLaden, liesPfad, nebelSetzen, nebelVerdeckt, setzePfad, verlaufLeeren, verlaufStand, zielSchritt };
+export { fuellFelder, flaecheAktiv, KartenEntfernung, entfernungKarte, entfernungVonHand, karteDaten, karteMerken, karteSchreiben, karteTun, karteVergessen, karteVor, karteZurueck, karten, kartenLaden, liesPfad, nebelSetzen, nebelVerdeckt, setzePfad, verlaufLeeren, verlaufStand, zielSchritt };

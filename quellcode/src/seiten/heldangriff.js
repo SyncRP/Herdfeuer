@@ -25,7 +25,7 @@ const zielGegner = (h, id = kampfZiel.value) => kampfGegner(h).find(([k]) => k =
 const zielOffen = (h) => !kampfZiel.value && kampfGegner(h).length > 1;
 const gegnerMR = (g) => wesenZahl(gegnerWesen(g)?.mr);
 
-function ZielWahl({ held, onWahl, noetig = !0, anzahl = 1 }) {
+function ZielWahl({ held, onWahl, onWeitere, noetig = !0, anzahl = 1 }) {
   // Heil- und Schutzzauber haben ein eigenes, zunächst leeres Ziel
   let sig = noetig ? kampfZiel : hilfsZiel;
   useEffect(() => {
@@ -44,6 +44,9 @@ function ZielWahl({ held, onWahl, noetig = !0, anzahl = 1 }) {
   useEffect(() => {
     weitereZiele.value = weitereZiele.value.filter((x) => weitere.some(([id]) => id === x)).slice(0, anzahl - 1);
   }, [w, anzahl, l.length]);
+  useEffect(() => {
+    onWeitere?.([w, ...weitereZiele.value].filter((x) => x && x !== `-`));
+  }, [w, anzahl, weitereZiele.value.join()]);
   if (!l.length) return null;
   return jsx(Fragment, { children: [
     jsx(`label`, { class: `fl` + (w || !noetig ? `` : ` ziel-frage`), children: w ? `Ziel` : noetig ? `Wen greifst du an?` : `Ziel (falls nötig)` }),

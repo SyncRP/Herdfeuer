@@ -1,3 +1,4 @@
+import { kaufKategorie, prof2Boni, zauberKaufListe, zauberKaufStand, zauberKaufVon, zauberKaufen } from '../kern/werte.js';
 import { nc } from './held.js';
 import { talentDaten } from '../kern/werte.js';
 import { _n } from '../kern/werte.js';
@@ -81,6 +82,7 @@ import {
   handwerkWahl,
 } from '../kern/werte.js';
 import {
+  Klappkarte,
   FarbLegende,
   G,
   Lr,
@@ -321,16 +323,60 @@ function GroesseKarte() {
   });
 }
 
+/** 1.159: was die zweite Profession mitbringt */
+function Prof2Automatik({ h }) {
+  let p = h.prof2,
+    name = p.art === `veteran` ? p.name || h.profession : p.name,
+    b = prof2Boni(h),
+    boni = [[`LeP`, b.lep], [`AuP`, b.aup], [`MR`, b.mr], [`INI`, b.ini]].filter(([, v]) => v).map(([l, v]) => `${l} ${v > 0 ? `+` : `−`}${Math.abs(v)}`),
+    paket = (wdhPaketeLaden(), wdhPakete.value?.[name] ?? wdhPakete.value?.[PROF_FIX[name]]),
+    zeilen = (paket?.z ?? []).filter((z) => (z[0] === `Talent` || z[0] === `Kampftalent`) && z[2] > 0);
+  if (!name) return null;
+  return jsx(`div`, { class: `small`, style: `margin-top:8px`, children: [
+    jsx(`div`, { children: `Eingerechnet: ${boni.length ? boni.join(`, `) : `keine Boni auf LeP, AuP, MR oder INI`}${p.art === `breit` ? `, automatische Vor- und Nachteile` : ``}. Ihre Sonderfertigkeiten kosten die Hälfte.` }),
+    p.art === `breit` && zeilen.length > 0 && jsx(Klappkarte, { id: `prof2tal`, titel: `Talente für die zusätzlichen AP`, start: !1, karte: !1, children: [
+      jsx(`div`, { class: `small muted`, children: `Höchstens um so viele Punkte steigern, wie hier steht (WdH S. 248).` }),
+      jsx(`div`, { class: `small`, style: `margin-top:6px`, children: zeilen.map((z) => `${z[3] ? z[3].join(` oder `) : z[1]} +${z[2]}`).join(`, `) }),
+    ] }),
+  ] });
+}
+/** 1.159: Startzauber nach Punkten wählen */
+function ZauberKauf() {
+  let h = aktHeld.value,
+    k = zauberKaufVon(h),
+    [such, setSuch] = useState(``);
+  if (h.profession === `Wanderer`) return jsx(`div`, { class: `hinweis`, children: `Der Wanderer baut auf einer anderen elfischen Profession auf (WdH S. 165): Seine Startzauber sind die dieser Profession. Trage sie unten von Hand ein.` });
+  if (!k) return null;
+  let st = zauberKaufStand(h),
+    setze = (n, w, haus) => heldAendern((x) => zauberKaufen(x, n, w, haus)),
+    offen = zauberKaufListe(h).filter((n) => !st.l.some((x) => x.n === n) && n.toLowerCase().includes(such.trim().toLowerCase()));
+  return jsx(`div`, { class: `card`, children: [
+    jsx(`b`, { children: `Startzauber nach Punkten` }),
+    jsx(`div`, { class: `small muted`, style: `margin:4px 0 8px`, children: `Bis zu ${k.max} Zauber, davon ${k.haus} Hauszauber. Preis: (ZfW + 1) × Steigerungskategorie (A 1 bis E 5), Hauszauber eine Kategorie leichter.${k.elf ? ` ★ passt besonders zu dieser Profession.` : ` ★ empfohlen; mindestens die Hälfte sollte das Merkmal Objekt haben.`}` }),
+    jsx(`div`, { class: st.summe > k.punkte ? `warn-text` : ``, role: `status`, children: `${st.summe} von ${k.punkte} Punkten · ${st.l.length} von ${k.max} Zaubern · ${st.haus} von ${k.haus} Hauszaubern` }),
+    st.l.sort((a, b) => b.haus - a.haus || a.n.localeCompare(b.n)).map((x) => jsx(`div`, { class: `row`, style: `margin-top:10px;align-items:center;gap:8px;flex-wrap:wrap`, children: [
+      jsx(`div`, { class: `grow`, style: `min-width:150px`, children: [jsx(`div`, { children: x.n }), jsx(`div`, { class: `small muted`, children: `${x.kosten} Punkte (${x.w + 1} × ${kaufKategorie(x.n, x.haus)})` })] }),
+      jsx(`button`, { type: `button`, class: `chip` + (x.haus ? ` on` : ``), "aria-pressed": x.haus, onClick: () => setze(x.n, x.w, !x.haus), children: `Hauszauber` }),
+      jsx(Zaehler, { value: x.w, onChange: (w) => setze(x.n, w, x.haus), min: 0, max: 15 }),
+      jsx(`button`, { class: `icon-btn`, "aria-label": `${x.n} abwählen`, onClick: () => setze(x.n, null), children: mz(`✕`) }),
+    ] }, x.n)),
+    st.fehler.map((t) => jsx(`div`, { class: `small warn-text`, style: `margin-top:8px`, children: t }, t)),
+    jsx(`input`, { class: `f`, style: `margin-top:12px`, placeholder: `Zauber suchen`, value: such, "aria-label": `Startzauber suchen`, onInput: (e) => setSuch(e.target.value) }),
+    jsx(`div`, { class: `chips`, style: `margin-top:8px;max-height:220px;overflow:auto`, children: offen.map((n) => jsx(`button`, { type: `button`, class: `chip`, disabled: st.l.length >= k.max, onClick: () => setze(n, 3, !1), children: `${k.emp.includes(n) ? `★ ` : ``}${n} (${[``, `A`, `B`, `C`, `D`, `E`][kaufKategorie(n)]})` }, n)) }),
+  ] });
+}
 function Prof2Wahl() {
   let h = aktHeld.value,
     p = h.prof2 ?? {},
     art = p.art ?? ``,
     w = prof2Werte(h),
-    setz = (fn) => heldAendern((t) => ((t.prof2 = { ...(t.prof2 ?? {}) }), fn(t.prof2), t.prof2.art || (t.prof2 = null))),
+    // ältere Helden mit Handeinträgen bleiben dabei, bis man umstellt
+    setz = (fn, autom = !1) => heldAendern((t) => ((t.prof2 = { ...(t.prof2 ?? {}) }), fn(t.prof2), t.prof2.art ? (autom || !p.art || p.auto) && (t.prof2.auto = !0) : (t.prof2 = null), rkpAnwenden(t))),
     basisName = (n) => n.split(` – `)[0],
     varianten = nn.filter((e) => basisName(e.name) === basisName(h.profession || ``)),
     hinweis = [];
   art === `breit` && p.name && professionDaten.get(p.name)?.typ && hinweis.push(`Zauberer und Geweihte nur als erste Profession (WdH S. 248).`);
+  art && art !== `frei` && zauberKaufVon(h)?.elf && hinweis.push(`Elfische Professionen gehen nicht mit Breitgefächerter Bildung oder Veteran zusammen (WdH S. 162).`);
   art === `breit` && p.name === h.profession && hinweis.push(`Für dieselbe Profession ist „Veteran“ gedacht.`);
   art === `breit` && p.name && (() => { let f = Zs({ profession: p.name }, heldWerte.value).fehl; f.length && hinweis.push(`Voraussetzung nicht erfüllt: ${f.join(`, `)}`); })();
   return jsx(`div`, {
@@ -368,7 +414,10 @@ function Prof2Wahl() {
           class: `small prof2-summe`,
           children: art === `frei` ? `Kostet ${w.gp} GP · ${w.ap} AP zusätzlich für Talente (von Hand).` : [`Kostet ${w.gp} GP (${art === `breit` ? `7` : `3`} + GP der Profession) · ${w.ap} AP zusätzlich für Talente · bis zu ${w.akt} Talente neu aktivieren.`],
         }),
-      p.art && jsx(`div`, { class: `small muted`, children: `LeP, AuP, MR und INI sowie Vor-/Nachteile und verbilligte SF der zweiten Profession rechnet die App nicht mit. Trage sie nach WdH selbst ein.` }),
+      art && art !== `frei` && (p.auto
+        ? jsx(Prof2Automatik, { h })
+        : jsx(`div`, { class: `small`, style: `margin-top:8px`, children: [`Boni, Vor-/Nachteile und verbilligte SF der zweiten Profession sind bei diesem Helden von Hand eingetragen. `, jsx(`button`, { class: `btn txt`, onClick: () => confirm(`Ab jetzt rechnet die App die Hälfte von LeP, AuP, MR und INI sowie die automatischen Vor- und Nachteile mit. Eigene Einträge dafür musst du dann selbst entfernen. Umstellen?`) && setz(() => {}, !0), children: `Automatisch rechnen` })] })),
+      art === `frei` && jsx(`div`, { class: `small muted`, children: `LeP, AuP, MR und INI sowie Vor-/Nachteile und verbilligte SF trägst du bei der Hausregel selbst ein.` }),
       hinweis.map((t) => jsx(`div`, { class: `small prof2-warn`, children: t }, t)),
     ],
   });
@@ -1258,8 +1307,10 @@ function vu() {
 function yu() {
   let e = aktHeld.value,
     _wv = (wdhPaketeLaden(), wdhVorschlag(e.profession)),
-    [t, n] = useState(() => _wv?.a ?? ``),
-    _vg = useRef(!1);
+    // schon übernommen: nicht noch einmal vorausfüllen
+    da = e.ers.ausrFuer === e.profession,
+    [t, n] = useState(() => (da ? `` : (_wv?.a ?? ``))),
+    _vg = useRef(da);
   useEffect(() => {
     _wv?.a && !_vg.current && !t && ((_vg.current = !0), n(_wv.a));
   }, [_wv?.a]);
@@ -1271,14 +1322,14 @@ function yu() {
         children: [
           `Startkapital: `,
           Xs(e),
-          ` Silbertaler. Waffen und Rüstungen trägst du nach dem Abschluss unter Mehr → Ausrüstung & Inventar ein.`,
+          ` Silbertaler.`,
         ],
       }),
       jsx(`label`, {
         class: `fl`,
         children: `Startausrüstung aus Wege der Helden (mit Komma oder Semikolon getrennt)`,
       }),
-      _wv?.a && jsx(`div`, { class: `small muted`, style: `margin-bottom:4px`, children: [`Vorausgefüllt aus `, _wv.q, ` – bitte prüfen und Waffen/Rüstung unten bei „Kampf“ aus dem Arsenal wählen.`] }),
+      _wv?.a && jsx(`div`, { class: `small muted`, style: `margin-bottom:4px`, children: [da ? `Schon ins Inventar übernommen (` : `Vorausgefüllt aus `, _wv.q.replace(/\s*–\s*geprüft.*$/, ``), da ? `).` : `. Bitte prüfen: Bei „oder“ nur das Gewählte stehen lassen, Waffen und Rüstung unten antippen.`] }),
       jsx(`textarea`, {
         class: `f`,
         rows: 3,
@@ -1294,6 +1345,7 @@ function yu() {
           (heldAendern(
             (e) => {
               Object.assign(e, r.h);
+              e.ers.ausrFuer = e.profession;
             },
             {
               art: `Inventar`,
@@ -1312,7 +1364,7 @@ function yu() {
           class: `hinweis`,
           children: r,
         }),
-      jsx(StartWaffen, { text: t }),
+      jsx(StartWaffen, { text: t || (_wv?.a ?? ``) }),
       jsx(_c, {}),
     ],
   });
@@ -1934,6 +1986,7 @@ function ErschaffungSeite({ fertig: e }) {
                 jsx(Hp, {}),
               ],
             }),
+          l === 13 && jsx(ZauberKauf, {}),
           l === 13 && jsx(Cl, {}),
           l === 14 && jsx(yu, {}),
           l === 15 &&

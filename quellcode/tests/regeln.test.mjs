@@ -1003,7 +1003,7 @@ test('1.112: Ewige Flamme – Zusatzschaden 1W3 separat, Schuppenhaut-Begleiter 
 
 test('1.113.3: Talentpakete – Varianten enthalten die Grundwerte, geprüfte Pakete ohne negative Werte', async () => {
   const { readFile } = await import('node:fs/promises');
-  const d = JSON.parse(await readFile(new URL('../public/daten/wdh-pakete-1.json', import.meta.url), 'utf8'));
+  const d = JSON.parse(await readFile(new URL('../public/daten/wdh-pakete-2.json', import.meta.url), 'utf8'));
   const w = (p, t) => d[p].z.filter((r) => r[1] === t).reduce((a, r) => a + r[2], 0);
   for (const p of ['Adersin', 'Fedorino', 'Schwertgesellin nach Uinin', 'Khunchomer Säbelfechter', 'Rashduler Säbelfechter']) assert.equal(w(p, 'Rechnen'), 2, p);
   assert.equal(w('Fedorino', 'Etikette'), 5);
@@ -1038,7 +1038,7 @@ test('1.114: Krieger, Gladiatoren, Tierkrieger mit Grundwerten; neue Professione
 
 test('1.114: Talentpakete vom Buch – Stichproben', async () => {
   const { readFile } = await import('node:fs/promises');
-  const d = JSON.parse(await readFile(new URL('../public/daten/wdh-pakete-1.json', import.meta.url), 'utf8'));
+  const d = JSON.parse(await readFile(new URL('../public/daten/wdh-pakete-2.json', import.meta.url), 'utf8'));
   const w = (p, t) => d[p].z.filter((r) => r[1] === t).reduce((a, r) => a + r[2], 0);
   assert.equal(w('Wolf', 'Fährtensuchen'), 6);
   assert.equal(w('Fischotter', 'Fallenstellen'), 0);
@@ -1052,7 +1052,7 @@ test('1.114: Talentpakete vom Buch – Stichproben', async () => {
 
 test('1.115: Magier und Druiden – AsP, MR, Vorgaben, alte Namen, Start-Zauber', async () => {
   const { readFile } = await import('node:fs/promises');
-  const d = JSON.parse(await readFile(new URL('../public/daten/wdh-pakete-1.json', import.meta.url), 'utf8'));
+  const d = JSON.parse(await readFile(new URL('../public/daten/wdh-pakete-2.json', import.meta.url), 'utf8'));
   const r = await page.evaluate((d) => {
     const H = globalThis.__herdfeuer, pd = H.professionDaten;
     const held = (p) => { const h = H.neuerHeld('M'); h.profession = p; h.rasse = 'Mittelländer'; h.kultur = 'Mittelländische Städte'; H.rkpAnwenden(h); return h; };
@@ -1082,7 +1082,7 @@ test('1.115: Magier und Druiden – AsP, MR, Vorgaben, alte Namen, Start-Zauber'
 
 test('1.116: Hexen, Schelme, Tänzer, Schamanen, Alchimisten – Grundwerte, GP, Vorgaben', async () => {
   const { readFile } = await import('node:fs/promises');
-  const d = JSON.parse(await readFile(new URL('../public/daten/wdh-pakete-1.json', import.meta.url), 'utf8'));
+  const d = JSON.parse(await readFile(new URL('../public/daten/wdh-pakete-2.json', import.meta.url), 'utf8'));
   const r = await page.evaluate((d) => {
     const H = globalThis.__herdfeuer, pd = H.professionDaten, alle = [...pd.values()];
     const held = (p) => { const h = H.neuerHeld('M'); h.profession = p; h.rasse = 'Mittelländer'; h.kultur = 'Mittelländische Städte'; for (const k of Object.keys(h.eig)) h.eig[k].start = 12; H.rkpAnwenden(h); return h; };
@@ -1113,7 +1113,7 @@ test('1.116: Hexen, Schelme, Tänzer, Schamanen, Alchimisten – Grundwerte, GP,
 
 test('1.117: Geweihte – KaP, MR, Liturgiekenntnis, Start-Liturgien und Wechsel der Profession', async () => {
   const { readFile } = await import('node:fs/promises');
-  const d = JSON.parse(await readFile(new URL('../public/daten/wdh-pakete-1.json', import.meta.url), 'utf8'));
+  const d = JSON.parse(await readFile(new URL('../public/daten/wdh-pakete-2.json', import.meta.url), 'utf8'));
   const r = await page.evaluate(() => {
     const H = globalThis.__herdfeuer, alle = [...H.professionDaten.values()];
     const h = H.neuerHeld('G'); h.rasse = 'Mittelländer'; h.kultur = 'Mittelländische Städte'; h.profession = 'Geweihter des Praios'; h.liturgien.Reisesegen = true;
@@ -1150,7 +1150,7 @@ test('1.117: Geweihte – KaP, MR, Liturgiekenntnis, Start-Liturgien und Wechsel
 
 test('1.118: Weltliche Professionen vom Buch – Werte, Vorgaben und Pakete', async () => {
   const { readFile } = await import('node:fs/promises');
-  const pak = JSON.parse(await readFile(new URL('../public/daten/wdh-pakete-1.json', import.meta.url), 'utf8'));
+  const pak = JSON.parse(await readFile(new URL('../public/daten/wdh-pakete-2.json', import.meta.url), 'utf8'));
   let r = await page.evaluate((pk) => {
     let H = globalThis.__herdfeuer, D = (n) => H.professionDaten.get(n);
     let wert = (p, n) => pk[p].z.filter((x) => x[1] === n).reduce((s, x) => s + x[2], 0);
@@ -1277,7 +1277,7 @@ return { n: Object.keys(H.ODUN).length, x, b1: [b1.sf, b1.rest, b1.einheit], b2:
 
 test('1.124: Quellenbände Klingentänzer, Verschworene Gemeinschaften, Katakomben und Kavernen', async () => {
   const { readFile } = await import('node:fs/promises');
-  const pak = JSON.parse(await readFile(new URL('../public/daten/wdh-pakete-1.json', import.meta.url), 'utf8')), L = 'Akademie zu Ehren Anshag von Glodenhofs zu Arivor (Laienbruder der Ardariten)';
+  const pak = JSON.parse(await readFile(new URL('../public/daten/wdh-pakete-2.json', import.meta.url), 'utf8')), L = 'Akademie zu Ehren Anshag von Glodenhofs zu Arivor (Laienbruder der Ardariten)';
   const wert = (p, n) => pak[p].z.find((x) => x[1] === n)?.[2] ?? 0;
   assert.deepEqual(['Körperbeherrschung', 'Reiten', 'Orientierung', 'Kriegskunst'].map((n) => wert('Birkholter Krieger', n)), [5, 3, 5, 6]);
   assert.deepEqual([wert('Festumer Krieger der Kavalliersschule', 'Lanzenreiten'), wert('Methumiser Krieger', 'Bosparano'), wert('Neethaner Kriegerin', 'Kriegskunst'), wert('Krieger aus Baliho', 'Wildnisleben'), wert(L, 'Götter/Kulte')], [5, 5, 3, 2, 5]);
@@ -2199,4 +2199,57 @@ test('1.158: Prüfrunde – Unterbrechung in der letzten Runde, umgewandelte Akt
   assert.deepEqual(r.e, [3, 'orientieren', true]); assert.equal(r.f, true); assert.deepEqual(r.g, [0, 0]);
   assert.deepEqual(r.h, [false, true, true, true, false, false, true, false, true, true, true]);
   assert.deepEqual(r.l, [200, 0]); assert.deepEqual(r.i, [100, 100, 300]); assert.match(r.k, /nicht mit/);
+});
+
+test('1.159: Schuss nach Bewegen, Zielen, Sprint-AuP, lange Zauber wirken am Ende, Startzauber, zweite Profession, Zeichen, Füllen, Partyabgleich', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, o = {}, neu = () => { const h = H.neuerHeld('L'); for (const k of Object.keys(h.eig)) h.eig[k].start = 13; h.kampf.kr.ini = 10; h.kampf.kr.nr = 1; h.kampf.talente = { Bogen: { taw: 10 }, Schwerter: { taw: 8, at: 4 } }; h.kampf.fk = [{ id: 'b', name: 'Kurzbogen', talent: 'Bogen', ladezeit: '2', tp: '1W6+4', reichweiten: '5/10/20/40/60' }]; h.kampf.waffe = 'b'; return h; };
+    const fk = (h) => { try { return H.kampfProbe(h, { mod: -20, man: 0, p: {}, sf: {}, art: 'FK', waffeId: 'b', talent: '' }, () => 0.45).meld.rest; } catch (e) { return e.message; } };
+    const g = fk(neu()), nach = (f) => { const h = neu(); f(h); return g - fk(h); };
+    o.fk = [nach((h) => H.bewegenBuchen(h, 2, 8)), nach((h) => H.langBeginnen(h, { art: 'laden', name: 'L', w: 'b' }, 1)), nach((h) => H.handlungBuchen(h, 1, 'Z'))];
+    let h = neu(); H.zielenBuchen(h); H.zielenBuchen(h); o.z = [h.kampf.fkm.zielen, h.kampf.kr.liste]; H.aktionNehmen(h, 'pa'); o.z.push(h.kampf.fkm.zielen);
+    h = neu(); const a0 = H.berechneWerte(h).aup; H.bewegenBuchen(h, 20, 8); o.s = [a0 - H.berechneWerte(h).aup]; H.bewegenZurueck(h); o.s.push(a0 - H.berechneWerte(h).aup);
+    h = neu(); H.handlungBuchen(h, 5, 'Ignifaxius'); o.l = [H.wirkungVormerken(h, 'Ignifaxius', [{ id: 'g', zn: 'Ork', daten: {} }]), h.kampf.kr.lang.rest]; for (let i = 0; i < 3 && !h.kampf.kr.wirkt; i++) H.neueKampfrunde(h, () => 0.5).aenderung(h); o.l.push(h.kampf.kr.wirkt?.[0]?.ziele[0].zn, h.kampf.kr.lang);
+    h = neu(); H.handlungBuchen(h, 1, 'Kurz'); o.l.push(H.wirkungVormerken(h, 'Kurz', []));
+    h = neu(); h.profession = 'Beschützer'; h.kultur = 'Auelfische Sippe'; h.zauber = {}; H.zauberKaufen(h, 'Fulminictus Donnerkeil', 5, false); const k1 = H.zauberKaufStand(h).summe; H.zauberKaufen(h, 'Fulminictus Donnerkeil', 5, true); o.k = [k1, H.zauberKaufStand(h).summe, h.zauber['Fulminictus Donnerkeil'].zfw]; H.zauberKaufen(h, 'Fulminictus Donnerkeil', null); o.k.push(Object.keys(h.zauber).length);
+    h = neu(); h.profession = 'Standard-Krieger'; const v = H.berechneWerte(h); h.prof2 = { art: 'breit', name: 'Dieb' }; const alt = H.berechneWerte(h).aupMax; h.prof2.auto = true; const w = H.berechneWerte(h); o.p = [H.prof2Boni(h), w.aupMax - v.aupMax, alt - v.aupMax];
+    const fr = H.zeichenVon('Felsenrune'), gl = H.zeichenVon('Ungesehenes Zeichen'); o.c = [H.zeichenKomplex(gl, { dauer: 2, namen: 1, ausloeser: 3 }), H.zeichenKomplex(fr, { dauer: 3 }), fr.eff(7, 10, 7), H.zeichenDauer(gl, 9).tage, /RkP|\{/.test(H.zeichenText(fr, 7, 10))];
+    h = neu(); h.ers.fertig = true; h.talente['Malen/Zeichnen'] = { taw: 14 }; h.vn['Gutes Gedächtnis'] = {}; const kf = H.sfKauf(h, 'Zauberrune Felsenrune', 'AP'); kf.aenderung(h); o.c.push(h.ap.ausgegeben); h.talente['Malen/Zeichnen'].taw = 18; H.sfKauf(h, 'Zauberrune Felsenrune', null).aenderung(h); o.c.push(h.ap.ausgegeben);
+    o.f = [H.fuellFelder({}, [0, 0], 6, 5).length, H.fuellFelder({ '2,0': 'w', '2,1': 'w', '2,2': 'w', '2,3': 'w', '2,4': 'w' }, [0, 0], 6, 5).length, H.fuellFelder({ '2,0': 'w', '2,1': 'w' }, [2, 0], 6, 5).length];
+    const pa = { code: 'A', rolle: 'spieler', heldId: 'h' }, pb = { code: 'B', rolle: 'meister' }, ab = (l, f, b) => { const x = H.partyAbgleich(l, f, Object.fromEntries(b.map((k) => [k, 0]))); return [x.liste.map((p) => p.code).join(), x.hoch.length, x.weg.length]; };
+    o.pa = [ab([pa], {}, []), ab([], { A_spieler_h: pa }, []), ab([pa], {}, ['A_spieler_h']), ab([], { A_spieler_h: pa }, ['A_spieler_h']), ab([pa], { B_meister_x: pb }, [])];
+    return o;
+  });
+  assert.deepEqual(r.fk, [4, 0, 4]); assert.deepEqual(r.z, [2, ['z', 'z'], 0]); assert.deepEqual(r.s, [2, 0]);
+  assert.deepEqual(r.l, [true, 3, 'Ork', null, false]); assert.deepEqual(r.k, [18, 12, 5, 0]);
+  assert.deepEqual(r.p, [{ lep: 0, aup: 1, mr: 0, ini: 1 }, 1, 0]);
+  assert.deepEqual(r.c, [9, 6, { ws: 2 }, 5, false, 54, 0]); assert.deepEqual(r.f, [30, 10, 2]);
+  assert.deepEqual(r.pa, [['A', 1, 0], ['A', 0, 0], ['A', 1, 0], ['', 0, 1], ['A,B', 1, 0]]);
+});
+
+test('1.159: Prüfrunde – Zauberdauer, Gegnerzauber, zweiter Schuss, Laden, Sprint, Basiswertposten, Vorgaben, Startzauber, Partyvermerke', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, o = {}, neu = () => { const h = H.neuerHeld('L'); for (const k of Object.keys(h.eig)) h.eig[k].start = 13; h.kampf.kr.ini = 10; h.kampf.kr.nr = 1; h.kampf.talente = { Bogen: { taw: 10 } }; h.kampf.fk = [{ id: 'b', name: 'Kurzbogen', talent: 'Bogen', ladezeit: '2', tp: '1W6+4', reichweiten: '5/10/20/40/60' }]; h.kampf.waffe = 'b'; return h; };
+    const fk = (h) => H.kampfProbe(h, { mod: -20, man: 0, p: {}, sf: {}, art: 'FK', waffeId: 'b', talent: '' }, () => 0.45);
+    o.d = ['Fesselranken', 'Corpofesso Gliederschmerz', 'Satuarias Herrlichkeit', 'Zunge lähmen', 'Dunkelheit'].map((n) => H.katalogDauer(n, { p: 8, w: 10 }));
+    const g = (n, a) => H.gegnerZauberWirkung(n, 8, 10, a), ig = g('Ignifaxius Flammenstrahl', 3);
+    o.g = [g('Leidensbund').schaden, ig.schaden.tp === ig.kosten.asp, ig.schaden.tp <= 18, g('Ignisphaero Feuerball').kosten.asp, H.gegnerZauberWerte(g('Ignisphaero Feuerball'), 25).mods.rs, H.gegnerZauberWerte(g('Ignisphaero Feuerball'), 12).mods.rs, H.gegnerZauberWerte(g('Blitz dich find')).mods.at, H.gegnerZauberWerte(g('Fesselranken')).eff];
+    let h = neu(); const p1 = fk(h); p1.aenderung(h); h.kampf.fk[0].leer = false; o.s = [p1.meld.rest - fk(h).meld.rest, H.zweiterSchuss(h, 'Wurfmesser')[1]];
+    h = neu(); H.langBeginnen(h, { art: 'laden', name: 'L', w: 'b' }, 1); H.zielenBuchen(h); o.l = [[...h.kampf.kr.liste]]; H.aktionUmschalten(h, H.aktionenStand(h).plaetze.filter((x) => x.weg)[1]); o.l.push(h.kampf.fkm.zielen);
+    h = neu(); h.energie.aup = 1; H.bewegenBuchen(h, 20, 8); const a1 = H.berechneWerte(h).aup; H.bewegenZurueck(h); o.a = [a1, H.berechneWerte(h).aup];
+    h = neu(); const i0 = H.berechneWerte(h).iniBasis; h.kampf.effekte = [{ name: 'Axxeleratus', rest: 5, einheit: 'KR', x2: ['ini', 'gs'] }]; o.x = [H.basiswertPosten(h).ini.rest === i0, H.basiswertPosten(h).ini.posten]; o.zb = [1, 2, 3, 4, 5].map((k) => { const a = H.gegnerAktionen({ zaubert: { kr: 4, akt: 7 } }, k); return a.at + a.pa; });
+    h = neu(); Object.assign(h, { rasse: 'Zwerge (Erz-/Hügelzwerge)', kultur: 'Erzzwerge', profession: 'Standard-Krieger', prof2: { art: 'breit', name: 'Dieb', auto: true } }); H.rkpAnwenden(h); h.mods.ws = 1; h.vn['Hohe Lebenskraft'] = { stufe: 2 }; const w = H.berechneWerte(h), b = H.basiswertPosten(h), R = (x) => Math.round(x + 1e-9), e = w.eigBasis ?? w.eig;
+    o.b = [b.lep.rest - R((e.KO * 2 + e.KK) / 2), b.mr.rest - R((e.MU + e.KL + e.KO) / 5), b.ini.rest - R((e.MU * 2 + e.IN + e.GE) / 5), b.ws.rest - R(w.eig.KO / 2), b.aup.rest - R((e.MU + e.KO + e.GE) / 2), b.ini.posten.some(([n]) => /zweite Profession/.test(n))];
+    h = neu(); h.ers.fertig = false; h.profession = 'Standard-Krieger'; h.vn['Jähzorn'] = { stufe: 7 }; H.rkpAnwenden(h); const pr = h.vn.Prinzipientreue?.stufe; h.prof2 = { art: 'breit', name: 'Amazone', auto: true }; H.rkpAnwenden(h); const mit = h.vn.Prinzipientreue?.stufe; h.prof2 = null; H.rkpAnwenden(h); o.v = [pr === h.vn.Prinzipientreue?.stufe, mit > pr, h.vn['Jähzorn'].stufe];
+    h.prof2 = { art: 'breit', name: 'Schwester des Wissens', auto: true }; H.rkpAnwenden(h); h.prof2 = null; H.rkpAnwenden(h); o.v.push(h.vn['Jähzorn']?.stufe);
+    h = neu(); h.ers.fertig = false; h.profession = 'Beschützer'; h.kultur = 'Auelfische Sippe'; H.zauberKaufen(h, 'Armatrutz', 3); h.profession = 'Standard-Krieger'; H.rkpAnwenden(h); o.z = Object.keys(h.zauber);
+    const pa = { code: 'A', rolle: 'spieler', heldId: 'h', entf: 5 }, k = 'A_spieler_h', ab = (...x) => { const y = H.partyAbgleich(...x); return [y.liste.map((p) => p.entf).join(), y.hoch.length, y.weg.length]; };
+    o.p = [ab([pa], { [k]: { weg: 9 } }, { [k]: 5 }), ab([pa], { [k]: { weg: 9 } }, {}), ab([pa], { [k]: { ...pa, entf: 8 } }, { [k]: 5 }), ab([], { [k]: { ...pa, entf: 8 } }, { [k]: 5 }), ab([], { [k]: pa }, {}, { h: 1 })];
+    return o;
+  });
+  assert.deepEqual(r.d, ['8 KR', '80 KR', '8 Stunden', '4 SR', null]); assert.deepEqual(r.g, [null, true, true, 21, -2, -1, -4, { rest: 8, einheit: 'KR' }]);
+  assert.deepEqual(r.s, [4, -2]); assert.deepEqual(r.l, [['ld', 'z'], 0]); assert.deepEqual(r.a, [0, 1]); assert.deepEqual(r.b, [0, 0, 0, 0, 0, true]);
+  assert.equal(r.x[0], true); assert.match(r.x[1][0][0], /Axxeleratus/); assert.deepEqual(r.zb, [2, 2, 2, 1, 0]);
+  assert.deepEqual(r.v, [true, true, 7, 7]); assert.deepEqual(r.z, []);
+  assert.deepEqual(r.p, [['', 0, 0], ['5', 1, 0], ['8', 0, 0], ['8', 0, 0], ['', 0, 1]]);
 });

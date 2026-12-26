@@ -106,6 +106,9 @@ test('Aquafaxius: KK- und KO-Probe des Räubers', async () => {
   await fertig.waitFor();
   await fertig.click();
   assert.equal(await sp.evaluate(() => { const H = __herdfeuer, h = JSON.parse(localStorage.getItem('dsa41.helden.v1'))[0], w = H.berechneWerte(h); return w.aspMax - w.asp; }), 14);
+  // 1.159: Aquafaxius dauert länger als eine Kampfrunde und wirkt erst am Ende
+  for (let i = 0; i < 4 && !(await sp.getByRole('button', { name: /^Auf Räuber wirken/ }).count()); i++) { await admin('PUT', `parties/${code}/kampf/kr`, ((await kampf()).kr || 1) + 1); await sp.waitForTimeout(1200); }
+  await sp.getByRole('button', { name: /^Auf Räuber wirken/ }).click();
   const karte = mp.locator('.offener-angriff.held', { hasText: 'Aquafaxius' });
   await wuerfel(M, 0.9);
   await karte.getByRole('button', { name: /^KO-Probe/ }).click();

@@ -2898,6 +2898,10 @@ svg.i.voll { fill: currentColor; }
 .kw-oben .hex-zug { max-width: 100%; white-space: nowrap; margin: 0; background: #0d0e11e6; color: #fff; }
 .kw-oben .hex-hinweis { position: static; transform: none; }
 .kw-reichweite { fill: #ffd54a; fill-opacity: .2; stroke: #ffd54a; stroke-opacity: .35; stroke-width: .04; pointer-events: none; }
+.kw-zflaeche { pointer-events: none; }
+.kw-zflaeche path { fill-opacity: .32; stroke-opacity: .5; stroke-width: .05; }
+.kw-zflaeche text { fill: #fff; font-weight: 700; paint-order: stroke; stroke: #000; stroke-width: .12; }
+.kw-zflaeche.an path { fill-opacity: .5; stroke-opacity: 1; stroke-width: .09; }
 .kw-nebelflaeche { fill: #0b0c0f; pointer-events: none; }
 .kw-nebelflaeche.meister { opacity: .62; }
 .kw-radierer { fill: #ffffff40; stroke: #fff; stroke-width: .06; pointer-events: none; }
@@ -2970,3 +2974,9 @@ body { overflow-wrap: break-word; }
 .tal-pfeil svg.i, .klapp-hinweis svg.i, .muted > svg.i.zi { vertical-align: -3px; }
 /* 1.157.1: über den Kampf-Abfragen bleibt die Meldung am oberen Rand */
 body:has(.kampf-abfragen > *) .meldung { top: calc(env(safe-area-inset-top) + 8px); }
+
+/* 1.159: neun Kartenwerkzeuge und fünf Magie-Reiter auf schmalen Handys */
+@media (max-width: 380px) { .hex-buehne .hex-modi { justify-content: flex-start; } .hex-buehne .hex-modus { flex: 0 0 auto; padding: 0 5px; } .kw-seg button { padding: 0 8px; } }
+.seg-rollen { overflow-x: auto; scrollbar-width: none; }
+.seg-rollen::-webkit-scrollbar { display: none; }
+.seg-rollen .seg { min-width: max-content; width: 100%; }

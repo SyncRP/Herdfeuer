@@ -315,7 +315,7 @@ test('Zauber mit Ziel: AsP mit „Fertig“, Schaden und Wirkung beim Wolf', asy
   await sp.reload();
   const asp = () => sp.evaluate(() => JSON.parse(localStorage.getItem('dsa41.helden.v1'))[0].energie.asp);
   const zaubere = async (name, foto) => {
-    await sp.evaluate(() => (Math.random = () => 0.3)); // W20 = 7, W6 = 2
+    await sp.evaluate(() => { Math.random = () => 0.3; __herdfeuer.heldAendern((h) => { Object.assign(h.kampf.kr, { liste: [], akt: 0, lang: null }); }); }); // W20 = 7, W6 = 2
     await sp.locator('.aktion-art').getByRole('button', { name: 'Zauber' }).click();
     if (foto) await S.foto('7a-zauberwahl');
     await sp.locator('button.akt', { hasText: name }).click();
@@ -331,8 +331,18 @@ test('Zauber mit Ziel: AsP mit „Fertig“, Schaden und Wirkung beim Wolf', asy
     const k = Number(/\d+/.exec(await fertig.textContent())[0]), vor = await asp();
     await fertig.click();
     await warteBis(async () => { const n = await asp(); return n != null && (vor == null || n === vor - k); }, 'AsP abgezogen');
+    // 1.159: dauert der Zauber länger als die Kampfrunde, wirkt er erst am Ende
+    const kr = () => sp.evaluate(() => { const k = JSON.parse(localStorage.getItem('dsa41.helden.v1'))[0].kampf.kr; return { lang: k.lang, wirkt: k.wirkt }; });
+    if ((await kr()).lang?.wirk) {
+      lange++;
+      assert.equal(Object.values((await admin('GET', `parties/${code}/aktionen/${heldId}`)) ?? {}).some((x) => x.zauber), false, 'noch nicht beim Meister');
+      for (let i = 0; i < 4 && !(await kr()).wirkt?.length; i++) { await admin('PUT', `parties/${code}/kampf/kr`, ((await kampf()).kr || 1) + 1); await sp.waitForTimeout(1200); }
+      if (foto) await S.foto('7c2-fertig');
+      await sp.getByRole('button', { name: /^Auf Wolf wirken/ }).click();
+    }
     return warteBis(async () => Object.values((await admin('GET', `parties/${code}/aktionen/${heldId}`)) ?? {}).find((x) => x.zauber), 'Zauber beim Meister');
   };
+  let lange = 0;
   const karte = mp.locator('.offener-angriff.held');
   const a = await zaubere('Corpofrigo', false);
   assert.equal(a.eff.at, -4);
@@ -343,7 +353,36 @@ test('Zauber mit Ziel: AsP mit „Fertig“, Schaden und Wirkung beim Wolf', asy
   const b = await zaubere('Ignifaxius', true);
   assert.ok(b.schaden.tp > 0, JSON.stringify(b));
   await M.foto('7d-zauber');
+  assert.ok(lange > 0, 'mindestens ein langer Zauber');
   // bleibt absichtlich offen: der Kampf endet gleich
+});
+
+test('1.159: Der Gegner zaubert: Schaden und Wirkung gehen fertig ausgefüllt an den Helden', async () => {
+  const mp = M.page, sp = S.page;
+  await admin('DELETE', `parties/${code}/aktionen/${heldId}`);
+  await sp.keyboard.press('Escape');
+  await mp.evaluate(() => (Math.random = () => 0.3));
+  await mp.locator('.zugfolge li.gegner', { hasText: 'Wolf' }).first().getByRole('button', { name: 'Aktion' }).click();
+  const blatt = mp.locator('.sheet', { hasText: 'Fähigkeiten' });
+  await blatt.getByRole('button', { name: 'Zauber', exact: true }).click();
+  await blatt.locator('input[list=gegner-zauber]').fill('Ignifaxius Flammenstrahl');
+  await blatt.locator('input[list=gegner-zauber]').blur();
+  for (const l of ['MU', 'KL', 'KO', 'IN', 'CH', 'FF', 'GE', 'KK']) { const f = blatt.locator('.row', { hasText: new RegExp(`^${l} \\(nicht`) }).locator('input'); if (await f.count()) { await f.fill('14'); await f.blur(); } }
+  await blatt.locator('.chip', { hasText: 'Alrik' }).first().click();
+  await blatt.getByRole('button', { name: 'Zauberprobe würfeln' }).click();
+  await M.foto('7e-gegnerzauber');
+  // Zauberdauer über zwei Kampfrunden: erst am Ende wirkt er
+  await blatt.getByText(/wirkt am Ende von KR/).first().waitFor();
+  const g0 = await warteBis(async () => { const x = (await kampf()).gegner[gegnerId]; return x.zaubert && x; }, 'laufender Zauber');
+  await admin('PUT', `parties/${code}/kampf/kr`, g0.zaubert.kr);
+  await blatt.getByRole('button', { name: 'Weiterer Zauber' }).click();
+  await M.foto('7f-gegnerzauber');
+  await blatt.getByRole('button', { name: 'Schaden senden' }).click();
+  const a = await warteBis(async () => Object.values((await admin('GET', `parties/${code}/aktionen/${heldId}`)) ?? {}).find((x) => x.art === 'schaden'), 'Schaden beim Helden');
+  assert.ok(a.tp > 0 && a.rs === true && /Ignifaxius/.test(a.text), JSON.stringify(a));
+  await sp.getByText(/^Treffer: \d+ TP/).waitFor();
+  await admin('DELETE', `parties/${code}/aktionen/${heldId}`);
+  await mp.keyboard.press('Escape');
 });
 
 test('Kampf beenden', async () => {

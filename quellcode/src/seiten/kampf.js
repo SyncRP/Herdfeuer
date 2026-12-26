@@ -78,7 +78,7 @@ import {
   fkAktuelleWaffe,
   fkLadezeit,
 } from '../kern/kampf.js';
-import { aktionUmschalten, aktionenStand, KNOPF_SCHRITT, aktionNehmen, bewegenBuchen, bewegenZurueck, imKampf, langAbbrechen, langBeginnen, nAktionen } from '../kern/aktionen.js';
+import { zielenBuchen, aktionUmschalten, aktionenStand, KNOPF_SCHRITT, aktionNehmen, bewegenBuchen, bewegenZurueck, imKampf, langAbbrechen, langBeginnen, nAktionen } from '../kern/aktionen.js';
 import {
   RechenSchritte,
   Y,
@@ -627,12 +627,14 @@ function zwergFuehrung(h, w) {
   w.fuehrung = waffenLaenge(w) > 130 ? `Zwerg: Menschenwaffe ab 130 cm` : `Zwerg: Menschenwaffe`;
 }
 /** Waffenspezialisierung: 20 × Aktivierungsfaktor AP des Kampftalents (WdS S. 76) */
-function spezBuchen(h, w, an) {
-  let ap = spezKosten(_n.get(w.talent)?.spalte, 0);
-  if (!h.ers.fertig || !(ap > 0)) return;
+function spezBuchen(h, w, an, liste = `nk`) {
+  let setzen = (x) => { let y = x.kampf[liste].find((q) => q.id === w.id); y && (y.spez = an); },
+    ap = spezKosten(_n.get(w.talent)?.spalte, 0);
+  if (!h.ers.fertig || !(ap > 0)) return heldAendern(setzen);
   let frei = h.ap.gesamt - h.ap.ausgegeben;
-  if (!confirm(an ? `Waffenspezialisierung für ${w.name}: ${ap} AP ausgeben (frei: ${frei})?\n\nAbbrechen: ohne AP eintragen.` : `Waffenspezialisierung entfernt. ${ap} AP erstatten?`)) return;
-  heldAendern((x) => { x.ap.ausgegeben += an ? ap : -ap; }, { art: `Sonderfertigkeit`, text: `Waffenspezialisierung ${w.name}: ${an ? `−` : `+`}${ap} AP` });
+  if (!confirm(an ? `Waffenspezialisierung für ${w.name}: ${ap} AP ausgeben (frei: ${frei})?\n\nAbbrechen: ohne AP eintragen.` : `Waffenspezialisierung entfernt. ${ap} AP erstatten?`)) return heldAendern(setzen);
+  // Häkchen und AP in einem Schritt, damit „Rückgängig“ beides zurücknimmt
+  heldAendern((x) => { setzen(x); x.ap.ausgegeben += an ? ap : -ap; }, { art: `Sonderfertigkeit`, text: `Waffenspezialisierung ${w.name}: ${an ? `−` : `+`}${ap} AP` });
 }
 /** Warnung, wenn der Held laut Regel nicht mehr handeln kann (WdS S. 56) */
 function kampfUnfaehig(h) {
@@ -1263,6 +1265,37 @@ function AktionsPlaetze({ h, stand }) {
     stand.grund && jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: stand.grund }),
   ] });
 }
+/** 1.159: fertig gesprochene lange Zauber – steht bei den Abfragen auf jeder Seite, bis die Wirkung beim Meister ist */
+function ZauberFertig({ h }) {
+  let fertig = h?.kampf?.kr?.wirkt ?? [],
+    [neu, setNeu] = useState({}),
+    gegner = kampfGegner(h);
+  if (!fertig.length) return null;
+  let wirken = (x, ziele) => {
+    ziele?.forEach((q) => angriffMelden(h, q.daten, q.id));
+    let text = ziele ? `${x.name} wirkt auf ${ziele.map((q) => q.zn).join(`, `)}` : `${x.name}: Wirkung verworfen`;
+    // ohne „Rückgängig“: Die Wirkung liegt schon beim Meister und käme sonst doppelt an
+    heldAendern((t) => { t.kampf.kr.wirkt = (t.kampf.kr.wirkt ?? []).filter((_, i) => i !== fertig.indexOf(x)); t.protokoll.unshift({ t: Date.now(), art: `Zauber`, text }); });
+    setNeu({});
+    zeigeMeldung(text, !1);
+  };
+  return fertig.map((x, i) => {
+    let ziele = x.ziele.map((q, n) => { let id = neu[`${i}.${n}`] ?? q.id, g = zielGegner(h, id); return { ...q, id, zn: g?.name ?? q.zn, da: !!g }; }),
+      da = ziele.filter((q) => q.da),
+      weg = ziele.map((q, n) => [q, n]).filter(([q]) => !q.da);
+    return jsx(`div`, { class: `angriff-post treffer`, role: `alert`, children: [
+      jsx(`b`, { children: `${x.name} ist fertig gesprochen` }),
+      ...weg.map(([q, n]) => jsx(`div`, { children: [
+        jsx(`div`, { class: `small`, children: `${q.zn} ist nicht mehr im Kampf.${gegner.length ? ` Mit Erlaubnis des Meisters ein anderes Ziel:` : ``}` }),
+        jsx(`div`, { class: `chips`, style: `margin-top:6px`, children: gegner.filter(([id]) => !ziele.some((y) => y.id === id)).map(([id, g]) => jsx(`button`, { type: `button`, class: `chip`, onClick: () => setNeu({ ...neu, [`${i}.${n}`]: id }), children: g.name }, id)) }),
+      ] }, n)),
+      jsx(`div`, { class: `row angriff-knoepfe`, children: [
+        da.length > 0 && jsx(`button`, { type: `button`, class: `btn`, onClick: () => wirken(x, da), children: `Auf ${da.map((q) => q.zn).join(`, `)} wirken` }),
+        jsx(`button`, { type: `button`, class: `btn ton`, onClick: () => wirken(x, null), children: `Verwerfen` }),
+      ] }),
+    ] }, i);
+  });
+}
 /** 1.158: Laden, Zielen und lange Zauber: was über Kampfrunden hinweg läuft */
 function LangeHandlung({ h, waffe }) {
   let l = h.kampf.kr.lang,
@@ -1271,13 +1304,14 @@ function LangeHandlung({ h, waffe }) {
     z = h.kampf.fkm.zielen || 0;
   if (!l && !w) return null;
   return jsx(Fragment, { children: [
+    l?.art === `zauber` && l.wirk && jsx(`div`, { class: `small muted`, style: `margin-top:12px`, children: `Wirst du beim Zaubern getroffen: Selbstbeherrschung, sonst scheitert der Zauber (WdZ S. 14).` }),
     l && jsx(`div`, { class: `row`, style: `margin-top:12px;align-items:center;gap:10px`, children: [
       jsx(`div`, { class: `grow small`, role: `status`, children: [jsx(`b`, { children: l.name }), l.rest > 0 ? `: noch ${nAktionen(l.rest)} ab der nächsten Kampfrunde` : `: am Ende dieser Kampfrunde fertig, wenn dich nichts unterbricht`] }),
       jsx(`button`, { class: `btn txt`, onClick: () => heldAendern(langAbbrechen, { art: `Kampf`, text: `${l.name} abgebrochen` }), children: `Abbrechen` }),
     ] }),
     w && jsx(`div`, { class: `aktionen`, style: `margin-top:12px`, children: [
       n > 0 && jsx(`button`, { class: `btn ton kachel`, disabled: l?.art === `laden` && l.w === w.id, onClick: () => heldAendern((x) => langBeginnen(x, { art: `laden`, name: `${w.name} laden`, w: w.id }, n), { art: `Kampf`, text: `${w.name} laden (${nAktionen(n)})` }), children: kachel(`↻`, `Laden (${n})`) }),
-      jsx(`button`, { class: `btn ton kachel`, disabled: z >= 8, onClick: () => heldAendern((x) => { aktionNehmen(x, `x`); x.kampf.fkm.zielen = (x.kampf.fkm.zielen || 0) + 1; }, { art: `Kampf`, text: `Zielen: ${nAktionen(z + 1)}` }), children: kachel(`◎`, z ? `Zielen (${z})` : `Zielen`) }),
+      jsx(`button`, { class: `btn ton kachel`, disabled: z >= 8, onClick: () => heldAendern((x) => { zielenBuchen(x); }, { art: `Kampf`, text: `Zielen: ${nAktionen(z + 1)}` }), children: kachel(`◎`, z ? `Zielen (${z})` : `Zielen`) }),
     ] }),
     w?.leer && !(l?.art === `laden` && l.w === w.id) && jsx(`div`, { class: `small warn-text`, style: `margin-top:6px`, children: `${w.name} ist nicht geladen.` }),
   ] });
@@ -1414,7 +1448,7 @@ function Gl() {
         ),
       }),
       laeuft && jsx(AktionsPlaetze, { h: e, stand }),
-      laeuft && t.schritt > 0 && jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: t.sprint ? `Gesprintet: in dieser Kampfrunde weder Angriff noch Abwehr.${t.schritt > 3 * heldWerte.value.gs ? ` Weiter als die dreifache GS (${3 * heldWerte.value.gs} Schritt).` : ``}` : `Bewegt: Angriff und Abwehr in dieser Kampfrunde um 4 erschwert.` }),
+      laeuft && t.schritt > 0 && jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: t.sprint ? `Gesprintet (−2 AuP): in dieser Kampfrunde weder Angriff noch Abwehr.${t.schritt > 3 * heldWerte.value.gs ? ` Weiter als die dreifache GS (${3 * heldWerte.value.gs} Schritt).` : ``}` : `Bewegt: Angriff, Schuss und Abwehr in dieser Kampfrunde um 4 erschwert.` }),
       laeuft && jsx(LangeHandlung, { h: e, waffe: i }),
       laeuft &&
         mk &&
@@ -2845,12 +2879,7 @@ function nu() {
                   s: `AT und PA +1`,
                   children: jsx(SchalterFeld, {
                     checked: c.spez,
-                    onChange: (an) => {
-                      u((t) => {
-                        t.spez = an;
-                      });
-                      spezBuchen(e, c, an);
-                    },
+                    onChange: (an) => spezBuchen(e, c, an),
                   }),
                 }),
                 c.kaputt && jsx(`button`, { class: `btn ton`, style: `margin-top:8px`, onClick: () => u((t) => { delete t.kaputt; }), children: `Zerbrochen – als repariert markieren` }),
@@ -3126,10 +3155,7 @@ function nu() {
                   s: `FK +2`,
                   children: jsx(SchalterFeld, {
                     checked: l.spez,
-                    onChange: (e) =>
-                      d((t) => {
-                        t.spez = e;
-                      }),
+                    onChange: (an) => spezBuchen(aktHeld.value, l, an, `fk`),
                   }),
                 }),
                 jsx(Xl, {
@@ -4344,7 +4370,7 @@ function pu() {
   ] });
 }
 
-export { kampfUnfaehig };
+export { ZauberFertig, kampfUnfaehig };
 export {
   reitAusweichen,
   KampfRuf,

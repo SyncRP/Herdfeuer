@@ -1,3 +1,4 @@
+import { ZeichenSeite, kannZeichen } from './zauberzeichen.js';
 // Herdfeuer – Oberfläche: talente (seit 1.93.4 aus app.js ausgelagert)
 import { MetaFenster, metaOffen } from './metatalente.js';
 import { mz } from '../zeichen.js';
@@ -599,6 +600,7 @@ function Cl() {
       [`zau`, `Zauber`],
       [`rit`, `Rituale`],
       [`art`, `Artefakte`],
+      ...(kannZeichen(e) ? [[`zei`, `Zeichen`]] : []),
       [`lit`, `Liturgien`],
     ].filter(([e]) =>
       e === `lit` ? !n.includes(`liturgien`) : !n.includes(`zauber`),
@@ -634,11 +636,11 @@ function Cl() {
   return jsx(Fragment, {
     children: [
       a.length > 1 &&
-        jsx(G, {
+        jsx(`div`, { class: `seg-rollen`, children: jsx(G, {
           value: o,
           options: a,
           onChange: i,
-        }),
+        }) }),
       !e.ers.fertig && jsx(`div`, {
         class: `small muted`,
         style: `margin:6px 4px 0`,
@@ -682,7 +684,9 @@ function Cl() {
             }),
           ],
         }),
-      o === `rit`
+      o === `zei`
+        ? jsx(ZeichenSeite, {})
+        : o === `rit`
         ? jsx(_l, {})
         : o === `art`
           ? jsx(bl, {})

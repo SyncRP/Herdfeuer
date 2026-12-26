@@ -2,7 +2,7 @@
 import { Zeichen, mz } from '../zeichen.js';
 import { gegnerWesen } from '../kern/gegner.js';
 import { bewegenBuchen, imKampf } from '../kern/aktionen.js';
-import { karteDaten, karteMerken, karteSchreiben, karteTun, karteVergessen, karteVor, karteZurueck, karten, kartenLaden, nebelSetzen, nebelVerdeckt, verlaufLeeren, verlaufStand } from './kartenwerk.js';
+import { flaecheAktiv, fuellFelder, karteDaten, karteMerken, karteSchreiben, karteTun, karteVergessen, karteVor, karteZurueck, karten, kartenLaden, nebelSetzen, nebelVerdeckt, verlaufLeeren, verlaufStand } from './kartenwerk.js';
 import {
   FARB_NAMEN,
   aktHeld,
@@ -334,6 +334,12 @@ function zugAbstand(z, x, y) {
 function strichAbstand(st, [x, y]) {
   let p = String(st.p || ``).split(` `).map((q) => q.split(`,`).map(Number)),
     best = p.length === 1 ? Math.hypot(p[0][0] - x, p[0][1] - y) : 1 / 0;
+  // gefüllte Fläche: auch innen getroffen
+  if (st.z && p.length > 2) {
+    let innen = !1;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0] && (innen = !innen);
+    if (innen) return 0;
+  }
   for (let i = 1; i < p.length; i++) {
     let [ax, ay] = p[i - 1],
       dx = p[i][0] - ax,
@@ -507,6 +513,12 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
     [live, setLive] = useState(null),
     [einst, setEinst] = useState(!1),
     [radierer, setRadierer] = useState(!1),
+    // 1.159: Linien umfärben, geschlossene Flächen, Gelände füllen, Zauberflächen
+    [faerben, setFaerben] = useState(!1),
+    [flaeche, setFlaeche] = useState(!1),
+    [fuellen, setFuellen] = useState(!1),
+    [zf, setZf] = useState({ n: ``, rad: 2, f: `#ff1744`, kr: 0 }),
+    [zfWahl, setZfWahl] = useState(null),
     [radPunkt, setRadPunkt] = useState(null),
     [pinsel, setPinsel] = useState(0),
     [nebelArt, setNebelArt] = useState(`auf`),
@@ -647,6 +659,14 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
         return setMass({ ...mass, b: cr });
       }
       if (!imRaster(cr)) return;
+      if (modus === `zauber` && meister) {
+        let da = flaechen.filter(([, f]) => hexAbstand([f.c, f.r], cr) <= f.rad).sort((a, b) => hexAbstand([a[1].c, a[1].r], cr) - hexAbstand([b[1].c, b[1].r], cr))[0];
+        if (zfWahl && k.flaechen?.[zfWahl]) return da?.[0] === zfWahl ? setZfWahl(null) : (karteTun([[`karte/flaechen/${zfWahl}`, { ...k.flaechen[zfWahl], c: cr[0], r: cr[1] }]]), setZfWahl(null));
+        if (da) return setZfWahl(da[0]);
+        let id = `f${Date.now().toString(36)}`;
+        // abgelaufene gleich mit wegräumen
+        return karteTun([...Object.entries(k.flaechen ?? {}).filter(([, f]) => f && !flaecheAktiv(f, kampfK)).map(([x]) => [`karte/flaechen/${x}`, null]), [`karte/flaechen/${id}`, { n: zf.n.trim() || `Zauber`, rad: zf.rad, f: zf.f, c: cr[0], r: cr[1], ...(zf.kr && kampfK?.aktiv ? { bis: (kampfK.kr || 1) + zf.kr - 1, kt: kampfK.lage?.t ?? 0 } : {}) }]]);
+      }
       if (modus === `objekte` && meister && zugTyp) {
         let l = zugPunkte[zugPunkte.length - 1];
         if (l && l[0] === cr[0] && l[1] === cr[1]) return zugFertig();
@@ -703,7 +723,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
       g.letzter = pt;
       setRadPunkt([pt[0], pt[1], rad]);
       weg.forEach(([id]) => g.weg.add(id));
-      weg.length && karteTun(weg.map(([id]) => [`karte/striche/${id}`, null]), g.gruppe);
+      weg.length && karteTun(faerben ? weg.map(([id]) => [`karte/striche/${id}/f`, stift.f]) : weg.map(([id]) => [`karte/striche/${id}`, null]), g.gruppe);
     },
     malen = (pt, start) => {
       let g = geste.current;
@@ -714,7 +734,8 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
           n = Math.max(1, Math.ceil(Math.hypot(pt[0] - von[0], pt[1] - von[1]) / 0.7)),
           l = new Set();
         g.letzter = pt;
-        for (let i = 1; i <= n; i++) fleck(hexAusPunkt(von[0] + ((pt[0] - von[0]) * i) / n, von[1] + ((pt[1] - von[1]) * i) / n)).forEach((f) => l.add(f));
+        if (modus === `felder` && fuellen) start && imRaster(hexAusPunkt(...pt)) && fuellFelder(k.felder, hexAusPunkt(...pt), k.spalten || 20, k.zeilen || 15).forEach((f) => l.add(f));
+        else for (let i = 1; i <= n; i++) fleck(hexAusPunkt(von[0] + ((pt[0] - von[0]) * i) / n, von[1] + ((pt[1] - von[1]) * i) / n)).forEach((f) => l.add(f));
         l = [...l].filter((f) => !g.gemalt.has(f));
         if (!l.length) return;
         l.forEach((f) => g.gemalt.add(f));
@@ -852,11 +873,12 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
       }
       if (g.art === `malen` && modus === `freihand` && !radierer && g.punkte?.length) {
         let p = g.punkte.length === 1 ? [g.punkte[0], [g.punkte[0][0] + 0.02, g.punkte[0][1]]] : g.punkte;
-        (karteTun([[`karte/striche/s${Date.now().toString(36)}`, { f: stift.f, d: stift.d, t: Date.now(), p: p.filter((_, i) => i % Math.ceil(p.length / 800) === 0 || i === p.length - 1).map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(` `) }]]),
+        (karteTun([[`karte/striche/s${Date.now().toString(36)}`, { f: stift.f, d: stift.d, t: Date.now(), ...(flaeche && p.length > 2 ? { z: 1 } : {}), p: p.filter((_, i) => i % Math.ceil(p.length / 800) === 0 || i === p.length - 1).map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(` `) }]]),
           setLive(null));
       }
     },
     eigen = s.heldId ? marker[s.heldId] : null,
+    flaechen = Object.entries(k.flaechen ?? {}).filter(([, f]) => flaecheAktiv(f, kampfK)),
     striche = Object.entries(k.striche ?? {}).sort((a, b) => (a[1].t || 0) - (b[1].t || 0)),
     belegt = (cr) => Object.values(marker).some((m) => m && m.c === cr[0] && m.r === cr[1]) || Object.values(gegner).some((g) => g && g.c === cr[0] && g.r === cr[1]),
     heldToken = (id, cr, mm, farbe, an, istDran) => {
@@ -904,7 +926,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
         ],
       }, key);
     };
-  let ICON = { bewegen: `✋`, figuren: `♟`, felder: `⬢`, objekte: `🚪`, freihand: `✏`, nebel: `nebel`, messen: `📏`, ping: `📍`, marker: `♟` },
+  let ICON = { bewegen: `✋`, figuren: `♟`, felder: `⬢`, objekte: `🚪`, freihand: `✏`, nebel: `nebel`, zauber: `flamme`, messen: `📏`, ping: `📍`, marker: `♟` },
     werkzeug = (m, l) =>
       jsx(`button`, {
         type: `button`,
@@ -912,7 +934,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
         "aria-pressed": modus === m,
         "aria-expanded": modus === m && m !== `bewegen` ? !zu : void 0,
         // Tipp auf das aktive Werkzeug blendet seine Auswahl aus und wieder ein
-        onClick: () => (modus === m ? setZu(!zu) : ((karteModus.value = m), setZu(!1)), setWahl(null), setSetzen(null), setFrage(null), setObjWahl(null), setZugWahl(null), setMass(null)),
+        onClick: () => (modus === m ? setZu(!zu) : ((karteModus.value = m), setZu(!1)), setWahl(null), setSetzen(null), setFrage(null), setObjWahl(null), setZugWahl(null), setZfWahl(null), setMass(null)),
         children: [jsx(Zeichen, { z: ICON[m], gross: !0 }), jsx(`span`, { children: l })],
       }, m),
     pinselWahl = jsx(`div`, { class: `kw-gruppe`, role: `group`, "aria-label": `Pinselgröße`, children: [[0, 8, `1 Feld`], [1, 15, `3 Felder breit`], [2, 23, `5 Felder breit`]].map(([n, g, t]) => jsx(`button`, { type: `button`, class: `kw-punkt` + (pinsel === n ? ` an` : ``), "aria-label": t, title: t, "aria-pressed": pinsel === n, onClick: () => setPinsel(n), children: jsx(`i`, { style: `width:${g}px;height:${g}px` }) }, n)) }),
@@ -947,7 +969,26 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
     for (let r = Math.max(0, laufOrt.r - laufGs); r <= Math.min((k.zeilen || 15) - 1, laufOrt.r + laufGs); r++)
       for (let c = Math.max(0, laufOrt.c - laufGs - 1); c <= Math.min((k.spalten || 20) - 1, laufOrt.c + laufGs + 1); c++)
         hexAbstand([laufOrt.c, laufOrt.r], [c, r]) <= laufGs && (laufPfad += `M${hexEcken(c, r).map((p) => p.map((x) => x.toFixed(2)).join(` `)).join(`L`)}Z`);
-  let ziehFeld = ziehFig && hexAusPunkt(...ziehFig.p),
+  let strichArt = radierer ? (faerben ? 1 : 2) : 0,
+    zfFeld = () => {
+      let w = zfWahl && k.flaechen?.[zfWahl],
+        x = w || zf,
+        aendern = (q) => (w ? karteTun([[`karte/flaechen/${zfWahl}`, { ...w, ...q }]], `zf${zfWahl}`) : setZf({ ...zf, ...q })),
+        drin = w ? [...Object.values(gegner).filter((g) => g && hexAbstand([g.c, g.r], [w.c, w.r]) <= w.rad).map((g) => figur(g).name), ...Object.entries(marker).filter(([, m]) => m && hexAbstand([m.c, m.r], [w.c, w.r]) <= w.rad).map(([id]) => mitglieder?.[id]?.held ?? `Held`), ...Object.entries(bmarker).flatMap(([h, l]) => Object.entries(l ?? {}).filter(([, m]) => m && hexAbstand([m.c, m.r], [w.c, w.r]) <= w.rad).map(([b]) => beglName(h, b)))] : [];
+      return [
+        jsx(`div`, { class: `kw-zeile`, children: [
+          jsx(`input`, { class: `f grow`, value: x.n, placeholder: `Name, z. B. Ignisphaero`, "aria-label": `Name der Zauberfläche`, onChange: (e) => aendern({ n: e.target.value.trim() || (w ? `Zauber` : ``) }) }),
+          w && jsx(`button`, { type: `button`, class: `btn ton klein`, onClick: () => (karteTun([[`karte/flaechen/${zfWahl}`, null]]), setZfWahl(null)), children: `Entfernen` }),
+        ] }),
+        jsx(`div`, { class: `kw-zeile`, children: [
+          jsx(`label`, { class: `row small`, style: `gap:6px`, children: [`Radius`, jsx(Zaehler, { value: x.rad, min: 0, max: 20, onChange: (n) => aendern({ rad: n }) })] }),
+          !w && kampfK?.aktiv && jsx(`label`, { class: `row small`, style: `gap:6px`, children: [`Dauer in KR`, jsx(Zaehler, { value: zf.kr, min: 0, max: 99, onChange: (n) => aendern({ kr: n }) })] }),
+          jsx(`div`, { class: `kw-gruppe`, role: `group`, "aria-label": `Farbe`, children: HEX_STIFT.map((f) => jsx(`button`, { type: `button`, class: `marken-farbe` + (x.f === f ? ` an` : ``), style: { background: f }, "aria-label": FARB_NAMEN[f] ?? `Farbe`, "aria-pressed": x.f === f, onClick: () => aendern({ f }) }, f)) }),
+        ] }),
+        jsx(`div`, { class: `small muted`, children: w ? `${drin.length ? `In der Fläche: ${drin.join(`, `)}.` : `Niemand steht in der Fläche.`} Zielfeld antippen verschiebt sie.` : `Mittelpunkt antippen. Alle sehen die Fläche${kampfK?.aktiv ? `; mit Dauer 0 bleibt sie, bis du sie entfernst` : ``}.` }),
+      ];
+    },
+    ziehFeld = ziehFig && hexAusPunkt(...ziehFig.p),
     ziehText = ziehFig && laufOrt && imRaster(ziehFeld) ? `${nameVon(ziehFig)}: ${hexAbstand([laufOrt.c, laufOrt.r], ziehFeld)} Schritt` : null,
     gsText = laufWert === null ? `` : laufWert === 0 ? `GS 0: bewegt sich nicht.` : laufGs ? `GS ${laufGs}: eine Aktion Bewegen reicht ${laufGs} Schritt weit, Sprinten (2 Aktionen) ${laufGs * 3} Schritt.` : `GS ${String(laufWert).replace(`.`, `,`)}: schafft mit einer Aktion kein ganzes Feld.`,
     gsChips = gsAlle.length > 1 && jsx(`div`, { class: `chips`, role: `group`, "aria-label": `Bewegungsart`, children: gsAlle.map((x) => chip(x === laufWert, `GS ${String(x).replace(`.`, `,`)}`, () => setGsWahl({ ...gsWahl, [laeuft.id]: x }))) }),
@@ -957,7 +998,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
     auswahl = zu
       ? null
       : modus === `felder` && meister
-        ? [pinselWahl, jsx(`div`, {
+        ? [jsx(`div`, { class: `kw-zeile`, children: [jsx(`div`, { class: `seg kw-seg`, role: `group`, "aria-label": `Pinsel oder Füllen`, children: [[!1, `Pinsel`], [!0, `Fläche füllen`]].map(([w, t]) => jsx(`button`, { type: `button`, class: fuellen === w ? `on` : ``, "aria-pressed": fuellen === w, onClick: () => setFuellen(w), children: t }, t)) }), !fuellen && pinselWahl] }), fuellen && jsx(`div`, { class: `small muted`, children: `Feld antippen: Alle zusammenhängenden Felder mit gleichem Gelände werden gefüllt.` }), jsx(`div`, {
           class: `hex-palette`,
           // 1.76: Übersichtsgelände (ganze Ortschaften) getrennt von Bodentexturen
           children: [false, true].flatMap((uebersicht) => [
@@ -1029,16 +1070,19 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
           : modus === `freihand` && meister
             ? [
                 jsx(`div`, { class: `kw-zeile`, children: [
-                  jsx(`div`, { class: `seg kw-seg`, role: `group`, "aria-label": `Stift oder Radierer`, children: [[!1, `✏`, `Stift`], [!0, `radierer`, `Radierer`]].map(([w, z, t]) => jsx(`button`, { type: `button`, class: radierer === w ? `on` : ``, "aria-pressed": radierer === w, onClick: () => setRadierer(w), children: [jsx(Zeichen, { z }), t] }, t)) }),
+                  jsx(`div`, { class: `seg kw-seg`, role: `group`, "aria-label": `Stift, Umfärben oder Radierer`, children: [[0, `✏`, `Stift`], [1, `farbe`, `Umfärben`], [2, `radierer`, `Radierer`]].map(([w, z, t]) => jsx(`button`, { type: `button`, class: strichArt === w ? `on` : ``, "aria-pressed": strichArt === w, onClick: () => (setRadierer(w > 0), setFaerben(w === 1)), children: [jsx(Zeichen, { z }), t] }, t)) }),
                   loeschen(`striche`, `Alle löschen`, `Ja, alle Linien löschen`, () => karteTun([[`karte/striche`, null]]), striche.length > 0),
                 ] }),
-                radierer
+                radierer && !faerben
                   ? jsx(`div`, { class: `small muted`, children: striche.length ? `Über eine Linie wischen oder sie antippen: Sie verschwindet ganz.` : `Es gibt noch keine Linien.` })
                   : jsx(`div`, { class: `kw-zeile`, children: [
                       jsx(`div`, { class: `kw-gruppe`, role: `group`, "aria-label": `Farbe`, children: HEX_STIFT.map((f) => jsx(`button`, { type: `button`, class: `marken-farbe` + (stift.f === f ? ` an` : ``), style: { background: f }, "aria-label": FARB_NAMEN[f] ?? `Farbe`, "aria-pressed": stift.f === f, onClick: () => setStift({ ...stift, f }) }, f)) }),
-                      jsx(`div`, { class: `kw-gruppe`, role: `group`, "aria-label": `Dicke`, children: [[0.07, 4, `Fein`], [0.15, 8, `Mittel`], [0.35, 14, `Dick`], [0.9, 23, `Sehr dick`]].map(([w, g, t]) => jsx(`button`, { type: `button`, class: `kw-punkt` + (stift.d === w ? ` an` : ``), "aria-label": t, title: t, "aria-pressed": stift.d === w, onClick: () => setStift({ ...stift, d: w }), children: jsx(`i`, { style: `width:${g}px;height:${g}px` }) }, t)) }),
+                      faerben ? jsx(`div`, { class: `small muted`, children: striche.length ? `Farbe wählen und über eine Linie wischen oder sie antippen.` : `Es gibt noch keine Linien.` }) : jsx(`div`, { class: `kw-gruppe`, role: `group`, "aria-label": `Dicke`, children: [[0.07, 4, `Fein`], [0.15, 8, `Mittel`], [0.35, 14, `Dick`], [0.9, 23, `Sehr dick`]].map(([w, g, t]) => jsx(`button`, { type: `button`, class: `kw-punkt` + (stift.d === w ? ` an` : ``), "aria-label": t, title: t, "aria-pressed": stift.d === w, onClick: () => setStift({ ...stift, d: w }), children: jsx(`i`, { style: `width:${g}px;height:${g}px` }) }, t)) }),
+                      !faerben && chip(flaeche, `Fläche füllen`, () => setFlaeche(!flaeche)),
                     ] }),
               ]
+            : modus === `zauber` && meister
+              ? zfFeld()
             : modus === `nebel` && meister
               ? [
                   jsx(`div`, { class: `kw-zeile`, children: [
@@ -1187,9 +1231,14 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
                 }),
               }),
               ...striche.filter(([, st]) => st).map(([key, st]) =>
-                jsx(`polyline`, { points: (st.p || ``).replace(/ /g, ` `), fill: `none`, stroke: st.f, "stroke-width": st.d, "stroke-linecap": `round`, "stroke-linejoin": `round` }, key),
+                jsx(st.z ? `polygon` : `polyline`, { points: st.p || ``, fill: st.z ? st.f : `none`, "fill-opacity": 0.35, stroke: st.f, "stroke-width": st.d, "stroke-linecap": `round`, "stroke-linejoin": `round` }, key),
               ),
-              live && jsx(`polyline`, { points: live.map((p) => p.join(`,`)).join(` `), fill: `none`, stroke: stift.f, "stroke-width": stift.d, "stroke-linecap": `round`, "stroke-linejoin": `round` }),
+              live && jsx(flaeche ? `polygon` : `polyline`, { points: live.map((p) => p.join(`,`)).join(` `), fill: flaeche ? stift.f : `none`, "fill-opacity": 0.35, stroke: stift.f, "stroke-width": stift.d, "stroke-linecap": `round`, "stroke-linejoin": `round` }),
+              ...flaechen.map(([id, f]) => {
+                let d = ``, [x, y] = hexMitte(f.c, f.r), g = Math.max(v.b, v.h * 0.8) * 0.03;
+                for (let r = f.r - f.rad; r <= f.r + f.rad; r++) for (let c = f.c - f.rad - 1; c <= f.c + f.rad + 1; c++) imRaster([c, r]) && hexAbstand([f.c, f.r], [c, r]) <= f.rad && (d += `M${hexEcken(c, r).map((p) => p.map((q) => q.toFixed(2)).join(` `)).join(`L`)}Z`);
+                return jsx(`g`, { class: `kw-zflaeche` + (zfWahl === id ? ` an` : ``), children: [jsx(`path`, { d, fill: f.f, stroke: f.f }), jsx(`text`, { x, y: y - f.rad * 1.5 - 1.15, "font-size": g, "text-anchor": `middle`, class: `kw-mass-text`, children: `${f.n}${f.bis && kampfK?.aktiv ? ` (${f.bis - (kampfK.kr || 1) + 1} KR)` : ``}` })] }, id);
+              }),
               laufPfad && jsx(`path`, { d: laufPfad, class: `kw-reichweite` }),
               // Nebel: für Spieler dicht, für den Meister durchscheinend
               nebel && jsx(`mask`, { id: `kw-nebelmaske`, maskUnits: `userSpaceOnUse`, x: welt.x - 1, y: welt.y - 1, width: welt.b + 2, height: welt.h + 2, children: [
@@ -1254,7 +1303,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
               role: `toolbar`,
               "aria-label": `Werkzeuge`,
               children: (meister
-                ? [[`bewegen`, `Schieben`], [`figuren`, `Figuren`], [`felder`, `Gelände`], [`objekte`, `Objekte`], [`freihand`, `Zeichnen`], [`nebel`, `Nebel`], [`messen`, `Messen`], [`ping`, `Ping`]]
+                ? [[`bewegen`, `Schieben`], [`figuren`, `Figuren`], [`felder`, `Gelände`], [`objekte`, `Objekte`], [`freihand`, `Zeichnen`], [`nebel`, `Nebel`], [`zauber`, `Zauber`], [`messen`, `Messen`], [`ping`, `Ping`]]
                 : [[`marker`, `Marker`], [`messen`, `Messen`], [`ping`, `Ping`], [`bewegen`, `Schieben`]]
               ).map(([m, l]) => werkzeug(m, l)),
             }),
@@ -1340,6 +1389,7 @@ function KarteEinstellungen({ k }) {
           let { x, y, ...rest } = o;
           l.push([`karte/objekte/${id}`, ort(rest)]);
         }
+        for (let [id, f] of Object.entries(k.flaechen ?? {})) f && !drin(f.c, f.r) && l.push([`karte/flaechen/${id}`, ort(f)]);
         for (let [id, z] of Object.entries(k.zuege ?? {})) z && z.p?.some(([c, r]) => !drin(c, r)) && l.push([`karte/zuege/${id}`, { ...z, p: z.p.map(klemm) }]);
       }
       karteTun(l);
@@ -1438,6 +1488,7 @@ function KarteEinstellungen({ k }) {
               [partyDaten.value?.kartemarker, partyDaten.value?.begleitermarker, k.gegner].some((m) => Object.values(m ?? {}).some(Boolean)),
             ],
             [`objekte`, `Alle Objekte löschen`, `Ja, alle Objekte löschen`, `Alle Objekte entfernt`, () => karteTun([[`karte/objekte`, null], [`karte/zuege`, null]]), Object.values(k.objekte ?? {}).some(Boolean) || Object.values(k.zuege ?? {}).some(Boolean)],
+            [`flaechen`, `Alle Zauberflächen löschen`, `Ja, alle Zauberflächen löschen`, `Alle Zauberflächen gelöscht`, () => setze(`flaechen`, null), Object.values(k.flaechen ?? {}).some(Boolean)],
             [`striche`, `Alle Linien löschen`, `Ja, alle Linien löschen`, `Alle Linien gelöscht`, () => setze(`striche`, null), Object.values(k.striche ?? {}).some(Boolean)],
             // 1.81: Karte beenden löscht alles – deshalb ebenfalls mit Rückfrage
             [`ende`, `Karte beenden (für alle)`, `Ja, Karte für alle beenden`, `Karte beendet`, () => karteBeenden(), !0, `color:var(--bad)`],

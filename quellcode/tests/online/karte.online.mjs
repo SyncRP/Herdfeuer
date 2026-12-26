@@ -164,6 +164,33 @@ test('Zeichnen: Radierer löscht einzelne Linien, Rückgängig und Wiederholen, 
   await warteBis(async () => (await anzahl('karte/striche')) === 1, 'Strg+Z holt sie zurück');
 });
 
+test('1.159: Umfärben, gefüllte Fläche, Gelände füllen und Zauberfläche', async () => {
+  const p = M.page;
+  if (!(await p.getByRole('button', { name: 'Umfärben' }).count())) await modus(M, 'Zeichnen');
+  await p.getByRole('button', { name: 'Umfärben' }).click();
+  await p.locator('.marken-farbe[aria-label]').nth(4).click();
+  const vor = Object.values(await party('karte/striche'))[0].f;
+  await ziehen(M, [mitte(11, 2), mitte(11, 9)]);
+  await warteBis(async () => Object.values(await party('karte/striche')).some((s) => s.f === '#2979ff'), `umgefärbt (vorher ${vor})`);
+  await p.getByRole('button', { name: 'Stift', exact: true }).click();
+  await p.getByRole('button', { name: 'Fläche füllen' }).click();
+  await ziehen(M, [mitte(9, 8), mitte(12, 8), mitte(12, 10), mitte(9, 10)]);
+  await warteBis(async () => Object.values(await party('karte/striche')).some((s) => s.z === 1), 'gefüllte Fläche');
+  await p.getByRole('button', { name: 'Fläche füllen' }).click();
+  await modus(M, 'Zauber');
+  await p.getByLabel('Name der Zauberfläche').fill('Dunkelheit');
+  await p.getByLabel('Name der Zauberfläche').blur();
+  await feldTippen(M, 11, 8);
+  const f = await warteBis(async () => Object.values((await party('karte/flaechen')) ?? {})[0], 'Zauberfläche');
+  assert.deepEqual([f.n, f.rad, f.c, f.r], ['Dunkelheit', 2, 11, 8]);
+  await S.page.locator('.kw-zflaeche', { hasText: 'Dunkelheit' }).waitFor({ state: 'attached' });
+  await M.foto('4b-zauberflaeche');
+  await feldTippen(M, 11, 8);
+  await M.foto('4c-gewaehlt');
+  await p.getByRole('button', { name: 'Entfernen', exact: true }).click();
+  await warteBis(async () => !(await party('karte/flaechen')), 'Zauberfläche weg');
+});
+
 test('Gelände mit großem Pinsel ist ein einziger Schritt im Rückgängig', async () => {
   const p = M.page, vor = await anzahl('karte/felder');
   await modus(M, 'Gelände');
@@ -175,14 +202,15 @@ test('Gelände mit großem Pinsel ist ein einziger Schritt im Rückgängig', asy
 });
 
 test('Schnelles Rückgängig und Wiederholen: die Anzeige bleibt beim letzten Stand', async () => {
-  const p = M.page, linien = () => p.locator('.hex-svg polyline[stroke="#ffffff"]').count(), vor = await linien();
+  const p = M.page, linien = () => p.locator('.hex-svg polyline[stroke="#ffffff"]').count(), vor = await linien(), alle = await anzahl('karte/striche');
   await modus(M, 'Zeichnen');
   await p.getByRole('button', { name: 'Stift' }).click();
+  await p.getByRole('button', { name: 'Weiß' }).click();
   await ziehen(M, [mitte(8, 6), mitte(13, 6)]);
   for (const n of ['Rückgängig', 'Wiederholen', 'Rückgängig', 'Wiederholen', 'Rückgängig']) await p.getByRole('button', { name: n }).click();
   await p.waitForTimeout(2500);
   assert.equal(await linien(), vor);
-  assert.equal(await anzahl('karte/striche'), vor);
+  assert.equal(await anzahl('karte/striche'), alle);
 });
 
 test('Gegner aus dem Kampf: aufstellen, ziehen, Reichweite, Entfernung im Fernkampf', async () => {
