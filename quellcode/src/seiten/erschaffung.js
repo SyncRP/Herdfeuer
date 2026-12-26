@@ -55,6 +55,8 @@ import {
   Fn,
   Kn,
   Ks,
+  Vs,
+  berechneWerte,
   Xn,
   Zn,
   en,
@@ -1642,7 +1644,7 @@ function ErschaffungSeite({ fertig: e }) {
             onClick: () =>
               heldAendern(
                 (e) => {
-                  ((e.ers.fertig = !1), (e.ers.schritt = 2));
+                  (e.ers.imp || (e.ers.gebucht ??= { n: Ks(berechneWerte(e), e), r: Vs(e).ap }), (e.ers.fertig = !1), (e.ers.schritt = 2));
                 },
                 {
                   art: `Erschaffung`,

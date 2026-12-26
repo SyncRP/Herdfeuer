@@ -395,6 +395,13 @@ function impFinden(map, text) {
   return ``;
 }
 
+/** Eigenschaften vom Bogen (Endwerte) so ablegen, dass sie mit Rasse und Kultur wieder genau diese Werte ergeben */
+function impEigSetzen(h, eig) {
+  let a = rassenDaten.get(h.rasse)?.eig ?? {},
+    b = hn.get(h.kultur)?.eig ?? {};
+  for (let [k, v] of Object.entries(eig ?? {})) h.eig[k] && ((h.eig[k].start = v - (a[k] ?? 0) - (b[k] ?? 0)), (h.eig[k].gest = 0));
+}
+
 // Eingelesene Werte als neuen, fertigen Helden anlegen
 function heldAusImport(r, auswahl = {}) {
   let h = tr(r.name?.trim() || `Eingelesener Held`),
@@ -405,7 +412,8 @@ function heldAusImport(r, auswahl = {}) {
     let t = impFinden(m, r[k]);
     t ? (h[k] = t) : r[k] && notiz.push(`${k}: ${r[k]}`);
   }
-  if (an(`eig`)) for (let [k, v] of Object.entries(r.eig)) h.eig[k] && ((h.eig[k].start = v), (h.eig[k].gest = 0));
+  // 1.154: auf dem Bogen stehen Endwerte; Rasse und Kultur rechnet die App selbst dazu
+  if (an(`eig`)) impEigSetzen(h, r.eig);
   if (an(`tal`)) for (let [k, v] of Object.entries(r.tal)) h.talente[k] = { ...(h.talente[k] ?? {}), taw: v };
   (Object.keys(r.zau).length || (r.asp ?? 0) > 0) && (h.magiebegabt = !0);
   (r.kap ?? 0) > 0 && (h.geweiht = !0);
@@ -445,7 +453,7 @@ function heldAusImport(r, auswahl = {}) {
       h.kampf.ruestung.push(n);
     }
   // 1.91: was gelesen wurde, für die Rückfragen nach dem Einlesen
-  h.ers.imp = { waffen: (r.waffen ?? []).length, vnStufe: Object.keys(r.vn).filter((k) => r.vn[k]?.stufe), quelle: r.quelle, t: Date.now(), gelesen: { rasse: r.rasse || ``, kultur: r.kultur || ``, profession: r.profession || ``, profession2: r.profession2 || `` }, bogen: { lep: r.lep, asp: r.asp, kap: r.kap }, ap: r.ap, erledigt: {} };
+  h.ers.imp = { eig: an(`eig`) ? { ...r.eig } : null, waffen: (r.waffen ?? []).length, vnStufe: Object.keys(r.vn).filter((k) => r.vn[k]?.stufe), quelle: r.quelle, t: Date.now(), gelesen: { rasse: r.rasse || ``, kultur: r.kultur || ``, profession: r.profession || ``, profession2: r.profession2 || `` }, bogen: { lep: r.lep, asp: r.asp, kap: r.kap }, ap: r.ap, erledigt: {} };
   let w = berechneWerte(h);
   if (an(`kt`))
     for (let [k, v] of Object.entries(r.kt)) {
@@ -574,7 +582,7 @@ function ImpWaffen() {
       });
       (setEigen(``), setEigenTp(``));
     },
-    weg = (liste, id) => heldAendern((d) => ((d.kampf[liste] = d.kampf[liste].filter((e) => e.id !== id)), liste === `nk` && d.kampf.waffe === id && (d.kampf.waffe = d.kampf.nk[0]?.id ?? null))),
+    weg = (liste, id) => heldAendern((d) => ((d.kampf[liste] = d.kampf[liste].filter((e) => e.id !== id)), liste === `nk` && d.kampf.waffe === id && (d.kampf.waffe = d.kampf.nk[0]?.id ?? ``))),
     zeile = (liste, e, info) =>
       jsx(`div`, { class: `imp-waffe`, children: [jsx(`div`, { class: `grow`, children: [jsx(`b`, { children: e.name || `ohne Namen` }), jsx(`div`, { class: `small muted`, children: info })] }), jsx(`button`, { type: `button`, class: `btn txt klein`, "aria-label": `${e.name} entfernen`, onClick: () => weg(liste, e.id), children: `Entfernen` })] }, e.id),
     leer = !h.kampf.nk.length && !h.kampf.fk.length && !h.kampf.ruestung.length;
@@ -648,9 +656,9 @@ function ImportNachfrage() {
     inhalt = jsx(Fragment, {
       children: [
         jsx(`p`, { class: `small`, children: `Mit Rasse, Kultur und Profession rechnet die App Grundwerte, Talente und Vorschläge. Wähle aus, was zum Helden passt.` }),
-        jsx(Lr, { label: `Rasse`, value: h.rasse, optionen: [...rassenDaten.keys()].map((name) => ({ name })), onChange: (v) => aend((t) => (t.rasse = v)) }),
+        jsx(Lr, { label: `Rasse`, value: h.rasse, optionen: [...rassenDaten.keys()].map((name) => ({ name })), onChange: (v) => aend((t) => { t.rasse = v; impEigSetzen(t, t.ers.imp.eig); }) }),
         gelesen(`rasse`),
-        jsx(Lr, { label: `Kultur`, value: h.kultur, optionen: [...hn.keys()].map((name) => ({ name })), onChange: (v) => aend((t) => (t.kultur = v)) }),
+        jsx(Lr, { label: `Kultur`, value: h.kultur, optionen: [...hn.keys()].map((name) => ({ name })), onChange: (v) => aend((t) => { t.kultur = v; impEigSetzen(t, t.ers.imp.eig); }) }),
         gelesen(`kultur`),
         jsx(Lr, { label: `Profession`, value: h.profession, optionen: nn.map((e) => ({ name: e.name, gruppe: e.gruppe })), onChange: (v) => aend((t) => (t.profession = v)) }),
         gelesen(`profession`),
@@ -834,6 +842,7 @@ export {
   heldEinlesen,
   impFinden,
   heldAusImport,
+  impEigSetzen,
   impVnOffen,
   impSpezTalente,
   ImpSpez,

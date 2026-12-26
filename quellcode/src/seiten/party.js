@@ -140,6 +140,7 @@ import {
   VNWahl,
 } from './bausteine.js';
 import { gegnerEffekt } from '../kern/gegner.js';
+import { erledigen, gegnerAendern, gegnerStand, istErledigt } from './einmal.js';
 import { beglKampfId, beglTeilen, beglZugEnde, begleiterTreffer } from './begleiterkampf.js';
 import { heldAktionen } from './kampf.js';
 import { GegnerAktion, KampfStart, OffeneAngriffe, effektKurz, iniFehlt, kampfBeenden, lageText, restText } from './gegnerkampf.js';
@@ -616,7 +617,7 @@ function anmeldeFehler(art, f) {
 
 async function Ld() {
   try {
-    await LdRoh();
+    await kennungWechsel(LdRoh, 900); // kurz, sonst sperrt der Browser das Google-Fenster
   } catch (f) {
     throw anmeldeFehler(`google`, f);
   }
@@ -624,7 +625,7 @@ async function Ld() {
 
 async function Rd(e, t) {
   try {
-    await RdRoh(e, t);
+    await kennungWechsel(() => RdRoh(e, t));
   } catch (f) {
     throw anmeldeFehler(`email`, f);
   }
@@ -632,12 +633,26 @@ async function Rd(e, t) {
 
 async function zd(e, t, n) {
   try {
-    await zdRoh(e, t, n);
+    await kennungWechsel(() => zdRoh(e, t, n));
   } catch (f) {
     throw anmeldeFehler(`email`, f);
   }
 }
 
+/** 1.154: Beim An- und Abmelden wechselt die Kennung. Vorher gibt dieses Gerät seine Plätze in den Partys frei, danach nimmt es sie neu ein. */
+async function kennungWechsel(tun, frist = 4000) {
+  let v = partyServer.value,
+    plaetze = partyListe.value.filter((p) => p.rolle === `spieler` && p.heldId);
+  await Promise.race([
+    Promise.all(plaetze.map((p) => v.setzen(p.code, `mitglieder/${p.heldId}`, null).catch(() => {}))),
+    new Promise((ok) => setTimeout(ok, frist)),
+  ]);
+  try {
+    return await tun();
+  } finally {
+    plaetze.length && setTimeout(() => partyEigenenHeldSenden(!0), 1200);
+  }
+}
 async function LdRoh() {
   let { auth: e, m: t } = await Id(),
     n = new t.GoogleAuthProvider();
@@ -698,7 +713,7 @@ async function Bd(e) {
 
 async function Vd() {
   let { auth: e, m: t } = await Id();
-  await t.signOut(e);
+  await kennungWechsel(() => t.signOut(e));
 }
 
 async function Hd(e = !0) {
@@ -1367,8 +1382,11 @@ async function gf(e) {
   let t = partySitzung.value;
   if (!t?.heldId) return [];
   let n = [];
+  // 1.154: jede Belohnung zählt genau einmal, auch bei Doppeltipp oder ohne Netz
+  if (istErledigt(alleHelden.value.find((x) => x.id === t.heldId), e.id)) return [];
   if (
     !br(t.heldId, (t) => {
+      erledigen(t, e.id);
       let r = nd(t, e);
       return ((n = r.hinweise), r.text);
     })
@@ -1376,18 +1394,13 @@ async function gf(e) {
     throw Error(
       `Der Held dieser Party ist auf diesem Gerät nicht mehr vorhanden.`,
     );
-  return (
-    await partyServer.value.setzen(
-      t.code,
-      `belohnungen/${t.heldId}/${e.id}`,
-      null,
-    ),
-    await partyServer.value.ergaenzen(t.code, `verlauf/${e.id}`, {
-      angenommen: Date.now(),
-    }),
-    partyEigenenHeldSenden(),
-    n
-  );
+  // ohne Netz räumt die ErledigtWache später auf dem Server auf
+  await partyServer.value
+    .setzen(t.code, `belohnungen/${t.heldId}/${e.id}`, null)
+    .then(() => partyServer.value.ergaenzen(t.code, `verlauf/${e.id}`, { angenommen: Date.now() }))
+    .catch(() => {});
+  partyEigenenHeldSenden();
+  return n;
 }
 
 async function _f(e) {
@@ -1416,6 +1429,9 @@ function partyNorm(e) {
   for (let t of Object.values(e.mitglieder ?? {})) if (t?.details) for (let k of [`talente`, `kampf`, `zauber`, `liturgien`, `sf`, `vn`, `inventar`, `waffen`]) t.details[k] ??= [];
   for (let t of Object.values(e.verlauf ?? {}))
     t && typeof t === `object` && ((t.items ??= []), (t.se ??= []), (t.geld ??= {}));
+  // 1.154: Anmeldungen neuer Geräte reisen als Wurf, gehören aber nicht in die Wurfliste
+  let g = Object.entries(e.wuerfe ?? {}).filter(([, w]) => w?.art === `geraet`);
+  if (g.length) return { ...e, geraete: Object.fromEntries(g), wuerfe: Object.fromEntries(Object.entries(e.wuerfe).filter(([, w]) => w?.art !== `geraet`)) };
   return e;
 }
 
@@ -2440,6 +2456,7 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
     reihe = kampfReihe(k?.aktiv ? mit : {}, k),
     [neu, setNeu] = useState(null),
     [treffer, setTreffer] = useState(null),
+    tg = treffer ? gegnerStand(treffer.id) : null,
     [aktion, setAktion] = useState(null),
     [start, setStart] = useState(!1);
   if (!meister && !k?.aktiv) return jsx(`div`, { class: `card`, children: [jsx(`b`, { children: `Kein Kampf` }), jsx(`div`, { class: `small muted`, children: `Sobald der Meister den Kampf startet, würfelst du deine Initiative.` })] });
@@ -2454,7 +2471,7 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
     weiter = () => zugBeenden().catch(mm()),
     gegner = Object.entries(k?.gegner ?? {}).filter(([, g]) => g),
     iniAlle = async () => {
-      for (let [id, g] of gegner) g && !g.aus && (await kampfSetzen(`kampf/gegner/${id}`, { ...g, ini: gegnerIniWurf(g) }));
+      for (let [id, g] of gegner) g && !g.aus && (await gegnerAendern(id, (x) => ({ ...x, ini: gegnerIniWurf(x) })));
       zeigeMeldung(`INI für alle Gegner gewürfelt`, !1, `ok`);
     },
     ausserhalb = gegner.filter(([id]) => !reihe.some((e) => e.id === id)),
@@ -2555,26 +2572,25 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
         open: !!treffer,
         onClose: () => setTreffer(null),
         children:
-          treffer &&
+          treffer && tg &&
           jsx(Fragment, {
             children: [
-              jsx(`h3`, { children: `Treffer: ${treffer.g.name}` }),
+              jsx(`h3`, { children: `Treffer: ${tg.name}` }),
               jsx(Q, { l: `Trefferpunkte (TP)`, v: treffer.tp, set: (e) => setTreffer({ ...treffer, tp: e }), min: 0, max: 99 }),
-              jsx(Wl, { t: `RS abziehen`, s: `RS ${gegnerEffektiv(treffer.g).rs}`, children: jsx(SchalterFeld, { checked: treffer.rs, onChange: (e) => setTreffer({ ...treffer, rs: e }), label: `RS abziehen` }) }),
+              jsx(Wl, { t: `RS abziehen`, s: `RS ${gegnerEffektiv(tg).rs}`, children: jsx(SchalterFeld, { checked: treffer.rs, onChange: (e) => setTreffer({ ...treffer, rs: e }), label: `RS abziehen` }) }),
               // 1.89: Tiere – Fernkampf und Gezielter Stich verwunden schon über KO/2 (ZBA S. 10)
-              treffer.g.wr === `tier` &&
+              tg.wr === `tier` &&
                 jsx(Wl, { t: `Fernkampf / Gezielter Stich`, s: `Wunde schon über KO/2`, children: jsx(SchalterFeld, { checked: !!treffer.fern, onChange: (e) => setTreffer({ ...treffer, fern: e }), label: `Fernkampf oder Gezielter Stich` }) }),
-              jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `Wundregel: ${WUNDREGELN.find((x) => x[0] === (treffer.g.wr || `held`))?.[2]} · ${wundregelText(treffer.g)}` }),
+              jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `Wundregel: ${WUNDREGELN.find((x) => x[0] === (tg.wr || `held`))?.[2]} · ${wundregelText(tg)}` }),
               (() => {
-                let r = gegnerTreffer(treffer.g, treffer.tp, treffer.rs, treffer.fern);
-                return jsx(`div`, { class: `small`, style: `margin-top:8px`, children: `${r._sp} SP → LeP ${r.lep}/${treffer.g.lepMax}${r._w ? `, ${r._w === 1 ? `1 Wunde` : `${r._w} Wunden`} (${wundregelText(treffer.g)}) → AT/PA/INI je −${2 * r._w}` : ``}${r.lep <= 0 ? ` – außer Gefecht` : gegnerEffektiv(r).kampfunfaehig ? ` – kampfunfähig` : ``}` });
+                let r = gegnerTreffer(tg, treffer.tp, treffer.rs, treffer.fern);
+                return jsx(`div`, { class: `small`, style: `margin-top:8px`, children: `${r._sp} SP → LeP ${r.lep}/${tg.lepMax}${r._w ? `, ${r._w === 1 ? `1 Wunde` : `${r._w} Wunden`} (${wundregelText(tg)}) → AT/PA/INI je −${2 * r._w}` : ``}${r.lep <= 0 ? ` – außer Gefecht` : gegnerEffektiv(r).kampfunfaehig ? ` – kampfunfähig` : ``}` });
               })(),
               jsx(`button`, {
                 class: `btn block`,
                 style: `margin-top:14px`,
                 onClick: () => {
-                  let { _sp, _w, ...r } = gegnerTreffer(treffer.g, treffer.tp, treffer.rs, treffer.fern);
-                  kampfSetzen(`kampf/gegner/${treffer.id}`, r).then(() => setTreffer(null)).catch(mm());
+                  gegnerAendern(treffer.id, (g) => { let { _sp, _w, ...r } = gegnerTreffer(g, treffer.tp, treffer.rs, treffer.fern); return r; }).then(() => setTreffer(null)).catch(mm());
                 },
                 children: `Eintragen`,
               }),
@@ -2597,7 +2613,9 @@ function GegnerBestiarium({ set }) {
 
 function GegnerForm({ g, set, k }) {
   let n = (key, l, min = 0, max = 999) => jsx(Q, { l, v: g[key] ?? 0, set: (e) => set({ ...g, [key]: e }), min, max }),
-    vorl = gegnerVorlagen();
+    vorl = gegnerVorlagen(),
+    // 1.154: gespeichert wird nur, was hier geändert wurde – neuer Schaden bleibt erhalten
+    vorher = useRef(g);
   return jsx(Fragment, {
     children: [
       jsx(`h3`, { children: g.id ? `Gegner bearbeiten` : `Gegner / NSC anlegen` }),
@@ -2645,7 +2663,7 @@ function GegnerForm({ g, set, k }) {
             let { id, anzahl = 1, ...d } = g;
             d.name = d.name.trim();
             d.lep ??= d.lepMax;
-            if (id) await kampfSetzen(`kampf/gegner/${id}`, d);
+            if (id) await gegnerAendern(id, (jetzt) => { for (let key of Object.keys({ ...vorher.current, ...d })) JSON.stringify(vorher.current[key]) !== JSON.stringify(d[key]) && (jetzt[key] = d[key]); (jetzt.lep > 0) && jetzt.aus && vorher.current.lep !== d.lep && delete jetzt.aus; return jetzt; });
             else
               for (let i = 0; i < anzahl; i++) {
                 let x = { ...d, name: anzahl > 1 ? `${d.name} ${i + 1}` : d.name };
@@ -3003,15 +3021,16 @@ function anfrageWuerfeln(h, a, rnd = Math.random, spez = !1, sf = {}) {
 }
 
 /** Treffer oder Zustand vom Meister auf den Helden oder einen Begleiter anwenden */
-function trefferNehmen(h, a) {
+function trefferNehmen(h, a, id = null) {
+  if (id && istErledigt(h, id)) return;
   if (a.begl) {
     let b = (h.begleiter ?? []).find((x) => x.id === a.begl),
       text = b ? (a.art === `schaden` ? begleiterTreffer(structuredClone(b), a) : `${b.name}: ${a.name}`) : `Diesen Begleiter gibt es nicht mehr.`;
-    b && heldAendern((e) => { let z = e.begleiter.find((x) => x.id === a.begl); a.art === `schaden` ? begleiterTreffer(z, a) : (z.notiz = [z.notiz, `${a.name}${a.wirkung ? ` (${a.wirkung})` : ``}`].filter(Boolean).join(` · `)); }, { art: `Begleiter`, text: `Vom Meister: ${text}` });
+    b && heldAendern((e) => { id && erledigen(e, id); let z = e.begleiter.find((x) => x.id === a.begl); a.art === `schaden` ? begleiterTreffer(z, a) : (z.notiz = [z.notiz, `${a.name}${a.wirkung ? ` (${a.wirkung})` : ``}`].filter(Boolean).join(` · `)); }, { art: `Begleiter`, text: `Vom Meister: ${text}` });
     return zeigeMeldung(text, !1);
   }
   let t = yi(h, { tp: a.tp, tpA: !!a.tpA, zone: a.zone >= 0 ? a.zone : regelAn(h, `Zonen`) ? null : 7, rsAbziehen: !!a.rs, art: a.trArt ?? ``, ignorieren: !1 });
-  heldAendern((e) => { t.aenderung(e); }, { art: `Schaden`, text: `Vom Meister: ${t.text}` });
+  heldAendern((e) => { t.aenderung(e); id && erledigen(e, id); }, { art: `Schaden`, text: `Vom Meister: ${t.text}` });
   letzterWurf.value = t;
 }
 
@@ -3023,7 +3042,7 @@ function MeisterPost() {
     h = aktHeld.value;
   if (!s || s.rolle === `meister` || !s.heldId || !d) return null;
   // Angriffe und Treffer im laufenden Kampf zeigen die Kampf-Abfragen
-  let akt = Object.entries(d.aktionen?.[s.heldId] ?? {}).filter(([, a]) => a?.art && ![`angriff`, `heldAngriff`, `zugEnde`].includes(a.art) && !(a.art === `schaden` && d.kampf?.aktiv)),
+  let akt = Object.entries(d.aktionen?.[s.heldId] ?? {}).filter(([id, a]) => a?.art && !istErledigt(h, id) && ![`angriff`, `heldAngriff`, `zugEnde`].includes(a.art) && !(a.art === `schaden` && d.kampf?.aktiv)),
     anf = Object.entries(d.anfragen ?? {}).filter(([, a]) => a && (!a.an || a.an.includes(s.heldId)) && !a.antworten?.[s.heldId]);
   if (!akt.length && !anf.length) return null;
   let richtig = h?.id === s.heldId,
@@ -3064,15 +3083,16 @@ function MeisterPost() {
                     if (a.art === `auffuellen`)
                       heldAendern(
                         (e) => {
-                          ((e.energie = { lep: null, aup: null, asp: null, kap: null }),
+                          (erledigen(e, id), (e.energie = { lep: null, aup: null, asp: null, kap: null }),
                             a.wunden && ((e.wunden = [0, 0, 0, 0, 0, 0, 0, 0]), e.kampf && (e.kampf.wundIgn = [0, 0, 0, 0, 0, 0, 0, 0])));
                         },
                         { art: `Tracker`, text: `Vom Meister: alles aufgefüllt${a.wunden ? `, Wunden entfernt` : ``}` },
                       );
-                    else if (a.begl || a.art === `schaden`) trefferNehmen(h, a);
+                    else if (a.begl || a.art === `schaden`) trefferNehmen(h, a, id);
                     else
                       heldAendern(
                         (e) => {
+                          erledigen(e, id);
                           e.verw.zustaende.push({ id: Kn(), name: a.name, art: a.zart || `Sonstiges`, wirkung: a.wirkung || ``, stufe: ``, beginn: ``, dauer: null, rest: null, aktiv: !0, notiz: a.text || `vom Meister` });
                         },
                         { art: `Zustand`, text: `Vom Meister: ${a.name}` },

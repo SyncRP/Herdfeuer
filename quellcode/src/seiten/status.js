@@ -1849,7 +1849,7 @@ function Zc({ label: e, k: t }) {
   });
 }
 
-function Qc({ label: e, wert: t, set: n, min: r = -99, hinweis: i }) {
+function Qc({ label: e, wert: t, set: n, min: r = -99, max: mx = 999, hinweis: i }) {
   return jsx(`div`, {
     class: `row`,
     style: `margin-top:10px`,
@@ -1871,6 +1871,7 @@ function Qc({ label: e, wert: t, set: n, min: r = -99, hinweis: i }) {
         value: t,
         onChange: n,
         min: r,
+        max: mx,
       }),
     ],
   });
@@ -2253,6 +2254,18 @@ function il() {
     t = heldWerte.value,
     [n, r] = useState(``),
     i = () => r(``);
+  // 1.154: von Hand geänderte AP stehen einmal im Protokoll und lassen sich zurücknehmen
+  useEffect(() => {
+    if (n !== `ap` || !aktHeld.value) return;
+    let id = aktHeld.value.id,
+      alt = { ...aktHeld.value.ap };
+    return () => {
+      let neu = aktHeld.value?.id === id ? { ...aktHeld.value.ap } : null;
+      if (!neu || (neu.gesamt === alt.gesamt && neu.ausgegeben === alt.ausgegeben)) return;
+      heldAendern((h) => { h.ap = { ...alt }; });
+      heldAendern((h) => { h.ap = neu; }, { art: `AP`, text: [neu.gesamt !== alt.gesamt && `AP gesamt ${alt.gesamt} → ${neu.gesamt}`, neu.ausgegeben !== alt.ausgegeben && `AP ausgegeben ${alt.ausgegeben} → ${neu.ausgegeben}`].filter(Boolean).join(`, `) });
+    };
+  }, [n]);
   return jsx(Fragment, {
     children: [
       jsx(`div`, {
@@ -2681,6 +2694,7 @@ function il() {
                     t.ap.gesamt = e;
                   }),
                 min: 0,
+                max: 9999999,
               }),
           jsx(Qc, {
             label: `AP ausgegeben`,
@@ -2690,6 +2704,7 @@ function il() {
                 t.ap.ausgegeben = e;
               }),
             min: 0,
+            max: 9999999,
           }),
           jsx(`div`, {
             class: `row`,
@@ -3131,6 +3146,10 @@ function fl({ r: e, onClose: t }) {
     [u, d] = useState(0),
     [f, p] = useState(!1),
     [m, h] = useState(!1);
+  // 1.154: ein neuer Eintrag bleibt offen, bis das Fenster geschlossen wird
+  useEffect(() => {
+    e && !e.name && h(!0);
+  }, [e?.id]);
   if (!e) return null;
   let g = Pa(n, e),
     _ = (t) =>
@@ -4790,6 +4809,9 @@ function vl({ af: e, onClose: t }) {
     [s, c] = useState(``),
     [l, u] = useState(!1),
     [ausgeloest, setAusgeloest] = useState(!1);
+  useEffect(() => {
+    e && !e.name && u(!0);
+  }, [e?.id]);
   if (!e) return null;
   let d = (t) =>
       heldAendern((n) => t(n.magie.artefakte.find((t) => t.id === e.id))),

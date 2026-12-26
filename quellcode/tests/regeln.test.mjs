@@ -2000,3 +2000,45 @@ test('Zugfolge: Initiative ändert sich mitten in der Kampfrunde – niemand fä
   });
   assert.deepEqual(r, { gesunken: 'b/2', danach: 'g2/2', nichtDoppelt: 'g2/2', tot: 'b/2', ende: 'a/3', endeSpieler: 'ende/-', selbst: 'g2/2', alterKampf: 'a/3', zweiterKampf: 'g1/2', totLetzter: 'ende/-', ohneMitschrift: 'g1/2' });
 });
+
+test('1.154: schwere Fehler aus der Gesamtprüfung', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, wk = (n) => ({ name: n, schaden: [], teile: [] });
+    const kosten = (n) => H.kostenAuswerten(H.zauberDaten.get(n)?.kosten, wk(n), () => 0)?.asp ?? null;
+    // Import: Endwerte vom Bogen bleiben Endwerte, auch wenn die Rasse erst danach gewählt wird
+    const imp = H.impText('Name: Rona\nMU 14 KL 12 IN 13 CH 11\nFF 10 GE 14 KO 15 KK 16', 'PDF');
+    const a = H.heldAusImport({ ...imp, rasse: 'Thorwaler', kultur: 'Thorwal' }), b = H.heldAusImport(imp);
+    b.rasse = 'Thorwaler'; H.impEigSetzen(b, b.ers.imp.eig);
+    // Erschaffung zweimal abschließen: die Start-AP zählen nur einmal
+    const e1 = H.erschaffungAbschluss(H.neuerHeld('E')).h, e2 = H.erschaffungAbschluss(e1).h;
+    const ohneWaffe = H.neuerHeld('W'); ohneWaffe.kampf.waffe = null;
+    return {
+      eig: [H.berechneWerte(a).eig, H.berechneWerte(b).eig].map((x) => [x.MU, x.KO, x.KK]),
+      ap: [e1.ap.gesamt > 0, e2.ap.gesamt - e1.ap.gesamt, e2.ap.ausgegeben - e1.ap.ausgegeben],
+      waffe: H.heldNormieren(ohneWaffe).kampf.waffe,
+      kosten: ['Paralysis starr wie Stein', 'Psychostabilis', 'Gardianum Zauberschild', 'Visibili Vanitar', 'Totes handle!', 'Zagibu Ubigaz', 'Ecliptifactus Schattenkraft', 'Animatio stummer Diener'].map(kosten),
+      leer: [...H.zauberDaten.values()].filter((z) => !z.kosten || /^(speziell|siehe)/i.test(z.kosten)).map((z) => z.name),
+    };
+  });
+  assert.deepEqual(r.eig, [[14, 15, 16], [14, 15, 16]]);
+  assert.deepEqual(r.ap, [true, 0, 0]);
+  assert.equal(r.waffe, '');
+  assert.deepEqual(r.kosten, [11, 8, 3, 4, 8, 2, 5, 12]);
+  assert.ok(r.leer.length <= 14, r.leer.join(', '));
+});
+
+
+test('1.154: Gezielter Stich und Todesstoß mit eigenem Namen, Schildzuschlag nur mit großem Schild', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, lauf = (man, neben, nebenName) => {
+      const h = H.neuerHeld('S'); for (const k of Object.keys(h.eig)) h.eig[k].start = 14;
+      for (const n of ['Finte', 'Gezielter Stich', 'Todesstoß', 'Schildkampf I', 'Schildkampf II']) h.sf[n] = {};
+      h.kampf.talente.Dolche = { taw: 12, at: 6 }; h.kampf.nk = [{ id: 'd', name: 'Dolch', talent: 'Dolche', tp: '1W6+1', tpkk: '12/5', wmAt: 0, wmPa: -1, ini: 0, dk: 'H' }];
+      Object.assign(h.kampf, { waffe: 'd', neben, nebenName });
+      try { const w = H.kampfProbe(h, { mod: 0, man, x: 0, rs: 0, p: [], sf: {}, art: 'AT', waffeId: 'd', talent: 'Dolche', aw: { art: 0, fk: 0, nah: false } }, () => 0.3); return JSON.stringify(w); } catch (e) { return `Fehler: ${e.message}`; }
+    };
+    return [lauf(4, 'keine', ''), lauf(13, 'keine', ''), lauf(4, 'Schild', 'Großschild (Reiterschild)')];
+  });
+  for (const [i, n] of [[0, 'Gezielter Stich'], [1, 'Todesstoß'], [2, 'Gezielter Stich']]) { assert.ok(!r[i].startsWith('Fehler'), r[i]); assert.match(r[i], new RegExp(`${n}: Grunderschwernis`)); }
+  assert.doesNotMatch(r[0], /mit Schild/); assert.match(r[2], /mit Schild/);
+});

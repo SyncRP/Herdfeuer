@@ -2380,8 +2380,10 @@ function oc(e) {
     n = Ks(berechneWerte(t), t),
     r = Vs(t).ap;
   return (
-    (t.ap.gesamt += n),
-    (t.ap.ausgegeben += r),
+    // 1.154: schon gebuchte Erschaffungs-AP zählen beim zweiten Abschluss nicht noch einmal
+    (t.ap.gesamt += n - (t.ers.gebucht?.n ?? 0)),
+    (t.ap.ausgegeben += r - (t.ers.gebucht?.r ?? 0)),
+    (t.ers.gebucht = { n, r }),
     (t.energie = { lep: null, aup: null, asp: null, kap: null }),
     (t.ers.fertig = !0),
     (t.ers.schritt = 2),

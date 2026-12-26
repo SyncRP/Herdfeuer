@@ -1023,7 +1023,7 @@ function hi(e, t, n, r, i, a, o) {
         break;
       case 4:
       case 13: {
-        let e = r === 4 ? `Gezielter Stich` : `Todesstoß`,
+        let mn = r === 4 ? `Gezielter Stich` : `Todesstoß`,
           t = r === 4 ? 4 : 8,
           n = i.rs ?? 0,
           a = i.sw ?? 0;
@@ -1035,8 +1035,8 @@ function hi(e, t, n, r, i, a, o) {
         zz && ((s.zone = zo), o.z(`auf bestimmte Zone (halber Zuschlag, halber Zonen-RS)`, mitVorzeichen(-zz)));
         sm && o.z(`mit Schild (WdS S. 70)`, `−2`);
         ((s.erschw = t + (zz ? 0 : Math.floor(n / 2 + 0.5)) + zz + sm + a + c),
-          (s.name = e),
-          o.z(`${e}: Grunderschwernis`, mitVorzeichen(-t)),
+          (s.name = mn),
+          o.z(`${mn}: Grunderschwernis`, mitVorzeichen(-t)),
           zz || o.z(
             `halber RS des Gegners (${n})`,
             mitVorzeichen(-Math.floor(n / 2 + 0.5)),

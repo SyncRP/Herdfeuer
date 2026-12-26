@@ -1,0 +1,125 @@
+// Herdfeuer – alles, was genau einmal zählen darf: Post vom Meister, Einträge bei Gegnern, Gerätewechsel (seit 1.154)
+import { jsx, alleHelden, partyDaten, partyEigenenHeldSenden, partyServer, partySitzung, signal, useEffect, zeigeMeldung } from '../app.js';
+import { meineUid } from './party.js';
+
+const meister = () => partySitzung.value?.rolle === `meister`,
+  gleich = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+// --- Post vom Meister: die Kennung steht im Helden, damit nichts doppelt zählt, auch ohne Netz ---
+const istErledigt = (h, id) => !!h?.verw?.erledigt?.includes(id),
+  /** im veränderten Helden vermerken; „Rückgängig“ nimmt den Vermerk mit zurück */
+  erledigen = (h, id) => (h.verw.erledigt = [id, ...(h.verw.erledigt ?? []).filter((x) => x !== id)].slice(0, 120));
+/** Räumt Erledigtes auf dem Server weg, sobald wieder eine Verbindung besteht */
+function ErledigtWache() {
+  let s = partySitzung.value,
+    d = partyDaten.value,
+    h = s?.rolle === `spieler` ? alleHelden.value.find((x) => x.id === s.heldId) : null,
+    rest = h
+      ? [
+          ...Object.keys(d?.aktionen?.[h.id] ?? {}).filter((id) => istErledigt(h, id)).map((id) => [`aktionen/${h.id}/${id}`, null]),
+          ...Object.keys(d?.belohnungen?.[h.id] ?? {}).filter((id) => istErledigt(h, id)).map((id) => [`belohnungen/${h.id}/${id}`, id]),
+        ]
+      : [];
+  useEffect(() => {
+    if (!rest.length) return;
+    let tun = () =>
+        rest.forEach(([p, bel]) =>
+          partyServer.value
+            .setzen(s.code, p, null)
+            .then(() => bel && partyServer.value.ergaenzen(s.code, `verlauf/${bel}`, { angenommen: Date.now() }))
+            .catch(() => {}),
+        ),
+      erst = setTimeout(tun, 1500),
+      uhr = setInterval(tun, 8000);
+    return () => (clearTimeout(erst), clearInterval(uhr));
+  }, [rest.map(([p]) => p).join()]);
+  return null;
+}
+
+// --- Gegner ändern: der Reihe nach und immer auf dem neuesten Stand ---
+let schlange = Promise.resolve();
+const eigene = {};
+/** Neuester Stand eines Gegners samt eigener Änderung, die der Server noch nicht gemeldet hat */
+function gegnerStand(id) {
+  let da = partyDaten.value?.kampf?.gegner?.[id] ?? null,
+    e = eigene[id];
+  if (!e || e.code !== partySitzung.value?.code) return da;
+  if (gleich(da, e.vorher)) return e.wert;
+  delete eigene[id];
+  return da;
+}
+/** `fn` bekommt den neuesten Gegner und gibt den veränderten zurück (null = nichts tun) */
+function gegnerAendern(id, fn) {
+  let code = partySitzung.value.code,
+    lauf = schlange.then(async () => {
+      let g = gegnerStand(id),
+        n = g && fn(structuredClone(g));
+      if (!n) return null;
+      let vorher = partyDaten.value?.kampf?.gegner?.[id] ?? null;
+      await partyServer.value.setzen(code, `kampf/gegner/${id}`, n);
+      gleich(partyDaten.value?.kampf?.gegner?.[id], vorher) && (eigene[id] = { code, vorher, wert: n });
+      return n;
+    });
+  schlange = lauf.catch(() => {});
+  return lauf;
+}
+
+// --- Neues Gerät: der Platz in der Party gehört noch der alten Kennung ---
+const fremdesGeraet = signal(null);
+async function geraetMelden(code, heldId, held) {
+  if (fremdesGeraet.value?.code === code && fremdesGeraet.value.heldId === heldId) return;
+  fremdesGeraet.value = { code, heldId };
+  let uid = await meineUid();
+  await partyServer.value
+    .setzen(code, `wuerfe/geraet-${uid.slice(0, 12)}-${Date.now().toString(36)}`, { uid, t: Date.now(), art: `geraet`, heldId, name: held, text: `${held} meldet sich mit einem neuen Gerät an.` })
+    .catch(() => {});
+}
+function GeraetWache() {
+  let s = partySitzung.value,
+    d = partyDaten.value,
+    f = fremdesGeraet.value,
+    wartet = !!f && f.code === s?.code && f.heldId === s?.heldId,
+    frei = wartet && !!d && !d.mitglieder?.[f.heldId],
+    anfragen = Object.entries(d?.geraete ?? {}),
+    antwort = async ([id, a], ja) => {
+      let v = partyServer.value;
+      try {
+        ja && (await v.setzen(s.code, `mitglieder/${a.heldId}`, null));
+        for (let [x, b] of anfragen) (x === id || b.heldId === a.heldId) && (await v.setzen(s.code, `wuerfe/${x}`, null));
+      } catch (e) {
+        zeigeMeldung(e.message, !1);
+      }
+    };
+  useEffect(() => {
+    if (!frei) return;
+    fremdesGeraet.value = null;
+    partyEigenenHeldSenden();
+  }, [frei]);
+  if (meister() && anfragen.length) {
+    let a = anfragen[0];
+    return jsx(`div`, { class: `angriff-post geraet-post`, role: `alert`, children: [
+      jsx(`b`, { children: `${a[1].name} meldet sich mit einem neuen Gerät an` }),
+      jsx(`div`, { class: `small`, children: `Lass es zu, wenn dein Spieler das Handy gewechselt oder sich neu angemeldet hat. Das alte Gerät kann dann nichts mehr senden.` }),
+      jsx(`div`, { class: `row angriff-knoepfe`, children: [jsx(`button`, { class: `btn`, onClick: () => antwort(a, !0), children: `Zulassen` }), jsx(`button`, { class: `btn ton`, onClick: () => antwort(a, !1), children: `Ablehnen` })] }),
+    ] });
+  }
+  return wartet && !frei
+    ? jsx(`div`, { class: `angriff-post warte`, role: `status`, children: [jsx(`b`, { children: `Dieses Gerät ist in der Party noch nicht zugelassen` }), jsx(`div`, { class: `small`, children: `Der Meister sieht deine Anfrage und kann das Gerät zulassen. Bis dahin kommen deine Werte bei ihm nicht an.` })] })
+    : null;
+}
+
+// --- Doppeltipp: derselbe Knopf reagiert erst nach einem Augenblick wieder ---
+let letzter = { el: null, t: 0 };
+globalThis.addEventListener?.(
+  `click`,
+  (e) => {
+    let el = e.target?.closest?.(`button.btn`),
+      jetzt = Date.now();
+    if (!el) return;
+    if (el === letzter.el && jetzt - letzter.t < 400 && e.isTrusted) return (e.stopPropagation(), e.preventDefault());
+    letzter = { el, t: jetzt };
+  },
+  !0,
+);
+
+export { ErledigtWache, GeraetWache, erledigen, fremdesGeraet, gegnerAendern, gegnerStand, geraetMelden, istErledigt };

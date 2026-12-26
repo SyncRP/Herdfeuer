@@ -6,6 +6,7 @@ import { RechenSchritte } from '../kern/proben.js';
 import { EIGENSCHAFTEN, ZONEN, zauberDaten } from '../kern/werte.js';
 import { G, ModWahl, SchalterFeld, Sheet, SymbolBild, schadenSymbol, WurfErgebnis, probe3W20 } from './bausteine.js';
 import { Q } from './held.js';
+import { gegnerAendern, istErledigt } from './einmal.js';
 import { fensterAngriff } from './heldangriff.js';
 import { KampfProbe, KampfRuf, Wl, gefuehrteWaffe } from './kampf.js';
 import { begleiterGegner, beglKampfId, beglOffen, beglTeilen } from './begleiterkampf.js';
@@ -179,14 +180,22 @@ function HeldAngriff({ h, id, a, k }) {
     v = tp > 0 ? trefferAuf(g, { tp, sp: !!a.schaden?.sp, tpA: !!a.schaden?.tpA, krit: !!a.krit, fern: !!a.fern, erz: a.element === `Erz` }) : null,
     folge = a.element && tp > 0 ? elementFolge(a.element, tp, a.p || 0) : { proben: [] },
     zusatz = folge.proben.filter((q, i) => proben[i] && !proben[i].ok).map((q) => q.folge),
+    [laeuft, setLaeuft] = useState(!1),
+    schaden = { tp, sp: !!a.schaden?.sp, tpA: !!a.schaden?.tpA, krit: !!a.krit, fern: !!a.fern, erz: a.element === `Erz` },
     eintragen = () => {
-      let n = v ? v.g : { ...g };
+      setLaeuft(!0);
+      let erg = v;
       let neu = [...(effAn && eff ? [{ ...eff, name: a.n }] : []), ...zusatz].map((x) => ({ ...x, ab: k.kr || 1 }));
-      neu.length && (n.effekte = [...Object.values(g.effekte ?? {}).filter((x) => x && !neu.some((y) => y.name === x.name)), ...neu]);
-      kampfSetzen(`kampf/gegner/${a.ziel}`, n)
+      // 1.154: auf dem neuesten Stand rechnen, auch wenn zwei Helden denselben Gegner treffen
+      gegnerAendern(a.ziel, (jetzt) => {
+        erg = tp > 0 ? trefferAuf(jetzt, schaden) : null;
+        let n = erg ? erg.g : jetzt;
+        neu.length && (n.effekte = [...Object.values(jetzt.effekte ?? {}).filter((x) => x && !neu.some((y) => y.name === x.name)), ...neu]);
+        return n;
+      })
         .then(() => kampfSetzen(pfad, null))
-        .then(() => zeigeMeldung([v && `${g.name}: ${v.sp} SP, LeP ${v.lep}`, v?.wunden && `${v.wunden === 1 ? `1 Wunde` : `${v.wunden} Wunden`}`, effAn && `${a.n} wirkt`, ...zusatz.map((x) => x.name)].filter(Boolean).join(`, `), !1))
-        .catch(meldeFehler);
+        .then(() => zeigeMeldung([erg && `${g.name}: ${erg.sp} SP, LeP ${erg.lep}`, erg?.wunden && `${erg.wunden === 1 ? `1 Wunde` : `${erg.wunden} Wunden`}`, effAn && `${a.n} wirkt`, ...zusatz.map((x) => x.name)].filter(Boolean).join(`, `), !1))
+        .catch((e) => (setLaeuft(!1), meldeFehler(e)));
     };
   return jsx(`div`, { class: `offener-angriff held` + (ab ? (ab.ok ? ` ok` : ` bad`) : ``), children: [
     kopf,
@@ -227,7 +236,7 @@ function HeldAngriff({ h, id, a, k }) {
         !alleW && jsx(`button`, { class: `btn txt`, onClick: () => setAlleW(!0), children: `Weitere Werte ändern` }),
         jsx(Q, { l: `Dauer in Kampfrunden (999 = bis Kampfende)`, v: eff.rest, set: (n) => setEff({ ...eff, rest: n }), min: 1, max: 999 }),
       ] }),
-      jsx(`button`, { class: `btn block`, style: `margin-top:10px`, disabled: !v && !effAn && !zusatz.length, onClick: eintragen, children: `Bei ${g.name} eintragen` }),
+      jsx(`button`, { class: `btn block`, style: `margin-top:10px`, disabled: laeuft || (!v && !effAn && !zusatz.length), onClick: eintragen, children: `Bei ${g.name} eintragen` }),
     ] }),
     jsx(`button`, { class: `btn txt`, onClick: weg, children: ab?.ok ? `Fertig` : a.zauber ? `Ohne Eintrag beenden` : `Ohne Schaden beenden` }),
   ] });
@@ -432,7 +441,7 @@ function KampfAbfragen() {
     // nur im laufenden Kampf, sonst bliebe die Meldung nach dem Ende stehen
     spieler = !!s && s.rolle !== `meister` && !!s.heldId && !!k?.aktiv,
     richtig = h?.id === s?.heldId,
-    alle = Object.entries((spieler && partyDaten.value?.aktionen?.[s.heldId]) || {}).filter(([id, a]) => !ausgeblendet.value[id] && ((a?.art === `angriff` && !angriffAlt(a, k)) || a?.art === `schaden` || (a?.art === `heldAngriff` && !a.zauber && !a.schaden && id !== fensterAngriff.value))).sort((x, y) => x[1].t - y[1].t),
+    alle = Object.entries((spieler && partyDaten.value?.aktionen?.[s.heldId]) || {}).filter(([id, a]) => !ausgeblendet.value[id] && !istErledigt(h, id) && ((a?.art === `angriff` && !angriffAlt(a, k)) || a?.art === `schaden` || (a?.art === `heldAngriff` && !a.zauber && !a.schaden && id !== fensterAngriff.value))).sort((x, y) => x[1].t - y[1].t),
     abgewehrt = alle.filter(([, a]) => a.abwehr?.ok);
   // 1.148.2: „Abgewehrt“ verschwindet nach ein paar Sekunden von selbst; die Zeit läuft ab der Anzeige, denn die Uhren der Geräte gehen verschieden
   useEffect(() => {
@@ -484,7 +493,7 @@ function KampfAbfragen() {
       titel: `${a.beglName ? `${a.beglName}: ` : ``}Treffer: ${a.tp} ${a.tpA ? `TP(A)` : `TP`}${a.zone >= 0 ? ` · ${ZONEN[a.zone]}` : ``}`,
       text: [a.text, a.rs ? `Dein Rüstungsschutz wird abgezogen.` : `Ohne Rüstungsschutz.`, !richtig && `Wechsle zu deinem Party-Helden, um zu antworten.`, mehr].filter(Boolean).join(` · `),
       children: richtig && jsx(`div`, { class: `row angriff-knoepfe`, children: [
-        knopf(`Übernehmen`, () => { try { trefferNehmen(h, a); weg(id); } catch (e) { meldeFehler(e); } }),
+        knopf(`Übernehmen`, () => { try { trefferNehmen(h, a, id); weg(id); } catch (e) { meldeFehler(e); } }),
         knopf(`Verwerfen`, () => weg(id), !0),
       ] }),
     }, id),

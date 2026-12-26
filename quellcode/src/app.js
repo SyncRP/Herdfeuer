@@ -7,7 +7,8 @@ import { SchutzgeistBlock, ZauberHalten, ZauberUnterbrechen } from './seiten/zau
 import { beschwoerungZahlen, bindbar, bundsaenger, dienstKosten, druidenrache, nachtBindung, ottaBeginnen, racheZurueck, skelettKosten } from './kern/beschwoerung.js';
 import { blutErlaubt, blutRitual, blutVorrat, blutZahlen, istBeschwoerung } from './kern/blutmagie.js';
 import { ZIEL_STUFEN, folgeZuschlag, istMetall, kraftkontrolleMoeglich, metallMalus, zauberRep } from './kern/repraesentation.js';
-import { kostenRep } from './kern/magie.js';
+import { kostenAuswerten, kostenRep } from './kern/magie.js';
+import { impEigSetzen } from './seiten/einlesen.js';
 import { ODUN } from './daten/odun.js';
 import { RITUALE, ritualVon, ritualKosten } from './daten/rituale.js';
 import { ZAUBER_VARIANTEN } from './daten/zaubervarianten.js';
@@ -27,6 +28,7 @@ import { SCHIRM } from './daten/meisterschirm.js';
 import { WESEN } from './daten/bestiarium.js';
 // Rechenkern (seit 1.93.3 in src/kern/)
 import * as gegnerKern from './kern/gegner.js';
+import { ErledigtWache, GeraetWache, gegnerAendern, fremdesGeraet, geraetMelden, istErledigt } from './seiten/einmal.js';
 import { KartenEntfernung } from './seiten/kartenwerk.js';
 import { ZielWahl, angriffMelden, gegnerMR, zielFrisch, zielGegner, zielOffen } from './seiten/heldangriff.js';
 const { zauberAufGegner } = gegnerKern;
@@ -3394,6 +3396,9 @@ function Eo() {
         ]
       : void 0,
     fertig = () => {
+      // 1.154: ein Doppeltipp schickt den Zauber nur einmal
+      if (fertigVon === _) return;
+      _ && (fertigVon = _);
       magisch && !x && (kostenJetzt > 0 ? buchen() : imKampf(t) && heldAendern((h) => handlungBuchen(h, k === `zau` ? zauberDauerAkt() : 2), { art: `Kampf`, text: `${Te}: Aktion verbraucht` }));
       if (zg) {
         let s0 = sch[0],
@@ -7781,7 +7786,8 @@ var ef = `dsa41.party`,
 
 
 function cf() {
-  (sf?.(), (sf = null), (partyDaten.value = null));
+  // 1.154: nach jedem Wechsel der Party den Helden neu senden
+  (sf?.(), (sf = null), (partyDaten.value = null), (vf = ``), (statWarten = 0));
   let e = partySitzung.value;
   e?.rolle === `meister` && meisterKennungSichern(e.code);
   e
@@ -7846,7 +7852,7 @@ var hf = computed(() => {
   let e = partySitzung.value;
   return !e || e.rolle !== `spieler` || !e.heldId
     ? []
-    : Object.values(partyDaten.value?.belohnungen?.[e.heldId] ?? {}).sort(
+    : Object.values(partyDaten.value?.belohnungen?.[e.heldId] ?? {}).filter((b) => !istErledigt(alleHelden.value.find((h) => h.id === e.heldId), b?.id)).sort(
         (e, t) => e.t - t.t,
       );
 });
@@ -7856,7 +7862,8 @@ var vf = ``,
   statWarten = 0,
   yf;
 
-function partyEigenenHeldSenden() {
+function partyEigenenHeldSenden(neu = !1) {
+  neu === !0 && (vf = ``);
   let e = partySitzung.value;
   if (!e || e.rolle !== `spieler` || !e.heldId) return;
   let t = alleHelden.value.find((t) => t.id === e.heldId);
@@ -7883,15 +7890,18 @@ function partyEigenenHeldSenden() {
           v: __APP_VERSION__,
         }),
       )
-      .catch((e) => {
-        ((vf = ``),
-          (rf.value = {
-            s: `fehler`,
-            text: e?.message || String(e),
-          }));
+      .then(() => (fremdesGeraet.value = null))
+      .catch((x) => {
+        vf = ``;
+        // 1.154: anderes Gerät eingetragen → Meister fragen; ohne Netz später noch einmal
+        if (/401|403|Berechtigung|permission/i.test(String(x?.message))) return geraetMelden(e.code, e.heldId, t.name || `Ein Held`);
+        clearTimeout(yf);
+        yf = setTimeout(partyEigenenHeldSenden, 5000);
+        rf.value = { s: `fehler`, text: x?.message || String(x) };
       }));
 }
 // 1.94: Statistik – zählt jeden W20/W6 dieses Geräts (gesamt und je Kalendertag)
+var fertigVon = null;
 var wirkungKostenNeu = signal(null);
 var WSTAT_KEY = `dsa41.wuerfelstat`,
   wuerfelStat = signal((() => { try { return JSON.parse(localStorage.getItem(WSTAT_KEY) || `null`) ?? { g: { w20: Array(20).fill(0), w6: Array(6).fill(0) }, tage: {} }; } catch { return { g: { w20: Array(20).fill(0), w6: Array(6).fill(0) }, tage: {} }; } })()),
@@ -9560,6 +9570,8 @@ function HauptApp() {
           // 1.151: alle Abfragen im Kampf an einer Stelle, die beim Scrollen oben bleibt
           jsx(KampfAbfragen, {}),
           jsx(KartenEntfernung, {}),
+          jsx(ErledigtWache, {}),
+          jsx(GeraetWache, {}),
           jsx(StartWahl, {}),
           !n.ers.fertig &&
             offeneSicht.value !== `ers` &&
@@ -10237,6 +10249,8 @@ var Rm = document.getElementById(`app`);
 // Test-Schnittstelle (nur mit ?test in der Adresse)
 /[?&]test\b/.test(location.search) &&
   (globalThis.__herdfeuer = {
+    // 1.154
+    kostenAuswerten, impEigSetzen, erschaffungAbschluss: oc, heldNormieren: or, gegnerAendern, partyNorm,
     // 1.149: Aktionen je Kampfrunde
     ...aktionenKern,
     // 1.141: Kampfrunde vom Meister, Spalten am Laptop

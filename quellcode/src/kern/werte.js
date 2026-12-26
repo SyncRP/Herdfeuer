@@ -1265,6 +1265,8 @@ function or(e) {
         ...e.kampf[n],
       };
   }
+  // 1.154: ohne Hauptwaffe steht hier leerer Text, nie null
+  e.kampf.waffe ??= ``;
   if (!e.ers) e.ers = Qn(!0);
   else {
     let t = Qn();
@@ -1447,7 +1449,7 @@ function effekteNachfuehren(h) {
       let id = `eff-${x.id}-${i}`;
       h.kampf.nk.some((w) => w.id === id) || h.kampf.nk.push({ id, name, talent: `Raufen`, tp, tpkk: ``, ini: 0, wmAt: 0, wmPa: 0, bf: null, dk: `H`, gewicht: 0, notiz: `Echte TP; ${x.name}`, spez: !1, fuehrung: `normal`, pers: { at: !1, pa: !1, ini: !1 }, talent2: ``, effekt: x.id });
     });
-    String(h.kampf.waffe ?? ``).startsWith(`eff-`) && !h.kampf.nk.some((w) => w.id === h.kampf.waffe) && (h.kampf.waffe = h.kampf.nk[0]?.id ?? null);
+    String(h.kampf.waffe ?? ``).startsWith(`eff-`) && !h.kampf.nk.some((w) => w.id === h.kampf.waffe) && (h.kampf.waffe = h.kampf.nk[0]?.id ?? ``);
   }
   let soll = new Map();
   for (let x of eff) for (let n of x.sf ?? []) sfDaten.has(n) && soll.set(n, x.id);

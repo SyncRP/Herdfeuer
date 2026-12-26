@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: meister (seit 1.93.4 aus app.js ausgelagert)
+import { GeraetWache } from './einmal.js';
 import { mz } from '../zeichen.js';
 import { effektText } from '../kern/magie.js';
 import { beglOffen } from './begleiterkampf.js';
@@ -792,6 +793,7 @@ function MeisterApp() {
           ],
         }),
       jsx(MeisterNotizSheet, {}),
+      jsx(GeraetWache, {}),
       jsx(BildBubble, {}),
       meldungAktuell.value && jsx(MeldungZeile, {}),
     ],
