@@ -32,6 +32,8 @@ export async function appStarten() {
       const page = await ctx.newPage();
       const fehler = [];
       page.on('pageerror', (e) => fehler.push(`${name}: ${e}`));
+      // Rückfragen der App bestätigen, wenn der Test sie nicht selbst beantwortet
+      page.on('dialog', (d) => setTimeout(() => d.accept().catch(() => {}), 0));
       return { name, ctx, page, fehler, foto: (n) => page.screenshot({ path: `test-results/online-${name}-${n}.png`, fullPage: true }) };
     },
     async beenden() {

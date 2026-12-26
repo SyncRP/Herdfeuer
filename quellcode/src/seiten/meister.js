@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: meister (seit 1.93.4 aus app.js ausgelagert)
+import { tpZerlegen } from '../kern/gegner.js';
 import { GeraetWache } from './einmal.js';
 import { mz } from '../zeichen.js';
 import { effektText } from '../kern/magie.js';
@@ -1686,7 +1687,7 @@ function begleiterAngriff(b, a) {
   let w = Y(20),
     bs = begleiterBestaetigt(w, a.at),
     ok = w === 1 || (w !== 20 && w <= a.at),
-    tp = ok ? _i(a.tp || `1W6`) : null,
+    tp = ok ? _i(tpZerlegen(a.tp || `1W6`).tp || `1W6`) : null,
     summe = tp ? (bs.gluck ? 2 * tp.summe : tp.summe) : 0,
     txt = bs.gluck ? `Glückstreffer! ${summe} TP` : bs.patzer ? `Patzer` : ok ? `Treffer: ${summe} TP` : `daneben`,
     best = bs.w2 != null ? [[`Bestätigung W20`, `${bs.w2} gegen AT ${a.at} – ${w === 1 ? (bs.gluck ? `bestätigt` : `nicht bestätigt, normaler Treffer`) : bs.patzer ? `Patzer bestätigt` : `kein Patzer, nur daneben`}`]] : [];
@@ -1713,6 +1714,8 @@ function begleiterIniWert(b) {
 function begleiterIni(b) {
   let r = begleiterIniWert(b);
   begleiterWurf(b, `Initiative`, `INI ${r.summe}`, [], [r.zeile]);
+  // 1.155: im laufenden Kampf gilt der Wurf auch in der Zugfolge
+  aktHeld.value?.kampf?.kr?.ini != null && heldAendern((h) => { let z = (h.begleiter ?? []).find((x) => x.id === b.id); z && (z.kini = { v: r.summe, t: h.kampf.lage?.t ?? 0 }); });
 }
 
 function BegleiterKarte({ b: b0, i, setze, loesche }) {
@@ -1753,7 +1756,7 @@ function BegleiterKarte({ b: b0, i, setze, loesche }) {
         class: `begl-aktionen`,
         children: [
           ...(b.at ?? []).map((a, j) => jsx(`button`, { class: `btn`, onClick: () => (kampfGegner(aktHeld.value).length ? (beglOffen.value = { id: b.id, nr: j }) : begleiterAngriff(b, a)), children: [a.n, jsx(`small`, { children: ` AT ${a.at} · ${a.tp}` })] }, j)),
-          b.pa > 0 && jsx(`button`, { class: `btn ton`, onClick: () => begleiterParade(b), children: `Parade ${b.pa}` }),
+          b.pa > 0 && jsx(`button`, { class: `btn ton`, onClick: () => (kampfGegner(aktHeld.value).length ? (beglOffen.value = { id: b.id, nr: -1 }) : begleiterParade(b)), children: `Parade ${b.pa}` }),
           b.ini && jsx(`button`, { class: `btn ton`, onClick: () => begleiterIni(b), children: `INI würfeln` }),
         ],
       }),

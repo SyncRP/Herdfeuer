@@ -1,4 +1,5 @@
 // Herdfeuer – Oberfläche: status (seit 1.93.4 aus app.js ausgelagert)
+import { ZielSenden } from './zielsenden.js';
 import { mz } from '../zeichen.js';
 import { EFFEKT_KATALOG } from '../daten/effektkatalog.js';
 import { ZAUBER_DATEN } from '../daten/zauber.js';
@@ -3030,9 +3031,12 @@ function RitualWirkung({ k, p = 0, w = 0 }) {
     [lep, setLep] = useState(start),
     [fertig, setFertig] = useState([]),
     effekte = (k.eff ?? [k.n]).filter((n) => EFFEKT_KATALOG[n]);
-  if (!k.lep && !effekte.length) return null;
+  // 1.155: Rituale gegen Gegner (z. B. Hexenschuss) gehen mit Ziel an den Meister
+  let ziel = [`Hexenfluch`, `Schamanenritual`].includes(k.t) || /\b(TP|SP)\b/.test(k.w ?? ``) ? jsx(ZielSenden, { name: k.n, wirkung: k.w ?? ``, p, w, k: `RkP*` }) : null;
+  if (!k.lep && !effekte.length) return ziel;
   let heilen = (id, name, fn) => jsx(`button`, { class: `btn ton`, style: `margin:6px 6px 0 0`, disabled: fertig.includes(id) || lep <= 0, onClick: () => { heldAendern(fn, { art: `LeP`, text: `${k.n}: ${name} +${lep} LeP` }); setFertig([...fertig, id]); }, children: fertig.includes(id) ? mz(`${name} ✓`) : `${name} +${lep} LeP` }, id);
   return jsx(`div`, { class: `wirkung-block`, style: `margin-top:10px`, children: [
+    ziel,
     ...effekte.map((n) => jsx(KatalogWirkung, { wk: { name: n, p, k: `RkP*` }, zfw: w }, n)),
     k.lep && jsx(`div`, { children: [
       jsx(`div`, { class: `row`, style: `align-items:center;margin-top:6px`, children: [jsx(`span`, { class: `small grow`, children: k.lep === `0` ? `Zu heilende LeP (vorher angesagt)` : `Heilung in LeP` }), jsx(Zaehler, { value: lep, onChange: setLep, min: 0, max: 99 })] }),
@@ -4965,6 +4969,7 @@ function vl({ af: e, onClose: t }) {
                 },
                 children: `Ladung auslösen`,
               }),
+              ausgeloest && e.spruch && jsx(ZielSenden, { name: e.spruch, wirkung: zauberDaten.get(e.spruch)?.wirkung ?? ``, wd: zauberDaten.get(e.spruch)?.wd ?? ``, p: e.zfp ?? 0, w: e.zfp ?? 0 }),
               ausgeloest && e.spruch && EFFEKT_KATALOG[e.spruch] && jsx(`div`, { class: `wirkung-block`, style: `margin-top:10px`, children: jsx(KatalogWirkung, { wk: { name: e.spruch, p: e.zfp ?? 0, k: `ZfP*` }, zfw: e.zfp ?? 0, bezahlt: !0 }) }),
               ausgeloest && e.spruch && !EFFEKT_KATALOG[e.spruch] && jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `${e.spruch}: ${zauberDaten.get(e.spruch)?.wirkung ?? `Wirkung laut Buch`} (ZfP* ${e.zfp ?? 0})` }),
               jsx(`div`, {

@@ -1,9 +1,14 @@
 // Herdfeuer – Oberfläche: kampf (seit 1.93.4 aus app.js ausgelagert)
+import { zielSchritt } from './kartenwerk.js';
+import { sicherSenden } from './einmal.js';
+import { berechneWerte } from '../kern/werte.js';
+import { aktionBuchen } from '../kern/aktionen.js';
+import { AM_BODEN, waffenlosFolge } from '../kern/kampf.js';
 import { entfernungKarte, entfernungVonHand } from './kartenwerk.js';
 import { Zeichen, kachel, mz } from '../zeichen.js';
 import { istMetall } from '../kern/repraesentation.js';
 import { BegleiterAktionen, beglKampfId, begleiterIniSetzen, kampfBegleiter } from './begleiterkampf.js';
-import { AngriffStand, ZielWahl, zielFrisch, fensterAngriff, kampfZiel, zielOffen, angriffLoeschen, angriffMelden, angriffStand, schadenMelden, zielGegner } from './heldangriff.js';
+import { AngriffStand, ZielWahl, zielFrisch, fensterAngriff, kampfZiel, zielOffen, angriffLoeschen, angriffMelden, angriffStand, kampfGegner, meldeDaten, schadenMelden, weitereZiele, zielGegner, zielLage } from './heldangriff.js';
 import {
   meldungAktuell,
   $l,
@@ -612,6 +617,11 @@ function Hl({ def: e, p: t, setP: n }) {
   });
 }
 
+/** Warnung, wenn der Held laut Regel nicht mehr handeln kann (WdS S. 56) */
+function kampfUnfaehig(h) {
+  let w = berechneWerte(h);
+  return w.lep <= 0 ? `Lebensenergie ${w.lep}: Du bist bewusstlos.` : w.lep <= 5 && regelAn(h, `NiedrigLE`) ? `Lebensenergie ${w.lep}: Du bist kampfunfähig.` : w.aup <= 0 && w.aupMax > 0 ? `Ausdauer 0: Du bist kampfunfähig.` : ``;
+}
 function KampfProbe({ anf: e, onClose: t }) {
   let e0 = e;
   let n = aktHeld.value;
@@ -620,18 +630,24 @@ function KampfProbe({ anf: e, onClose: t }) {
   // 1.151: „wieder“ = ein Angriff, dessen Fenster geschlossen wurde, bevor der Schaden gewürfelt war
   let ag = e?.angriff,
     wieder = e?.wieder,
+    schild = aktHeld.value?.kampf?.neben === `Schild`,
+    // 1.155: gegen Geschosse ist nur die Schildparade möglich, ihre Erschwernis ist vorbelegt (WdS S. 98)
+    vorSchild = e?.art === `PA` && !!ag?.fern && schild,
     [r, i] = useState(ag?.mod ?? 0),
-    [a, o] = useState(0),
-    [s, c] = useState({}),
+    [a, o] = useState(vorSchild ? 9 : 0),
+    [s, c] = useState(vorSchild ? { art: ag.wurfwaffe ? 1 : 2, nah: 0 } : {}),
     [l, u] = useState({}),
     [d, f] = useState(ag?.fern ? `3` : `1`),
-    [p, m] = useState(`2`),
+    [p, m] = useState(ag?.wurfwaffe ? `1` : `2`),
     [h, g] = useState(!1),
     [_, v] = useState(!1),
     [y, b] = useState(wieder?.erg ?? null),
     [x, S] = useState(``),
     [C, ee] = useState(wieder?.erg?.schaden?.tp ?? ``),
-    [te, w] = useState(!1),
+    [te, w] = useState(wieder?.erg?.schaden?.tpFaktor === 3),
+    [ueberr, setUeberr] = useState(!1),
+    [mehrHid, setMehrHid] = useState([]),
+    [halbiert, setHalbiert] = useState(!!wieder?.halbiert),
     [gespann, setGespann] = useState(0),
     [T, ne] = useState(!1),
     [re, D] = useState(null),
@@ -651,7 +667,10 @@ function KampfProbe({ anf: e, onClose: t }) {
         b(null),
         S(``),
         D(null),
-        neu === !0 && hid && !angriffStand(hid)?.schaden && angriffLoeschen(hid),
+        neu === !0 && [hid, ...mehrHid].forEach((x) => x && !angriffStand(x)?.schaden && angriffLoeschen(x)),
+        setMehrHid([]),
+        setUeberr(!1),
+        setHalbiert(!1),
         setHid(null),
         setOhneWarten(!1),
         ae(``),
@@ -685,7 +704,11 @@ function KampfProbe({ anf: e, onClose: t }) {
       O === `AT` || O === `PA`
         ? fa(n, O, ue).filter((e) => e.abfrage === `fragen`)
         : [],
-    ge = ii(n);
+    ge = ii(n),
+    // alle gemeldeten Ziele: erst wenn jede Abwehr da ist, wird der Schaden gewürfelt
+    staende = [hid, ...mehrHid].filter(Boolean).map((x) => angriffStand(x)),
+    wartet = staende.some((q) => q && !q.abwehr && !q.ohneAbwehr),
+    offenTreffer = staende.some((q) => q && (q.ohneAbwehr || q.abwehr?.ok === !1));
   return jsx(Sheet, {
     open: !0,
     onClose: () => {
@@ -715,7 +738,9 @@ function KampfProbe({ anf: e, onClose: t }) {
       !y &&
         jsx(Fragment, {
           children: [
-            (O === `AT` || O === `FK`) && jsx(ZielWahl, { held: n }),
+            (O === `AT` || O === `FK`) && jsx(ZielWahl, { held: n, anzahl: O === `AT` && a === 16 ? Math.round(s.g ?? 1) : O === `FK` && P(n, `Eisenhagel`) ? Math.max(1, n.kampf.fkm.hagelZiele || 1) : 1 }),
+            O === `AT` && zielSchritt(n, kampfZiel.value) > 4 && jsx(`div`, { class: `small warn-text`, role: `status`, children: `Laut Karte ist das Ziel ${zielSchritt(n, kampfZiel.value)} Schritt entfernt. Hinlaufen kostet eine Aktion.` }),
+            kampfUnfaehig(n) && jsx(`div`, { class: `hinweis`, role: `alert`, children: `${kampfUnfaehig(n)} Handeln darfst du nur, wenn der Meister es erlaubt.` }),
             O !== `AW` &&
               jsx(Fragment, {
                 children: [
@@ -846,7 +871,7 @@ function KampfProbe({ anf: e, onClose: t }) {
                 style: `margin-top:8px`,
                 children: [
                   jsx(`span`, { class: `grow small`, style: `color:var(--bad)`, children: `Misslungene Ansage: diese Aktion +${n.kampf.ansageMalus} erschwert` }),
-                  jsx(`button`, { class: `btn klein`, onClick: () => heldAendern((e) => { e.kampf.ansageMalus = 0; }, { art: `Kampf`, text: `Orientieren: Erschwernis aus misslungener Ansage aufgehoben` }), children: `Orientiert` }),
+                  jsx(`button`, { class: `btn klein`, onClick: () => heldAendern((e) => { e.kampf.ansageMalus = 0; aktionBuchen(e, `x`); }, { art: `Kampf`, text: `Orientieren: Erschwernis aus misslungener Ansage aufgehoben` }), children: `Orientieren (1 Aktion)` }),
                 ],
               }),
             (O === `AT` || (O !== `FK` && !n.kampf.mpNurAT)) &&
@@ -870,6 +895,7 @@ function KampfProbe({ anf: e, onClose: t }) {
                   ` – einstellen im Reiter „Fernkampf-Mods“`,
                 ],
               }),
+            O === `AT` && jsx(Wl, { t: `Gegner ist überrumpelt`, s: `nur dieser Angriff: AT um 5 erleichtert, keine Parade (WdS S. 58)`, children: jsx(SchalterFeld, { checked: ueberr, onChange: setUeberr, label: `Gegner überrumpelt` }) }),
             jsx(ModWahl, { value: r, onChange: i }),
             x &&
               jsx(`div`, {
@@ -899,23 +925,33 @@ function KampfProbe({ anf: e, onClose: t }) {
                   },
                   hinterhaltFK: _,
                   halb: !!ag?.halb,
+                  ueberr,
+                  lage: [...(e0.lage ?? []), ...(ueberr ? [[`Gegner überrumpelt (WdS S. 58)`, 5]] : []), ...(O === `AT` ? zielLage(n, `AT`) : O === `PA` && ag?.gid ? zielLage(n, `PA`, ag.gid) : [])],
                 };
                 try {
                   let t = gi(n, e);
-                  ag?.fertig?.(t, O);
-                  let zg = (O === `AT` || O === `FK`) && t.treffer ? zielGegner(n) : null;
+                  // Gegenhalten und Windmühle treffen den Angreifer (WdS S. 68f.)
+                  let gegen = O === `PA` && t.ok && ag?.gid && (t.meld?.gegenhalten || t.meld?.windmuehle) ? ag.gid : ``,
+                    besser = t.meld?.gegenhalten && t.ok ? t.meld.rest + Math.max(0, (n.kampf.kr.ini ?? 0) - (ag?.ini ?? 0)) >= (ag?.rest ?? 0) + Math.max(0, (ag?.ini ?? 0) - (n.kampf.kr.ini ?? 0)) : !0,
+                    zg = gegen ? zielGegner(n, gegen) : (O === `AT` || O === `FK`) && t.ok ? zielGegner(n) : null;
+                  // berittener Sturmangriff: zusätzliche TP (WdS S. 103)
+                  e0.tpPlus && t.schaden && (t.schaden = { ...t.schaden, wuchtTP: (t.schaden.wuchtTP || 0) + e0.tpPlus });
+                  setHalbiert(!besser);
+                  ag?.fertig?.(t, O, t.meld?.gegenhalten && t.ok ? (besser ? `held` : `gegner`) : ``);
+                  w(t.schaden?.tpFaktor === 3);
                   zg &&
                     (setHName(zg.name),
-                    setHid(angriffMelden(n, {
-                      n: de || fe,
+                    ((ids) => (setHid(ids[0]), setMehrHid(ids.slice(1))))([gegen || kampfZiel.value, ...(gegen ? [] : weitereZiele.value.slice(0, (O === `FK` && P(n, `Eisenhagel`) ? n.kampf.fkm.hagelZiele || 1 : t.meld?.ziele ?? 1) - 1))].map((zid) => angriffMelden(n, {
+                      n: O === `AT` && a === 21 ? n.kampf.nebenName || `Parierwaffe` : O === `AT` && a === 24 ? `Schild` : de || fe,
                       fern: O === `FK`,
                       krit: !!t.kritisch,
                       halb: /KRITISCHER TREFFER|Glückliche Attacke/.test(t.text),
-                      finte: Number(/PA \+(\d+)/.exec(t.text)?.[1]) || 0,
+                      ...meldeDaten(t),
+                      ...(t.meld?.gegenhalten ? { ohneAbwehr: !0 } : t.meld?.windmuehle ? { finte: (ag?.mod || 0) + (ag?.plus || 0) } : {}),
                       text: (t.text.split(` – `).slice(1).join(` – `) || ``).slice(0, 220),
                       // damit sich der Schaden auch nach dem Schließen oder Neuladen würfeln lässt
-                      wurf: JSON.parse(JSON.stringify({ art: O, wahl: e0.wahl, erg: { titel: t.titel, ok: !0, treffer: !0, text: t.text, wuerfel: t.wuerfel, schaden: t.schaden } })),
-                    })));
+                      wurf: JSON.parse(JSON.stringify({ art: O, wahl: e0.wahl, halbiert: !besser, erg: { titel: t.titel, ok: !0, treffer: !0, text: t.text, wuerfel: t.wuerfel, schaden: t.schaden } })),
+                    }, zid))));
                   (zielFrisch(),
                     b(t),
                     (letzterWurf.value = t),
@@ -940,17 +976,18 @@ function KampfProbe({ anf: e, onClose: t }) {
               e: y,
             }),
             hid && jsx(AngriffStand, { id: hid, name: hName }),
-            hid && angriffStand(hid) && !angriffStand(hid).abwehr && !ohneWarten && !re && jsx(`button`, { class: `btn txt`, onClick: () => setOhneWarten(!0), children: `Nicht warten, Schaden würfeln` }),
+            mehrHid.map((x) => jsx(AngriffStand, { id: x, name: angriffStand(x)?.zielName ?? `Gegner` }, x)),
+            hid && y.schaden && wartet && !ohneWarten && !re && jsx(`button`, { class: `btn txt`, onClick: () => setOhneWarten(!0), children: `Nicht warten, Schaden würfeln` }),
             y.schaden &&
               !re &&
-              (!hid || ohneWarten || angriffStand(hid)?.abwehr?.ok === !1) &&
+              (!hid || ohneWarten || (!wartet && offenTreffer)) &&
               jsx(`div`, {
                 class: `card`,
                 style: `background:var(--surface2);box-shadow:none`,
                 children: [
                   jsx(`div`, {
                     class: `small muted`,
-                    children: `Treffer! Trefferpunkte (Ausdruck der Waffe, änderbar)`,
+                    children: y.schaden.nurProbe ? `Getroffen. Kein Schaden: Die Trefferpunkte erschweren die GE-Probe des Gegners.` : halbiert ? `Die Attacke des Gegners war besser: halber Schaden, ohne TP/KK.` : `Treffer! Trefferpunkte (Ausdruck der Waffe, änderbar)`,
                   }),
                   jsx(`input`, {
                     class: `f`,
@@ -984,14 +1021,27 @@ function KampfProbe({ anf: e, onClose: t }) {
                     style: `margin-top:10px`,
                     onClick: () => {
                       if (!y?.schaden) return;
-                      let e = vi(n, y.schaden, {
+                      let e;
+                      try {
+                      e = vi(n, y.schaden, {
+                        halbiert,
                         ausdruck: C,
                         hammerVerfehlt: te,
                         gespann,
                         unterWasserHalb: T,
                       });
+                      } catch (f) {
+                        if (f instanceof q) return zeigeMeldung(f.message, !1);
+                        throw f;
+                      }
+                      // Eisenhagel: jedes weitere Geschoss je Ziel macht eigenen Schaden (WdH S. 279)
+                      let je = O === `FK` && P(n, `Eisenhagel`) ? Math.floor((n.kampf.fkm.hagel || 1) / Math.max(1, n.kampf.fkm.hagelZiele || 1)) : 1;
+                      if (je > 1) {
+                        e.weitere = Array.from({ length: je - 1 }, (_, i) => ({ tp: vi(n, y.schaden, { ausdruck: C }).punkte, n: `Geschoss ${i + 2}`, wie: !0 }));
+                        e.text += ` · weitere Geschosse: ${e.weitere.map((q) => q.tp).join(`, `)} TP`;
+                      }
                       (D(e),
-                        setGesendet(!!hid && schadenMelden(hid, { tp: e.punkte + (e.extraTP || 0), tpA: !!y.schaden.tpA, t: Date.now() })),
+                        setGesendet([hid, ...mehrHid].filter((x) => x && !(angriffStand(x)?.abwehr?.ok)).map((x) => schadenMelden(x, y.schaden.nurProbe ? { tp: 0, probe: e.punkte, t: Date.now() } : { tp: e.punkte, tpA: !!e.tpA, ...(e.extraTP || e.weitere ? { extra: [...(e.extraTP ? [{ tp: e.extraTP, n: e.extraName }] : []), ...(e.weitere ?? [])] } : {}), t: Date.now() })).some(Boolean)),
                         (letzterWurf.value = e),
                         heldAendern(() => {}, {
                           art: `Schaden`,
@@ -1049,10 +1099,11 @@ function KampfProbe({ anf: e, onClose: t }) {
               class: `row`,
               style: `margin-top:14px`,
               children: [
-                !(wieder && re) && jsx(`button`, {
+                // 1.155: eine Abwehr zählt, wie sie fällt; Doppelangriff und Klingensturm haben eine weitere Attacke
+                !(wieder && re) && !ag && jsx(`button`, {
                   class: `btn ton grow`,
-                  onClick: () => (wieder ? sheetSchliessen() : oe(!0)),
-                  children: wieder ? `Später` : `Nochmal`,
+                  onClick: () => (wieder ? sheetSchliessen() : y.meld?.teile > 1 && O === `AT` ? (b(null), D(null), setHid(null), setMehrHid([]), setOhneWarten(!1), S(``)) : oe(!0)),
+                  children: wieder ? `Später` : y.meld?.teile > 1 && O === `AT` ? `Nächste Attacke` : `Nochmal`,
                 }),
                 jsx(`button`, {
                   class: `btn grow`,
@@ -1123,7 +1174,7 @@ function KampfrundenAbgleich() {
     if (!h || !lage || (h.kampf.lage?.t === lage.t && h.kampf.lage?.v === lage.v)) return;
     let neu = h.kampf.lage?.t !== lage.t;
     neu && (kampfZiel.value = ``);
-    heldAendern(lageUebernehmen(h, lage, neu).aenderung, { art: `Kampf`, text: neu ? `Der Meister beginnt den Kampf` : `Der Meister ändert die Bedingungen` });
+    heldAendern(lageUebernehmen(h, { ...lage, code: partySitzung.value?.code }, neu).aenderung, { art: `Kampf`, text: neu ? `Der Meister beginnt den Kampf` : `Der Meister ändert die Bedingungen` });
     // den Beginn zeigt schon die Abfrage der Initiative
     neu ? (meldungAktuell.value = null) : zeigeMeldung(`Der Meister hat die Kampfbedingungen geändert.`, !1);
   }, [lage?.t, lage?.v, h?.id]);
@@ -1137,6 +1188,8 @@ function KampfrundenAbgleich() {
   // Der Meister beendet den Kampf für alle
   useEffect(() => {
     if (!k || !geladen || k.aktiv || !laeuft) return;
+    // der Kampf einer anderen Party geht weiter
+    if (h.kampf.lage?.code && h.kampf.lage.code !== partySitzung.value?.code) return;
     let e = Ci(h);
     heldAendern((x) => (e.aenderung(x), lageLoesen(x)), { art: `Kampf`, text: e.text });
     zeigeMeldung(e.text, !1);
@@ -3394,7 +3447,20 @@ function iu({ alsChip, an, onWahl } = {}) {
     [p, m] = useState(0),
     [h, g] = useState(null),
     [_, v] = useState(null),
-    [y, b] = useState(``);
+    [y, b] = useState(``),
+    [hid, setHid] = useState(null),
+    [hName, setHName] = useState(``),
+    [ohne, setOhne] = useState(!1),
+    [klinge, setKlinge] = useState(`1W6+1`),
+    [antwortAuf, setAntwortAuf] = useState(``);
+  useEffect(() => {
+    if (!hid) return;
+    fensterAngriff.value = hid;
+    return () => (fensterAngriff.value = ``);
+  }, [hid]);
+  let stand = angriffStand(hid),
+    // Angriffe der Gegner, auf die eine waffenlose Parade antworten kann
+    angr = a === `PA` ? Object.entries((meisterKampf(e)?.aktiv && partyDaten.value?.aktionen?.[e.id]) || {}).filter(([, q]) => q?.art === `angriff` && !q.abwehr && !q.begl && !q.ohneAbwehr) : [];
   if (!e.kampf.talente.Raufen && !e.kampf.talente.Ringen) return null;
   let x = Ai.filter((e) => e.tal === r && e.art === a),
     S = Ai.find((e) => e.name === s && e.tal === r && e.art === a);
@@ -3405,7 +3471,7 @@ function iu({ alsChip, an, onWahl } = {}) {
         class: alsChip ? `chip` + (an ? ` on` : ``) : `btn block ton`,
         style: alsChip ? `` : `margin:12px 0 0`,
         onClick: () => {
-          (onWahl?.(), g(null), v(null), n(!0));
+          (onWahl?.(), g(null), v(null), setHid(null), setOhne(!1), n(!0));
         },
         children: alsChip ? `Waffenloser Kampf` : `Waffenloser Kampf …`,
       }),
@@ -3422,13 +3488,18 @@ function iu({ alsChip, an, onWahl } = {}) {
                   jsx(WurfErgebnis, {
                     e: h,
                   }),
+                  hid && jsx(AngriffStand, { id: hid, name: hName }),
+                  hid && h.treffer && stand && !stand.abwehr && !ohne && !_ && jsx(`button`, { class: `btn txt`, onClick: () => setOhne(!0), children: `Nicht warten, Schaden würfeln` }),
                   h.treffer &&
                     !_ &&
+                    (!hid || ohne || stand?.abwehr?.ok === !1) &&
                     jsx(`button`, {
                       class: `btn block`,
                       onClick: () => {
-                        let t = Pi(e, S?.tp ?? `1W6`, s, l);
+                        let t = Pi(e, S?.tp ?? `1W6`, s, l, Math.random, { krit: h.kritisch, klinge });
                         (v(t),
+                          hid && schadenMelden(hid, { tp: t.punkte, tpA: t.tpA, t: Date.now() }),
+                          (letzterWurf.value = t),
                           heldAendern(() => {}, {
                             art: `Schaden`,
                             text: t.text,
@@ -3436,8 +3507,8 @@ function iu({ alsChip, an, onWahl } = {}) {
                       },
                       children: [
                         `Schaden auswürfeln (`,
-                        S && S.tp !== `0` ? S.tp : `1W6`,
-                        ` TP(A))`,
+                        S?.name === `Versteckte Klinge` ? klinge : S ? S.tp : `1W6`,
+                        S?.name === `Versteckte Klinge` ? ` TP)` : ` TP(A))`,
                       ],
                     }),
                   _ &&
@@ -3456,7 +3527,7 @@ function iu({ alsChip, an, onWahl } = {}) {
                       jsx(`button`, {
                         class: `btn ton grow`,
                         onClick: () => {
-                          (g(null), v(null));
+                          (hid && !stand?.schaden && angriffLoeschen(hid), setHid(null), setOhne(!1), g(null), v(null));
                         },
                         children: `Nochmal`,
                       }),
@@ -3503,6 +3574,11 @@ function iu({ alsChip, an, onWahl } = {}) {
                       }),
                     ],
                   }),
+                  a === `AT` && jsx(ZielWahl, { held: e }),
+                  angr.length > 0 && jsx(Fragment, { children: [
+                    jsx(`label`, { class: `fl`, children: `Welchen Angriff wehrst du ab?` }),
+                    jsx(`div`, { class: `chips`, children: angr.map(([id, q]) => jsx(`button`, { type: `button`, class: `chip` + ((antwortAuf || angr[0][0]) === id ? ` on` : ``), onClick: () => setAntwortAuf(id), children: `${q.von}: ${q.n}` }, id)) }),
+                  ] }),
                   jsx(`label`, {
                     class: `fl`,
                     children: `Manöver`,
@@ -3550,6 +3626,7 @@ function iu({ alsChip, an, onWahl } = {}) {
                       set: u,
                       min: 0,
                     }),
+                  s === `Versteckte Klinge` && jsx(Wl, { t: `TP der Klinge`, children: jsx(`input`, { class: `f`, style: `width:110px`, value: klinge, "aria-label": `TP der Klinge`, onInput: (e) => setKlinge(e.target.value) }) }),
                   jsx(Wl, {
                     t: `Gegner ist bewaffnet`,
                     s: a === `AT` ? `AT +1` : `PA +2`,
@@ -3568,6 +3645,7 @@ function iu({ alsChip, an, onWahl } = {}) {
                   jsx(`button`, {
                     class: `btn block`,
                     style: `margin-top:18px`,
+                    disabled: a === `AT` && zielOffen(e),
                     onClick: () => {
                       b(``);
                       try {
@@ -3577,8 +3655,15 @@ function iu({ alsChip, an, onWahl } = {}) {
                           man: s,
                           ansage: l,
                           bewaffnet: d,
-                          mod: p,
+                          mod: p + (angr.length ? angr.find(([id]) => id === (antwortAuf || angr[0][0]))?.[1].finte || 0 : 0),
                         });
+                        let zg = a === `AT` && t.ok ? zielGegner(e) : null;
+                        zg && (setHName(zg.name), setHid(angriffMelden(e, { n: s || r, krit: !!t.kritisch, halb: !!t.halb, ohneSchaden: !t.treffer, ...waffenlosFolge(s, S && S.ansage !== `-` ? l : 0), hinweis: S?.text ?? ``, text: s ? `Waffenlos: ${s}` : `Waffenlos` })));
+                        if (angr.length) {
+                          let id = antwortAuf || angr[0][0];
+                          sicherSenden(`aktionen/${e.id}/${id}/abwehr`, { art: `PA`, ok: !!t.ok, text: t.text.slice(0, 160), t: Date.now() });
+                        }
+                        zielFrisch();
                         (g(t),
                           (letzterWurf.value = t),
                           heldAendern(t.aenderung, {
@@ -3590,7 +3675,7 @@ function iu({ alsChip, an, onWahl } = {}) {
                         else throw e;
                       }
                     },
-                    children: `Würfeln`,
+                    children: a === `AT` && zielOffen(e) ? `Zuerst das Ziel wählen` : `Würfeln`,
                   }),
                 ],
               }),
@@ -3605,6 +3690,7 @@ function au() {
     t = heldWerte.value,
     n = e.kampf.reittier,
     [r, i] = useState(null),
+    [sturm, setSturm] = useState(!1),
     [a, o] = useState(!1),
     [s, c] = useState(`2`),
     [l, u] = useState(0),
@@ -3633,7 +3719,7 @@ function au() {
         });
       ((s.schritte = [...a.schritte, ...s.schritte]),
         (s.text = `${r}: ${s.text}`),
-        i(s),
+        i({ ...s, sturm: n === 6 && s.ok }),
         (letzterWurf.value = s),
         heldAendern(() => {}, {
           art: `Reiten`,
@@ -3781,6 +3867,8 @@ function au() {
         style: `margin-top:8px`,
         children: `Berittener Sturmangriff: gelingt die Reiten-Probe (+6), AT +4, TP +2 + halbe GS des Reittiers (WdS S. 103).`,
       }),
+      r?.sturm && jsx(`button`, { class: `btn block`, style: `margin-top:10px`, onClick: () => setSturm(!0), children: `Attacke des Sturmangriffs` }),
+      sturm && jsx(KampfProbe, { anf: { art: `AT`, wahl: gefuehrteWaffe(e), lage: [[`Berittener Sturmangriff (WdS S. 103)`, 4]], tpPlus: 2 + Math.round((n.gs || 0) / 2) }, onClose: () => (setSturm(!1), i(null)) }),
       jsx(Sheet, {
         open: a,
         onClose: () => o(!1),
@@ -3788,6 +3876,7 @@ function au() {
           jsx(`h3`, {
             children: `Lanzengang`,
           }),
+          jsx(ZielWahl, { held: e }),
           jsx(`label`, {
             class: `fl`,
             children: `Waffe`,
@@ -3863,10 +3952,12 @@ function au() {
                 });
                 (i(t),
                   (letzterWurf.value = t),
-                  heldAendern(() => {}, {
+                  heldAendern((x) => aktionBuchen(x, `at`), {
                     art: `Kampf`,
                     text: t.text,
                   }),
+                  t.ok && zielGegner(e) && angriffMelden(e, { n: [`Turnierlanze`, `Kriegslanze`, `Speer`][Number(s) - 1], krit: !!t.kritisch, halb: !!t.halb, ohneAbwehr: !1, schaden: { tp: t.punkte, tpA: !!t.tpA, t: Date.now() }, hinweis: `Lanzengang: Der Getroffene legt eine Reiten-Probe um die TP ab oder wird niedergeworfen.`, folgen: [{ eig: `KK`, mod: 0, folge: AM_BODEN }], text: `` }),
+                  zielFrisch(),
                   sheetSchliessen());
               } catch (e) {
                 if (e instanceof q) v(e.message);
@@ -4146,6 +4237,7 @@ function pu() {
   ] });
 }
 
+export { kampfUnfaehig };
 export {
   KampfRuf,
   heldAktionen,

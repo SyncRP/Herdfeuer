@@ -1,4 +1,6 @@
 // Herdfeuer – Oberfläche: party (seit 1.93.4 aus app.js ausgelagert)
+import { Zaehler } from './bausteine.js';
+import { J, _i } from '../kern/kampf.js';
 import { Zeichen, kachel, mz } from '../zeichen.js';
 import {
   AV_FEIERTAGE,
@@ -139,8 +141,8 @@ import {
   InfoI,
   VNWahl,
 } from './bausteine.js';
-import { gegnerEffekt } from '../kern/gegner.js';
-import { erledigen, gegnerAendern, gegnerStand, istErledigt } from './einmal.js';
+import { gegnerEffekt, trefferAuf } from '../kern/gegner.js';
+import { erledigen, sicherSenden, offenZaehler, gegnerAendern, gegnerStand, istErledigt } from './einmal.js';
 import { beglKampfId, beglTeilen, beglZugEnde, begleiterTreffer } from './begleiterkampf.js';
 import { heldAktionen } from './kampf.js';
 import { GegnerAktion, KampfStart, OffeneAngriffe, effektKurz, iniFehlt, kampfBeenden, lageText, restText } from './gegnerkampf.js';
@@ -234,6 +236,8 @@ function partyStatus(e, t) {
     mr: t.mr ?? null,
     // 1.153: Bewegungsweite auf der Karte
     gs: t.gs ?? null,
+    // 1.155: liegend oder kniend, für die Attacken der Gegner
+    pos: e.kampf?.ks?.pos && e.kampf.ks.pos !== `stehend` ? e.kampf.ks.pos : null,
     klasse: heldKlasse(e, t),
     ...((e.begleiter ?? []).some((b) => !b.versteckt) ? { begleiter: e.begleiter.filter((b) => !b.versteckt).map((b) => ({ id: b.id, n: b.name, art: b.art, lep: b.lep, lepMax: b.lepMax, at: b.at?.[0]?.at ?? null, pa: b.pa ?? null, rs: b.rs ?? null, mr: Number.parseInt(b.mr) || 0, ...(b.gs ? { gs: String(begleiterMitEffekten(b).gs) } : {}), ...(b.wunden ? { wunden: b.wunden } : {}), ...(b.kampf === !1 ? { nk: !0 } : {}), ...(b.kini ? { ini: b.kini.v, kampfT: b.kini.t } : {}) })) } : {}),
     ...(e.verw?.partyWerte ? { details: heldDetails(e) } : {}),
@@ -2317,7 +2321,7 @@ function gegnerVorlagen() {
 
 function gegnerVorlageSpeichern(g) {
   let l = gegnerVorlagen().filter((e) => e.name !== g.name);
-  l.unshift({ name: g.name, lepMax: g.lepMax, at: g.at, pa: g.pa, rs: g.rs, ws: g.ws, ko: g.ko, iniBasis: g.iniBasis, iniWurf: g.iniWurf, tp: g.tp, notiz: g.notiz });
+  l.unshift({ name: g.name, lepMax: g.lepMax, at: g.at, pa: g.pa, rs: g.rs, ws: g.ws, ko: g.ko, iniBasis: g.iniBasis, iniWurf: g.iniWurf, tp: g.tp, notiz: g.notiz, wr: g.wr ?? null, wesen: g.wesen ?? null, nieLE: g.nieLE ?? null, asp: g.asp ?? null });
   localStorage.setItem(GEGNER_VORLAGEN_KEY, JSON.stringify(l.slice(0, 30)));
 }
 
@@ -2338,11 +2342,9 @@ function gegnerEffektiv(g) {
   };
 }
 
-function gegnerTreffer(g, tp, rsAbziehen = !0, fern = !1) {
-  let sp = Math.max(0, tp - (rsAbziehen ? gegnerEffektiv(g).rs : 0)),
-    w = gegnerTrefferWunden(g, sp, fern),
-    lep = (g.lep ?? g.lepMax) - sp;
-  return { ...g, lep, wunden: (g.wunden || 0) + w, aus: lep <= 0 || g.aus, _sp: sp, _w: w };
+function gegnerTreffer(g, tp, rsAbziehen = !0, fern = !1, tpA = !1) {
+  let t = trefferAuf(g, { tp, sp: !rsAbziehen, fern, tpA });
+  return { ...t.g, _sp: t.sp, _w: t.wunden };
 }
 
 // Zugreihenfolge aus Helden (INI aus dem Heldenbogen) und Gegnern
@@ -2350,7 +2352,8 @@ function kampfReihe(mitglieder, kampf) {
   let r = [];
   for (let [id, m] of Object.entries(mitglieder ?? {}))
     typeof m?.ini == `number` &&
-      // alte Initiative eines früheren Kampfs zählt nicht
+      // wer bewusstlos oder tot ist, handelt nicht; alte Initiative eines früheren Kampfs zählt nicht
+      !(kampf?.aktiv && typeof m.lep == `number` && m.lep <= 0) &&
       !(kampf?.aktiv && kampf.lage && ((m.kampfT !== void 0 && m.kampfT !== kampf.lage.t) || kampf.lage.helden?.[id] === `nicht`)) &&
       r.push({ id, art: `held`, name: m.held, ini: m.ini, m });
   // 1.144: Begleiter kämpfen mit eigener Initiative mit, wenn sie nicht ausgenommen sind
@@ -2415,10 +2418,10 @@ async function zugBeenden() {
   s.rolle === `meister` && n.kr === (k.kr || 1) && (n.war = warNeu(d.mitglieder, k));
   try {
     await partyServer.value.ergaenzen(s.code, `kampf`, n);
-    s.rolle !== `meister` && aktHeld.value?.id === s.heldId && heldAendern((h) => { h.kampf.kr.zug = k.kr || 1; });
+    s.rolle !== `meister` && aktHeld.value?.id === s.heldId && heldAendern((h) => { h.kampf.kr.zug = k.kr || 1; }, null, !0);
   } catch (t) {
     if (/401|Berechtigung/.test(String(t?.message)))
-      throw Error(`Der Server erlaubt das noch nicht – bitte die Firebase-Regeln erneuern (neu seit 1.39: Zug beenden durch Spieler).`);
+      throw Error(s.rolle === `meister` ? `Dieses Gerät ist nicht mehr als Meister eingetragen. Gib im Spieltisch den Meister-Schlüssel ein.` : `Du bist gerade nicht dran, oder dieses Gerät ist noch nicht zugelassen.`);
     throw t;
   }
 }
@@ -2471,6 +2474,7 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
     weiter = () => zugBeenden().catch(mm()),
     gegner = Object.entries(k?.gegner ?? {}).filter(([, g]) => g),
     iniAlle = async () => {
+      if (gegner.some(([, g]) => typeof g.ini == `number`) && !confirm(`Initiative aller Gegner neu würfeln?`)) return;
       for (let [id, g] of gegner) g && !g.aus && (await gegnerAendern(id, (x) => ({ ...x, ini: gegnerIniWurf(x) })));
       zeigeMeldung(`INI für alle Gegner gewürfelt`, !1, `ok`);
     },
@@ -2533,7 +2537,7 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
                   e.art === `held`
                     ? jsx(Avatar, { bild: e.m.bild || portraitPfad(e.m.klasse, e.m.geschlecht), name: e.name, groesse: 32 })
                     : jsx(`span`, { class: `gegner-punkt`, children: e.art === `begl` ? mz(`🐾`) : mz(`☠`) }),
-                  jsx(`span`, { class: `grow`, children: [e.name, e.art === `begl` && jsx(`span`, { class: `small muted`, style: `display:block`, children: [e.m.held, `LeP ${e.b.lep}/${e.b.lepMax}`].join(` · `) }), meister && e.art === `gegner` && jsx(`span`, { class: `small muted`, style: `display:block`, children: werte(e.g) }), e.art === `gegner` && wirkungen(e.id, e.g)] }),
+                  jsx(`span`, { class: `grow`, children: [e.name, e.art === `begl` && jsx(`span`, { class: `small muted`, style: `display:block`, children: [e.m.held, `LeP ${e.b.lep}/${e.b.lepMax}`].join(` · `) }), meister && e.art === `gegner` && jsx(`span`, { class: `small muted`, style: `display:block`, children: werte(e.g) }), meister && e.art === `held` && jsx(`span`, { class: `small ` + (e.m.lep <= 5 ? `warn-text` : `muted`), style: `display:block`, children: [`LeP ${e.m.lep}/${e.m.lepMax}`, e.m.lep <= 5 && `kampfunfähig`, e.m.pos].filter(Boolean).join(` · `) }), e.art === `gegner` && wirkungen(e.id, e.g)] }),
                   jsx(`b`, { children: [`INI `, e.ini] }),
                   // 1.142: Aktionen des Gegners direkt in der Reihenfolge; 1.152: der Zug endet dort, wo die Figur steht
                   meister && (e.art === `gegner` || (k?.aktiv && i === dranIdx && !letzter)) && jsx(`div`, { class: `figur-knoepfe`, children: [
@@ -2547,15 +2551,16 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
           ),
         }),
       !meister && ende && jsx(`div`, { class: `small muted`, role: `status`, style: `margin-top:8px`, children: `Alle waren dran – der Meister startet die nächste Kampfrunde.` }),
+      k?.aktiv && Object.values(mit ?? {}).some((m) => m?.lep <= 0) && jsx(`div`, { class: `small warn-text`, style: `margin-top:8px`, children: `Bewusstlos oder tot: ${Object.values(mit).filter((m) => m?.lep <= 0).map((m) => m.held).join(`, `)}` }),
       meister && ausserhalb.length > 0 && jsx(Fragment, { children: [
         jsx(`div`, { class: `hud-unter`, style: `margin-top:14px`, children: `Außer Gefecht oder ohne Initiative` }),
         ausserhalb.map(([id, g]) => jsx(`div`, { class: `gegner-zeile` + (g.aus ? ` aus` : ``), children: [jsx(`div`, { class: `grow`, children: [jsx(`b`, { children: g.name }), jsx(`div`, { class: `small muted`, children: werte(g) })] }), knoepfe(id, g)] }, id)),
       ] }),
       meister && jsx(`button`, { type: `button`, class: `gegner-neu`, onClick: () => setNeu({ id: null, name: ``, lepMax: 30, at: 12, pa: 8, rs: 1, ws: 6, iniBasis: 10, iniWurf: `1W6`, ini: null, tp: `1W6+4`, notiz: ``, anzahl: 1 }), children: [Icon.plus, `Gegner hinzufügen`] }),
       meister && k?.aktiv && jsx(`div`, { class: `runden-knoepfe`, children: [
-        jsx(`button`, { class: `btn ton`, onClick: () => kampfBeenden(k).catch(mm()), children: `Kampf beenden` }),
+        jsx(`button`, { class: `btn ton`, onClick: () => confirm(`Kampf beenden? Offene Angriffe und Zauberwirkungen auf Gegner verschwinden, die Initiative aller Helden wird gelöscht.`) && kampfBeenden(k).catch(mm()), children: `Kampf beenden` }),
         !iniPhase && reihe.length > 0 && dranIdx < 0 && !letzter && jsx(`button`, { class: `btn mit-weiter`, onClick: weiter, children: [`Weiter`, jsx(Zeichen, { z: `weiter` })] }),
-        !iniPhase && reihe.length > 0 && jsx(`button`, { class: letzter ? `btn mit-weiter` : `btn ton`, "aria-label": letzter ? `Nächste Kampfrunde (KR ${(k.kr || 1) + 1})` : `Nächste KR`, onClick: neueRunde, children: [letzter ? `Kampfrunde ${(k.kr || 1) + 1}` : `Nächste KR`, letzter && jsx(Zeichen, { z: `weiter` })] }),
+        !iniPhase && reihe.length > 0 && jsx(`button`, { class: letzter ? `btn mit-weiter` : `btn ton`, "aria-label": letzter ? `Nächste Kampfrunde (KR ${(k.kr || 1) + 1})` : `Nächste KR`, onClick: () => (!Object.values(partyDaten.value?.aktionen ?? {}).some((x) => Object.values(x ?? {}).some((a) => [`angriff`, `heldAngriff`].includes(a?.art) && !a.abwehr?.ok)) || confirm(`Es sind noch Angriffe offen. Trotzdem die nächste Kampfrunde starten?`)) && (letzter || confirm(`Es waren noch nicht alle dran. Trotzdem die nächste Kampfrunde starten?`)) && neueRunde(), children: [letzter ? `Kampfrunde ${(k.kr || 1) + 1}` : `Nächste KR`, letzter && jsx(Zeichen, { z: `weiter` })] }),
       ] }),
       jsx(Sheet, { open: start, onClose: () => setStart(!1), children: start && jsx(KampfStart, { mit, k, fertig: () => setStart(!1) }) }),
       jsx(Sheet, {
@@ -2577,20 +2582,21 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
             children: [
               jsx(`h3`, { children: `Treffer: ${tg.name}` }),
               jsx(Q, { l: `Trefferpunkte (TP)`, v: treffer.tp, set: (e) => setTreffer({ ...treffer, tp: e }), min: 0, max: 99 }),
+              jsx(Wl, { t: `Ausdauerschaden (TP(A))`, s: `zur Hälfte gegen die LeP`, children: jsx(SchalterFeld, { checked: !!treffer.tpA, onChange: (e) => setTreffer({ ...treffer, tpA: e }), label: `TP(A)` }) }),
               jsx(Wl, { t: `RS abziehen`, s: `RS ${gegnerEffektiv(tg).rs}`, children: jsx(SchalterFeld, { checked: treffer.rs, onChange: (e) => setTreffer({ ...treffer, rs: e }), label: `RS abziehen` }) }),
               // 1.89: Tiere – Fernkampf und Gezielter Stich verwunden schon über KO/2 (ZBA S. 10)
               tg.wr === `tier` &&
                 jsx(Wl, { t: `Fernkampf / Gezielter Stich`, s: `Wunde schon über KO/2`, children: jsx(SchalterFeld, { checked: !!treffer.fern, onChange: (e) => setTreffer({ ...treffer, fern: e }), label: `Fernkampf oder Gezielter Stich` }) }),
               jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `Wundregel: ${WUNDREGELN.find((x) => x[0] === (tg.wr || `held`))?.[2]} · ${wundregelText(tg)}` }),
               (() => {
-                let r = gegnerTreffer(tg, treffer.tp, treffer.rs, treffer.fern);
+                let r = gegnerTreffer(tg, treffer.tp, treffer.rs, treffer.fern, treffer.tpA);
                 return jsx(`div`, { class: `small`, style: `margin-top:8px`, children: `${r._sp} SP → LeP ${r.lep}/${tg.lepMax}${r._w ? `, ${r._w === 1 ? `1 Wunde` : `${r._w} Wunden`} (${wundregelText(tg)}) → AT/PA/INI je −${2 * r._w}` : ``}${r.lep <= 0 ? ` – außer Gefecht` : gegnerEffektiv(r).kampfunfaehig ? ` – kampfunfähig` : ``}` });
               })(),
               jsx(`button`, {
                 class: `btn block`,
                 style: `margin-top:14px`,
                 onClick: () => {
-                  gegnerAendern(treffer.id, (g) => { let { _sp, _w, ...r } = gegnerTreffer(g, treffer.tp, treffer.rs, treffer.fern); return r; }).then(() => setTreffer(null)).catch(mm());
+                  gegnerAendern(treffer.id, (g) => { let { _sp, _w, ...r } = gegnerTreffer(g, treffer.tp, treffer.rs, treffer.fern, treffer.tpA); return r; }).then(() => setTreffer(null)).catch(mm());
                 },
                 children: `Eintragen`,
               }),
@@ -2682,7 +2688,12 @@ function GegnerForm({ g, set, k }) {
         jsx(`button`, {
           class: `btn txt block`,
           style: `margin-top:6px;color:var(--bad)`,
-          onClick: () => kampfSetzen(`kampf/gegner/${g.id}`, null).then(() => set(null)).catch(mm()),
+          onClick: () => {
+            if (!confirm(`${g.name} aus dem Kampf entfernen? Das lässt sich nicht zurücknehmen.`)) return;
+            // auch die Figur auf der Karte verschwindet
+            let fig = Object.entries(partyDaten.value?.karte?.gegner ?? {}).filter(([, x]) => x?.k === g.id).map(([i]) => i);
+            kampfSetzen(`kampf/gegner/${g.id}`, null).then(() => Promise.all(fig.map((i) => kampfSetzen(`karte/gegner/${i}`, null)))).then(() => set(null)).catch(mm());
+          },
           children: `Gegner entfernen`,
         }),
     ],
@@ -2889,6 +2900,7 @@ function MeisterKarte({ mitglieder: mit }) {
   });
 }
 
+const ZUSTAND_WERTE = [[`at`, `AT`], [`pa`, `PA`], [`fk`, `FK`], [`ini`, `INI`], [`gs`, `GS`], [`mr`, `MR`]];
 function SchadenSenden({ an, mit, fertig, empf, vor = {} }) {
   let [art, setArt] = useState(vor.art === `zustand` ? `zustand` : `schaden`),
     [tp, setTp] = useState(0),
@@ -2898,6 +2910,9 @@ function SchadenSenden({ an, mit, fertig, empf, vor = {} }) {
     [name, setName] = useState(vor.name ?? ``),
     [zart, setZart] = useState(`Sonstiges`),
     [wirk, setWirk] = useState(``),
+    [mods, setMods] = useState({}),
+    [rest, setRest] = useState(3),
+    [einheit, setEinheit] = useState(`KR`),
     [text, setText] = useState(vor.text ?? ``);
   return jsx(Fragment, {
     children: [
@@ -2928,6 +2943,9 @@ function SchadenSenden({ an, mit, fertig, empf, vor = {} }) {
               jsx(`select`, { class: `f`, value: zart, onChange: (e) => setZart(e.target.value), children: Bn.map((e) => jsx(`option`, { value: e, children: e }, e)) }),
               jsx(`label`, { class: `fl`, children: `Wirkung` }),
               jsx(`input`, { class: `f`, value: wirk, placeholder: `z. B. KO −2, 1W6 SP pro Tag`, onInput: (e) => setWirk(e.target.value) }),
+              jsx(`label`, { class: `fl`, children: `Auf Werte (rechnet beim Helden mit)` }),
+              jsx(`div`, { class: `row`, style: `flex-wrap:wrap;gap:8px`, children: ZUSTAND_WERTE.map(([k, l]) => jsx(`label`, { class: `row small`, style: `gap:6px`, children: [l, jsx(Zaehler, { value: mods[k] ?? 0, onChange: (n) => setMods({ ...mods, [k]: n }), min: -20, max: 20 })] }, k)) }),
+              Object.values(mods).some((x) => x) && jsx(`div`, { class: `row`, style: `gap:8px;margin-top:8px`, children: [jsx(`span`, { class: `grow`, children: `Dauer` }), jsx(Zaehler, { value: rest, onChange: setRest, min: 1, max: 999 }), jsx(`select`, { class: `f`, style: `width:auto`, "aria-label": `Einheit`, value: einheit, onChange: (e) => setEinheit(e.target.value), children: [`KR`, `SR`, `Stunden`, `Tage`].map((x) => jsx(`option`, { value: x, children: x }, x)) })] }),
             ],
           }),
       jsx(`label`, { class: `fl`, children: `Hinweis (optional)` }),
@@ -2939,7 +2957,7 @@ function SchadenSenden({ an, mit, fertig, empf, vor = {} }) {
         onClick: async () => {
           try {
             let id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
-              d = art === `schaden` ? { art, tp, tpA, rs, zone, text, t: Date.now() } : { art, name: name.trim(), zart, wirkung: wirk, text, t: Date.now() };
+              d = art === `schaden` ? { art, tp, tpA, rs, zone, text, t: Date.now() } : { art, name: name.trim(), zart, wirkung: wirk, text, ...(Object.values(mods).some((x) => x) ? { eff: { mods: Object.fromEntries(Object.entries(mods).filter(([, x]) => x)), rest, einheit } } : {}), t: Date.now() };
             for (let h of an) {
               let [hid, bid] = beglTeilen(h);
               await kampfSetzen(`aktionen/${hid}/${id}${bid ?? ``}`, bid ? { ...d, begl: bid, beglName: mit[h]?.held ?? `Begleiter` } : d);
@@ -3029,9 +3047,12 @@ function trefferNehmen(h, a, id = null) {
     b && heldAendern((e) => { id && erledigen(e, id); let z = e.begleiter.find((x) => x.id === a.begl); a.art === `schaden` ? begleiterTreffer(z, a) : (z.notiz = [z.notiz, `${a.name}${a.wirkung ? ` (${a.wirkung})` : ``}`].filter(Boolean).join(` · `)); }, { art: `Begleiter`, text: `Vom Meister: ${text}` });
     return zeigeMeldung(text, !1);
   }
-  let t = yi(h, { tp: a.tp, tpA: !!a.tpA, zone: a.zone >= 0 ? a.zone : regelAn(h, `Zonen`) ? null : 7, rsAbziehen: !!a.rs, art: a.trArt ?? ``, ignorieren: !1 });
-  heldAendern((e) => { t.aenderung(e); id && erledigen(e, id); }, { art: `Schaden`, text: `Vom Meister: ${t.text}` });
-  letzterWurf.value = t;
+  let t = yi(h, { tp: a.tp, tpA: !!a.tpA, zone: a.zone >= 0 ? a.zone : regelAn(h, `Zonen`) ? null : 7, rsAbziehen: !!a.rs, art: a.trArt ?? ``, keineWunde: !!a.keineWunde, ignorieren: !1 }),
+    folgen = [];
+  heldAendern((e) => { let f = t.aenderung(e); Array.isArray(f) && folgen.push(...f.filter((x) => typeof x === `string`)); if (a.iniWurf && typeof e.kampf.kr.ini == `number`) { let v = _i(a.iniWurf).summe; e.kampf.kr.ini -= v; folgen.push(`Passierschlag: INI −${v}`); } id && erledigen(e, id); }, { art: `Schaden`, text: `Vom Meister: ${t.text}` });
+  let hin = [...new Set([...folgen, ...(t.hinweise ?? [])])];
+  hin.length && zeigeMeldung(`${h.name || `Held`}: ${hin.join(` · `)}`, !1);
+  letzterWurf.value = hin.length ? { ...t, text: `${t.text} – ${hin.join(` · `)}` } : t;
 }
 
 function MeisterPost() {
@@ -3042,7 +3063,7 @@ function MeisterPost() {
     h = aktHeld.value;
   if (!s || s.rolle === `meister` || !s.heldId || !d) return null;
   // Angriffe und Treffer im laufenden Kampf zeigen die Kampf-Abfragen
-  let akt = Object.entries(d.aktionen?.[s.heldId] ?? {}).filter(([id, a]) => a?.art && !istErledigt(h, id) && ![`angriff`, `heldAngriff`, `zugEnde`].includes(a.art) && !(a.art === `schaden` && d.kampf?.aktiv)),
+  let akt = Object.entries(d.aktionen?.[s.heldId] ?? {}).filter(([id, a]) => a?.art && !istErledigt(h, id) && ![`angriff`, `heldAngriff`, `zugEnde`, `hilfe`, `verworfen`].includes(a.art) && !(a.art === `schaden` && d.kampf?.aktiv)),
     anf = Object.entries(d.anfragen ?? {}).filter(([, a]) => a && (!a.an || a.an.includes(s.heldId)) && !a.antworten?.[s.heldId]);
   if (!akt.length && !anf.length) return null;
   let richtig = h?.id === s.heldId,
@@ -3050,7 +3071,7 @@ function MeisterPost() {
   return jsx(`div`, {
     class: `card meister-post`,
     children: [
-      jsx(`div`, { class: `row`, style: `gap:10px;align-items:center`, children: [jsx(Avatar, { bild: MEISTER_PORTRAIT, name: `Meister`, groesse: 32 }), jsx(`b`, { children: `Vom Meister` })] }),
+      jsx(`div`, { class: `row`, style: `gap:10px;align-items:center`, children: [jsx(Avatar, { bild: MEISTER_PORTRAIT, name: `Meister`, groesse: 32 }), jsx(`b`, { children: akt.length && akt.every(([, a]) => a.art === `hilfeAn`) && !anf.length ? `Von der Gruppe` : `Vom Meister` })] }),
       !richtig && jsx(`div`, { class: `small warn-text`, children: `Wechsle zu deinem Party-Helden, um das zu übernehmen.` }),
       akt.map(([id, a]) =>
         jsx(
@@ -3069,6 +3090,8 @@ function MeisterPost() {
                         ? `Alles auffüllen: LeP, AuP, AsP, KaP voll${a.wunden ? `, Wunden geheilt` : ``}`
                         : a.art === `schaden`
                         ? `${a.beglName ? `${a.beglName}: ` : ``}Treffer: ${a.tp} ${a.tpA ? `TP(A)` : `TP`}${a.zone >= 0 ? ` · ${ZONEN[a.zone]}` : ``}${a.rs ? `` : ` · ohne RS`}`
+                        : a.art === `hilfeAn`
+                        ? `${a.von} hilft dir: ${a.name}${a.lep ? ` (+${a.lep} LeP)` : ``}${a.wunde ? `, schließt eine Wunde` : ``}`
                         : `${a.beglName ? `${a.beglName}: ` : ``}Zustand: ${a.name}${a.wirkung ? ` (${a.wirkung})` : ``}`,
                   }),
                   a.text && jsx(`div`, { class: `small muted`, children: a.text }),
@@ -3093,9 +3116,15 @@ function MeisterPost() {
                       heldAendern(
                         (e) => {
                           erledigen(e, id);
+                          // 1.155: Heilung und Zauber von Mitspielern, Zustände mit Werten
+                          if (a.lep > 0) J(e, `lep`, Math.min(a.lep, Math.max(0, berechneWerte(e).lepMax - berechneWerte(e).lep)));
+                          a.wunde && ((i) => i >= 0 && e.wunden[i]--)(e.wunden.findIndex((x) => x > 0));
+                          a.eff && (e.kampf.effekte = [...(e.kampf.effekte ?? []), { ...a.eff, id: Kn(), name: a.name }]);
+                          a.eff?.mods?.aup && typeof e.energie.aup === `number` && (e.energie.aup += a.eff.mods.aup);
+                          if (a.art === `hilfeAn` || (a.eff && !a.wirkung)) return;
                           e.verw.zustaende.push({ id: Kn(), name: a.name, art: a.zart || `Sonstiges`, wirkung: a.wirkung || ``, stufe: ``, beginn: ``, dauer: null, rest: null, aktiv: !0, notiz: a.text || `vom Meister` });
                         },
-                        { art: `Zustand`, text: `Vom Meister: ${a.name}` },
+                        { art: a.art === `hilfeAn` ? `Heilung` : `Zustand`, text: a.art === `hilfeAn` ? `${a.von}: ${a.name}${a.lep ? ` (+${a.lep} LeP)` : ``}` : `Vom Meister: ${a.name}` },
                       );
                     weg(id);
                   } catch (e) {
@@ -3104,7 +3133,7 @@ function MeisterPost() {
                 },
                 children: a.art === `rast` ? `Würfeln` : `Übernehmen`,
               }),
-              jsx(`button`, { class: `btn txt`, onClick: () => weg(id), children: mz(`✕`) }),
+              jsx(`button`, { class: `btn txt`, "aria-label": `Verwerfen`, onClick: () => a.art === `schaden` ? confirm(`Treffer verwerfen? Der Meister erfährt davon.`) && sicherSenden(`aktionen/${s.heldId}/${id}`, { art: `verworfen`, von: h.name, text: `${a.tp} ${a.tpA ? `TP(A)` : `TP`}: ${a.text || `Treffer`}`, t: Date.now() }) : weg(id), children: mz(`✕`) }),
             ],
           },
           id,
@@ -3148,6 +3177,10 @@ function MeisterPost() {
                   let r;
                   try {
                     ((r = anfrageWuerfeln(h, a, Math.random, !!spezAn[id], sfAn[id] ?? {})), ul(r, `Probe`));
+                    if (a.art === `Zauber`) {
+                      let voll = Number.parseInt(zauberDaten.get(a.name)?.kosten) || 0, n = r.ok ? voll : Math.ceil(voll / 2);
+                      n > 0 && confirm(`${a.name}: ${n} AsP abziehen?`) && heldAendern((t) => J(t, `asp`, -n), { art: `AsP`, text: `${a.name}: −${n} AsP` });
+                    }
                   } catch (e) {
                     r = { ok: !1, text: e.message };
                   }

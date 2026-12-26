@@ -1598,7 +1598,7 @@ test('1.134: Manöver – Klingensturm, Klingenwand, Umreißen, Gezielter Schlag
     const pw = mk(s, ['Tod von Links', 'Linkhand', 'Finte'], { neben: 'Parierwaffe', nebenName: 'Linkhand', nebenWM: 1, nebenAT: -2 });
     const sch = mk(s, ['Schildkampf I', 'Linkhand', 'Finte'], { neben: 'Schild', nebenName: 'Holzschild', nebenWM: 3 });
     const tdl = wurf(pw, 'AT', 21);
-    return { at, pa, ks: ziel(wurf(ks, 'AT', 19)), kw: ziel(wurf(mk(s, ['Klingenwand']), 'PA', 10)), um: ziel(wurf(sp, 'AT', 22)), umTreffer: wurf(sp, 'AT', 22, {}, () => 0.01).treffer,
+    return { at, pa, ks: ziel(wurf(ks, 'AT', 19)), kw: ziel(wurf(mk(s, ['Klingenwand']), 'PA', 10)), um: ziel(wurf(sp, 'AT', 22)), umTreffer: !wurf(sp, 'AT', 22, {}, () => 0.01).schaden.nurProbe,
       gz: ziel(wurf(mk(s, ['Finte']), 'AT', 23, { zo: 0 })), gz2: ziel(wurf(mk(s, []), 'AT', 23, { zo: 5 })), tdl: ziel(tdl), haupt: H.nahkampfWerteH(pw)[0].at,
       sa: ziel(wurf(sch, 'AT', 24)), fs: ziel(wurf(sch, 'AT', 1, { x: 3 })), sperr: ziel(wurf(mk(s, ['Umreißen']), 'AT', 22)), zuviel: ziel(wurf(mk(s, ['Wuchtschlag']), 'AT', 2, { x: 13 })),
       stab: ziel(wurf(mk(W('Kampfstab', 'Stäbe', { laenge: 150 }), []), 'AT', 18)), lang: ziel(wurf(mk(W('Langaxt', 'Stäbe', { laenge: 210 }), []), 'AT', 18)) };
@@ -1880,7 +1880,7 @@ test('1.142 Gegner: Angriffe, Schaden, Abwehr, Zauber und Kampfbedingungen', asy
   assert.equal(r.zau.at(-1)[0], 'Invocatio minor');
   assert.equal(r.eig, 15);
   assert.deepEqual(r.faeh, ['Doppelangriff']);
-  assert.deepEqual(r.lage, ['Dunkelheit', 'überrumpelt / von hinten', 2, 'Finsternis (+8)', 'Hinterhalt', 1]);
+  assert.deepEqual(r.lage, ['Dunkelheit', 'nein', 2, 'Finsternis (+8)', 'Hinterhalt', 1]);
   assert.deepEqual(r.danach.slice(0, 3), ['klar', 'nein', 'klar']);
   assert.deepEqual(r.fehlt, ['a', 'c']);
 });
@@ -2041,4 +2041,32 @@ test('1.154: Gezielter Stich und Todesstoß mit eigenem Namen, Schildzuschlag nu
   });
   for (const [i, n] of [[0, 'Gezielter Stich'], [1, 'Todesstoß'], [2, 'Gezielter Stich']]) { assert.ok(!r[i].startsWith('Fehler'), r[i]); assert.match(r[i], new RegExp(`${n}: Grunderschwernis`)); }
   assert.doesNotMatch(r[0], /mit Schild/); assert.match(r[2], /mit Schild/);
+});
+
+test('1.155: Manöver melden dem Meister ihre Wirkung; Treffer auf Gegner mit RS-Faktor, Ausdauer und Zusatzwunden', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, h = H.neuerHeld('M'); for (const k of Object.keys(h.eig)) h.eig[k].start = 14;
+    for (const n of ['Finte', 'Wuchtschlag', 'Niederwerfen', 'Entwaffnen', 'Gezielter Stich', 'Todesstoß', 'Befreiungsschlag', 'Schildspalter']) h.sf[n] = {};
+    h.kampf.talente = { Schwerter: { taw: 18, at: 10 }, Bogen: { taw: 18, at: 18 }, Raufen: { taw: 10, at: 5 } };
+    h.kampf.nk = [{ id: 's', name: 'Schwert', talent: 'Schwerter', tp: '1W6+4', tpkk: '11/4', wmAt: 0, wmPa: 0, ini: 0, dk: 'N' }];
+    h.kampf.fk = [{ id: 'b', name: 'Kurzbogen', talent: 'Bogen', tp: '1W6+4*', reichweiten: '5/15/25/40/60 (+1/+1/0/0/-1)', ladezeit: '2', munition: 5 }];
+    h.kampf.waffe = 's';
+    const at = (man, x = {}, plus = {}, waffeId = 's') => { try { const w = H.kampfProbe(h, { mod: 0, man, p: x, sf: {}, art: waffeId === 'b' ? 'FK' : 'AT', waffeId, talent: waffeId === 'b' ? 'Bogen' : 'Schwerter', aw: { art: 0, fk: 0, nah: false }, ...plus }, () => 0.05); return { ...w.meld, schaden: !!w.schaden }; } catch (e) { return e.message; } };
+    const g = { name: 'X', lep: 40, lepMax: 40, rs: 4, ws: 8, ko: 16, aupMax: 20 }, T = (x) => { const t = H.trefferAuf(g, x); return [t.sp, t.wunden, t.g.aus, t.g.aup ?? null]; };
+    h.kampf.fkm.schritt = 20; const schuss = at(0, {}, {}, 'b'); h.kampf.fkm.schritt = 999; const weit = at(0, {}, {}, 'b'); h.kampf.fkm.schritt = 0;
+    const parse = (t) => H._i ? H._i(t, () => 0.3) : null;
+    return {
+      nieder: at(6, { x: 2 }), entw: at(7), schild: at(8), ueberr: at(0, {}, { ueberr: true }).ohneAbwehr, schlag: at(16, { g: 2 }), schuss, weit,
+      stich: T({ tp: 12, rsF: 0, ws: -2, wPlus: 1 }), normal: T({ tp: 12 }), pfeil: [T({ tp: 11 })[1], T({ tp: 11, ws: -2 })[1]], ausd: T({ tp: 14, tpA: true }), betaeubt: T({ tp: 30, tpA: true })[2], halb: T({ tp: 12, faktor: 0.5 })[0],
+      gift: T({ tp: 20, sp: true, keineWunde: true })[1],
+      waffenlos: [H.waffenlosFolge('Fußfeger').folgen[0].eig, H.waffenlosFolge('Griff', 6).folgen[0].folge.at, H.waffenlosFolge('Schmutzige Tricks').iniWurf],
+    };
+  });
+  assert.equal(r.nieder.folgen[0].eig, 'KK'); assert.equal(r.nieder.folgen[0].mod, 2); assert.equal(r.nieder.schaden, true);
+  assert.deepEqual([r.entw.schaden, r.entw.folgen[0].folge.name], [false, 'entwaffnet']);
+  assert.equal(r.ueberr, true); assert.deepEqual([r.schlag.ziele, r.schlag.iniWurf], [2, '1W6']);
+  assert.equal(r.schuss.treff.ws, -2); assert.match(r.weit, /außer Reichweite/);
+  assert.deepEqual(r.normal, [8, 0, false, null]); assert.deepEqual(r.stich.slice(0, 2), [12, 2]); assert.deepEqual(r.pfeil, [0, 1]);
+  assert.deepEqual(r.ausd, [5, 0, false, 10]); assert.equal(r.betaeubt, true); assert.equal(r.halb, 4); assert.equal(r.gift, 0);
+  assert.deepEqual(r.waffenlos, ['GE', -3, '1W6']);
 });

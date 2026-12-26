@@ -1,4 +1,7 @@
 // Herdfeuer – Oberfläche: bausteine (seit 1.93.4 aus app.js ausgelagert)
+import { partyDaten, partySitzung } from '../app.js';
+import { sicherSenden } from './einmal.js';
+import { fkAusserReichweite } from '../kern/kampf.js';
 import { entfernungKarte } from './kartenwerk.js';
 import { mz } from '../zeichen.js';
 import { bundPunkte, folgeZuschlag, nachteilProbe, patzerAnpassen, repEigenschaften, repProbe, spontanRep, traegtMetall, zauberRep } from '../kern/repraesentation.js';
@@ -1238,6 +1241,7 @@ function gi(e, t, n = Math.random) {
   let w = 0,
     T = 0;
   if (u === `FK`) {
+    if (fkAusserReichweite(e)) throw new q(`Das Ziel ist ${fkSchritt(e)} Schritt entfernt und damit außer Reichweite (höchstens ${fkReichweiten(e).at(-1)} Schritt).`);
     let _fn = [];
     w = si(e, _fn);
     let t = e.kampf.fkm;
@@ -1313,7 +1317,10 @@ function gi(e, t, n = Math.random) {
   // 1.142: glückliche Attacke eines Gegners – Abwehr nur mit halbem Wert (WdS S. 84)
   let halb = t.halb && (u === `PA` || u === `AW`) ? Math.max(0, h - runden(h / 2)) : 0;
   halb && i.z(`Glückliche Attacke des Gegners: halber Abwehrwert`, mitVorzeichen(-halb));
-  let D;
+  let D,
+    zielwert = 0,
+    // 1.155: Lage des Ziels (am Boden, überrumpelt) gilt nur für diesen Wurf (WdS S. 58)
+    lage = (t.lage ?? []).reduce((z, [n, v]) => (i.z(n, mitVorzeichen(v)), z + v), 0);
   u === `FK` && t.mod + y.erschw + w > h
     ? (i.z(
         `Erschwernisse (${t.mod + y.erschw + w}) größer als FK-Wert (${h})`,
@@ -1326,23 +1333,24 @@ function gi(e, t, n = Math.random) {
         best: 0,
         text: `AUTOMATISCH DANEBEN (Erschwernisse ${t.mod + y.erschw + w} > FK-Wert ${h})`,
       }))
-    : ((D = li(
+    : ((zielwert = h - halb - t.mod - y.erschw - w - C - S + ee + te - re + E + lage),
+      (D = li(
         e,
-        h - halb - t.mod - y.erschw - w - C - S + ee + te - re + E,
+        zielwert,
         i,
         n,
         m,
       )),
       u === `FK` &&
         D.typ <= -1 &&
-        ((D.typ = D.best > h ? -1 : -2),
+        ((D.typ = D.best === 20 || D.best > h ? -1 : -2),
         i.z(
           `Prüfwurf gegen unmodifizierten FK-Wert ${h}`,
           D.typ === -1 ? `Patzer` : `kein Patzer`,
         ),
         (D.text =
           D.typ === -1
-            ? `PATZER! (20, Prüfwurf ${D.best} > ${h})`
+            ? `PATZER! (20, Prüfwurf ${D.best}${D.best > h ? ` > ${h}` : ``})`
             : `MISSLUNGEN (20, kein Patzer: ${D.best})`)));
   let ie = ``,
     ae = !1,
@@ -1394,13 +1402,30 @@ function gi(e, t, n = Math.random) {
         u === `FK` && l && munitionVorrat(l.w) !== null)
       ) {
         let t = e.kampf.fk.find((e) => e.id === l.w.id);
-        t && munitionAbziehen(t);
+        t && munitionAbziehen(t, P(e, `Eisenhagel`) && Yr.includes(d) ? Math.max(1, e.kampf.fkm.hagel || 1) : 1);
       }
     }));
   let O = {
     titel: g,
     ok: D.ok,
-    treffer: D.ok && !y.ohneSchaden && (u === `AT` || u === `FK` || !!y.treffer),
+    treffer: D.ok && !y.ohneSchaden && (u === `AT` || u === `FK` || !!y.treffer || !!y.gegenhalten),
+    // 1.155: was der Meister vom Manöver wissen muss
+    meld: {
+      name: y.name,
+      teile: y.teile ?? 1,
+      gegenhalten: !!y.gegenhalten,
+      windmuehle: !!y.treffer,
+      rest: zielwert - (D.wu[0] ?? 0),
+      paPlus: (Number(/PA \+(\d+)/.exec(y.effekt)?.[1]) || 0) + (y.paPlus ?? 0) + (e.kampf.mpNurAT && u === `AT` ? te : 0),
+      ohneAbwehr: !!y.ohneAbwehr || !!t.ueberr,
+      treff: y.treff ?? (l && u === `FK` ? { ...(geschossRegel(l.w)?.rsF != null ? { rsF: geschossRegel(l.w).rsF } : {}), ...([`Bogen`, `Armbrust`].includes(l.w.talent) && !geschossRegel(l.w)?.tpA ? { ws: -2 } : {}) } : null),
+      folgen: y.folgen ?? null,
+      iniWurf: y.iniWurf ?? ``,
+      hinweis: [y.hinweis, l && u === `FK` && geschossRegel(l.w)?.rs && geschossRegel(l.w).rsF == null && geschossRegel(l.w).rs, y.zone != null && [4, 13, 23].includes(t.man) && `Zone: ${ZONEN[y.zone]}`].filter(Boolean).join(` `),
+      ohneSchaden: !!y.ohneSchaden,
+      ziele: y.ziele ?? 1,
+      wurfwaffe: u === `FK` && !!l && ![`Bogen`, `Armbrust`, `Belagerungswaffen`, `Blasrohr`].includes(l.w.talent),
+    },
     text: le,
     wuerfel: D.wu.map((e) => ({
       w: e,
@@ -1428,6 +1453,7 @@ function gi(e, t, n = Math.random) {
         kkBonus: u === `AT` && t.man === 21 ? (P(e, `Beidhändiger Kampf I`) ? [12, 4] : null) : u === `AT` && t.man === 24 ? [13, 3] : null,
         tpA: y.tpA || (![21].includes(t.man) && [`raufen`, `ringen`].includes(d.toLowerCase())) || !!geschossRegel(l?.w)?.tpA,
         fkTP: y.fkTP,
+        nurProbe: !!y.nurProbe,
         entfTP: T,
       }),
     D.ok &&
@@ -1467,6 +1493,9 @@ function vi(e, t, n, r = Math.random) {
     s = e.kampf.fk.find((e) => e.id === t.waffeId),
     c = o?.w.name ?? s?.name ?? t.talent,
     l = _i(n.ausdruck || `1W6`, r);
+  if (!l.ok) throw new q(`„${n.ausdruck}“ ist kein Schaden. Bitte Würfel oder Zahl eingeben, z. B. 1W6+4.`);
+  // 1.155: „(A)“ in der Waffe heißt Ausdauerschaden
+  let tpA = t.tpA || /\(A\)/i.test(n.ausdruck ?? ``);
   a.z(`Trefferpunkte ${n.ausdruck} (Würfel: ${l.txt})`, l.summe);
   let u = l.summe,
     wu = [...(l.wuerfel ?? [])];
@@ -1530,21 +1559,25 @@ function vi(e, t, n, r = Math.random) {
   gr?.tpA && a.z(`Geschoss ${gr.name}: Schaden als TP(A)`, `TP(A)`);
   gr?.rs && a.z(`Geschoss ${gr.name}: ${gr.rs}`, `beim Ziel`);
   let m = Math.max(0, u + f + d + t.fkTP + p);
+  // Gegenhalten: die schlechtere Attacke macht halben gewürfelten Schaden ohne TP/KK und Ansage (WdS S. 68)
+  n.halbiert && ((m = runden(l.summe / 2)), a.z(`Gegenhalten: schlechtere Attacke`, `halber Wurf ${m}`));
   return (
     n.unterWasserHalb &&
       !s &&
       (a.z(`unter Wasser: halbe TP`, mitVorzeichen(-(m - runden(m / 2)))),
       (m = runden(m / 2))),
-    a.z(`= Trefferpunkte${t.tpA ? ` (Ausdauerschaden)` : ``}`, m),
+    a.z(`= Trefferpunkte${tpA ? ` (Ausdauerschaden)` : ``}`, m),
     {
       titel: `Schaden ${c}`,
       ok: !0,
       // die gefallenen Würfel; feste TP ohne Würfel als Summe
       wuerfel: wu.length ? wu : [{ w: m, s: 0 }],
-      symbole: [schadenSymbol(m, t.tpA ? `TP(A)` : `TP`), ...(extra ? [{ art: `schaden`, wert: extra.summe, lbl: `TP extra` }] : [])],
+      symbole: [schadenSymbol(m, tpA ? `TP(A)` : `TP`), ...(extra ? [{ art: `schaden`, wert: extra.summe, lbl: `TP extra` }] : [])],
       schritte: a.schritte,
       punkte: m,
-      text: `Schaden ${c} (${n.ausdruck}${t.kritisch ? `, KRITISCH` : ``}): ${m}${t.tpA ? ` TP(A) – gehen gegen die Ausdauer des Gegners (RS zählt)` : ` TP`}${extra ? ` + ${extra.summe} TP ${o.w.tpExtraName ?? `extra`} (separat)` : ``}`,
+      tpA,
+      extraName: o?.w?.tpExtraName ?? `Zusatzschaden`,
+      text: `${t.nurProbe ? `Erschwernis der GE-Probe` : `Schaden`} ${c} (${n.ausdruck}${t.kritisch ? `, KRITISCH` : ``}): ${m}${tpA ? ` TP(A) – gehen gegen die Ausdauer des Gegners (RS zählt)` : ` TP`}${extra ? ` + ${extra.summe} TP ${o.w.tpExtraName ?? `extra`} (separat)` : ``}`,
       extraTP: extra?.summe,
     }
   );
@@ -1619,7 +1652,7 @@ function yi(e, t, n = Math.random) {
   let s = Math.max(0, t.tp - (t.rsAbziehen ? o : 0));
   i.z(`= Schadenspunkte (SP)`, s);
   let c = 0;
-  if (regelAn(e, `Wunden`)) {
+  if (regelAn(e, `Wunden`) && !t.keineWunde) {
     // 1.134: Kritischer Treffer (+1 Wunde über der Schwelle), Gezielter Stich (Schwelle −2, +1), Todesstoß (Schwelle −2, +2) (WdS S. 62, 65, 84)
     let KO = r.eig.KO,
       art = t.art ?? ``,
@@ -1985,7 +2018,9 @@ function Ni(e, t, n = Math.random) {
     {
       titel: `${t.tal}-${t.art}${l ? ` (${l.name})` : ``}`,
       ok: p.ok,
-      treffer: p.ok && t.art === `AT`,
+      treffer: p.ok && t.art === `AT` && (l?.tp !== `0` || l?.name === `Versteckte Klinge`),
+      kritisch: p.typ === 2 && t.art === `AT`,
+      halb: p.typ >= 1 && t.art === `AT`,
       text: `${t.tal}-${t.art}: ${p.text}${m}${c}`,
       wuerfel: p.wu.map((e) => ({
         w: e,
@@ -2013,18 +2048,27 @@ function zi(e, t, n = Math.random) {
   (a.z(`Ziel und Bewegung`, mitVorzeichen(-s)),
     t.ansage && a.z(`Ansage`, mitVorzeichen(-t.ansage)));
   let c = li(e, o - s - t.ansage - sfBoni(e, r, `AT`, a), a, n, !1),
+    erg = null,
     l;
   if (c.ok) {
     let e = Li(t.typ, t.anlauf, n);
+    c.typ === 2 && ((e.tp *= 2), a.z(`Kritischer Treffer`, `TP ×2`));
+    // Ansage zählt als Wuchtschlag
+    e.tp += t.ansage;
+    erg = e;
     (a.z(
       `Schaden nach Anlauf (${t.anlauf} Schritt)`,
       `${e.tp} ${e.a ? `TP(A)` : `TP`}`,
     ),
-      (l = `Lanzenangriff: ${c.text} – ${e.tp} ${e.a ? `TP(A)` : `TP`}${t.ansage > 0 ? ` (+ Ansage ${t.ansage}, falls für TP)` : ``}; der Getroffene legt eine Reiten-Probe um die TP ab (bzw. zählt als Niederwerfen); Lanze ggf. Bruchtest`));
+      (l = `Lanzenangriff: ${c.text} – ${e.tp} ${e.a ? `TP(A)` : `TP`}${t.ansage > 0 ? ` (mit Ansage ${t.ansage})` : ``}; der Getroffene legt eine Reiten-Probe um die TP ab (bzw. zählt als Niederwerfen); Lanze ggf. Bruchtest`));
   } else
     l = `Lanzenangriff: ${c.text} – misslungen: unmodifizierte Reiten-Probe, sonst Sturz`;
   return {
     titel: `Lanzenangriff`,
+    punkte: erg?.tp,
+    tpA: !!erg?.a,
+    kritisch: c.typ === 2,
+    halb: c.typ >= 1,
     ok: c.ok,
     treffer: !1,
     text: l,
@@ -4066,6 +4110,17 @@ function wirkungDauer(wk) {
   return { rest: m ? Number(m[1]) * (/woche/i.test(m[2]) ? 7 : 1) : Math.max(1, wk.p), einheit };
 }
 // 1.105: Wirkung auf Werte aus dem Katalog – auf den Helden oder einen Begleiter anwenden
+/** 1.155: Zauber und Heilung für Mitspieler – der Meister reicht sie weiter */
+function MitspielerHilfe({ h, daten, label, sperre = !1, nachher }) {
+  let s = partySitzung.value,
+    mit = s?.rolle === `spieler` && s.heldId === h.id ? Object.entries(partyDaten.value?.mitglieder ?? {}).filter(([id, m]) => id !== h.id && m?.held) : [],
+    [weg, setWeg] = useState([]);
+  if (!mit.length) return null;
+  return mit.map(([id, m]) => jsx(`button`, { class: `btn ton`, style: `margin:6px 6px 0 0`, disabled: sperre || weg.includes(id), onClick: () => {
+    sicherSenden(`aktionen/${h.id}/${Date.now().toString(36)}${id.slice(0, 4)}`, JSON.parse(JSON.stringify({ art: `hilfe`, an: id, von: h.name || `Held`, ...daten(), t: Date.now() }))).then((ok) => ok && zeigeMeldung(`An ${m.held} geschickt`, !1));
+    (setWeg([...weg, id]), nachher?.());
+  }, children: weg.includes(id) ? mz(`${label(m.held)} ✓`) : label(m.held) }, id));
+}
 function KatalogWirkung({ wk, zfw, bezahlt = !1, fenster = !1 }) {
   let h = aktHeld.value,
     [eig, setEig] = useState(`KK`),
@@ -4131,6 +4186,7 @@ function KatalogWirkung({ wk, zfw, bezahlt = !1, fenster = !1 }) {
           k.mods.aup && typeof t.energie.aup === `number` && (t.energie.aup += k.mods.aup);
         }, { art: `Effekt`, text: `${k.name}: ${text} (${d.rest} ${d.einheit})` })),
         k.ziel !== `selbst` && begl.map((b) => knopf(b.id, `Auf ${b.name} anwenden`, () => heldAendern((t) => { let z = (t.begleiter ?? []).find((y) => y.id === b.id); z && (z.effekte = [...(z.effekte ?? []), eintrag()]); }, { art: `Effekt`, text: `${k.name} auf ${b.name}: ${text}` }))),
+        k.ziel !== `selbst` && jsx(MitspielerHilfe, { h, label: (n) => `Auf ${n} anwenden`, daten: () => ({ name: k.name, eff: eintrag() }) }),
       ] }),
     ],
   });
@@ -4192,10 +4248,12 @@ function HeilWirkung({ k, zfw, h, p = 0, bezahlt = !1, fenster = !1 }) {
     // 1.107: Wunden schließen (Wundsegen)
     k.heil.wunde && jsx(`div`, { children: (h.wunden ?? []).some((x) => x > 0)
       ? (h.wunden ?? []).map((x, i) => x > 0 && knopf(`w${i}`, `Wunde ${ZONEN[i]} schließen (${x})`, () => heldAendern((t) => { t.wunden[i] = Math.max(0, t.wunden[i] - 1); }, { art: `Heilung`, text: `${k.name}: eine Wunde (${ZONEN[i]}) geschlossen` })))
-      : jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: `${h.name || `Der Held`} hat keine Wunden. Bei anderen die Wunde dort austragen.` }) }),
+      : jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: `${h.name || `Der Held`} hat keine Wunden. Bei anderen über die Knöpfe unten.` }) }),
+    k.heil.wunde && jsx(MitspielerHilfe, { h, label: (n) => `Wunde bei ${n} schließen`, daten: () => ({ name: k.name, wunde: !0 }) }),
     !k.heil.wunde && jsx(`div`, { children: [
       k.ziel !== `fremd` && knopf(`ich`, `${h.name || `Mich`} heilen (+${lep} LeP${aspKosten ? `, −${aspKosten} AsP` : ``})`, () => heldAendern((t) => { J(t, `lep`, Math.min(lep, Math.max(0, werte.lepMax - werte.lep))); aspKosten && J(t, `asp`, -aspKosten); }, { art: `Heilung`, text: `${k.name}: +${lep} LeP${aspKosten ? `, −${aspKosten} AsP` : ``}` })),
       k.ziel !== `selbst` && begl.map((b) => knopf(b.id, `${b.name} heilen (+${lep} LeP)`, () => heldAendern((t) => { let z = (t.begleiter ?? []).find((y) => y.id === b.id); z && (z.lep = Math.min(z.lepMax ?? 999, (z.lep ?? z.lepMax ?? 0) + lep)); aspKosten && J(t, `asp`, -aspKosten); }, { art: `Heilung`, text: `${k.name} auf ${b.name}: +${lep} LeP${aspKosten ? `, −${aspKosten} AsP` : ``}` }))),
+      k.ziel !== `selbst` && jsx(MitspielerHilfe, { h, sperre: !lep, label: (n) => `${n} heilen (+${lep} LeP)`, daten: () => ({ name: k.name, lep }), nachher: () => aspKosten && heldAendern((t) => J(t, `asp`, -aspKosten), { art: `Heilung`, text: `${k.name}: −${aspKosten} AsP` }) }),
       k.ziel === `fremd` && !begl.length && jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: `Heilt andere: LeP beim Ziel eintragen, die AsP zieht „Fertig“ ab.` }),
     ] }),
   ] });

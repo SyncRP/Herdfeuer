@@ -33,7 +33,7 @@ function begleiterIniSetzen(h, t = meisterKampf(h)?.lage?.t ?? 0) {
 }
 /** Treffer des Meisters auf einen Begleiter */
 function begleiterTreffer(b, a) {
-  let r = trefferAuf(begleiterGegner(b), { tp: a.tp, sp: !a.rs, tpA: !!a.tpA, krit: a.trArt === `krit` });
+  let r = trefferAuf(begleiterGegner(b), { tp: a.tp, sp: !a.rs, tpA: !!a.tpA, krit: a.trArt === `krit`, keineWunde: !!a.keineWunde });
   b.lep = r.lep;
   b.wunden = (b.wunden || 0) + r.wunden;
   return `${b.name}: ${r.sp} SP${r.wunden ? `, ${r.wunden === 1 ? `1 Wunde` : `${r.wunden} Wunden`}` : ``}, LeP ${r.lep}/${b.lepMax}${r.lep <= 0 ? ` – außer Gefecht` : ``}`;
@@ -66,7 +66,7 @@ function BegleiterWurfFenster({ o }) {
     b0 = (h?.begleiter ?? []).find((x) => x.id === o.id),
     b = b0 && begleiterMitEffekten(b0),
     a0 = b?.at?.[o.nr],
-    a = a0 && { n: a0.n, at: Number(a0.at) || 0, ...tpZerlegen(a0.tp) },
+    a = a0 && { n: a0.n, at: Number(a0.at) || 0, ...(a0.auto ? { auto: !0 } : {}), ...tpZerlegen(a0.tp) },
     [mod, setMod] = useState(0),
     w = o.wieder,
     [ansage, setAnsage] = useState(w?.plus ? `Wuchtschlag` : ``),
@@ -92,8 +92,10 @@ function BegleiterWurfFenster({ o }) {
       let r = a ? gegnerAttacke({ name: b.name }, a, { mod, ansage, x, ueberrascht: ueberr }) : gegnerAbwehr(begleiterGegner(b0), { mod, halb });
       (setErg(r), (letzterWurf.value = r));
       setTimeout(zielFrisch);
+      // Aktionen je Kampfrunde mitzählen
+      heldAendern((x) => { let z = (x.begleiter ?? []).find((y) => y.id === o.id), kr = x.kampf.kr?.nr || 0; z && ((z.akt?.kr === kr) || (z.akt = { kr, at: 0, pa: 0 }), z.akt[a ? `at` : `pa`]++); });
       let z = a && r.ok ? zielGegner(h) : null;
-      z && (setZielName(z.name), setHid(angriffMelden(h, { von: b.name, n: a.n, krit: !!r.krit, halb: !!r.gluck, finte: ansage === `Finte` ? x : 0, text: a.zusatz ? `Zusatz: ${a.zusatz}` : ``, wurf: { begl: o.id, nr: o.nr, plus: ansage === `Wuchtschlag` ? x : 0, erg: { titel: r.titel, ok: !0, text: r.text, wuerfel: r.wuerfel, krit: !!r.krit } } })));
+      z && (setZielName(z.name), setHid(angriffMelden(h, { von: b.name, n: a.n, krit: !!r.krit, halb: !!r.gluck, ...(ueberr || a.auto ? { ohneAbwehr: !0 } : {}), finte: ansage === `Finte` ? x : 0, text: a.zusatz ? `Zusatz: ${a.zusatz}` : ``, wurf: { begl: o.id, nr: o.nr, plus: ansage === `Wuchtschlag` ? x : 0, erg: { titel: r.titel, ok: !0, text: r.text, wuerfel: r.wuerfel, krit: !!r.krit } } })));
     },
     schaden = () => {
       try {
@@ -101,7 +103,7 @@ function BegleiterWurfFenster({ o }) {
           art = a.tpA ? `TP(A)` : a.sp ? `SP` : `TP`,
           e = { titel: `${b.name}: Schaden`, ok: !0, text: `${a.n}: ${r.tp} ${art}`, wuerfel: r.wuerfel.map((w) => (typeof w == `object` ? w : { w, s: 6 })), symbole: [schadenSymbol(r.tp, art)], schritte: r.schritte };
         (setSch(e), (letzterWurf.value = e), setFehler(``));
-        hid && setGesendet(schadenMelden(hid, { tp: r.tp, tpA: !!a.tpA, sp: !!a.sp, t: Date.now() }));
+        hid && setGesendet(schadenMelden(hid, { tp: r.tp, tpA: !!a.tpA, sp: !!a.sp, ...(/gift/i.test(`${a.zusatz} ${a.n}`) && a.sp ? { keineWunde: !0 } : {}), t: Date.now() }));
       } catch (e) {
         setFehler(e.message);
       }
@@ -116,17 +118,18 @@ function BegleiterWurfFenster({ o }) {
         jsx(`label`, { class: `fl`, children: `Ansage` }),
         jsx(G, { value: ansage, options: [[``, `keine`], [`Finte`, `Finte`], [`Wuchtschlag`, `Wuchtschlag`]], onChange: setAnsage }),
         ansage && jsx(Q, { l: ansage === `Finte` ? `Attacke und Abwehr erschwert um` : `Attacke erschwert, TP erhöht um`, v: x, set: setX, min: 1, max: 20 }),
-        jsx(Wl, { t: `Ziel ist überrumpelt`, s: `Attacke um 5 erleichtert`, children: jsx(SchalterFeld, { checked: ueberr, onChange: setUeberr, label: `Ziel überrumpelt` }) }),
+        jsx(Wl, { t: `Ziel ist überrumpelt`, s: `Attacke um 5 erleichtert, keine Abwehr (WdS S. 58)`, children: jsx(SchalterFeld, { checked: ueberr, onChange: setUeberr, label: `Ziel überrumpelt` }) }),
       ] }),
       !a && jsx(Wl, { t: `Glückliche Attacke des Gegners`, s: `Abwehr nur mit halbem Wert`, children: jsx(SchalterFeld, { checked: halb, onChange: setHalb, label: `halber Wert` }) }),
+      b0.akt && b0.akt.kr === (h.kampf.kr?.nr || 0) && b0.akt[a ? `at` : `pa`] > 0 && jsx(`div`, { class: `small warn-text`, role: `status`, style: `margin-top:8px`, children: `${b.name} hat in dieser Kampfrunde schon ${a ? `angegriffen` : `pariert`}.` }),
       jsx(ModWahl, { value: mod, onChange: setMod }),
       jsx(`button`, { class: `btn block`, style: `margin-top:14px`, disabled: !!a && zielOffen(h), onClick: wuerfeln, children: a && zielOffen(h) ? `Zuerst das Ziel wählen` : `Würfeln` }),
     ] }),
     erg && jsx(Fragment, { children: [
       jsx(WurfErgebnis, { e: erg }),
       hid && jsx(AngriffStand, { id: hid, name: zielName }),
-      hid && stand && !stand.abwehr && !ohne && !sch && jsx(`button`, { class: `btn txt`, onClick: () => setOhne(!0), children: `Nicht warten, Schaden würfeln` }),
-      a && erg.ok && !sch && (!hid || ohne || stand?.abwehr?.ok === !1) && jsx(`div`, { class: `row`, style: `gap:8px;margin-top:12px`, children: [
+      hid && stand && !stand.abwehr && !stand.ohneAbwehr && !ohne && !sch && jsx(`button`, { class: `btn txt`, onClick: () => setOhne(!0), children: `Nicht warten, Schaden würfeln` }),
+      a && erg.ok && !sch && (!hid || ohne || stand?.ohneAbwehr || stand?.abwehr?.ok === !1) && jsx(`div`, { class: `row`, style: `gap:8px;margin-top:12px`, children: [
         jsx(`input`, { class: `f`, style: `width:120px;flex:none`, value: tp, placeholder: `1W6+4`, "aria-label": `Schaden des Angriffs`, onInput: (e) => setTp(e.target.value) }),
         jsx(`button`, { class: `btn grow`, disabled: !String(tp).trim(), onClick: schaden, children: `Schaden auswürfeln` }),
       ] }),

@@ -1080,7 +1080,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
               }),
             jsx(`div`, { class: `small muted`, style: `margin:6px 2px`, children: setzeWen ? `Tippe ein Feld, um ${meineBegl.find((b) => b.id === setzeWen)?.n ?? `den Begleiter`} zu setzen.` : eigen ? `Tippe ein Feld, um deinen Marker zu verschieben.` : `Tippe ein Feld, um deinen Marker zu setzen.` }),
           ],
-        }), eigenerZug && gsChips, gsText && eigenerZug && jsx(`div`, { class: `small muted`, children: gsText })]
+        }), eigen && jsx(`button`, { type: `button`, class: `btn ton klein`, onClick: () => karteTun([[`kartemarker/${s.heldId}`, null]]), children: `Meine Figur vom Feld nehmen` }), eigenerZug && gsChips, gsText && eigenerZug && jsx(`div`, { class: `small muted`, children: gsText })]
                   : modus === `messen`
                     ? jsx(`div`, { class: `small muted`, children: `Zwei Felder antippen: Der Abstand steht auf der Linie.` })
                     : modus === `ping`

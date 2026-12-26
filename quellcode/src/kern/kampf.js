@@ -940,6 +940,7 @@ var di = [
 function mi(e, t, n, w, tal, be = 0) {
   let sp = n.id ? manoeverSperre(e, t, n.id, w, tal, be) : ``;
   if (sp && t !== `FK`) return sp;
+  if (t === `PA` && n.id === 9 && e.kampf.neben !== `Schild`) return `kein Schild`;
   return n.sf && !P(e, n.sf)
     ? `SF ${n.sf} fehlt`
     : (t === `AT` && n.id === 18 && !regelAn(e, `Umwandeln`)) ||
@@ -1032,6 +1033,8 @@ function hi(e, t, n, r, i, a, o) {
           sm = grosserSchild(e) ? 2 : 0;
         // Als Ansage zählt nur die Grunderschwernis plus freiwillige Ansage (WdS S. 62)
         s.ansage = t + c;
+        s.treff = { rsF: 0, ws: -2, wPlus: r === 4 ? 1 : 2, natuerlich: r === 13 };
+        s.hinweis = r === 13 ? `Natürlicher RS zählt weiter.` : ``;
         zz && ((s.zone = zo), o.z(`auf bestimmte Zone (halber Zuschlag, halber Zonen-RS)`, mitVorzeichen(-zz)));
         sm && o.z(`mit Schild (WdS S. 70)`, `−2`);
         ((s.erschw = t + (zz ? 0 : Math.floor(n / 2 + 0.5)) + zz + sm + a + c),
@@ -1054,6 +1057,7 @@ function hi(e, t, n, r, i, a, o) {
           (s.wuchtTP = c),
           (s.schwierig = !0),
           (s.name = `Hammerschlag`),
+          (s.hinweis = c >= 2 ? `Nur unmodifizierte Parade, danach Bruchtest.` : `Nur unmodifizierte Parade.`),
           (s.tpFaktor = 3),
           o.z(`Hammerschlag: Grunderschwernis`, `−8`),
           c && o.z(`Ansage (wie Wuchtschlag: TP +Ansage)`, mitVorzeichen(-c)),
@@ -1063,12 +1067,15 @@ function hi(e, t, n, r, i, a, o) {
         ((s.erschw = 4 + c),
           (s.schwierig = !0),
           (s.name = `Niederwerfen`),
+          (s.folgen = [{ eig: `KK`, mod: c, folge: AM_BODEN, sonst: `1W6` }]),
           o.z(`Niederwerfen: Grunderschwernis`, `−4`),
           c && o.z(`Ansage`, mitVorzeichen(-c)),
           (s.effekt = ` – Niederwerfen: normaler Schaden; Gegner KK-Probe${c ? ` +` + c : ``} (Standfest −1, Balance −2, Herausragende Balance −4): gelingt sie, INI −1W6, sonst stürzt er`));
         break;
       case 7:
         ((s.erschw = 8 + c),
+          (s.ohneSchaden = !0),
+          (s.folgen = [{ eig: `KK`, mod: c, folge: { name: `entwaffnet`, rest: 999 } }]),
           (s.name = `Entwaffnen`),
           o.z(`Entwaffnen: Grunderschwernis`, `−8`),
           c && o.z(`Ansage`, mitVorzeichen(-c)),
@@ -1080,6 +1087,8 @@ function hi(e, t, n, r, i, a, o) {
         ((s.erschw = 8 - e + c),
           (s.schwierig = !0),
           (s.name = `Schildspalter`),
+          (s.ohneSchaden = !0),
+          (s.hinweis = `Bruchtest für den Schild des Gegners.`),
           o.z(`Schildspalter: Grunderschwernis`, `−8`),
           o.z(`PA-WM des Schildes (großer Schild leichter)`, mitVorzeichen(e)),
           c && o.z(`Ansage`, mitVorzeichen(-c)),
@@ -1117,6 +1126,8 @@ function hi(e, t, n, r, i, a, o) {
         let e = a.waffe?.ini ?? 0;
         ((s.erschw = 4 - e),
           (s.name = `Passierschlag`),
+          (s.ohneAbwehr = !0),
+          (s.iniWurf = `1W6`),
           o.z(`Passierschlag: Grunderschwernis`, `−4`),
           e && o.z(`INI-Modifikator der Waffe`, mitVorzeichen(e)),
           (s.effekt = ` – Passierschlag (freie Aktion, nur Hauptwaffe): darf nicht pariert werden; trifft er, verliert der Gegner 1W6 INI`));
@@ -1140,6 +1151,10 @@ function hi(e, t, n, r, i, a, o) {
           (s.wuchtTP = l(c, `Wuchtschlag`)),
           (s.schwierig = !0),
           (s.name = `Befreiungsschlag`),
+          (s.ziele = e),
+          (s.iniWurf = `1W6`),
+          (s.hinweis = `Eine Distanzklasse zurückgetrieben; kann er nicht zurückweichen: 1W6 Schaden zusätzlich.`),
+          (s.folgen = [{ eig: `KK`, mod: c, folge: AM_BODEN, sonst: `` }]),
           o.z(`Befreiungsschlag: ${e} Gegner × 4`, mitVorzeichen(-4 * e)),
           c && o.z(`Ansage`, mitVorzeichen(-c)),
           (s.effekt = ` – Befreiungsschlag (Abwehraktion aufgegeben): jeder getroffene Gegner wird eine DK zurückgetrieben, verliert 1W6 INI und muss wie beim Niederwerfen eine KK-Probe ablegen; kann er nicht zurückweichen, 1W6 TP zusätzlich`));
@@ -1181,6 +1196,8 @@ function hi(e, t, n, r, i, a, o) {
         s.erschw = 4 + c;
         s.schwierig = !0;
         s.name = `Festnageln`;
+        s.hinweis = `Vergleichende GE-Probe, dann vergleichende KK-Probe. Gewinnt der Angreifer beide, liegt der Gegner am Boden.`;
+        s.folgen = [{ hand: !0, folge: { ...AM_BODEN, name: `festgenagelt`, rest: 999 } }];
         o.z(`Festnageln: Grunderschwernis`, `−4`);
         c && o.z(`Ansage`, mitVorzeichen(-c));
         s.effekt = ` – Festnageln (Abwehraktion aufgegeben): normaler Schaden, dann vergleichende GE-Probe (steckt die Waffe?) und KK-Probe (Gegner zu Boden); Punktevorrat ${2 * c} für die eigenen Proben`;
@@ -1195,7 +1212,10 @@ function hi(e, t, n, r, i, a, o) {
         s.erschw = 8 + c;
         s.schwierig = !0;
         s.name = `Umreißen`;
-        s.ohneSchaden = !0;
+        s.nurProbe = !0;
+        s.hinweis = `Abwehr nur mit Gezieltem Ausweichen, Waffenparade +8 oder Beinarbeit.`;
+        s.paPlus = 8;
+        s.folgen = [{ eig: `GE`, mod: 0, plusTP: !0, folge: AM_BODEN, ini: `2W6` }];
         o.z(`Umreißen: Grunderschwernis`, `−8`);
         c && o.z(`Ansage`, mitVorzeichen(-c));
         s.effekt = ` – Umreißen: Gegner wehrt mit Gezieltem Ausweichen, Waffenparade +${8 + l(c, `Finte`)} oder Beinarbeit ab; sonst GE-Probe + erwürfelte TP (Standfest −2, Balance −4, Herausragende Balance −8), misslungen: am Boden, INI −2W6. Kein Schaden`;
@@ -1212,6 +1232,7 @@ function hi(e, t, n, r, i, a, o) {
         s.zone = zo;
         s.schwierig = !0;
         s.name = `Gezielter Schlag`;
+        s.paPlus = zo === 0 ? -4 : zo === 1 || zo === 2 ? -2 : 0;
         o.z(`Gezielter Schlag: Grunderschwernis`, `−2`);
         o.z(`Zone${dop > 1 ? ` (doppelt: SF Finte fehlt oder Waffe nicht fintefähig)` : ``}`, mitVorzeichen(-z));
         c && o.z(`Finte${u(`Finte`)}, Ansage`, mitVorzeichen(-c));
@@ -1225,6 +1246,7 @@ function hi(e, t, n, r, i, a, o) {
         s.wuchtTP = l(c, `Wuchtschlag`);
         s.tpA = !0;
         s.name = `Schildattacke`;
+        s.hinweis = `Nicht mit Dolchen, Fecht- und Kettenwaffen parierbar.`;
         c && o.z(`Wuchtschlag${u(`Wuchtschlag`)}, Ansage`, mitVorzeichen(-c));
         s.effekt = ` – Schildattacke: 1W6+1 TP(A), nicht mit Dolchen, Fecht- und Kettenwaffen parierbar`;
         break;
@@ -1423,14 +1445,17 @@ function hi(e, t, n, r, i, a, o) {
   return s;
 }
 function _i(e, t = Math.random) {
-  let n = e
+  let n = String(e ?? ``)
       .replace(/\s/g, ``)
       .toUpperCase()
+      // 1.155: „1W6+3(A)“, „1W6+4*“ und „1W6+1/+3“ aus dem Arsenal
+      .replace(/TP|\(A\)|\*/g, ``)
+      .replace(/\/.*$/, ``)
       .replace(/D/g, `W`)
       .replace(`−`, `-`),
     r = /^(\d*)W(\d+)([+-]\d+)?$/.exec(n);
   if (!r) {
-    let e = Number(n);
+    let e = n === `` ? NaN : Number(n);
     return {
       summe: Number.isFinite(e) ? e : 0,
       txt: String(Number.isFinite(e) ? e : 0),
@@ -1511,7 +1536,7 @@ function bi(e, t, n, r, i) {
 const FK_SICHT = { klar: `klar`, Mondlicht: `Mondlicht (+4)`, Sternenlicht: `Sternenlicht (+6)`, Dunkelheit: `Finsternis (+8)` };
 function lageFelder(h, l) {
   let k = h.kampf;
-  Object.assign(k.ks, { sicht: l?.sicht ?? `klar`, wasser: l?.wasser ?? `trocken`, ueberzahl: l?.ueberzahl ?? 0, ueberr: l?.gegner ? kn.ueberr[1] : kn.ueberr[0] });
+  Object.assign(k.ks, { sicht: l?.sicht ?? `klar`, wasser: l?.wasser ?? `trocken`, ueberzahl: l?.uz?.[h.id] ?? l?.ueberzahl ?? 0, ueberr: kn.ueberr[0] });
   Object.assign(k.fkm, { sicht: FK_SICHT[l?.sicht] ?? `klar`, wasser: l?.wasser === `unter Wasser` ? `unter Wasser (+3)` : `an Land` });
 }
 function lageUebernehmen(e, l, neu) {
@@ -1523,7 +1548,7 @@ function lageUebernehmen(e, l, neu) {
       lageFelder(h, l);
       let vorher = h.kampf.lage?.u ?? ``;
       (neu || vorher !== ueberr) && ((h.kampf.kr.ueberr = ueberr), (h.kampf.kr.ueberrN = 0), (h.kampf.kr.ueberrPA = +(ueberr === `Hinterhalt`)));
-      h.kampf.lage = { t: l.t, v: l.v, u: ueberr };
+      h.kampf.lage = { t: l.t, v: l.v, u: ueberr, ...(l.code ? { code: l.code } : {}) };
     },
   };
 }
@@ -1616,6 +1641,8 @@ function Ci(e, t = Math.random) {
   };
 }
 // 1.133: Welche Manöver zählen als Ansage (WdS S. 59)? Misslingen sie, ist die nächste Aktion erschwert.
+// 1.155: Folge eines gestürzten Gegners (WdS S. 57)
+var AM_BODEN = { name: `am Boden`, boden: !0, at: -3, pa: -3, rest: 1 };
 var ohneAnsage = [`umgewandelte Abwehraktion`, `umgewandelte Angriffsaktion`, `Passierschlag`, `Schild gegen Fernkampf`, `Parade (Bruchtest)`];
 function ansageMalus(e, y) {
   if (!y.name || ohneAnsage.includes(y.name) || /^Klingen/.test(y.name) || !(y.erschw > 0)) return 0;
@@ -1763,7 +1790,22 @@ function Mi(e, t) {
     ? `Rasse`
     : ``;
 }
-function Pi(e, t, n, r, i = Math.random) {
+/** Wirkung eines waffenlosen Manövers beim Gegner (WdS S. 87–93) */
+function waffenlosFolge(name, ansage = 0) {
+  let boden = [`Fußfeger`, `Schwanzfeger`].includes(name) ? [{ eig: `GE`, mod: 0, folge: AM_BODEN }] : [`Niederringen`, `Wurf`].includes(name) ? [{ hand: !0, an: !0, folge: AM_BODEN }] : [],
+    halt = { Griff: [`im Griff`, Math.floor(ansage / 2)], Halten: [`gehalten`, ansage], Klammer: [`geklammert`, 0], Schwitzkasten: [`im Schwitzkasten`, 0], Würgegriff: [`im Würgegriff`, 0] }[name];
+  return {
+    folgen: [...boden, ...(halt ? [{ hand: !0, an: !0, folge: { name: halt[0], at: -halt[1], pa: -halt[1], rest: name === `Halten` ? 1 : 999 } }] : [])],
+    finte: name === `Schwinger` || name === `Schwanzschlag` || name === `Niederringen` ? ansage : 0,
+    iniWurf: name === `Schmutzige Tricks` ? `1W6` : ``,
+  };
+}
+function Pi(e, t, n, r, i = Math.random, { krit = !1, klinge = `` } = {}) {
+  // Versteckte Klinge: Schaden der geführten Waffe (WdS S. 93)
+  if (n === `Versteckte Klinge`) {
+    let l = _i(klinge || `1W6`, i), o = new RechenSchritte(), c = l.summe * (krit ? 2 : 1);
+    return (o.z(`Trefferpunkte der Klinge ${klinge || `1W6`} (Würfel: ${l.txt})`, l.summe), krit && o.z(`Kritischer Treffer`, `×2`), { titel: `Versteckte Klinge`, ok: !0, punkte: c, tpA: !1, wuerfel: l.wuerfel ?? [], schritte: o.schritte, text: `${c} TP` });
+  }
   let a = berechneWerte(e),
     o = new RechenSchritte(),
     s = Y(6, i),
@@ -1788,6 +1830,7 @@ function Pi(e, t, n, r, i = Math.random) {
   let ra = (e.rasse ?? ``).toLowerCase(),
     bissEcht = n === `Biss` && (ra.includes(`ork`) || ra.includes(`goblin`));
   bissEcht && ra.includes(`ork`) && !/\+1/.test(t) && ((c += 1), o.z(`Biss (Ork): 1W6+1`, `+1`));
+  krit && ((c *= 2), o.z(`Kritischer Treffer: Würfel und Zuschlag verdoppelt`, `×2`));
   if (regelAn(e, `TPKK`)) {
     let [k0, ks] = bissEcht ? [13, 5] : [10, 3],
       e = Math.trunc((a.eig.KK - k0) / ks);
@@ -1807,9 +1850,11 @@ function Pi(e, t, n, r, i = Math.random) {
     {
       titel: `Waffenloser Schaden`,
       ok: !0,
+      punkte: c,
+      tpA: !bissEcht,
       wuerfel: wu,
       schritte: o.schritte,
-      text: `${c} TP(A) – RS abziehen, voll von der AU, halb von der LE; Wundschwelle des Gegners +2`,
+      text: bissEcht ? `${c} TP – RS abziehen` : `${c} TP(A) – RS abziehen, voll von der AU, halb von der LE; Wundschwelle des Gegners +2`,
     }
   );
 }
@@ -1962,10 +2007,10 @@ function fkAktuelleWaffe(h) {
 }
 // 1.105.1: Regeln der Pfeil- und Bolzentypen (Arsenal S. 46–48), soweit sie sich rechnen lassen
 const GESCHOSS_WERTE = {
-  'Gehärteter Kriegspfeil / -bolzen': { rs: `RS des Ziels halbiert` },
+  'Gehärteter Kriegspfeil / -bolzen': { rs: `RS des Ziels halbiert`, rsF: 0.5 },
   'Kettenbrecher': { rs: `RS aus Kette/Stoff 0, aus Misch-/Lederrüstung halbiert` },
   'Stumpfer Pfeil / Bolzen': { reichHalb: true, tpA: true },
-  'Sehnen- / Seilschneider': { reichHalb: true, tpW: `1W6`, rs: `RS des Ziels verdoppelt` },
+  'Sehnen- / Seilschneider': { reichHalb: true, tpW: `1W6`, rs: `RS des Ziels verdoppelt`, rsF: 2 },
   'Brandpfeil / Brandbolzen': { reichHalb: true, probe: 4, tpA: true },
 };
 // 1.108: Köcher – Anzahl je Pfeil- bzw. Bolzentyp (w.koecher = { Typ: Anzahl }); ohne Köcher gilt der alte Zähler w.munition
@@ -1981,12 +2026,12 @@ function munitionVorrat(w) {
   }
   return w.munition ?? null;
 }
-function munitionAbziehen(w) {
+function munitionAbziehen(w, anzahl = 1) {
   if (!w) return;
   if (w.koecher && [`Bogen`, `Armbrust`].includes(w.talent)) {
     let k = geschossName(w);
-    w.koecher[k] != null && (w.koecher[k] = Math.max(0, w.koecher[k] - 1));
-  } else w.munition != null && w.munition--;
+    w.koecher[k] != null && (w.koecher[k] = Math.max(0, w.koecher[k] - anzahl));
+  } else w.munition != null && (w.munition = Math.max(0, w.munition - anzahl));
 }
 function koecherText(w) {
   if (!w?.koecher) return w?.munition == null ? `` : `Munition ${w.munition}`;
@@ -2009,6 +2054,11 @@ const kartenFk = { lies: () => null };
 function fkSchritt(h) {
   let k = kartenFk.lies();
   return k && k.held === h.id && k.n > 0 && k.n !== k.hand ? k.n : Number(h.kampf.fkm.schritt) || 0;
+}
+/** Schritt über der größten Reichweite der Waffe? */
+function fkAusserReichweite(h) {
+  let s = fkSchritt(h), rw = !h.kampf.fkm.maxEntf && s > 0 ? fkReichweiten(h) : null;
+  return !!rw && s > rw[rw.length - 1];
 }
 function fkEntfIndex(h, notiz) {
   let t = h.kampf.fkm;
@@ -2046,6 +2096,7 @@ function fkLadezeit(h, w) {
   return { n, roh, halb, posten, text: [`${roh}`, ...posten.map(([t, v]) => `${t} → ${v}`)].join(`; `) };
 }
 
+export { fkAusserReichweite, waffenlosFolge, AM_BODEN };
 export {
   geschossName,
   munitionVorrat,

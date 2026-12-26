@@ -16,15 +16,42 @@ export function gegnerRunde(g, kr) {
   return l.some((x) => (x.ab ?? kr) < kr) ? l.map((x) => ({ ...x, rest: x.rest - Math.max(0, kr - (x.ab ?? kr)), ab: kr })).filter((x) => x.rest > 0) : null;
 }
 /** Treffer auf einen Gegner: RS, Wunden, kritischer Treffer; TP(A) zählt zur Hälfte als echter Schaden (WdS S. 57). */
-export function trefferAuf(g, { tp, sp = !1, tpA = !1, krit = !1, fern = !1, erz = !1 }) {
-  let roh = Math.max(0, tp - (sp ? 0 : gegnerRS(g))),
+export function trefferAuf(g, { tp, sp = !1, tpA = !1, krit = !1, fern = !1, erz = !1, rsF = 1, ws = 0, wPlus = 0, keineWunde = !1, faktor = 1 }) {
+  let rs = sp ? 0 : Math.round(gegnerRS(g) * rsF),
+    roh = Math.max(0, Math.round((tp - rs) * faktor)),
+    // TP(A) gehen voll gegen die Ausdauer, zur Hälfte gegen die LeP (WdS S. 57)
     schaden = tpA ? Math.round(roh / 2) : roh,
-    // Erz verwundet schon 2 SP früher (LC S. 123)
-    w = gegnerTrefferWunden(g, schaden + (tpA ? -2 : 0) + (erz && schaden > 0 ? 2 : 0), fern);
+    // Erz verwundet schon 2 SP früher (LC S. 123), Pfeile, Stich und Todesstoß senken die Wundschwelle um 2
+    w = keineWunde || (g.wr === `keine`) ? 0 : gegnerTrefferWunden(g, schaden + (tpA ? -2 : 0) + (erz && schaden > 0 ? 2 : 0) - (schaden > 0 ? ws : 0), fern || (wPlus > 0 && g.wr === `tier`));
   krit && w > 0 && w++;
-  let lep = (g.lep ?? g.lepMax) - schaden;
-  return { sp: schaden, wunden: w, rs: sp ? 0 : gegnerRS(g), lep, g: { ...g, lep, wunden: (g.wunden || 0) + w, aus: lep <= 0 || !!g.aus } };
+  !keineWunde && g.wr !== `keine` && roh > 0 && (w += wPlus);
+  let lep = (g.lep ?? g.lepMax) - schaden,
+    aupMax = gegnerAupMax(g),
+    aup = tpA && aupMax ? Math.max(0, (g.aup ?? aupMax) - roh) : null;
+  return { sp: schaden, wunden: w, rs, lep, aup, spA: tpA ? roh : 0, g: { ...g, lep, ...(aup != null ? { aup } : {}), wunden: (g.wunden || 0) + w, aus: lep <= 0 || aup === 0 || !!g.aus } };
 }
+/** Ausdauer aus dem Bestiarium; 0 = unbekannt oder unerschöpflich */
+export const gegnerAupMax = (g) => (typeof g?.aupMax == `number` ? g.aupMax : wesenZahl(gegnerWesen(g)?.aup));
+/** Optionale Regel: Abzug bei weniger als ½, ⅓, ¼ der LeP (WdS S. 56); nicht bei Dämonen, Geistern und Untoten */
+export function lepAbzug(g, an = !0) {
+  let l = g?.lep ?? g?.lepMax, m = g?.lepMax;
+  return !an || g?.nieLE || !m || l * 2 >= m ? 0 : l * 4 < m ? 3 : l * 3 < m ? 2 : 1;
+}
+/** Tiere fliehen bei einem Drittel ihrer LeP, Vögel schon nach dem Verlust eines Drittels (WdS S. 112) */
+export function gegnerFlieht(g) {
+  let w = gegnerWesen(g), l = g?.lep ?? g?.lepMax;
+  if (w?.k !== `tier` || !(l > 0)) return !1;
+  return /vogel|adler|falke|geier|rabe|krähe|eule|möwe/i.test(w.n) ? l <= (2 * g.lepMax) / 3 : l <= g.lepMax / 3;
+}
+/** Größe aus dem Bestiarium: groß → nur Schild oder Ausweichen, sehr groß → nur Ausweichen (WdS S. 111) */
+export function gegnerGroesse(g) {
+  let t = gegnerWesen(g)?.kampf ?? ``;
+  return /sehr groß/i.test(t) ? 2 : /großer Gegner|\bgroß\b/i.test(t) ? 1 : 0;
+}
+/** Angaben zu Resistenz, Immunität und Verwundbarkeit */
+export const gegnerSchutz = (g) => teilen(gegnerWesen(g)?.eig).filter((x) => /resisten|immun|verwundbar|körperlos|formlos/i.test(x));
+/** Aktionen, die ein Gegner in dieser Kampfrunde schon verbraucht hat */
+export const gegnerAktionen = (g, kr) => (g?.akt?.kr === kr ? g.akt : { kr, at: 0, pa: 0 });
 /** Elementare Nebenwirkung auf einen Gegner (LC S. 123): laufende Wirkung und Proben, die er ablegen muss */
 export function elementFolge(element, tp, p = 0) {
   let z = Math.floor(tp / 10),
@@ -58,9 +85,9 @@ export function zauberAufGegner(name, { p = 0, tp = 0, element = ``, mods = {}, 
       'Große Verwirrung': { fk: -Math.round(p / 4), pa: -Math.round(p / 4), ini: -Math.round(p / 4) },
       'Blitz dich find': { fk: -p },
     }[name] ?? (element ? elementFolge(element, tp, p).eff : Object.fromEntries([`at`, `pa`, `fk`, `ini`, `rs`].filter((x) => mods[x]).map((x) => [x, mods[x]]))),
-    je = { KR: 1, SR: 100, Stunden: 1200, Tage: 9999 }[dauer?.einheit] ?? 1,
+    je = { Aktionen: 0.5, KR: 1, Minuten: 20, SR: 100, Stunden: 1200, Tage: 9999 }[dauer?.einheit] ?? 1,
     { kr, ...w } = k;
-  return { at: 0, pa: 0, fk: 0, ini: 0, rs: 0, ...w, rest: Math.min(999, Math.max(1, kr ?? (dauer ? dauer.rest * je : 1))) };
+  return { at: 0, pa: 0, fk: 0, ini: 0, rs: 0, ...w, rest: Math.min(999, Math.max(1, Math.ceil(kr ?? (dauer ? dauer.rest * je : 1)))) };
 }
 
 /** Eintrag im Bestiarium; auch für ältere Gegner und nummerierte Kopien („Wolf 2“). */
@@ -100,42 +127,50 @@ function w20Wurf(ziel, s, rnd) {
   return { w, w2, ok: w === 1 || (w !== 20 && w <= ziel), krit: w === 1 && best, gluck: w === 1, patzer: w === 20 && !best };
 }
 /** Attacke eines Gegners. mod und Ansage erschweren (positiv), „ueberrascht“ erleichtert um 5 (WdS S. 78). */
-export function gegnerAttacke(g, a, { mod = 0, ansage = ``, x = 0, ueberrascht = !1 } = {}, rnd = Math.random) {
+export function gegnerAttacke(g, a, { mod = 0, ansage = ``, x = 0, ueberrascht = !1, lage = [], le = !0 } = {}, rnd = Math.random) {
   if (a.auto) return { ok: !0, krit: !1, gluck: !1, patzer: !1, w: null, w2: null, titel: `${g.name}: ${a.n}`, text: `Trifft automatisch (Bestiarium)`, wuerfel: [], schritte: [{ text: `Trifft ohne Attacke-Wurf`, wert: `` }] };
   let s = new RechenSchritte(),
-    ans = ansage ? Math.max(0, x) : 0,
+    ans = ansage === `Passierschlag` ? 4 : ansage ? Math.max(0, x) : 0,
     wu = wundAbzug(g);
   s.z(a.fern ? `FK-Wert ${a.n}` : `AT-Wert ${a.n}`, a.at);
   let eff = gegnerEffekt(g, a.fern ? `fk` : `at`);
   wu && s.z(`Wunden (${g.wunden})`, mitVorzeichen(-wu));
   eff && s.z(`Zauberwirkung`, mitVorzeichen(eff));
+  let lz = lepAbzug(g, le),
+    ma = g.malus || 0,
+    li = lage.reduce((z, [, v]) => z + v, 0);
+  lz && s.z(`Niedrige LeP`, mitVorzeichen(-lz));
+  ma && s.z(`misslungene Ansage davor (WdS S. 59)`, mitVorzeichen(-ma));
+  lage.forEach(([t, v]) => s.z(t, mitVorzeichen(v)));
   ueberrascht && s.z(`Ziel überrumpelt`, `+5`);
-  ans && s.z(`Ansage ${ansage}`, mitVorzeichen(-ans));
+  ans && s.z(ansage === `Passierschlag` ? `Passierschlag (WdS S. 83)` : `Ansage ${ansage}`, mitVorzeichen(-ans));
   mod && s.z(mod > 0 ? `Erschwernis` : `Erleichterung`, mitVorzeichen(-mod));
-  let r = w20Wurf(a.at - wu + eff + (ueberrascht ? 5 : 0) - ans - mod, s, rnd);
+  let ziel = a.at - wu + eff - lz - ma + li + (ueberrascht ? 5 : 0) - ans - mod,
+    r = w20Wurf(ziel, s, rnd);
   return {
     ...r,
+    rest: ziel - r.w,
     titel: `${g.name}: ${a.n}`,
-    text: r.krit ? `KRITISCHER TREFFER: Abwehr nur mit halbem Wert, TP verdoppelt` : r.gluck ? `GLÜCKLICHE ATTACKE: Abwehr nur mit halbem Wert` : r.patzer ? `PATZER!` : r.ok ? `GELUNGEN (Wurf ${r.w})` : `DANEBEN (Wurf ${r.w})`,
+    text: r.krit ? `KRITISCHER TREFFER: Abwehr nur mit halbem Wert, TP verdoppelt` : r.gluck ? `GLÜCKLICHE ATTACKE: Abwehr nur mit halbem Wert` : r.patzer ? `PATZER! Folge nach der Patzertabelle im Meisterschirm` : r.ok ? `GELUNGEN (Wurf ${r.w})` : `DANEBEN (Wurf ${r.w})`,
     wuerfel: [{ w: r.w }, ...(r.w2 != null ? [{ w: r.w2 }] : [])],
     schritte: s.schritte,
   };
 }
 /** Schaden: beim kritischen Treffer werden Würfel und Waffenzuschlag verdoppelt, die Ansage nicht. */
-export function gegnerSchaden(ausdruck, { krit = !1, plus = 0 } = {}, rnd = Math.random) {
+export function gegnerSchaden(ausdruck, { krit = !1, plus = 0, halbiert = !1 } = {}, rnd = Math.random) {
   let s = new RechenSchritte(),
     l = _i(String(ausdruck || ``).replace(/−/g, `-`), rnd);
   if (!l.ok) throw Error(`Schaden bitte als Würfel oder Zahl eingeben, z. B. 1W6+4.`);
   let tp = l.summe;
   s.z(`Trefferpunkte ${ausdruck} (Würfel: ${l.txt})`, tp);
   krit && ((tp *= 2), s.z(`Kritischer Treffer`, `×2`));
-  plus && ((tp += plus), s.z(`Wuchtschlag`, mitVorzeichen(plus)));
+  halbiert ? ((tp = Math.round(tp / 2)), s.z(`Gegenhalten: schlechtere Attacke, halber Schaden ohne Ansage`, `÷2`)) : plus && ((tp += plus), s.z(`Wuchtschlag`, mitVorzeichen(plus)));
   tp = Math.max(0, tp);
   s.z(`= TP`, tp);
   return { tp, txt: l.txt, wuerfel: l.wuerfel ?? [], schritte: s.schritte };
 }
 /** Parade eines Gegners; „halb“ nach einer 1 des Helden. */
-export function gegnerAbwehr(g, { mod = 0, halb = !1, art = `PA` } = {}, rnd = Math.random) {
+export function gegnerAbwehr(g, { mod = 0, halb = !1, art = `PA`, lage = [], le = !0 } = {}, rnd = Math.random) {
   let s = new RechenSchritte(),
     pa = zahl(g.pa) ?? 0,
     wu = wundAbzug(g),
@@ -146,7 +181,13 @@ export function gegnerAbwehr(g, { mod = 0, halb = !1, art = `PA` } = {}, rnd = M
   wu && s.z(`Wunden (${g.wunden})`, mitVorzeichen(-wu));
   eff && s.z(`Zauberwirkung`, mitVorzeichen(eff));
   mod && s.z(mod > 0 ? `Erschwernis` : `Erleichterung`, mitVorzeichen(-mod));
-  let r = w20Wurf(basis - wu + eff - mod, s, rnd);
+  let lz = lepAbzug(g, le),
+    ma = g.malus || 0,
+    li = lage.reduce((z, [, v]) => z + v, 0);
+  lz && s.z(`Niedrige LeP`, mitVorzeichen(-lz));
+  ma && s.z(`misslungene Ansage davor (WdS S. 59)`, mitVorzeichen(-ma));
+  lage.forEach(([t, v]) => s.z(t, mitVorzeichen(v)));
+  let r = w20Wurf(basis - wu + eff - lz - ma + li - mod, s, rnd);
   return { ...r, titel: `${g.name}: ${art === `AW` ? `Ausweichen` : `Parade`}`, text: r.krit ? `GLÜCKLICHE PARADE` : r.patzer ? `PATZER!` : r.ok ? `ABGEWEHRT (Wurf ${r.w})` : `NICHT ABGEWEHRT (Wurf ${r.w})`, wuerfel: [{ w: r.w }, ...(r.w2 != null ? [{ w: r.w2 }] : [])], schritte: s.schritte };
 }
 const teilen = (t) => String(t ?? ``).split(/[,;]\s*(?![^()]*\))/).map((x) => x.trim()).filter(Boolean);
@@ -159,6 +200,8 @@ export function gegnerEigenschaften(g) {
   let t = String(gegnerWesen(g)?.eigw ?? ``),
     r = {};
   for (let m of t.matchAll(/\b(MU|KL|IN|CH|FF|GE|KO|KK)\s*(\d+)/g)) r[m[1]] = +m[2];
+  let w = gegnerWesen(g);
+  for (let [k, v] of [[`KK`, w?.kk], [`KO`, w?.ko]]) r[k] || (/^\s*\d+\s*$/.test(String(v ?? ``)) && (r[k] = +v));
   return r;
 }
 // Doppelbuchstaben zusammenziehen: das Bestiarium schreibt „Dupplicatus“, der Katalog „Duplicatus“

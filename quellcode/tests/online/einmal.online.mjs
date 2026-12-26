@@ -93,7 +93,6 @@ test('Spieler legt ein Konto an und meldet sich ab: der Held bleibt in der Party
   await p.getByRole('button', { name: 'Konto anlegen' }).click();
   await p.waitForTimeout(3000);
   await warteBis(async () => (await party(`mitglieder/${heldId}`))?.uid, 'Held nach dem Anlegen');
-  S.page.on('dialog', (d) => d.accept());
   await p.getByRole('button', { name: /^Abmelden/ }).first().click();
   const bestaetigen = p.locator('.sheet').getByRole('button', { name: /^Abmelden/ });
   if (await bestaetigen.isVisible().catch(() => false)) await bestaetigen.click();

@@ -239,7 +239,7 @@ function FallenFenster() {
       teil === `ent` &&
         jsx(Fragment, {
           children: [
-            f && !f.s && jsx(`div`, { class: `hinweis`, children: `Diese Falle lässt sich in der Regel nicht entschärfen.` }),
+            f && !f.s && jsx(`div`, { class: `hinweis`, children: `Diese Falle lässt sich in der Regel nicht entschärfen. Erlaubt der Meister es trotzdem, trage zuerst eine Schwierigkeit ein.` }),
             jsx(`label`, { class: `fl`, children: `Talent` }),
             jsx(G, { value: w.talent, options: [`Schlösser Knacken`, `Feinmechanik`].map((n) => [n, `${n} ${e.talente[n]?.taw ?? `–`}`]), onChange: setze(`talent`) }),
             !w.tap && jsx(Q, { l: `Schwierigkeit (1 bis 18)`, v: w.schwer, set: setze(`schwer`), min: 0, max: 30 }),
@@ -261,7 +261,7 @@ function FallenFenster() {
             jsx(`button`, {
               class: `btn block`,
               style: `margin-top:12px`,
-              disabled: !kann,
+              disabled: !kann || (f && !f.s && !(w.schwer > 0)),
               onClick: () => {
                 let r = falleEntschaerfen(e, t, { ...w, stand: ziel ? stand : null });
                 zeige(r);

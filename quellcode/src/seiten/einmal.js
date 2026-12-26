@@ -5,6 +5,21 @@ import { meineUid } from './party.js';
 const meister = () => partySitzung.value?.rolle === `meister`,
   gleich = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
+// --- Senden ohne Netz: Angriffe, Abwehr und Schaden gehen nach, sobald die Verbindung wieder da ist ---
+const offenZaehler = signal(0);
+function sicherSenden(pfad, wert, versuch = 0) {
+  let code = partySitzung.value?.code;
+  return partyServer.value.setzen(code, pfad, wert).then(
+    () => (versuch && offenZaehler.value--, !0),
+    (e) => {
+      if (!e.netz) return (versuch && offenZaehler.value--, zeigeMeldung(e.message, !1), !1);
+      versuch || (offenZaehler.value++, zeigeMeldung(`Keine Verbindung. Wird gesendet, sobald das Netz wieder da ist.`, !1));
+      if (versuch > 100 || partySitzung.value?.code !== code) return (offenZaehler.value--, !1);
+      return new Promise((ok) => setTimeout(ok, 3000)).then(() => sicherSenden(pfad, wert, versuch + 1));
+    },
+  );
+}
+
 // --- Post vom Meister: die Kennung steht im Helden, damit nichts doppelt zählt, auch ohne Netz ---
 const istErledigt = (h, id) => !!h?.verw?.erledigt?.includes(id),
   /** im veränderten Helden vermerken; „Rückgängig“ nimmt den Vermerk mit zurück */
@@ -33,7 +48,7 @@ function ErledigtWache() {
       uhr = setInterval(tun, 8000);
     return () => (clearTimeout(erst), clearInterval(uhr));
   }, [rest.map(([p]) => p).join()]);
-  return null;
+  return offenZaehler.value > 0 ? jsx(`div`, { class: `angriff-post warte`, role: `status`, children: `Keine Verbindung: ${offenZaehler.value === 1 ? `eine Meldung wartet` : `${offenZaehler.value} Meldungen warten`} auf das Netz.` }) : null;
 }
 
 // --- Gegner ändern: der Reihe nach und immer auf dem neuesten Stand ---
@@ -122,4 +137,4 @@ globalThis.addEventListener?.(
   !0,
 );
 
-export { ErledigtWache, GeraetWache, erledigen, fremdesGeraet, gegnerAendern, gegnerStand, geraetMelden, istErledigt };
+export { ErledigtWache, GeraetWache, erledigen, sicherSenden, offenZaehler, fremdesGeraet, gegnerAendern, gegnerStand, geraetMelden, istErledigt };

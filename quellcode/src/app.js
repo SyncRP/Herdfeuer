@@ -8,6 +8,8 @@ import { beschwoerungZahlen, bindbar, bundsaenger, dienstKosten, druidenrache, n
 import { blutErlaubt, blutRitual, blutVorrat, blutZahlen, istBeschwoerung } from './kern/blutmagie.js';
 import { ZIEL_STUFEN, folgeZuschlag, istMetall, kraftkontrolleMoeglich, metallMalus, zauberRep } from './kern/repraesentation.js';
 import { kostenAuswerten, kostenRep } from './kern/magie.js';
+import { waffenlosFolge } from './kern/kampf.js';
+import { trefferAuf as trefferAufKern } from './kern/gegner.js';
 import { impEigSetzen } from './seiten/einlesen.js';
 import { ODUN } from './daten/odun.js';
 import { RITUALE, ritualVon, ritualKosten } from './daten/rituale.js';
@@ -30,7 +32,7 @@ import { WESEN } from './daten/bestiarium.js';
 import * as gegnerKern from './kern/gegner.js';
 import { ErledigtWache, GeraetWache, gegnerAendern, fremdesGeraet, geraetMelden, istErledigt } from './seiten/einmal.js';
 import { KartenEntfernung } from './seiten/kartenwerk.js';
-import { ZielWahl, angriffMelden, gegnerMR, zielFrisch, zielGegner, zielOffen } from './seiten/heldangriff.js';
+import { ZielWahl, hilfsZiel, kampfZiel, angriffMelden, gegnerMR, zielFrisch, zielGegner, zielOffen } from './seiten/heldangriff.js';
 const { zauberAufGegner } = gegnerKern;
 import * as aktionenKern from './kern/aktionen.js';
 import { handlungBuchen, imKampf, zauberAktionen } from './kern/aktionen.js';
@@ -2346,7 +2348,8 @@ function zeigeMeldung(e, t, art) {
       meldungAktuell.value = null;
     }, 5e3)));
 }
-function heldAendern(e, t) {
+/** still: Verwaltung im Hintergrund (Zug beendet, Post vermerkt), „Rückgängig“ bleibt möglich */
+function heldAendern(e, t, still = !1) {
   let n = aktHeld.value;
   if (!n) return;
   let r = structuredClone(n);
@@ -2369,6 +2372,7 @@ function heldAendern(e, t) {
       }),
       // 1.81: Würfelergebnis steht schon im offenen Fenster – keine doppelte Meldung oben
       (letzterWurf.peek()?.text === t.text && document.querySelector(`.sheet`) ? null : zeigeMeldung(t.text, !0))),
+    still && _r?.heldId === r.id && _r.nachher === n.geaendert && ((_r = { ..._r, nachher: r.geaendert, vorher: ((v) => (e(v), v))(structuredClone(_r.vorher)) })),
     (alleHelden.value = alleHelden.value.map((e) => (e.id === r.id ? r : e))),
     heldenSpeichern());
 }
@@ -3382,10 +3386,12 @@ function Eo() {
                               S(!0));
                         
     },
-    angriffsZauber = k === `zau` && (Ae || /faxius|sphaero|^(Fulminictus|Herzschlag ruhe|Kulminatio|Zorn der Elemente)/.test(A)),
+    angriffsZauber = k === `zau` && (Ae || ZAUBER_AUF_GEGNER.test(A)),
     // Zauber gegen Magieresistenz oder mit Schaden brauchen ein Ziel (oder bewusst „ohne Ziel“)
     zielFehlt = k === `zau` && !_ && zielOffen(t) && angriffsZauber,
-    zg = magisch && _.ok ? zielGegner(t) : null,
+    // 1.155: Heil- und Schutzzauber gehen nur an den Gegner, wenn er bewusst gewählt ist
+    zielId = angriffsZauber ? kampfZiel.value : hilfsZiel.value,
+    zg = magisch && _.ok ? zielGegner(t, zielId) : null,
     wk = _?.wirkung,
     sch = wk?.schaden?.filter((q) => /^(TP|SP)/.test(q.art)) ?? [],
     symbole = magisch
@@ -3401,17 +3407,23 @@ function Eo() {
       _ && (fertigVon = _);
       magisch && !x && (kostenJetzt > 0 ? buchen() : imKampf(t) && heldAendern((h) => handlungBuchen(h, k === `zau` ? zauberDauerAkt() : 2), { art: `Kampf`, text: `${Te}: Aktion verbraucht` }));
       if (zg) {
-        let s0 = sch[0],
+        // 1.155: Schaden nur, wenn der Zauber das Ziel selbst verletzt; Reversalis ohne Standardwirkung
+        let revers = /\(Reversalis\)$/.test(wk?.name ?? ``),
+          vari = k === `zau` ? zauberVariante(A, zauberVarWahl[A] ?? ``) : null,
+          s0 = !revers && !OHNE_SCHADEN_AM_ZIEL.test(A) ? sch[0] : null,
           elem = wk?.element ?? wk?.sonder?.element ?? ``,
-          eff = zauberAufGegner(A, { p: wk?.p ?? _.punkte ?? 0, tp: s0?.wert ?? 0, element: elem, mods: wk?.mods ?? {}, dauer: wk ? wirkungDauer(wk) : null });
+          eff = zauberAufGegner(wk?.name ?? A, { p: wk?.p ?? _.punkte ?? 0, tp: s0?.wert ?? 0, element: elem, mods: wk?.mods ?? {}, dauer: wk ? wirkungDauer(EFFEKT_KATALOG[wk.name]?.dauer ? { ...wk, wd: EFFEKT_KATALOG[wk.name].dauer } : wk) : null });
+        // Spontane Modifikation „Wirkungsdauer“
+        /Wirkungsdauer verdoppelt|doppelte Wirkungsdauer/i.test(_.text ?? ``) && (eff.rest = Math.min(999, eff.rest * 2));
         angriffMelden(t, {
           n: A,
+          ...(vari ? { variante: vari.rev ? `Reversalis` : vari.name } : {}),
           zauber: !0,
           ...(elem ? { element: elem, p: wk?.p ?? 0 } : {}),
-          ...(s0 ? { schaden: { tp: s0.wert, tpA: /\(A\)/.test(s0.art), sp: /^SP/.test(s0.art) } } : {}),
+          ...(s0 ? { schaden: { tp: s0.wert, tpA: /\(A\)/.test(s0.art), sp: /^SP/.test(s0.art), ...(/^Fulminictus/.test(A) ? { keineWunde: !0 } : {}) } } : {}),
           eff,
           text: [wk?.teile?.map((q) => q.t ?? q.wert).join(``), wk?.neben].filter(Boolean).join(` `).slice(0, 400),
-        });
+        }, zielId);
         zeigeMeldung(`${A} auf ${zg.name} an den Meister geschickt`, !1);
       }
       sheetSchliessen();
@@ -3419,6 +3431,8 @@ function Eo() {
   return jsx(Sheet, {
     open: !0,
     onClose: () => {
+      // 1.155: ein gewürfelter Zauber verschwindet nicht einfach mit dem Fenster
+      if (magisch && !x && _ && fertigVon !== _ && !globalThis.__ohneFrage && (kostenJetzt > 0 || zg) && confirm(`${Te} ist gewürfelt, aber noch nicht abgerechnet.\n\nOK: jetzt abrechnen${zg ? ` und an den Meister schicken` : ``}.\nAbbrechen: Wurf verwerfen.`)) return void fertig();
       zielFrisch();
       offeneProbe.value = null;
     },
@@ -7581,6 +7595,8 @@ var Gd = class {
       let r = await fetch(await this.adr(t), {
         method: e,
         body: n === void 0 ? void 0 : JSON.stringify(n),
+      }).catch(() => {
+        throw Object.assign(Error(`Keine Verbindung zum Server.`), { netz: !0 });
       });
       if (!r.ok)
         throw Error(
@@ -7902,6 +7918,9 @@ function partyEigenenHeldSenden(neu = !1) {
 }
 // 1.94: Statistik – zählt jeden W20/W6 dieses Geräts (gesamt und je Kalendertag)
 var fertigVon = null;
+// 1.155: Zauber, die sich immer gegen einen Gegner richten; und solche, deren Schaden nicht sofort am Ziel entsteht (LC)
+const ZAUBER_AUF_GEGNER = /faxius|sphaero|^(Fulminictus|Herzschlag ruhe|Kulminatio|Zorn der Elemente|Plumbumbarum|Seelenfeuer|Corpofrigo|Hexengalle)/,
+  OHNE_SCHADEN_AM_ZIEL = /^(Leidensbund|Ignifugo|Hexenkrallen|Wand aus|Herzschlag ruhe|Kulminatio)/;
 var wirkungKostenNeu = signal(null);
 var WSTAT_KEY = `dsa41.wuerfelstat`,
   wuerfelStat = signal((() => { try { return JSON.parse(localStorage.getItem(WSTAT_KEY) || `null`) ?? { g: { w20: Array(20).fill(0), w6: Array(6).fill(0) }, tage: {} }; } catch { return { g: { w20: Array(20).fill(0), w6: Array(6).fill(0) }, tage: {} }; } })()),
@@ -10250,7 +10269,7 @@ var Rm = document.getElementById(`app`);
 /[?&]test\b/.test(location.search) &&
   (globalThis.__herdfeuer = {
     // 1.154
-    kostenAuswerten, impEigSetzen, erschaffungAbschluss: oc, heldNormieren: or, gegnerAendern, partyNorm,
+    kostenAuswerten, impEigSetzen, waffenlosFolge, _i, trefferAuf: trefferAufKern, erschaffungAbschluss: oc, heldNormieren: or, gegnerAendern, partyNorm,
     // 1.149: Aktionen je Kampfrunde
     ...aktionenKern,
     // 1.141: Kampfrunde vom Meister, Spalten am Laptop
