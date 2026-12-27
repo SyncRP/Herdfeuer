@@ -1,3 +1,4 @@
+import { AbleitenTeil } from './ableiten.js';
 import { weltsicht } from '../kern/werte.js';
 import { ZeichenSeite, kannZeichen } from './zauberzeichen.js';
 // Herdfeuer – Oberfläche: talente (seit 1.93.4 aus app.js ausgelagert)
@@ -311,6 +312,7 @@ function xl({ art: e, name: t, onClose: n }) {
           }),
         ],
       }),
+      e === `tal` && !i && r.ers.fertig && ![`Gabe`, `Sprachen`, `Schriften`].includes(s.gruppe) && jsx(AbleitenTeil, { name: t }),
       i &&
         jsx(Fragment, {
           children: [
@@ -479,8 +481,8 @@ function Sl() {
         onInput: a,
         placeholder: `Talent suchen …`,
       }),
-      e.ers.fertig && (!i.trim() || /fall/i.test(i)) && jsx(`button`, { class: `btn txt`, style: `padding-left:0;margin-right:16px`, onClick: () => (fallenOffen.value = `such`), children: `Fallen suchen und entschärfen` }),
-      e.ers.fertig && (!i.trim() || /jag|samm|wach|kräut/i.test(i)) && jsx(`button`, { class: `btn txt`, style: `padding-left:0;margin-right:16px`, onClick: () => (metaOffen.value = !0), children: `Jagen, Sammeln, Wache` }),
+      e.ers.fertig && (!i.trim() || /fall/i.test(i)) && jsx(`button`, { class: `btn ton`, style: `margin:0 8px 8px 0`, onClick: () => (fallenOffen.value = `such`), children: `Fallen suchen` }),
+      e.ers.fertig && (!i.trim() || /jag|samm|wach|kräut/i.test(i)) && jsx(`button`, { class: `btn ton`, style: `margin:0 8px 8px 0`, onClick: () => (metaOffen.value = !0), children: `Jagen, Sammeln, Wache` }),
       jsx(MetaFenster, {}),
       c.length === 0 &&
         jsx(`div`, {
@@ -540,7 +542,7 @@ function Sl() {
                               r && e.ers.fertig ? probeOeffnen(`tal`, n.name) : s(n.name),
                             "aria-label": r
                               ? `${n.name} würfeln`
-                              : `${n.name} lernen`,
+                              : e.ers.fertig ? `${n.name}: ableiten oder lernen` : `${n.name} lernen`,
                             children: [
                               jsx(`span`, {
                                 class: `tal-name`,

@@ -1,3 +1,4 @@
+import { anz } from '../kern/text.js';
 import { ELF5 } from '../daten/zauberkauf.js';
 import { SchalterFeld } from './bausteine.js';
 import { kulturVarianten, kulturGewaehlt, kulturOffen, kulturWaehlen, kulturVariante, weltlichMoeglich, weltlich, kulturVon, kulturZeilen, zeilenDazu, elfProfessionen, istWanderer, ersOeffnen, kaufKategorie, leitWahl, weltsicht, prof2Boni, zauberKaufListe, zauberKaufStand, zauberKaufVon, zauberKaufen } from '../kern/werte.js';
@@ -1252,7 +1253,7 @@ function vu() {
             },
           ),
             n(
-              `${t.n} Zeile(n) gebucht.${t.fehl.length ? ` Nicht gefunden (Name prüfen): ${t.fehl.join(`, `)}` : ``}`,
+              `${anz(t.n, `Zeile`, `Zeilen`)} gebucht.${t.fehl.length ? ` Nicht gefunden (Name prüfen): ${t.fehl.join(`, `)}` : ``}`,
             ));
         },
         children: [`Paket buchen (`, s, ` offen)`],
@@ -1360,7 +1361,7 @@ function vu() {
                 style: `margin-top:16px`,
                 children: [
                   jsx(`button`, {
-                    class: `btn ton grow`,
+                    class: `btn ton grow gefahr`,
                     onClick: () => {
                       (heldAendern((e) => {
                         e.ers.pakete = e.ers.pakete.filter(
@@ -1850,7 +1851,7 @@ function ErschaffungSeite({ fertig: e }) {
                       jsx(`div`, {
                         class: `small`,
                         style: `margin:4px 0 10px`,
-                        children: `Die Party „${partyDaten.value?.info?.name ?? partySitzung.value?.code}“ weicht in ${regelDiff(t, regelnDerParty()).length} Regel(n) von deiner Auswahl ab.`,
+                        children: `Die Party „${partyDaten.value?.info?.name ?? partySitzung.value?.code}“ weicht in ${anz(regelDiff(t, regelnDerParty()).length, `Regel`, `Regeln`)} von deiner Auswahl ab.`,
                       }),
                       jsx(`button`, {
                         class: `btn block`,

@@ -54,6 +54,35 @@ test('Meister erstellt eine Hexkarte, der Spieler bekommt sie', async () => {
   await S.page.locator('.hex-svg').waitFor();
 });
 
+test('1.164: Im Vollbild liegen Fenster und Fragen über der Karte, Zurück und Escape beenden es', async () => {
+  const oben = (g, sel) => g.page.evaluate((sel) => { const e = document.querySelector(sel), b = e?.getBoundingClientRect(); return !!b && e.contains(document.elementFromPoint(b.x + b.width / 2, b.y + Math.min(b.height / 2, 60))); }, sel);
+  for (const g of [M, S]) {
+    const p = g.page, voll = () => p.locator('.hex-voll').count();
+    await p.getByRole('button', { name: 'Vollbild', exact: true }).click();
+    await p.locator('.hex-voll').getByRole('button', { name: 'Notizen öffnen' }).click();
+    await p.locator('.sheet').waitFor();
+    await p.waitForTimeout(300);
+    assert.equal(await oben(g, '.sheet'), true, 'Notizfenster sichtbar');
+    await p.keyboard.press('Escape');
+    await p.locator('.sheet').waitFor({ state: 'detached' });
+    assert.equal(await voll(), 1, 'Vollbild bleibt');
+    await p.waitForTimeout(200);
+    await p.goBack();
+    await p.locator('.hex-voll').waitFor({ state: 'detached' });
+    await p.locator('.hex-svg').waitFor();
+    await p.getByRole('button', { name: 'Vollbild', exact: true }).click();
+    await p.waitForTimeout(200);
+    await p.keyboard.press('Escape');
+    await p.locator('.hex-voll').waitFor({ state: 'detached' });
+    await p.waitForTimeout(700); // Schutz vor Doppeltipps nach dem Schließen
+    await p.getByRole('button', { name: 'Vollbild', exact: true }).click();
+    await p.waitForTimeout(500);
+    await p.getByRole('button', { name: 'Vollbild beenden' }).click();
+    await p.locator('.hex-voll').waitFor({ state: 'detached' });
+    await p.waitForTimeout(500);
+  }
+});
+
 test('Meister malt Gelände', async () => {
   // Nach dem Erstellen steht der Meister im Gelände-Modus
   await M.page.locator('.hex-gel:not(.leer)').first().click();

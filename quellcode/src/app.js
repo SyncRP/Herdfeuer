@@ -1,3 +1,10 @@
+import { ersatzFuer } from './kern/ableiten.js';
+import { ERSATZ_TALENTE } from './daten/ersatztalente.js';
+import { niederreitTP, rossSperre } from './kern/reiter.js';
+import { anz } from './kern/text.js';
+import { KopfKnopf, SeitenKopf } from './seiten/bausteine.js';
+import { WurfKopfKnopf } from './seiten/notizen.js';
+import { kartenAbgleich, kartenOnline, karteVergessen } from './seiten/kartenwerk.js';
 const __APP_VERSION__ = `1.15.1`;
 // Spieldaten (seit 1.94 in src/daten/)
 import { Ro } from './seiten/held.js';
@@ -43,7 +50,7 @@ import * as gegnerKern from './kern/gegner.js';
 import { ErledigtWache, GeraetWache, gegnerAendern, fremdesGeraet, geraetMelden, istErledigt } from './seiten/einmal.js';
 import { KartenEntfernung } from './seiten/kartenwerk.js';
 import { ZielWahl, hilfsZiel, kampfGegner, kampfZiel, weitereZiele, angriffMelden, gegnerMR, zielFrisch, zielGegner, zielOffen } from './seiten/heldangriff.js';
-const { OHNE_SCHADEN_AM_ZIEL, zauberAufGegner } = gegnerKern;
+const { OHNE_SCHADEN_AM_ZIEL, ZAUBER_HINWEIS, zauberAufGegner, zauberFolgen } = gegnerKern;
 import * as aktionenKern from './kern/aktionen.js';
 import { handlungBuchen, imKampf, misslungenAktionen, wirkungVormerken, zauberAktionen } from './kern/aktionen.js';
 import { orientieren } from './kern/kampf.js';
@@ -2596,8 +2603,8 @@ function sheetZurueck(e, t) {
         },
         ``,
       ));
-    let i = () => {
-      Nr[Nr.length - 1] === n && (Nr.pop(), zu.current());
+    let i = (ev) => {
+      Nr[Nr.length - 1] === n && ((popWeg = ev), Nr.pop(), zu.current());
     };
     return (
       window.addEventListener(`popstate`, i),
@@ -2612,6 +2619,11 @@ function sheetZurueck(e, t) {
 }
 // 1.93.1: Solange ein Fenster offen ist, bleibt die Seite dahinter stehen (auch wenn das Fenster selbst nicht scrollt).
 // Zähler, weil Fenster übereinander liegen können; die Scrollposition wird beim Schließen wiederhergestellt.
+// 1.164: Ein „Zurück“ gilt nur einmal: Wer es verbraucht hat, trägt das Ereignis ein; eigene history.back()-Aufrufe zählen gar nicht
+var popWeg = null,
+  stillePops = [],
+  stillZurueck = () => (stillePops.push(Date.now()), history.back()),
+  stillerPop = () => { stillePops = stillePops.filter((t) => Date.now() - t < 600); return stillePops.shift() !== void 0; };
 var scrollSperren = 0,
   scrollSperrY = 0;
 function scrollSperre(an) {
@@ -3483,9 +3495,9 @@ function Eo() {
                               S(!0));
                         
     },
-    angriffsZauber = k === `zau` && (Ae || ZAUBER_AUF_GEGNER.test(A)),
+    angriffsZauber = (k === `zau` && (Ae || ZAUBER_AUF_GEGNER.test(A))) || (k === `lit` && LITURGIE_AUF_GEGNER.has(A)),
     // Zauber gegen Magieresistenz oder mit Schaden brauchen ein Ziel (oder bewusst „ohne Ziel“)
-    zielFehlt = k === `zau` && !_ && zielOffen(t) && angriffsZauber,
+    zielFehlt = [`zau`, `lit`].includes(k) && !_ && zielOffen(t) && angriffsZauber,
     // 1.155: Heil- und Schutzzauber gehen nur an den Gegner, wenn er bewusst gewählt ist
     zielId = angriffsZauber ? kampfZiel.value : hilfsZiel.value,
     zg = magisch && _.ok ? zielGegner(t, zielId) : null,
@@ -3514,7 +3526,7 @@ function Eo() {
           kd = wk ? katalogDauer(wk.name, { p: wk.p, w: wk.wert }) : null,
           // Nebenwirkungen richten sich nach dem Schaden am jeweiligen Ziel
           effFuer = (tp) => {
-            let eff = zauberAufGegner(wk?.name ?? A, { p: wk?.p ?? _.punkte ?? 0, w: wk?.wert ?? 0, tp, element: elem, mods: wk?.mods ?? {}, dauer: wk ? wirkungDauer(kd ? { ...wk, wd: kd } : wk) : null });
+            let eff = zauberAufGegner(wk?.name ?? A, { p: wk?.p ?? _.punkte ?? 0, w: wk?.wert ?? 0, tp, element: elem, mods: wk?.mods ?? {}, dauer: wk ? wirkungDauer(kd ? { ...wk, wd: kd } : wk) : null, variante: vari ? (vari.rev ? `Reversalis` : vari.name) : `` });
             // Spontane Modifikation „Wirkungsdauer“
             /Wirkungsdauer verdoppelt|doppelte Wirkungsdauer/i.test(_.text ?? ``) && (eff.rest = Math.min(999, eff.rest * 2));
             return eff;
@@ -3524,7 +3536,9 @@ function Eo() {
           ...(vari ? { variante: vari.rev ? `Reversalis` : vari.name } : {}),
           zauber: !0,
           ...(elem ? { element: elem, p: wk?.p ?? 0 } : {}),
+          ...((f) => (f.length ? { folgen: f } : {}))(revers || vari ? [] : zauberFolgen(A, wk?.p ?? _.punkte ?? 0)),
           ...(s0 ? { schaden: { tp: sw ?? s0.wert, tpA: /\(A\)/.test(s0.art), sp: /^SP/.test(s0.art), ...(/^Fulminictus/.test(A) ? { keineWunde: !0 } : {}) } } : {}),
+          ...(!revers && !vari && ZAUBER_HINWEIS[A] ? { hinweis: ZAUBER_HINWEIS[A] } : {}),
           eff: effFuer(s0 ? (sw ?? s0.wert) : 0),
           text: [sw != null && s0 && sw !== s0.wert ? `Schaden ${sw} TP nach Abstand vom Zentrum.` : wk?.teile?.map((q) => q.t ?? q.wert).join(``), sw === s0?.wert || sw == null ? wk?.neben : ``].filter(Boolean).join(` `).slice(0, 400),
         });
@@ -3904,8 +3918,8 @@ function Eo() {
                             class: `small`,
                             style: `margin-top:8px`,
                             children: [
-                              Ie.anz,
-                              ` Modifikation(en), Erschwernis `,
+                              anz(Ie.anz, `Modifikation`, `Modifikationen`),
+                              `, Erschwernis `,
                               mitVorzeichen(Ie.erschw),
                               Ie.akt ? `, Zauberdauer +${Ie.akt} Aktionen` : ``,
                               Ie.erzwAsP ? `, +${Ie.erzwAsP} AsP` : ``,
@@ -8059,6 +8073,7 @@ function partyEigenenHeldSenden(neu = !1) {
 // 1.94: Statistik – zählt jeden W20/W6 dieses Geräts (gesamt und je Kalendertag)
 var fertigVon = null;
 // 1.155: Zauber, die sich immer gegen einen Gegner richten; und solche, deren Schaden nicht sofort am Ziel entsteht (LC)
+const LITURGIE_AUF_GEGNER = new Set([`Waliburias Wehr`, `Angroschs Zorn`]);
 const ZAUBER_AUF_GEGNER = /faxius|sphaero|^(Fulminictus|Herzschlag ruhe|Kulminatio|Zorn der Elemente|Plumbumbarum|Seelenfeuer|Corpofrigo|Hexengalle)/;
 var wirkungKostenNeu = signal(null);
 var WSTAT_KEY = `dsa41.wuerfelstat`,
@@ -8773,6 +8788,8 @@ async function heldenKonto() {
   }
   localStorage.setItem(`dsa41.helden.konto`, Zf);
 }
+/** 1.164: Zugang zum Online-Speicher des angemeldeten Kontos, null ohne Konto oder bei ausgeschaltetem Speicher */
+const kontoSpeicher = () => (Xf && Zf && Gf.value ? { db: Xf, pfad: `users/${Zf}/`, uid: Zf } : null);
 /** 1.159: Partys auf allen Geräten des Kontos */
 async function partysAbgleichen() {
   let schl = `dsa41.partys.bekannt.` + Zf,
@@ -8851,6 +8868,25 @@ async function sp() {
     }
   }
 }
+// 1.164: nur was der Abgleich braucht – Sicherungen und Karten des Kontos werden nicht bei jedem Start mitgeladen
+const KONTO_TEILE = [`helden`, `geloescht`, `partys`];
+function kontoBeobachten(db, pfad, daten, stand) {
+  // zwei Verbindungen genügen: ein Löschvermerk steht immer vor dem Löschen des Helden, wird also mit dessen Änderung gelesen
+  let teile = {},
+    nr = 0,
+    zu = !1,
+    melde = () => KONTO_TEILE.every((x) => teile[x]) && !zu && daten(teile),
+    enden = [
+      db.beobachten(`${pfad}/partys`, (e) => ((teile = { ...teile, partys: e ?? {} }), melde()), stand),
+      db.beobachten(`${pfad}/helden`, async (e) => {
+        let n = ++nr, g;
+        try { g = (await db.lesen(`${pfad}/geloescht`)) ?? {}; } catch { g = teile.geloescht; }
+        n === nr && ((teile = { ...teile, helden: e ?? {}, ...(g ? { geloescht: g } : {}) }), melde());
+      }, stand),
+    ];
+  return () => ((zu = !0), enden.forEach((f) => f?.()));
+}
+const kontoLesen = async (db, pfad) => Object.fromEntries(await Promise.all(KONTO_TEILE.map(async (t) => [t, (await db.lesen(`${pfad}/${t}`)) ?? {}])));
 function cp() {
   (Qf?.(),
     (Qf = null),
@@ -8864,16 +8900,10 @@ function cp() {
       : ((Zf = anmeldung.value.uid),
         (ep = Yf(Zf)),
         (Xf = op()),
-        (Qf = Xf.beobachten(
+        (Qf = kontoBeobachten(
+          Xf,
           `users/${Zf}`,
-          (e) => {
-            (($f = {
-              helden: e?.helden ?? {},
-              geloescht: e?.geloescht ?? {},
-              partys: e?.partys ?? {},
-            }),
-              sp());
-          },
+          (e) => (($f = e), sp()),
           (e, t) => {
             e !== `online`
               ? (qf.value = {
@@ -8918,22 +8948,14 @@ function up() {
 async function dp() {
   let e = op(),
     t = anmeldung.value.uid,
-    n = await e.lesen(`users/${t}`);
+    n = await kontoLesen(e, `users/${t}`);
   Gf.value
-    ? (($f = {
-        helden: n?.helden ?? {},
-        geloescht: n?.geloescht ?? {},
-        partys: n?.partys ?? {},
-      }),
+    ? (($f = n),
       await sp())
     : ((Xf = e),
       (Zf = t),
       (ep = Yf(t)),
-      ($f = {
-        helden: n?.helden ?? {},
-        geloescht: n?.geloescht ?? {},
-        partys: n?.partys ?? {},
-      }),
+      ($f = n),
       await sp(),
       (Xf = null),
       ($f = null));
@@ -8969,7 +8991,7 @@ var vp = (e) =>
 var wp = [
     [
       `Menü „Mehr“`,
-      `Unten rechts öffnet „Mehr“ das Menü mit allen übrigen Bereichen: Charakter, Ausrüstung & Inventar, Vor- und Nachteile, Zustände & Reise, Party und Einstellungen. Die Zurück-Taste schließt es wieder. Am Laptop stehen zwei Bereiche nebeneinander: Reiter über jeder Spalte wählen, die Teilung ziehen (Doppelklick: automatisch), das Symbol rechts oben schaltet auf eine Spalte um.`,
+      `Unten rechts öffnet „Mehr“ das Menü mit allen übrigen Bereichen: Charakter, Ausrüstung & Inventar, Zustände & Reise, Party und Einstellungen. Vor- und Nachteile und Sonderfertigkeiten stehen unter Charakter. Die Zurück-Taste schließt es wieder. Am Laptop und am Tablet im Querformat stehen zwei Bereiche nebeneinander und „Mehr“ rechts oben: Reiter über jeder Spalte wählen, die Teilung ziehen (Doppelklick: automatisch), das Symbol rechts oben schaltet auf eine Spalte um.`,
     ],
     [
       `Spieltisch`,
@@ -8981,7 +9003,7 @@ var wp = [
     ],
     [
       `Aktionen je Kampfrunde`,
-      `Jeder Held hat eine Angriffs- und eine Abwehraktion, manche Sonderfertigkeiten geben eine dritte. Verbrauchte Aktionen werden oben auf der Kampfseite abgehakt. Die App warnt, wenn keine mehr frei ist, sperrt aber nichts. „Zug beenden“ gibt an den Nächsten weiter, „Nächste KR“ stellt der Meister weiter.`,
+      `Jeder Held hat eine Angriffs- und eine Abwehraktion, manche Sonderfertigkeiten geben eine dritte. Verbrauchte Aktionen werden oben auf der Kampfseite abgehakt. Die App warnt, wenn keine mehr frei ist, sperrt aber nichts. „Zug beenden“ gibt an den Nächsten weiter, die nächste Kampfrunde startet der Meister.`,
     ],
     [
       `Status`,
@@ -8993,7 +9015,7 @@ var wp = [
     ],
     [
       `Talente`,
-      `Alle Talente nach Gruppen. Gelernte Talente antippen = Probe. „Bearbeiten“ blendet neben jedem Talent einen Stift ein; er öffnet Werte, Steigern und Spezialisierungen. „Gelernt / Alle“ schaltet die Liste um. „Fallen suchen und entschärfen“ und „Jagen, Sammeln, Wache“ öffnen Proben aus mehreren Talenten. Nach „Heilkunde Wunden“ behandelst du dich oder einen Mitspieler.`,
+      `Alle Talente nach Gruppen. Gelernte Talente antippen = Probe. „Bearbeiten“ blendet neben jedem Talent einen Stift ein; er öffnet Werte, Steigern und Spezialisierungen. „Gelernt / Alle“ schaltet die Liste um. „Fallen suchen“ und „Jagen, Sammeln, Wache“ öffnen Proben aus mehreren Talenten. Nach „Heilkunde Wunden“ behandelst du dich oder einen Mitspieler.`,
     ],
     [
       `Magie`,
@@ -9005,23 +9027,23 @@ var wp = [
     ],
     [
       `Untere Leiste`,
-      `Unten stehen Status, Kampf, Talente, Magie, Spieltisch und „Mehr“ – „Mehr“ öffnet alle übrigen Bereiche. Weitere Reiter und die Reihenfolge stellst du unter Einstellungen → Ansicht & Farbschema ein. Die Notizen öffnest du auf jeder Seite mit dem runden Knopf unten rechts.`,
+      `Unten stehen Status, Kampf, Talente, Magie, Spieltisch und „Mehr“ – „Mehr“ öffnet alle übrigen Bereiche. Weitere Reiter und die Reihenfolge stellst du unter Einstellungen → Ansicht & Farbschema ein. Die Notizen öffnest du auf jeder Seite mit „Notizen“ oben rechts.`,
     ],
     [
       `Notizen`,
-      `Ein liniertes Notizbuch, auf jeder Seite über den runden Knopf unten rechts: antippen und lostippen, gespeichert wird automatisch. Schreibst du an einem neuen Tag, setzt die App eine Datumszeile.`,
+      `Ein liniertes Notizbuch, auf jeder Seite über „Notizen“ oben rechts: antippen und lostippen, gespeichert wird automatisch. Schreibst du an einem neuen Tag, setzt die App eine Datumszeile.`,
     ],
     [
       `Rechenweg`,
-      `Jeder Wurf zeigt farbig, wie er ausging: grün Erfolg, rot Misserfolg, gold kritischer Erfolg, dunkelrot Patzer (bei kritisch und Patzer vibriert das Handy). „Berechnung zeigen“ nennt jeden Bonus und Malus mit Namen. Nach jedem Wurf erscheint unten die Leiste mit dem letzten Ergebnis. Antippen zeigt die ganze Berechnung, die Uhr den Verlauf der letzten 20 Würfe, ✕ klappt die Leiste zu einem kleinen Knopf ein.`,
+      `Jeder Wurf zeigt farbig, wie er ausging: grün Erfolg, rot Misserfolg, gold kritischer Erfolg, dunkelrot Patzer (bei kritisch und Patzer vibriert das Handy). „Berechnung zeigen“ nennt jeden Bonus und Malus mit Namen. Nach jedem Wurf erscheint unten für einige Sekunden die Leiste mit dem letzten Ergebnis, danach steht es als „Wurf“ oben in der Kopfzeile. Antippen zeigt die ganze Berechnung, die Uhr den Verlauf der letzten 20 Würfe.`,
     ],
     [
       `Einstellungen`,
-      `Unter Mehr → Einstellungen: Helden verwalten, Druck, Optionale Regeln, Ansicht & Farbschema, Konto (Anmeldung, Online-Speicher, Sicherungspunkte, Server) und diese Hilfe.`,
+      `Unter Mehr → Einstellungen: Helden, Druck, Optionale Regeln, Ansicht & Farbschema, Konto (Anmeldung, Online-Speicher, Sicherungspunkte, Server) und diese Hilfe.`,
     ],
     [
       `Als Meister`,
-      `Unten stehen Kampf, Karte, Gruppe und Aktionen (Proben, Schaden, Belohnung, Nachtruhe, Bilder, Klänge, NSC). „Mehr“ öffnet Kalender, Protokoll, Meisterschirm und Würfe sowie „Party & Regeln“ – dort legst du die optionalen Regeln der Runde fest. Im Kampf legst du zuerst die Gegner an, dann startest du mit den Bedingungen. „Aktion“ bei einem Gegner würfelt Angriff, Abwehr und Zauber: Der Spieler wehrt auf seinem Gerät ab, danach würfelst du den Schaden und schickst ihn. Am Laptop zeigt die App zwei Bereiche nebeneinander: Über jeder Spalte wählst du den Inhalt, den Balken dazwischen ziehst du mit der Maus; ein Doppelklick darauf überlässt die Aufteilung wieder der App. Greift ein Held einen Gegner an oder verzaubert ihn, erscheint eine Karte mit Parade, Ausweichen und dem fertigen Schaden zum Eintragen; Zauberwirkungen zählen mit den Kampfrunden herunter.`,
+      `Unten stehen Kampf, Karte, Gruppe und Aktionen (Proben, Schaden, Belohnung, Nachtruhe, Bilder, Klänge, NSC). „Mehr“ öffnet Kalender, Protokoll, Meisterschirm und Würfe sowie „Party & Regeln“ – dort legst du die optionalen Regeln der Runde fest. Im Kampf legst du zuerst die Gegner an, dann startest du mit den Bedingungen. „Aktion“ bei einem Gegner würfelt Angriff, Abwehr und Zauber: Der Spieler wehrt auf seinem Gerät ab, danach würfelst du den Schaden und schickst ihn. Am Laptop und am Tablet im Querformat zeigt die App zwei Bereiche nebeneinander: Über jeder Spalte wählst du den Inhalt, den Balken dazwischen ziehst du mit der Maus; ein Doppelklick darauf überlässt die Aufteilung wieder der App. Greift ein Held einen Gegner an oder verzaubert ihn, erscheint eine Karte mit Parade, Ausweichen und dem fertigen Schaden zum Eintragen; Zauberwirkungen zählen mit den Kampfrunden herunter.`,
     ],
   ],
   Tp = [
@@ -9043,7 +9065,7 @@ var wp = [
     ],
     [
       `Sichern`,
-      `Mit Konto werden die Helden automatisch online gespeichert. Ohne Konto: Mehr → Einstellungen → Helden verwalten → Alle Helden sichern.`,
+      `Mit Konto werden die Helden automatisch online gespeichert. Ohne Konto: Mehr → Einstellungen → Helden → Alle Helden sichern.`,
     ],
   ],
   Ep = [
@@ -9255,13 +9277,14 @@ var offeneSicht = signal(Df ? `party` : (() => {
       (sichtHistorie = !0))
     : !e &&
       sichtHistorie &&
-      ((sichtHistorie = !1), Xp || history.back(), (Xp = !1));
+      ((sichtHistorie = !1), Xp || stillZurueck(), (Xp = !1));
 }),
-  window.addEventListener(`popstate`, () => {
-    !Nr.length &&
+  window.addEventListener(`popstate`, (ev) => {
+    ev !== popWeg &&
+      !Nr.length &&
       sichtHistorie &&
       offeneSicht.value &&
-      ((Xp = !0), (offeneSicht.value = null), window.scrollTo(0, 0));
+      ((popWeg = ev), (Xp = !0), (offeneSicht.value = null), window.scrollTo(0, 0));
   }));
 var SICHT_NAMEN = {
     druck: `Druck`,
@@ -9280,23 +9303,6 @@ var SICHT_NAMEN = {
     fehler: `Fehlerprotokoll`,
     ausr: `Ausrüstung & Inventar`,
     begl: `Begleiter`,
-  },
-  SICHT_GRUPPE = {
-    ausr: `Dein Held`,
-    begl: `Dein Held`,
-    vn: `Dein Held`,
-    sf: `Dein Held`,
-    inv: `Dein Held`,
-    zus: `Dein Held`,
-    party: `Runde`,
-    helden: `Einstellungen`,
-    druck: `Einstellungen`,
-    ers: `Einstellungen`,
-    prot: `Einstellungen`,
-    hilfe: `Einstellungen`,
-    ansicht: `Einstellungen`,
-    opt: `Einstellungen`,
-    konto: `Einstellungen`,
   };
 
 
@@ -9423,7 +9429,9 @@ effektAusfuehren(() => {
 var vm = computed(() =>
     wurfVerlauf.value.filter((e) => e.held === aktHeld.value?.id),
   ),
-  ym = computed(() => vm.value.length > 0 && hm.value !== `zu`),
+  // 1.164: Zeit des Wurfs, dessen Leiste sich schon zurückgezogen hat
+  wurfRuht = signal(0),
+  ym = computed(() => vm.value.length > 0 && hm.value !== `zu` && !(hm.value === `leiste` && wurfRuht.value === vm.value[0].t)),
   bm = (e) =>
     new Date(e).toLocaleTimeString(`de-DE`, {
       hour: `2-digit`,
@@ -9448,6 +9456,22 @@ var Sm = {
   };
 
 
+// 1.164: Was hinter einem Menüpunkt steckt
+const SICHT_WAS = {
+  held: `Werte, Vorteile, Sonderfertigkeiten, AP`,
+  ausr: `Waffen, Rüstung, Gegenstände, Geld`,
+  zus: `Erholung, Wetter, Gefahren, Krankheiten`,
+  notiz: `Reisetagebuch`,
+  tisch: `Energien, Wunden, Schnellproben`,
+  kampf: `Angriff, Abwehr, Kampfrunde`,
+  tal: `Talente würfeln und steigern`,
+  magie: `Zauber, Rituale, Liturgien`,
+  spiel: `Deine Runde live`,
+  kalender: `Aventurisches Datum und Feiertage`,
+  protokoll: `Was in der Sitzung passiert ist`,
+  schirm: `Tabellen zum Nachschlagen`,
+  wuerfe: `Würfe der Runde und Statistik`,
+};
 // --- 1.43: App-Modus (Spieler / Meister), Meister-Notizen, neue Startseite ---
 var appModus = signal(
     (() => {
@@ -9470,10 +9494,15 @@ var appModus = signal(
   meisterSicht = signal(`tisch`),
   meisterMenue = signal(!1),
   meisterTief = !1,
+  // 1.164: Bereiche des Meistertischs, die am Handy unter „Mehr“ liegen; zurück geht es zum letzten Hauptbereich
+  NEBEN_REITER = [`kalender`, `chronik`, `protokoll`, `schirm`, `wuerfe`],
+  tischHaupt = `kampf`,
   meisterZurueck = !1;
 // 1.157: Zurück-Taste im Meister-Modus führt aus den Unterseiten zurück statt aus der App
 effektAusfuehren(() => {
-  let tief = appModus.value === `meister` && ![`tisch`, `setup`].includes(meisterSicht.value);
+  let neben = NEBEN_REITER.includes(tischReiter.value);
+  neben || (tischHaupt = tischReiter.value || tischHaupt);
+  let tief = appModus.value === `meister` && (meisterSicht.value === `tisch` ? neben && innerWidth < 940 : meisterSicht.value !== `setup`);
   tief && !meisterTief
     ? (history.pushState({ meister: meisterSicht.value }, ``), (meisterTief = !0))
     : !tief && meisterTief && ((meisterTief = !1), meisterZurueck || history.back(), (meisterZurueck = !1));
@@ -9481,9 +9510,12 @@ effektAusfuehren(() => {
 window.addEventListener(`popstate`, () => {
   if (Nr.length || !meisterTief || appModus.value !== `meister`) return;
   if ([`konto`, `hilfe`, `fehler`].includes(meisterSicht.value)) return ((meisterTief = !1), (meisterSicht.value = `einst`));
-  ((meisterZurueck = !0), (meisterSicht.value = `tisch`), window.scrollTo(0, 0));
+  meisterZurueck = !0;
+  meisterSicht.value === `tisch` ? (tischReiter.value = tischHaupt) : (meisterSicht.value = `tisch`);
+  window.scrollTo(0, 0);
 });
 
+const tischHauptReiter = () => tischHaupt;
 function modusSetzen(m) {
   appModus.value = m;
   try {
@@ -9688,7 +9720,7 @@ var meisterRecht = signal(null);
 function SeitenInhalt({ h }) {
   return jsx(Fragment, {
     children: [
-      h === `tisch` && jsx(StatusSeite, {}),
+      h === `tisch` && jsx(`div`, { class: `karten-raster`, children: jsx(StatusSeite, {}) }),
       h === `kampf` && jsx(KampfSeite, {}),
       h === `held` && jsx(Fragment, { children: [jsx(il, {}), jsx(nm, {})] }),
       h === `tal` && jsx(Sl, {}),
@@ -9699,13 +9731,30 @@ function SeitenInhalt({ h }) {
     ],
   });
 }
+/** 1.164: Bereiche aus „Mehr“ (Charakter, Einstellungen …) sind eine Ebene tiefer: Zurück-Taste und Pfeil führen dorthin, wo man vorher war. */
+function useTiefe(tief, zurueck) {
+  let f = useRef(null);
+  f.current = zurueck;
+  useEffect(() => {
+    if (!tief) return;
+    let raus = !1,
+      h = (ev) => { ev === popWeg || Nr.length || offeneSicht.value || raus || stillerPop() || ((popWeg = ev), (raus = !0), f.current()); };
+    history.pushState({ bereich: !0 }, ``);
+    window.addEventListener(`popstate`, h);
+    return () => { window.removeEventListener(`popstate`, h); raus || stillZurueck(); };
+  }, [tief]);
+}
 function HauptApp() {
-  let breit = useBreit(1000);
+  let breit = useBreit(940);
   let [e, t] = useState(!1),
     n = aktHeld.value,
     [r, i] = useState(!1),
     [a, o] = useState(!1),
-    s = useRef(null);
+    s = useRef(null),
+    vorher = useRef(`tisch`),
+    tiefF = n && n.ers.fertig && !breit && !leiste.value.some((x) => x.an && x.k === aktiverReiter.value);
+  useTiefe(!!tiefF, () => (Tm(vorher.current), window.scrollTo(0, 0)));
+  n && !tiefF && (vorher.current = aktiverReiter.value);
   if (
     (useEffect(() => {
       s.current?.querySelector(`button.on`)?.scrollIntoView({
@@ -9717,6 +9766,8 @@ function HauptApp() {
   )
     return jsx(StartSeite, {});
   let c = heldWerte.value,
+    // ab 940 px steht „Mehr“ immer oben, die untere Leiste entfällt auf allen Seiten
+    oben = breit && n.ers.fertig,
     l = ausgeblendeteBereiche(n, c).includes(`magie`),
     u =
       (c.kapMax > 0 || Object.keys(n.liturgien).length > 0) &&
@@ -9766,11 +9817,7 @@ function HauptApp() {
                 children: [
                   n.name || `Unbenannt`,
                   ` `,
-                  jsx(`span`, {
-                    class: `muted`,
-                    style: `font-size:var(--fs-text)`,
-                    children: mz(`▾`),
-                  }),
+                  jsx(`span`, { class: `pf auf`, "aria-hidden": `true`, children: Icon.pfeil }),
                 ],
               }),
               jsx(`span`, {
@@ -9786,6 +9833,8 @@ function HauptApp() {
           jsx(`div`, {
             class: `kopf-knoepfe`,
             children: [
+              jsx(WurfKopfKnopf, {}),
+              offeneSicht.value !== `ers` && jsx(KopfKnopf, { text: `Notizen`, label: `Notizen öffnen`, bild: Icon.notiz, onClick: () => (notizOffen.value = !0) }),
               jsx(`button`, {
                 class:
                   `icon-btn kopf-sicher` + (sicherungStand.value ? `` : ` aus`),
@@ -9812,7 +9861,7 @@ function HauptApp() {
                   jsx(`span`, { class: `kopf-lbl`, children: sicherungStand.value ? `Gesichert` : `Sichern` }),
                 ],
               }),
-              geteilt.value && jsx(`button`, { class: `icon-btn kopf-mehr`, "aria-label": `Mehr: alle weiteren Bereiche`, onClick: () => o(!0), children: [Icon.burger, (d > 0 || !n.ers.fertig) && jsx(`span`, { class: `badge`, "aria-label": `${d} Belohnungen`, children: d || `!` }), jsx(`span`, { class: `kopf-lbl`, children: `Mehr` })] }),
+              (geteilt.value || oben) && jsx(`button`, { class: `icon-btn kopf-mehr`, "aria-label": `Mehr: alle weiteren Bereiche`, onClick: () => o(!0), children: [Icon.burger, (d > 0 || !n.ers.fertig) && jsx(`span`, { class: `badge`, "aria-label": `${d} Belohnungen`, children: d || `!` }), jsx(`span`, { class: `kopf-lbl`, children: `Mehr` })] }),
             ],
           }),
         ],
@@ -9820,7 +9869,7 @@ function HauptApp() {
       jsx(Schublade, {
         open: a,
         onClose: () => o(!1),
-        tabs: m.filter((x) => !mBar.some((y) => y[0] === x[0])),
+        tabs: oben && offeneSicht.value ? m : m.filter((x) => !mBar.some((y) => y[0] === x[0])),
         aktTab: h,
         belohnungen: d,
         aktSicht: offeneSicht.value,
@@ -9870,11 +9919,17 @@ function HauptApp() {
                       links: h,
                       standard: [`tisch`, `kampf`],
                       setLinks: (x) => (x !== h || offeneSicht.value) && Tm(x),
-                      leiste: (seite, t, waehle) => jsx(`div`, { class: `tisch-reiter`, role: `tablist`, children: m.map(([k, l, ic]) => jsx(`button`, { role: `tab`, class: t === k ? `on` : ``, "aria-selected": t === k, title: l, onClick: () => waehle(k), children: [ic, jsx(`span`, { children: l })] }, k)) }),
+                      leiste: (seite, t, waehle) => jsx(`div`, { class: `tisch-reiter`, role: `tablist`, children: m.filter(([k]) => k !== `einst` || t === k).map(([k, l, ic]) => jsx(`button`, { role: `tab`, class: t === k ? `on` : ``, "aria-selected": t === k, title: l, onClick: () => waehle(k), children: [ic, jsx(`span`, { children: l })] }, k)) }),
                       // 1.157: Ausrüstung, Vor-/Nachteile und Zustände öffnen in der linken Spalte
                       inhalt: (t, seite) => (seite === `links` && offeneSicht.value ? jsx(ZusatzSicht, {}, `zusatz`) : jsx(SeitenInhalt, { h: t }, t)),
                     })
-                  : jsx(SeitenInhalt, { h }),
+                  : jsx(Fragment, {
+                      children: [
+                        // Bereiche aus „Mehr“ haben denselben Kopf wie alle Unterseiten
+                        !mBar.some((x) => x[0] === h) && _haupt[h] && jsx(SeitenKopf, { titel: _haupt[h][1], zurueck: () => Tm(mBar.some((x) => x[0] === vorher.current) ? vorher.current : (mBar[0]?.[0] ?? `tisch`)) }),
+                        jsx(SeitenInhalt, { h }),
+                      ],
+                    }),
               }),
         ],
       }),
@@ -9883,7 +9938,7 @@ function HauptApp() {
       jsx(BegleiterIniWache, {}),
       jsx(BegleiterWurf, {}),
       jsx(`nav`, {
-        class: `bottom` + (geteilt.value ? ` weg` : ``) + (_sicht.length + 1 > 6 ? ` viele` : ``) + (offeneSicht.value === `ers` ? ` im-assistent` : ``),
+        class: `bottom` + (geteilt.value || oben ? ` weg` : ``) + (_sicht.length + 1 > 6 ? ` viele` : ``) + (offeneSicht.value === `ers` ? ` im-assistent` : ``),
         ref: s,
         children: [
           ..._sicht.map((_x) =>
@@ -9954,7 +10009,8 @@ function HauptApp() {
           jsx(
             `button`,
             {
-              class: a ? `on` : ``,
+              // „Mehr“ ist markiert, solange man auf einer Seite aus dem Menü ist
+              class: a || (offeneSicht.value ? !_sicht.some((x) => x.k === offeneSicht.value) : !_sicht.some((x) => x.k === h)) ? `on` : ``,
               "aria-label": `Mehr: alle weiteren Bereiche`,
               onClick: () => o(!0),
               children: [
@@ -10400,20 +10456,6 @@ function MeisterEinstellungen() {
     ],
   });
 }
-function NeuigkeitenEintrag({ zu }) {
-  return jsx(`button`, {
-    class: `sb-item`,
-    onClick: () => {
-      let f = () => (neuigkeitenOffen.value = !0);
-      zu ? zu(f) : f();
-    },
-    children: [
-      ICON_NEU,
-      jsx(`span`, { class: `grow`, children: [`Neuigkeiten & Updates`, jsx(`span`, { class: `small muted`, style: `display:block`, children: Pm.value ? `Update bereit – jetzt installieren` : `Version ${__APP_VERSION__}` })] }),
-      Pm.value && jsx(`span`, { class: `sb-badge`, children: `neu` }),
-    ],
-  });
-}
 function NeuerungenSheet() {
   let l = neuerungenSeit.value;
   return jsx(Sheet, {
@@ -10429,8 +10471,8 @@ function NeuerungenSheet() {
               jsx(NeuKopf, { titel: `Neu in Herdfeuer ${__APP_VERSION__}`, liste: l }),
               jsx(`div`, { class: `neu-scroll`, children: jsx(NeuerungenListe, { liste: l }) }),
               updateSicherungLesen()?.nach === __APP_VERSION__ &&
-                jsx(`div`, { class: `small`, style: `margin-top:10px`, children: `Dein Stand aus Version ${updateSicherungLesen().von} ist gesichert – wiederherstellbar unter Einstellungen → Helden verwalten → Automatische Sicherung${anmeldung.value && !anmeldung.value.anonym ? ` und im Konto` : ``}.` }),
-              jsx(`div`, { class: `small muted`, style: `margin-top:10px`, children: `Später nachlesen: Menü → Neuigkeiten & Updates.` }),
+                jsx(`div`, { class: `small`, style: `margin-top:10px`, children: `Dein Stand aus Version ${updateSicherungLesen().von} ist gesichert – wiederherstellbar unter Einstellungen → Helden → Automatische Sicherung${anmeldung.value && !anmeldung.value.anonym ? ` und im Konto` : ``}.` }),
+              jsx(`div`, { class: `small muted`, style: `margin-top:10px`, children: `Später nachlesen: ganz unten im Menü auf die Version tippen.` }),
               jsx(`button`, { class: `btn block`, style: `margin-top:12px`, onClick: sheetSchliessen, children: `Los geht's` }),
             ],
           }),
@@ -10564,7 +10606,7 @@ var Rm = document.getElementById(`app`);
     rundeFolgen,
     spaltenAnteil,
     // 1.142: Gegner und Kampfbedingungen
-    ...gegnerKern,
+    ...gegnerKern, TALENT_DATEN, ersatzFuer, ERSATZ_TALENTE, rossSperre, niederreitTP, kartenAbgleich, kartenOnline, karteVergessen,
     schadenSymbol,
     begl: beglKern,
     lageUebernehmen,
@@ -10850,7 +10892,6 @@ export {
   Rs,
   SF_VORAUS,
   SICHERUNG_MAX,
-  SICHT_GRUPPE,
   SICHT_ICONS,
   SICHT_NAMEN,
   SPAET_MAGIE,
@@ -10929,6 +10970,10 @@ export {
   hf,
   hintergrundAn,
   hm,
+  ym,
+  SICHT_WAS,
+  kontoSpeicher,
+  wurfRuht,
   ho,
   hr,
   id,
@@ -11021,6 +11066,8 @@ export {
   tischGesehen,
   tischGesehenSetzen,
   tischReiter,
+  NEBEN_REITER,
+  tischHauptReiter,
   tu,
   ud,
   ul,

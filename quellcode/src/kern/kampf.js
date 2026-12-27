@@ -1,4 +1,5 @@
 // Herdfeuer – Rechenkern: kampf (seit 1.93.3 aus app.js ausgelagert)
+import { anz } from './text.js';
 import { rauschSperre, reiterSperre, reiterZone, reitet } from './reiter.js';
 import { Mn, P, _n, berechneWerte, jn, kn, regelAn, sfDaten, vnWirkungS, effektiveBE, runden } from './werte.js';
 import { RechenSchritte, Y, mitVorzeichen } from './proben.js';
@@ -212,7 +213,7 @@ function ai(e, t, n, r = !1, i = 0) {
       let e = 2 * t - Math.min(2, t);
       ((s += e),
         n.z(
-          `Ausweichen: ${t} zusätzliche(r) Gegner (je +2 statt Parade-Regel)`,
+          `Ausweichen: ${anz(t, `zusätzlicher Gegner`, `zusätzliche Gegner`)} (je +2 statt Parade-Regel)`,
           mitVorzeichen(-e),
         ));
     }

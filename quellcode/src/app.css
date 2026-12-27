@@ -1,4 +1,4 @@
-:root { --info-blau: #2563eb; }
+:root { --info-blau: #2563eb; --kopf-h: 62px; }
 :root[data-theme="dark"] { --info-blau: #5b9bff; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --info-blau: #5b9bff; } }
 :root {
@@ -526,7 +526,7 @@ label.fl {
   display: block;
 }
 .search {
-  top: calc(env(safe-area-inset-top) + 62px);
+  top: calc(env(safe-area-inset-top) + var(--kopf-h));
   z-index: 10;
   background: var(--bg);
   padding: 6px 0 10px;
@@ -953,7 +953,7 @@ table.werte td.f {
 }
 .card .search {
   background: var(--surface);
-  top: calc(env(safe-area-inset-top) + 62px);
+  top: calc(env(safe-area-inset-top) + var(--kopf-h));
 }
 .bereich .bereich-kopf {
   align-items: center;
@@ -1313,26 +1313,6 @@ table.werte td.n {
 .wl-inhalt {
   padding: 4px 8px 0 2px;
 }
-.wurf-pille {
-  right: 12px;
-  bottom: calc(76px + env(safe-area-inset-bottom));
-  z-index: 29;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--text);
-  border-radius: 999px;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 12px;
-  font-size: var(--fs-klein);
-  display: flex;
-  position: fixed;
-  box-shadow: 0 4px 14px #0000002e;
-}
-.wurf-pille svg.i {
-  width: 18px;
-  height: 18px;
-}
 main.mit-leiste {
   padding-bottom: calc(150px + env(safe-area-inset-bottom));
 }
@@ -1630,10 +1610,6 @@ nav.bottom button {
 /* 1.21: Sicherungsanzeige */
 .gesichert { border: 0; background: none; padding: 0; font: inherit; font-size: var(--fs-mini); color: var(--ok); cursor: pointer; min-height: 24px; }
 
-/* 1.21: Notizen-Knopf auf jeder Seite */
-.notiz-knopf { position: fixed; right: 14px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 30; width: 52px; height: 52px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; box-shadow: 0 4px 14px #0004; display: grid; place-items: center; cursor: pointer; }
-.notiz-knopf .i, .notiz-knopf svg { width: 24px; height: 24px; stroke: currentColor; }
-.notiz-knopf.hoch { bottom: calc(148px + env(safe-area-inset-bottom)); }
 
 /* 1.21: größere Tippflächen für Zonenpunkte */
 .zone-pkt { touch-action: manipulation; }
@@ -1660,7 +1636,7 @@ h2.sec { margin: 18px 2px 8px; }
 .topbar { gap: 10px; }
 /* Talente einzeilig */
 .tal-gruppe { margin: 0 0 6px; }
-.tal-kopf { text-align: left; display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: var(--bg); color: var(--text); font: inherit; font-weight: 700; font-size: var(--fs-text); padding: 12px 4px 6px; position: sticky; top: calc(env(safe-area-inset-top) + 62px); z-index: 2; cursor: pointer; }
+.tal-kopf { text-align: left; display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: var(--bg); color: var(--text); font: inherit; font-weight: 700; font-size: var(--fs-text); padding: 12px 4px 6px; position: sticky; top: calc(env(safe-area-inset-top) + var(--kopf-h)); z-index: 2; cursor: pointer; }
 .tal-pfeil { color: var(--muted); width: 16px; text-align: center; }
 .tal-liste { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .tal-zeile { display: flex; align-items: center; border-top: 1px solid var(--line); }
@@ -1906,8 +1882,6 @@ div.notizbuch-blatt:empty::before { content: attr(data-leer); color: #8a93a3; }
 .modwahl-reihe { margin-top: 8px; align-items: center; gap: 8px; }
 .modwahl .chip { min-width: 38px; justify-content: center; }
 .modwahl .chip.on { background: var(--accent); color: #1b1d23; border-color: transparent; }
-main { padding-bottom: calc(124px + env(safe-area-inset-bottom)); }
-main.mit-leiste { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
 /* 1.42: Talentliste lesbarer */
 .tal-probe { font-size: var(--fs-klein); color: color-mix(in srgb, var(--muted) 70%, var(--text)); letter-spacing: .02em; }
 .tal-zeile.tal-null .tal-wert { color: var(--muted); font-weight: 500; }
@@ -2342,7 +2316,6 @@ button.hud-port:active .hud-bild { transform: scale(.95); }
 @media (max-width: 420px) { .klang-raster { grid-template-columns: repeat(2, 1fr); } }
 
 /* 1.78: Notiz-Pille über der Rechenweg-Pille */
-.notiz-pille { bottom: calc(122px + env(safe-area-inset-bottom)); transition: bottom .2s ease; }
 /* 1.78: Anmeldestatus am Profilbild */
 .avatar-status { position: relative; display: inline-grid; flex: none; }
 .status-punkt { position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--bg, #111317); pointer-events: none; }
@@ -2365,11 +2338,7 @@ button.hud-port:active .hud-bild { transform: scale(.95); }
 .nz-reiter { position: sticky; top: 0; z-index: 2; background: var(--surface); padding-top: 4px; }
 
 /* 1.81 Prüfung: Notiz-Pille verdeckt nichts mehr */
-main { padding-bottom: calc(176px + env(safe-area-inset-bottom)); }
-main.mit-leiste { padding-bottom: calc(190px + env(safe-area-inset-bottom)); }
 /* 1.141: Notizen und Rechenweg nur als Symbol, dafür größer */
-.wurf-pille { width: 48px; height: 48px; padding: 0; justify-content: center; }
-.wurf-pille svg.i { width: 28px; height: 28px; }
 .hex-zoom { right: auto; left: 8px; }
 
 /* ===== 1.81 Prüfung UI/UX ===== */
@@ -2395,7 +2364,6 @@ input[type="range"] { accent-color: var(--accent); }
 .sb-gruppe { text-transform: none; letter-spacing: 0; font-weight: 600; }
 /* PC: Kopf und Karte nicht mehr am Rand bzw. zu klein */
 @media (min-width: 1024px) {
-  .topbar { max-width: 760px; margin: 0 auto; }
   main:has(.hex-buehne) { max-width: min(1200px, 94vw); }
 }
 /* Bewegung reduzieren: auch Dauer-Animationen (Puls, Ping, kritisch) anhalten */
@@ -2423,9 +2391,6 @@ button.check-punkt:focus-visible { outline: 2px solid var(--accent); outline-off
 .sb-fuss-knopf:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .seiten-reiter { margin: 0 0 12px; }
 /* Seiten-Reiter (zusammengelegte Seiten) als Unterstreichung, damit sie sich von Filtern darunter abheben */
-.seiten-reiter .seg { background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 0; gap: 0; box-shadow: none; }
-.seiten-reiter .seg button { background: none; border-radius: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; box-shadow: none; font-weight: 600; }
-.seiten-reiter .seg button.on { background: none; border-bottom-color: var(--accent); color: inherit; }
 
 /* 1.90: kontrollierte Updates */
 .update-laeuft { position: fixed; inset: 0; z-index: 9999; display: grid; place-content: center; justify-items: center; gap: 8px; text-align: center; background: color-mix(in srgb, var(--bg, #111) 88%, transparent); backdrop-filter: blur(4px); }
@@ -2636,9 +2601,6 @@ body:has(.m-spalten) .topbar { max-width: none; padding-inline: max(24px, calc(5
 .ers-schritte li.akt { display: block; padding: 0; min-height: 0; background: none; border: 0; }
 
 /* 1.142: Notizen und Rechenweg durchscheinend */
-.wurf-pille { background: color-mix(in srgb, var(--surface) 38%, transparent); border-color: color-mix(in srgb, var(--text) 35%, transparent); box-shadow: none; }
-.wurf-pille svg.i { filter: drop-shadow(0 0 1.5px var(--surface)) drop-shadow(0 0 1.5px var(--surface)); }
-.wurf-pille:hover, .wurf-pille:focus-visible, .wurf-pille:active { background: var(--surface); }
 .spalten-knopf { width: 44px; height: 44px; }
 .spalten-knopf svg.i { width: 26px; height: 26px; }
 /* 1.142: Kampf des Meisters */
@@ -2659,12 +2621,12 @@ body:has(.m-spalten) .topbar { max-width: none; padding-inline: max(24px, calc(5
 .faehigkeiten { list-style: none; margin: 0; padding: 0; }
 .faehigkeiten li { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); }
 .faehigkeiten li:first-child { border-top: 0; }
-.angriff-post { position: sticky; top: calc(env(safe-area-inset-top) + 62px); z-index: 19; margin: 0 0 10px; padding: 12px; border-radius: 14px; border: 2px solid var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--surface)); }
+.angriff-post { position: sticky; top: calc(env(safe-area-inset-top) + var(--kopf-h)); z-index: 19; margin: 0 0 10px; padding: 12px; border-radius: 14px; border: 2px solid var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--surface)); }
 .angriff-post.ok { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, var(--surface)); }
 .angriff-knoepfe { gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .angriff-knoepfe .btn { flex: 1 1 auto; }
 /* 1.151: Kampf-Abfragen – ein Stapel unter der Kopfzeile, Farbe sagt, worum es geht */
-.kampf-abfragen { position: sticky; top: calc(env(safe-area-inset-top) + 62px); z-index: 25; display: grid; gap: 8px; max-height: 62vh; overflow-y: auto; }
+.kampf-abfragen { position: sticky; top: calc(env(safe-area-inset-top) + var(--kopf-h)); z-index: 25; display: grid; gap: 8px; max-height: 62vh; overflow-y: auto; }
 .kampf-abfragen:not(:empty) { margin-bottom: 10px; }
 .kampf-abfragen > .angriff-post, .kampf-abfragen > .zug-banner { position: static; margin: 0; box-shadow: 0 6px 18px #0005; }
 .kampf-abfragen > .angriff-post { border: 0; border-left: 5px solid var(--bad); background: color-mix(in srgb, var(--bad) 16%, var(--surface)); }
@@ -2714,8 +2676,10 @@ body:has(.m-spalten) .topbar { max-width: none; padding-inline: max(24px, calc(5
 .akt b { order: -1; line-height: 1.15; }
 .aktionen.zauber { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)) !important; grid-auto-rows: 1fr; }
 .btn.mit-pfeil { display: flex; align-items: center; justify-content: center; gap: 6px; }
-.btn.mit-pfeil .pf { display: grid; transform: rotate(90deg); transition: transform .15s; }
-.btn.mit-pfeil .pf.auf { transform: rotate(-90deg); }
+/* Pfeil zum Aufklappen: zu = rechts, offen = unten */
+.pf { display: inline-grid; color: var(--muted); transition: transform .15s; }
+.pf.auf { transform: rotate(90deg); }
+.held-btn .pf svg { width: 14px; height: 14px; }
 .akt:active, .chip:active { background: color-mix(in srgb, var(--knopf) 85%, var(--text)); }
 .aktionen:has(> .akt) { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
 .chip { border-color: transparent; border-radius: 12px; background: var(--knopf); }
@@ -2723,14 +2687,13 @@ body:has(.m-spalten) .topbar { max-width: none; padding-inline: max(24px, calc(5
 .seg { border-radius: var(--knopf-r); background: var(--knopf); }
 .seg button { border-radius: 11px; }
 .seg button.on { background: var(--wahl); color: var(--wahl-text); box-shadow: none; }
-.seiten-reiter .seg button.on { color: inherit; }
 .schnell-btn { border-color: transparent; background: var(--knopf); }
 .btn.block > svg.i.zi:first-child { width: 20px; height: 20px; margin: 0 8px 0 0; vertical-align: -4px; }
 .btn.ton.block > svg.i.zi:first-child { color: var(--accent); }
 .btn.start-login > span > svg.i { margin: 0; }
 /* direkt auf dem Hintergrundbild: kräftiger als eine Karte, damit Knöpfe nicht wie aufklappbare Zeilen aussehen */
 main .btn.ton:not(.card *, .sheet *, .list *) { background: color-mix(in srgb, var(--surface2) 90%, var(--text)); }
-main .seg:not(.card *, .sheet *, .list *, .seiten-reiter *) { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+main .seg:not(.card *, .sheet *, .list *) { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
 :root[data-theme="light"] main .btn.ton:not(.card *, .sheet *, .list *) { background: var(--surface); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--line) 85%, var(--text)); }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) main .btn.ton:not(.card *, .sheet *, .list *) { background: var(--surface); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--line) 85%, var(--text)); } }
 /* aufklappbare Zeilen überall gleich hoch */
@@ -2834,7 +2797,7 @@ main:has(.m-spalten:not(.eine)) { padding-bottom: 0; }
 .sp-reiter .tisch-reiter button > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sp-kopf .icon-btn { flex: none; background: var(--surface2); }
 /* schmale Spalte: nur der aktive Reiter behält seinen Namen, alle bleiben sichtbar */
-@container (max-width: 580px) {
+@container (max-width: 430px) {
   .sp-reiter .tisch-reiter button:not(.on) > span:last-child:not(.tr-ic) { display: none; }
   .sp-reiter .tisch-reiter button.on { flex: 1.8 1 0; }
 }
@@ -2851,8 +2814,6 @@ main:has(.m-spalten:not(.eine)) { padding-bottom: 0; }
 nav.bottom.weg { display: none; }
 .kopf-mehr { position: relative; }
 .kopf-mehr .badge { position: absolute; top: 0; right: 4px; min-width: 16px; padding: 1px 4px; border-radius: 9px; background: var(--bad); color: var(--bad-c); font-size: var(--fs-mini); line-height: 1.2; }
-body:has(nav.bottom.weg) .wurf-pille { bottom: 14px; }
-body:has(nav.bottom.weg) { --pille-unten: 14px; }
 /* 1.148: gezeichnete Zeichen statt Emojis, in Schriftgröße */
 svg.i.zi { width: 1.2em; height: 1.2em; vertical-align: -.22em; flex: none; display: inline-block; }
 svg.i.voll { fill: currentColor; }
@@ -2936,11 +2897,8 @@ svg.i.voll { fill: currentColor; }
 .hex-karte.hex-voll .hex-svg { height: 100%; }
 /* Am Handy stehen die Notizen im Kartenkopf statt als Knopf über der Karte */
 .kw-notiz { display: none !important; }
-@media (max-width: 999px) {
-  body:has(.hex-karte) .wurf-pille { display: none; }
-  .hex-karte .kw-kopf .kw-notiz { display: grid !important; }
-}
-.hex-voll .kw-kopf .kw-notiz { display: none !important; }
+/* 1.164: Notizen stehen in der Kopfzeile; nur im Vollbild braucht die Karte einen eigenen Knopf */
+.hex-voll .kw-kopf .kw-notiz { display: grid !important; }
 /* schmale Karte: Zoom in einer Zeile, damit die Auswahl ihn nicht verdeckt */
 @container karte (max-width: 559px) {
   .hex-buehne .hex-zoom { display: flex; flex-direction: row; top: 58px; }
@@ -2962,10 +2920,6 @@ body:has(.hex-voll) .kampf-abfragen { position: fixed; inset: calc(env(safe-area
 .held-btn { min-width: 0; }
 .held-btn h1, .held-btn .sub { max-width: 100%; }
 .held-btn h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
-/* 1.156: beim Runterscrollen macht der Notizen-Knopf Platz */
-.notiz-pille { transition: transform .2s, opacity .2s; }
-.notiz-pille.weg { transform: translateY(24px); opacity: 0; pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .notiz-pille { transition: none; } }
 body { overflow-wrap: break-word; }
 
 /* 1.157: am Laptop sind Knöpfe nur so breit wie ihr Text */
@@ -2974,7 +2928,7 @@ body { overflow-wrap: break-word; }
   .ers-nav .btn, .kampf-abfragen .btn, .angriff-post .btn, .sheet .row > .btn.grow { flex: 0 0 auto; }
   .sheet .btn.block:not(.txt) { width: fit-content; }
 }
-.meldung { top: calc(env(safe-area-inset-top) + 66px); }
+.meldung { top: calc(env(safe-area-inset-top) + var(--kopf-h) + 4px); }
 .ansage { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .tal-pfeil svg.i, .klapp-hinweis svg.i, .muted > svg.i.zi { vertical-align: -3px; }
 /* 1.157.1: über den Kampf-Abfragen bleibt die Meldung am oberen Rand */
@@ -2989,6 +2943,7 @@ body:has(.kampf-abfragen > *) .meldung { top: calc(env(safe-area-inset-top) + 8p
 /* 1.162: Handy quer – Leisten flacher, damit für Inhalt und Fenster Platz bleibt */
 @media (orientation: landscape) and (max-height: 480px) and (min-width: 560px) {
   nav.bottom button { flex-direction: row; justify-content: center; gap: 8px; min-height: 44px; padding-block: 4px; }
+  :root { --kopf-h: 50px; }
   .topbar { padding-block: 4px; }
   .topbar .avatar, .topbar img { max-height: 36px; max-width: 36px; }
   .sheet { padding-top: 6px; max-height: 96vh; }
@@ -2997,25 +2952,86 @@ body:has(.kampf-abfragen > *) .meldung { top: calc(env(safe-area-inset-top) + 8p
 
 /* 1.163: große Runden */
 .sheet-fuss { position: sticky; bottom: 0; z-index: 3; box-shadow: 0 0 0 6px var(--surface), 0 -14px 14px 2px var(--surface); }
-.sheet-fuss:disabled { opacity: 1; color: var(--muted); }
+.btn.block.sheet-fuss:disabled { opacity: 1; background: color-mix(in srgb, var(--surface2) 90%, var(--text)); color: var(--muted); }
 body:has(.sheet) .meldung { top: calc(env(safe-area-inset-top) + 8px); }
-.kampf-kopf { position: sticky; top: calc(env(safe-area-inset-top) + 60px); z-index: 6; background: var(--surface); padding: 6px 0; margin: -6px 0 0; }
-.m-spalten .kampf-kopf, .sp-spalten .kampf-kopf { position: static; }
+.kampf-kopf { position: sticky; top: calc(env(safe-area-inset-top) + var(--kopf-h) - 2px); z-index: 6; background: var(--surface); padding: 6px 0; margin: -6px 0 0; }
+.m-spalten .kampf-kopf { position: static; }
 .zugfolge li.fertig { opacity: .78; }
-.kampf-notiz { display: none; }
-@media (max-width: 999px) {
-  body:has(.kampf-kopf) .notiz-pille { display: none; }
-  .kampf-notiz { display: grid; }
-}
 /* 1.163: Spieltisch-Reiter bleiben unter der Kopfzeile statt sie zu überdecken; Abfragen haben Vorrang */
-@media (max-width: 999px) {
-  main .tisch-reiter { top: calc(env(safe-area-inset-top) + 62px); z-index: 18; }
+@media (max-width: 939px) {
+  main .tisch-reiter { top: calc(env(safe-area-inset-top) + var(--kopf-h)); z-index: 18; }
   body:has(.kampf-abfragen > *) main .tisch-reiter { position: static; }
   body:has(.tisch-reiter) .kampf-kopf { position: static; }
 }
 @media (orientation: landscape) and (max-height: 480px) and (min-width: 560px) {
   main .tisch-reiter, .kampf-kopf { position: static; }
-  .kampf-abfragen { top: calc(env(safe-area-inset-top) + 50px); }
+  .kampf-abfragen { top: calc(env(safe-area-inset-top) + var(--kopf-h)); }
   .kampf-abfragen > .zug-banner { padding: 4px 10px; }
   .zug-info { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: baseline; }
 }
+
+/* =====================================================================
+   1.164: GESTALTUNG – verbindlich für alle Seiten (Regeln: GESTALTUNG.md)
+   ===================================================================== */
+/* Unterseiten: Zurück-Pfeil und Titel in einer Zeile */
+.seiten-kopf { display: flex; align-items: center; gap: 6px; min-height: 44px; margin: 0 0 10px -8px; }
+.seiten-kopf h2 { margin: 0; font-size: var(--fs-seite); line-height: 1.2; min-width: 0; }
+.seiten-kopf .icon-btn { flex: none; width: 44px; height: 44px; background: none; }
+.seiten-kopf .icon-btn svg { transform: rotate(180deg); }
+.seiten-titel { margin: 0 0 8px; font-size: var(--fs-seite); line-height: 1.2; }
+.row > .seiten-titel { margin: 0; }
+/* Kopfzeile: Notizen, letzter Wurf, Sicherung – nichts schwebt über dem Inhalt */
+.kopf-knopf svg.i { width: 22px; height: 22px; }
+main { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+main.mit-leiste { padding-bottom: calc(160px + env(safe-area-inset-bottom)); }
+/* Umschalter und Reiter: eine Form, gewählt = Goldton */
+.tisch-reiter { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); border-radius: var(--knopf-r); }
+.tisch-reiter button.on { background: var(--wahl); color: var(--wahl-text); box-shadow: none; }
+.sp-reiter .tisch-reiter button { padding-inline: 2px; }
+/* Nebenknöpfe auf dem Hintergrund: wie eine kleine Karte, ohne Rand */
+:root[data-theme="light"] main .btn.ton:not(.card *, .sheet *, .list *) { box-shadow: 0 1px 3px #0000001f; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) main .btn.ton:not(.card *, .sheet *, .list *) { box-shadow: 0 1px 3px #0000001f; } }
+/* Suchleiste: beim Scrollen kein sichtbarer Kasten auf dem Hintergrundbild */
+.search { background: none; }
+.search input.f { box-shadow: 0 0 0 1px var(--line), 0 6px 14px -8px #0005; }
+/* Gruppenköpfe in Talentlisten: beim Scrollen eine kleine Karte statt eines Kastens über die ganze Breite */
+.tal-kopf { background: var(--bg); border-radius: 12px; padding: 8px 10px; margin: 4px 0; }
+.search ~ * .tal-kopf, .search ~ .tal-kopf { top: calc(env(safe-area-inset-top) + var(--kopf-h) + 54px); }
+/* Kopfzeile bleibt immer gleich hoch */
+.held-btn .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Fenster und Abfragen: keine Schattenecken am abgerundeten Rand */
+.kampf-abfragen > .angriff-post, .kampf-abfragen > .zug-banner { box-shadow: none; outline: 1px solid var(--line); outline-offset: -1px; }
+/* Tippflächen mindestens 40 px, auch wenn das Zeichen kleiner ist */
+.trank::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; }
+.zone-pkt.zone-allg::after { inset: -5px 0; border-radius: 15px; }
+.zone-alle-weg::after { content: ""; position: absolute; inset: -5px 0; }
+/* breite Bildschirme: Hintergrundbild füllt die Fläche */
+@media (min-width: 700px) { .hintergrund .hg-bild { object-fit: cover; } }
+/* Reiter über den Spalten: Beschriftung nur, wenn sie ganz passt */
+@media (min-width: 940px) and (max-width: 1080px) { .m-spalten .tisch-reiter button { font-size: var(--fs-mini); padding-inline: 2px; } }
+/* Aufklappen: überall derselbe Pfeil */
+summary { list-style: none; display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: 0 5px 0 auto; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .15s; }
+details[open] > summary::after { transform: rotate(45deg); }
+/* Gefährliches: rote Schrift, erst in der Rückfrage rot gefüllt */
+.btn.gefahr { color: var(--bad); }
+.btn.gefahr.voll { background: #b3261e; color: #fff; }
+/* Überschriften: Schrift der App, auch im Kalender */
+.kal-heute-datum { font-family: inherit; }
+/* Menü */
+.sb-was { display: block; font-weight: 400; }
+.sb-item { min-height: 52px; }
+.zeile-auf svg { transition: transform .15s; }
+.zeile-auf.auf svg { transform: rotate(90deg); }
+/* Tablet: Karten auf Status in zwei Spalten, sobald eine Spalte allein zu breit wäre */
+@media (min-width: 700px) and (max-width: 939px) {
+  .karten-raster .hud-seite { display: block; columns: 2; column-gap: 12px; }
+  .karten-raster .hud-seite > * { break-inside: avoid; margin: 0 0 12px; }
+}
+@media (prefers-reduced-motion: reduce) { summary::after, .zeile-auf svg { transition: none; } }
+/* Vollbildkarte: Fenster und Meldungen liegen darüber, Abfragen unter dem Kartenkopf */
+body:has(.hex-voll) .scrim { z-index: 75; }
+body:has(.hex-voll) .sheet { z-index: 76; }
+body:has(.hex-voll) .meldung { z-index: 80; }
+body:has(.hex-voll) .kampf-abfragen { inset: calc(env(safe-area-inset-top) + 64px) 8px auto; max-height: 46vh; }

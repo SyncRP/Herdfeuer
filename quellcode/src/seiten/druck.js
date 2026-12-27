@@ -1584,7 +1584,7 @@ function DruckPdf() {
               ],
             }),
             jsx(`button`, {
-              class: `btn txt`,
+              class: `btn txt gefahr`,
               style: `padding-left:0;margin-top:4px`,
               onClick: async () => (await pdfSchreiben(null), t(!1), a(null)),
               children: `PDF vom Gerät entfernen`,

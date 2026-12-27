@@ -1,3 +1,4 @@
+import { anz } from '../kern/text.js';
 import { basiswertPosten, prof2Boni } from '../kern/werte.js';
 // Herdfeuer – Oberfläche: bausteine (seit 1.93.4 aus app.js ausgelagert)
 import { umwandelnFrei } from '../kern/manoever.js';
@@ -377,6 +378,17 @@ function SchalterFeld({ checked: e, onChange: t, label: n, disabled: d }) {
   });
 }
 
+/** 1.164: einheitlicher Kopf aller Unterseiten: Zurück-Pfeil und Titel in einer Zeile */
+function SeitenKopf({ titel, zurueck, was = `Zurück` }) {
+  return jsx(`div`, { class: `seiten-kopf`, children: [
+    jsx(`button`, { type: `button`, class: `icon-btn`, "aria-label": was, title: was, onClick: zurueck, children: Icon.pfeil }),
+    jsx(`h2`, { children: titel }),
+  ] });
+}
+/** 1.164: Knopf in der Kopfzeile (Symbol mit kleiner Beschriftung), z. B. Notizen und letzter Wurf */
+function KopfKnopf({ text, label, onClick, bild, klasse = `` }) {
+  return jsx(`button`, { type: `button`, class: `icon-btn kopf-knopf ` + klasse, "aria-label": label, title: label, onClick, children: [bild, jsx(`span`, { class: `kopf-lbl`, children: text })] });
+}
 function G({ value: e, options: t, onChange: n }) {
   return jsx(`div`, {
     class: `seg`,
@@ -448,10 +460,7 @@ function Lr({
                 children: i,
               }),
           }),
-          jsx(`span`, {
-            class: `muted`,
-            children: mz(`▾`),
-          }),
+          jsx(`span`, { class: `pf auf`, "aria-hidden": `true`, children: Icon.pfeil }),
         ],
       }),
       _gew?.farbe === `schlecht` &&
@@ -1690,7 +1699,7 @@ function yi(e, t, n = Math.random) {
       let d = r.ws - runden(r.eig.KO / 2) + 2,
         K = r.eig.KO;
       wd = lp > runden(1.5 * K) + d ? 3 : lp > K + d ? 2 : +(lp > r.ws + 2);
-      i.z(`Wundschwelle bei TP(A): ${String(r.ws + 2).replace(`.`, `,`)}`, wd ? `${wd} Wunde(n)` : `keine Wunde`);
+      i.z(`Wundschwelle bei TP(A): ${String(r.ws + 2).replace(`.`, `,`)}`, wd ? `${wd === 1 ? `1 Wunde` : `${wd} Wunden`}` : `keine Wunde`);
     }
     return {
       titel: `Ausdauerschaden`,
@@ -1705,7 +1714,7 @@ function yi(e, t, n = Math.random) {
       schritte: i.schritte,
       wunden: wd,
       zone: 7,
-      text: `${a} SP(A) erlitten – AuP jetzt ${r.aup - o} / ${r.aupMax}${r.aup - o <= 0 ? ` – AuP 0: kampfunfähig` : ``}${lp ? `; LeP −${lp}, jetzt ${r.lep - lp} / ${r.lepMax}` : ``}${wd ? ` – ${wd} Wunde(n)` : ``}`,
+      text: `${a} SP(A) erlitten – AuP jetzt ${r.aup - o} / ${r.aupMax}${r.aup - o <= 0 ? ` – AuP 0: kampfunfähig` : ``}${lp ? `; LeP −${lp}, jetzt ${r.lep - lp} / ${r.lepMax}` : ``}${wd ? ` – ${wd === 1 ? `1 Wunde` : `${wd} Wunden`}` : ``}`,
       aenderung: (e) => {
         let t = [J(e, `aup`, -o, !0), lp && J(e, `lep`, -lp)].filter(Boolean),
           v = berechneWerte(e).iniEff;
@@ -1846,7 +1855,7 @@ function yi(e, t, n = Math.random) {
     schritte: i.schritte,
     wunden: c,
     zone: a,
-    text: `${s} SP erlitten (${ZONEN[a]}).${c ? ` ${c} Wunde(n): ${ZONEN[a]}.` : ``} LeP jetzt: ${Math.min(r.lepMax, d)} / ${r.lepMax}${f.length ? ` – ` + f.join(`; `) : ``}`,
+    text: `${s} SP erlitten (${ZONEN[a]}).${c ? ` ${c === 1 ? `1 Wunde` : `${c} Wunden`}: ${ZONEN[a]}.` : ``} LeP jetzt: ${Math.min(r.lepMax, d)} / ${r.lepMax}${f.length ? ` – ` + f.join(`; `) : ``}`,
     aenderung: (e) => {
       let t = [];
       (h && (e.kampf.kr.abwarten = !1),
@@ -3005,7 +3014,7 @@ function to(e, t, n = Math.random) {
   } else if (l > 0) {
     let e = i.art === `groß` ? Y(6, n) - 1 : Math.floor((Y(6, n) + 1) / 2) - 1;
     ((i.kosten += e),
-      (f = `Zauberwerkstatt: ${l} Probe(n) misslungen – die Punkte dieses Monats verfallen; Grundkosten +${e} AsP`));
+      (f = `Zauberwerkstatt: ${anz(l, `Probe`, `Proben`)} misslungen – die Punkte dieses Monats verfallen; Grundkosten +${e} AsP`));
   } else
     ((i.tap = Math.min(i.zuschlag, i.tap + s)),
       (i.zfp = Math.min(i.zuschlag, i.zfp + c)),
@@ -3246,7 +3255,7 @@ function po() {
             i = oo(t, n, e, a, _, r.summe, p, r.n + 1);
           ((i.erg.text =
             i.erg.text.replace(`längerfristig,`, `längerfristig (${h}),`) +
-            (i.fertig ? ` – Aufgabe erledigt nach ${r.n + 1} Probe(n)` : ``)),
+            (i.fertig ? ` – Aufgabe erledigt nach ${anz(r.n + 1, `Probe`, `Proben`)}` : ``)),
             b({
               n: r.n + 1,
               summe: i.summe,
@@ -3386,8 +3395,7 @@ function po() {
                   ` / `,
                   p,
                   ` TaP* nach `,
-                  y.n,
-                  ` Probe(n)`,
+                  anz(y.n, `Probe`, `Proben`),
                   y.fertig ? ` – erledigt` : ``,
                 ],
               }),
@@ -4484,6 +4492,8 @@ function WirkungBlock({ w }) {
 }
 
 export {
+  SeitenKopf,
+  KopfKnopf,
   reitenInKampf,
   VNWahl,
   gespannWaffe,

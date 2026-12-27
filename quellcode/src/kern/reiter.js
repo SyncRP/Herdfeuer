@@ -25,6 +25,16 @@ export const rauschSperre = (h, name) => {
   return !x || name === `keins` ? `` : x === `Blutrausch` ? `im Blutrausch keine Manöver` : RAUSCH.includes(name) || UM.includes(name) ? `` : `im Kampfrausch nicht möglich`;
 };
 export const rauschTP = (h) => ({ Kampfrausch: 1, Blutrausch: 5 })[h.kampf?.kr?.rausch] ?? 0;
+/** 1.164: Angriffe des Reittiers (WdS S. 104): Grund, warum es nicht geht, sonst leer */
+export function rossSperre(h, art) {
+  let a = h.kampf?.reittier?.ausb;
+  if (!h.talente?.Reiten) return `Talent Reiten ist nicht eingetragen.`;
+  if (!P(h, `Kriegsreiterei`)) return `${art} braucht die Sonderfertigkeit Kriegsreiterei.`;
+  if (art === `Niederreiten`) return [`erprobt`, `geschult`].includes(a) ? `` : `Niederreiten geht nur mit einem erprobten oder geschulten Tier.`;
+  return a === `geschult` ? `` : `${art} geht nur mit einem geschulten Tier.`;
+}
+/** TP beim Niederreiten nach Anlauf (WdS S. 106) */
+export const niederreitTP = (schritt) => (schritt <= 5 ? `1W6` : schritt <= 15 ? `2W6` : `2W6+2`);
 /** +2 TP mit Hiebwaffen, Säbeln und Schwertern gegen Fußkämpfer */
 export const reiterTP = (h, w) => (reitet(h) === `fuss` && P(h, `Reiterkampf`) && [`Hiebwaffen`, `Säbel`, `Schwerter`].includes(w?.talent) ? 2 : 0);
 export function reiterSperre(h, name) {

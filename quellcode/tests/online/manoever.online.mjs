@@ -55,7 +55,7 @@ test('Niederwerfen: Schaden und KK-Probe, der Gegner liegt danach am Boden', asy
   const blatt = await attacke('Niederwerfen');
   await karte().getByText('Manöver: Niederwerfen').waitFor({ timeout: 15000 });
   await wurf(M, 20);
-  await karte().getByRole('button', { name: 'Parade', exact: true }).click();
+  await karte().getByRole('button', { name: /^Parade \(/ }).click();
   await blatt.getByRole('button', { name: 'Schaden auswürfeln' }).click({ timeout: 15000 });
   await karte().getByRole('button', { name: /KK-Probe/ }).click({ timeout: 15000 });
   await M.foto('1-niederwerfen');
@@ -87,7 +87,7 @@ test('Entwaffnen: kein Schaden, der Meister trägt die Folge ein', async () => {
 test('Überrumpelter Gegner: keine Abwehr, Schaden sofort', async () => {
   const blatt = await attacke('', (x) => x.getByLabel('Gegner überrumpelt').click());
   await karte().getByText('Dagegen ist keine Abwehr möglich').waitFor({ timeout: 15000 });
-  assert.equal(await karte().getByRole('button', { name: 'Parade', exact: true }).count(), 0);
+  assert.equal(await karte().getByRole('button', { name: /^Parade \(/ }).count(), 0);
   await blatt.getByRole('button', { name: 'Schaden auswürfeln' }).click();
   const vor = (await party('kampf/gegner/g1')).lep;
   await karte().getByRole('button', { name: 'Bei Oger eintragen' }).click();
@@ -180,7 +180,7 @@ test('Der Oger bindet das Schwert: seine nächste Attacke leichter, die Abwehr s
   await attacke('');
   const k = karte(); await k.locator('.switch').first().click();
   await k.getByText('mit Parierwaffe').waitFor();
-  await wurf(M, 1); await k.getByRole('button', { name: 'Binden', exact: true }).click();
+  await wurf(M, 1); await k.getByRole('button', { name: /^Binden \(/ }).click();
   await warteBis(async () => (await party('kampf/gegner/g1'))?.bind?.n === 4, 'gebunden');
   await k.getByRole('button', { name: 'Fertig' }).click();
   await S.page.keyboard.press('Escape'); await S.page.waitForTimeout(300);

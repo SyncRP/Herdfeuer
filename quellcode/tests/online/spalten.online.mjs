@@ -18,8 +18,9 @@ before(async () => {
     await g.page.setViewportSize({ width: 1366, height: 768 });
     await g.page.keyboard.press('Escape');
   }
-  await M.page.locator('nav').getByText('Spieltisch', { exact: true }).first().click();
-  await S.page.locator('nav.bottom').getByText('Status', { exact: true }).click();
+  // ab 940 px gibt es keine untere Leiste: von Unterseiten führt der Pfeil zurück
+  for (const g of [M, S]) if (await g.page.locator('.seiten-kopf .icon-btn').first().isVisible()) await g.page.locator('.seiten-kopf .icon-btn').first().click();
+  await S.page.locator('.m-spalte').first().getByRole('tab', { name: 'Status' }).click();
 });
 after(async () => app?.beenden());
 
@@ -68,7 +69,7 @@ test('Mausrad am äußeren Rand bewegt die nähere Spalte', async () => {
   }
 });
 
-test('Ohne untere Leiste: „Mehr“ steht oben und öffnet das Menü; einspaltig ist die Leiste wieder da', async () => {
+test('Ohne untere Leiste: „Mehr“ steht oben und öffnet das Menü; einspaltig bleibt es dabei', async () => {
   for (const p of [M.page, S.page]) {
     assert.equal(await p.locator('nav.bottom').isVisible(), false);
     await p.locator('.kopf-mehr').click();
@@ -76,8 +77,9 @@ test('Ohne untere Leiste: „Mehr“ steht oben und öffnet das Menü; einspalti
     await p.getByRole('button', { name: 'Menü schließen' }).click();
     await p.locator('.schublade').waitFor({ state: 'detached' });
     await p.getByRole('button', { name: 'Nur eine Spalte zeigen' }).click();
-    await p.locator('nav.bottom').waitFor();
-    assert.equal(await p.locator('.kopf-mehr').count(), 0);
+    await p.waitForTimeout(800);
+    assert.equal(await p.locator('nav.bottom').isVisible(), false);
+    assert.equal(await p.locator('.kopf-mehr').isVisible(), true);
     await p.getByRole('button', { name: 'Zwei Spalten zeigen' }).click();
     await p.locator('.kopf-mehr').waitFor();
   }

@@ -250,6 +250,9 @@ test('Treffer am Wolf: SP, Wunde und INI-Abzug wie nach Regel', async () => {
   const grenze = w.wr === 'tier' ? w.ko : w.wr === 'drittel' ? Math.floor(w.lepMax / 3) : w.ws;
   const tp = (w.rs || 0) + grenze + 1;
   const zeile = mp.locator('.zugfolge li.gegner', { hasText: 'Wolf' });
+  // 1.164: wer schon dran war, steht einzeilig da
+  const auf = zeile.getByRole('button', { name: 'Wolf: Aktionen zeigen' });
+  if (await auf.count()) await auf.click();
   await zeile.getByRole('button', { name: 'Treffer', exact: true }).click();
   const sheet = mp.locator('.sheet', { hasText: 'Treffer: Wolf' });
   for (let i = 0; i < tp; i++) await sheet.getByRole('button', { name: 'mehr', exact: true }).first().click();
@@ -285,7 +288,7 @@ test('Alrik greift den Wolf an: Ziel, Parade beim Meister, Schaden landet beim W
   await mp.evaluate(() => (Math.random = () => 0.9)); // W20 = 19
   const karte = mp.locator('.offener-angriff.held');
   await M.foto('6c-abwehr');
-  await karte.getByRole('button', { name: 'Parade', exact: true }).click();
+  await karte.getByRole('button', { name: /^Parade \(/ }).click();
   await sp.getByText('wehrt nicht ab – würfle den Schaden').waitFor();
   await sp.locator('.sheet').getByRole('button', { name: /TP würfeln|Schaden/ }).first().click();
   await S.foto('6d-schaden');
@@ -297,6 +300,9 @@ test('Alrik greift den Wolf an: Ziel, Parade beim Meister, Schaden landet beim W
   await karte.getByRole('button', { name: 'Bei Wolf eintragen' }).click();
   await warteBis(async () => (await kampf()).gegner[gegnerId].lep < vor.lep, 'LeP des Wolfs gesunken');
   await warteBis(async () => !(await admin('GET', `parties/${code}/aktionen/${heldId}`)), 'Angriff erledigt');
+  // 1.164: „Rückgängig“ nimmt den eingetragenen Treffer zurück
+  await mp.locator('.meldung').getByRole('button', { name: 'Rückgängig' }).click();
+  await warteBis(async () => (await kampf()).gegner[gegnerId].lep === vor.lep, 'Treffer zurückgenommen');
   await sp.locator('.sheet').getByRole('button', { name: 'Fertig', exact: true }).click();
 });
 

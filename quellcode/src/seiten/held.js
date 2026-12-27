@@ -1,3 +1,5 @@
+import { anz } from '../kern/text.js';
+import { kulturGewaehlt, professionName } from '../kern/werte.js';
 import { kulturVon, kulturOffen, istWanderer } from '../kern/werte.js';
 import { partyDaten } from '../app.js';
 import { zeitVergeht } from '../kern/kampf.js';
@@ -411,7 +413,7 @@ function Fo(e, t, n, r) {
     if (e >= n.max) return ((i.fehler = `Maximum (${n.max}) erreicht.`), i);
     if (e + a > n.max)
       return (
-        (i.fehler = `Höchstens ${n.max - e} Stufe(n) möglich (Maximum ${n.max}).`),
+        (i.fehler = `Höchstens ${anz(n.max - e, `Stufe`, `Stufen`)} möglich (Maximum ${n.max}).`),
         i
       );
     // 1.156: Spezielle Erfahrung auf Eigenschaften: eine Stufe in Spalte G (WdS S. 163)
@@ -445,7 +447,7 @@ function Fo(e, t, n, r) {
     }
     return (
       (i.neu = r + a),
-      (i.text = `${ko[e]} zukaufen: ${a} Punkt(e), ${r} → ${i.neu} (Spalte ${n.spalte})`),
+      (i.text = `${ko[e]} zukaufen: ${anz(a, `Punkt`, `Punkte`)}, ${r} → ${i.neu} (Spalte ${n.spalte})`),
       i
     );
   }
@@ -1449,7 +1451,7 @@ function _s(e, t, n = Math.random) {
         (l = `PATZER: ungeeigneter Ort – in dieser Nacht keine Erholung und Regeneration`))
       : s.ok
         ? ((c = Math.floor(((s.punkte ?? 0) + 1) / 2)),
-          (l = `Qualität ${c}${(s.punkte ?? 0) >= 13 ? ` (das Beste, was die Umgebung bietet)` : ``} – bitte ${c} Vorteil(e) ankreuzen`))
+          (l = `Qualität ${c}${(s.punkte ?? 0) >= 13 ? ` (das Beste, was die Umgebung bietet)` : ``} – bitte ${anz(c, `Vorteil`, `Vorteile`)} ankreuzen`))
         : ((c = 0), (l = `nur ein Notschlafplatz (Qualität 0)`)),
     (r.verw.lager = {
       aktiv: !0,
@@ -2193,6 +2195,12 @@ function Qs(e, t) {
     soMin = Math.max(kulturVon(e)?.soMin ?? -1, professionDaten.get(e.profession)?.soMin ?? -1, e.prof2?.auto && e.prof2.art === `breit` ? (professionDaten.get(e.prof2.name)?.soMin ?? -1) : -1);
   offenP && n.push({ s: `offen`, t: `${offenP === 1 ? `Eine Paketzeile ist` : `${offenP} Paketzeilen sind`} noch nicht gebucht (Schritt „Pakete“)` });
   (Number(e.so) || 0) < soMin && n.push({ s: `fehler`, t: `Sozialstatus ${Number(e.so) || 0} liegt unter dem Mindestwert ${soMin} ${(kulturVon(e)?.soMin ?? -1) >= soMin ? `der Kultur` : `der Profession`}` });
+  // 1.164: Voraussetzungen und Professionen der Kulturvarianten
+  for (let v of kulturGewaehlt(e)) {
+    v.brauchtVn && !v.brauchtVn.some((x) => e.vn?.[x]) && n.push({ s: `fehler`, t: `${v.n}: Vorteil ${v.brauchtVn.length > 2 ? `${v.brauchtVn.slice(0, -1).join(`, `)} oder ${v.brauchtVn.at(-1)}` : v.brauchtVn.join(` oder `)} fehlt` });
+    let liste = /Professionen: ([^.]*)/.exec(v.t ?? ``)?.[1], prof = professionName(e);
+    liste && prof && !liste.toLowerCase().split(/[,;]|\bund\b/).map((x) => x.replace(/\(.*?\)|je nach stamm auch|archaischer/g, ``).trim()).some((x) => x && (prof.toLowerCase().includes(x) || x.includes(prof.toLowerCase()))) && n.push({ s: `info`, t: `${v.n}: ${prof} ist dort nicht üblich (üblich: ${liste}). Dein Meister entscheidet.` });
+  }
   kulturOffen(e).forEach((g) => n.push({ s: `offen`, t: `${g} noch nicht gewählt (Schritt „Herkunft“, Kultur)` }));
   (e.vn?.Vollzauberer || e.vn?.Halbzauberer) && !Object.keys(e.zauber ?? {}).length && n.push({ s: `offen`, t: `Noch keine Zauber gewählt${zauberKaufVon(e) ? `: im Schritt „Zauber/Liturgien“ nach Punkten wählen` : `: Zauber in der Magie-Ansicht aktivieren`}` });
   for (let topf of [`k`, `p`]) {
@@ -2840,7 +2848,7 @@ function hc() {
               g &&
                 _ > 0 &&
                 jsx(Q, {
-                  l: `Von ${_} neuen Punkt(en) auf Attacke (Rest Parade)`,
+                  l: `Von ${_ === 1 ? `1 neuen Punkt` : `${_} neuen Punkten`} auf Attacke (Rest Parade)`,
                   v,
                   set: c,
                   min: 0,
@@ -3123,7 +3131,7 @@ function KatalogWahl({ onWahl, titel = `Aus dem Regelwerk wählen` }) {
   return jsx(`div`, {
     class: `kw`,
     children: [
-      jsx(`button`, { type: `button`, class: `kw-knopf` + (auf ? ` an` : ``), "aria-expanded": auf, onClick: () => setAuf(!auf), children: [jsx(`span`, { class: `grow`, children: titel }), jsx(`span`, { "aria-hidden": `true`, children: auf ? `▴` : `▾` })] }),
+      jsx(`button`, { type: `button`, class: `kw-knopf` + (auf ? ` an` : ``), "aria-expanded": auf, onClick: () => setAuf(!auf), children: [jsx(`span`, { class: `grow`, children: titel }), jsx(`span`, { class: `pf` + (auf ? ` auf` : ``), "aria-hidden": `true`, children: Icon.pfeil })] }),
       auf &&
         jsx(`div`, {
           class: `kw-panel`,
@@ -4427,7 +4435,7 @@ function ErholungSheet({ open: e, onClose: t, start: _start }) {
             children: `Alles auffüllen`,
           }),
           jsx(`button`, {
-            class: `btn grow`,
+            class: `btn ton grow`,
             onClick: sheetSchliessen,
             children: `Fertig`,
           }),
@@ -5017,7 +5025,7 @@ function Cc({ zeige: e }) {
                 n.qual,
                 `: `,
                 n.qual > 0
-                  ? `${n.qual} Vorteil(e) ankreuzen (${s} gewählt)`
+                  ? `${anz(n.qual, `Vorteil`, `Vorteile`)} ankreuzen (${s} gewählt)`
                   : n.qual < 0
                     ? `Patzer – keine Regeneration`
                     : `Notschlafplatz`,
@@ -5095,7 +5103,7 @@ function wc() {
                         children: [
                           e.art,
                           e.stufe && `Stufe ${e.stufe}`,
-                          e.rest !== null && `noch ${e.rest} Tag(e)`,
+                          e.rest !== null && `noch ${e.rest === 1 ? `1 Tag` : `${e.rest} Tage`}`,
                           e.wirkung,
                         ]
                           .filter(Boolean)
@@ -5316,7 +5324,7 @@ function wc() {
                 style: `margin-top:16px`,
                 children: [
                   jsx(`button`, {
-                    class: `btn ton grow`,
+                    class: `btn ton grow gefahr`,
                     onClick: () => {
                       (heldAendern((e) => {
                         e.verw.zustaende = e.verw.zustaende.filter(

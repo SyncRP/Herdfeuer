@@ -178,3 +178,6 @@ function KalenderWache() {
   return null;
 }
 export { KalenderWache, ErledigtWache, GeraetWache, erledigen, sicherSenden, offenZaehler, fremdesGeraet, gegnerAendern, gegnerStand, geraetMelden, istErledigt };
+
+/** 1.164: Text kopieren; verweigert der Browser es, sagt die App das statt still zu scheitern */
+export const kopieren = (text) => (navigator.clipboard?.writeText(text) ?? Promise.reject()).catch(() => (zeigeMeldung(`Der Browser erlaubt das Kopieren hier nicht. Bitte den Text von Hand markieren.`, !1), new Promise(() => {})));

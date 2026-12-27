@@ -51,7 +51,7 @@ test('Der Begleiter greift an und beendet seinen Zug', async () => {
   await sp.locator('.sheet').getByRole('button', { name: 'Würfeln', exact: true }).click();
   const karte = mp.locator('.offener-angriff.held', { hasText: 'Grauer → Räuber: Biss' });
   await wuerfel(M, 0.9);
-  await karte.getByRole('button', { name: 'Parade', exact: true }).click();
+  await karte.getByRole('button', { name: /^Parade \(/ }).click();
   await sp.locator('.sheet').getByRole('button', { name: 'Schaden auswürfeln' }).click();
   await sp.waitForTimeout(500);
   await S.foto('3-schaden');

@@ -49,7 +49,20 @@ export function gegnerGroesse(g) {
   return /sehr groß/i.test(t) ? 2 : /großer Gegner|\bgroß\b/i.test(t) ? 1 : 0;
 }
 /** Angaben zu Resistenz, Immunität und Verwundbarkeit */
-export const gegnerSchutz = (g) => teilen(gegnerWesen(g)?.eig).filter((x) => /resisten|immun|verwundbar|körperlos|formlos/i.test(x));
+export const gegnerSchutz = (g) => teilen(gegnerWesen(g)?.eig).filter((x) => /resisten|immun|verwundbar|empfindlich gegen|körperlos|formlos/i.test(x));
+/** 1.164: Welcher Anteil des Schadens durchkommt (Bestiarium: Resistenz ½, Immunität 0, Verwundbarkeit ×2); null = nichts Passendes angegeben */
+export function schutzFaktor(g, { waffe = ``, element = ``, zauber = !1 } = {}) {
+  let f = null, setze = (x) => (f = f == null ? x : f === 0 || x === 0 ? 0 : f * x);
+  for (let t of gegnerSchutz(g)) {
+    let art = /^(verwundbar|empfindlich|\S*empfindlich)/i.test(t) ? 2 : /^immun/i.test(t) ? 0 : /^resisten/i.test(t) ? 0.5 : null;
+    if (art == null || /Zauber|Merkmal|Gift|Krankheit|kritisch/i.test(t)) continue;
+    let trifft = (!zauber && !waffe && /profan/i.test(t)) || (waffe === `magisch` && /magisch/i.test(t)) || (waffe === `geweiht` && /geweiht/i.test(t)) || (!!element && t.includes(element));
+    trifft && setze(art);
+  }
+  return f;
+}
+/** Winzige Gegner (und umgekehrt: Angriffe von ihnen) lassen sich nicht parieren (WdS S. 111) */
+export const gegnerWinzig = (g) => /\bwinzig/i.test(gegnerWesen(g)?.kampf ?? ``);
 /** Aktionen, die ein Gegner in dieser Kampfrunde schon verbraucht hat */
 export const gegnerAktionen = (g, kr) => (g?.akt?.kr === kr ? g.akt : { kr, at: zauberBelegt(g, kr) > 0 ? 1 : 0, pa: zauberBelegt(g, kr) > 1 ? 1 : 0 });
 /** 1.159: Aktionen, die ein laufender Zauber in dieser Kampfrunde belegt (zwei, in der letzten oft nur eine) */
@@ -80,8 +93,73 @@ export function elementHeld(element, tp, p = 0) {
 }
 /** Wert einer Eigenschaft samt laufender Abzüge (Humus); 0 = unbekannt */
 export function gegnerEig(g, e) {
-  let w = gegnerEigenschaften(g)[e] || (e === `KO` ? Number(g?.ko) || 0 : 0);
-  return w ? w + Object.values(g?.effekte ?? {}).reduce((s, x) => s + (x?.eig?.n === e ? x.eig.w : 0), 0) : 0;
+  let w = gegnerEigenschaften(g)[e] || (e === `KO` ? Number(g?.ko) || 0 : 0),
+    l = Object.values(g?.effekte ?? {});
+  if (!w) return 0;
+  w += l.reduce((s, x) => s + (x?.eig?.n === e ? x.eig.w : 0) + (x?.eigs?.[e] ?? 0), 0);
+  return l.some((x) => x?.halb === e) ? Math.round(w / 2) : w;
+}
+// 1.164: Furcht nach Horriphobus (LC S. 121): ab 4 ZfP* MU, AT, INI, ab 7 ZfP* acht Werte um je 1W6
+const FURCHT = (p) => (p >= 7 ? [`MU`, `KL`, `CH`, `FF`, `at`, `pa`, `fk`, `ini`] : p >= 4 ? [`MU`, `at`, `ini`] : []);
+export function furchtAbzug(p, rnd = Math.random) {
+  return Object.fromEntries(FURCHT(p).map((k) => [k, -Y(6, rnd)]));
+}
+/** Proben und Folgen, die ein Spruch beim Gegner auslöst, über feste Abzüge hinaus */
+export function zauberFolgen(name, p = 0, rnd = Math.random) {
+  if (name === `Horriphobus Schreckgestalt`) {
+    if (p < 4) return [];
+    let { MU, KL, CH, FF, ...w } = furchtAbzug(p, rnd);
+    return [{ eig: `MU`, mod: p, folge: { name: p >= 10 ? `in Panik` : p >= 7 ? `verängstigt` : `eingeschüchtert`, ...w, eigs: Object.fromEntries(Object.entries({ MU, KL, CH, FF }).filter(([, v]) => v)), rest: Math.max(1, Math.round(p / 2)) * 100 } }];
+  }
+  if (name === `Waliburias Wehr` || name === `Angroschs Zorn`) return [{ eig: `MU`, mod: p + 5, folge: { name: `aufgehalten, kein Angriff`, rest: 1 } }];
+  if (name === `Kraft des Erzes`) return [{ eig: `KK`, mod: Math.round(p / 2), folge: { name: `Eisenwaffe entrissen`, rest: Math.min(999, Math.max(1, p) * 100) } }];
+  if (name === `Alpgestalt`) return [{ hand: !0, an: !0, folge: { name: `erstarrt`, kampfunf: !0, rest: Math.max(1, p * 5) } }];
+  return [];
+}
+/** 1.164: Was der Meister bei einem Spruch selbst im Blick behalten muss */
+export const ZAUBER_HINWEIS = {
+  'Waliburias Wehr': `Die MU-Probe gilt für eine Kampfrunde. Wer weiter angreifen will, legt sie jede Runde neu ab.`,
+  'Angroschs Zorn': `Die MU-Probe gilt für eine Kampfrunde. Wer weiter angreifen will, legt sie jede Runde neu ab.`,
+  'Kraft des Erzes': `Nur gegen Eisenwaffen und Metallrüstung. RS der Metallrüstung und WM des Schildes erschweren die KK-Probe zusätzlich; sie ist vor jeder Aktion fällig.`,
+  Atemnot: `Das Ziel hat außerdem nur die Hälfte seiner Ausdauer.`,
+};
+/** 1.164: Element der körperlichen Angriffe eines Elementars (WdZ S. 384); leer bei allen anderen */
+export function gegnerElement(g) {
+  let w = gegnerWesen(g);
+  if (w?.k !== `elementar` || !(/\(Elementar\)/.test(w.eig ?? ``) || /^(Geist|Dschinn|Elementarer Meister) de/.test(w.n))) return ``;
+  // im Eintrag fehlt das Element: nach EG und WdZ von Hand zugeordnet
+  let hand = { Frostfee: `Eis`, Quecksilbergeist: `Erz`, Blätterwirbel: `Humus`, Dornenwolf: `Humus`, 'Lebender Baum': `Humus`, 'Truncus, der Schratige': `Humus`, "Abu al'Hamam, der Herr des Bades": `Wasser`, Regenbringer: `Wasser` }[w.n];
+  if (hand) return hand;
+  return /(?:des|der) (Feuer|Wasser|Luft|Erz|Eis|Humus)(?:es|s)?$/.exec(w.n)?.[1] ?? /Angriff mit (Feuer|Wasser|Luft|Erz|Eis|Humus)/.exec(w.eig)?.[1] ?? /Dschinn \((Feuer|Wasser|Luft|Erz|Eis|Humus)\)/.exec(w.hinweis ?? ``)?.[1] ?? ``;
+}
+/** 1.164: Ausweichen-Wert: von Hand, aus dem Bestiarium („Ausweichen II (14)“), sonst die PA als Näherung */
+export function gegnerAusweichen(g) {
+  let h = zahl(g?.aw),
+    b = /Ausweichen(?: I{1,3})? \((\d+)\)/.exec(gegnerWesen(g)?.kampf ?? ``)?.[1];
+  return h > 0 ? { wert: h, aus: `eingetragen` } : b ? { wert: Number(b), aus: `Bestiarium` } : { wert: zahl(g?.pa) ?? 0, aus: `PA als Näherung` };
+}
+// Menschenähnliche leiden unter Sicht und Wasser, Tiere und andere Wesen kämpfen in ihrer gewohnten Umgebung (WdS S. 58, 107)
+const IM_WASSER = /^(Necker|Risso|Krakonier|Hummerier|Zilit|Leviatan)/,
+  DAEMMERUNG = /^(Elf|Zwerg|Wilder Zwerg|Ork|Goblin|Achaz|Nachtalb)\b/;
+export function umgebungZaehlt(g) {
+  let w = gegnerWesen(g);
+  return typeof g?.umg === `boolean` ? g.umg : !w || w.k === `kultur`;
+}
+/** 1.164: Abzüge des Gegners durch Sicht und Wasser: [[Text, Wert]]; art = at, pa, fk */
+export function gegnerUmgebung(g, lage, art = `at`) {
+  if (!umgebungZaehlt(g)) return [];
+  let w = gegnerWesen(g),
+    r = [],
+    i = [`klar`, `Mondlicht`, `Sternenlicht`, `Dunkelheit`].indexOf(lage?.sicht),
+    s = i > 0 ? (art === `fk` ? [0, 4, 6, 8] : [0, 3, 5, 8])[i] : 0,
+    j = [`trocken`, `knietief`, `hüfttief`, `schultertief`, `unter Wasser`].indexOf(lage?.wasser),
+    n = j > 0 ? (art === `fk` ? 0 : (art === `at` ? [0, 0, 2, 4, 6] : [0, 2, 4, 6, 6])[j]) : 0;
+  if (s && /nachtsicht/i.test(w?.eig ?? ``)) s = art === `fk` ? s / 2 : Math.min(2, s);
+  else if (s && DAEMMERUNG.test(w?.n ?? ``)) s = Math.round(s / 2);
+  s && r.push([`${lage.sicht}${DAEMMERUNG.test(w?.n ?? ``) ? ` (Dämmerungssicht)` : ``}`, -s]);
+  // Wasserbewohner sind nur ganz untergetaucht im Vorteil (WdS S. 58)
+  n && !(lage.wasser === `unter Wasser` && IM_WASSER.test(w?.n ?? ``)) && r.push([lage.wasser === `unter Wasser` ? lage.wasser : `${lage.wasser}es Wasser`, -n]);
+  return r;
 }
 /** Eigenschaftsprobe eines Gegners */
 export function gegnerProbe(wert, mod, rnd = Math.random) {
@@ -91,12 +169,19 @@ export function gegnerProbe(wert, mod, rnd = Math.random) {
 // 1.155: Diese Zauber verletzen ihr Ziel nicht unmittelbar
 export const OHNE_SCHADEN_AM_ZIEL = /^(Leidensbund|Ignifugo|Hexenkrallen|Wand aus|Herzschlag ruhe|Kulminatio)/;
 /** Wirkung eines gelungenen Zaubers auf Werte des Gegners, soweit die App feste Zahlen kennt. */
-export function zauberAufGegner(name, { p = 0, w: zfw = 0, tp = 0, element = ``, mods = {}, dauer = null } = {}) {
+export function zauberAufGegner(name, { p = 0, w: zfw = 0, tp = 0, element = ``, mods = {}, dauer = null, variante = `` } = {}) {
   let f = Math.floor,
     k = {
       'Corpofrigo Kälteschock': { at: -4, pa: -4, ini: -4, kr: p },
       'Plumbumbarum schwerer Arm': { at: -p, ini: -p },
       Fesselranken: { at: -f(p / 2), pa: -f(p / 2), fk: -f(p / 2), ini: -f(p / 2) },
+      // LC S. 50 und WdG S. 279
+      'Böser Blick': variante === `Zweifel` ? { eigs: { MU: -4, CH: -4 } } : variante ? {} : { halb: `MU` },
+      'Waliburias Wehr': { ini: -(p + 5), kr: 999 },
+      'Angroschs Zorn': { ini: -(p + 5), kr: 999 },
+      // LC: zieht Eisenwaffen an, auch wenn die KK-Probe gelingt
+      'Kraft des Erzes': { at: -Math.round(p / 2), pa: -Math.round(p / 2) },
+      Atemnot: { ersch: p, kr: 999 },
       'Große Verwirrung': { fk: -Math.round(p / 4), pa: -Math.round(p / 4), ini: -Math.round(p / 4) },
       // LC: ZfP* gleichmäßig auf AT und PA, bei ungerader Zahl zuerst AT, dazu INI −ZfW
       'Blitz dich find': { at: -Math.ceil(p / 2), pa: -f(p / 2), ini: -zfw, fk: -p },

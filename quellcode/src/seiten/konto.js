@@ -1,3 +1,4 @@
+import { kopieren } from './einmal.js';
 // Herdfeuer – Oberfläche: konto (seit 1.93.4 aus app.js ausgelagert)
 import { leitSF, sfErsPreis } from '../kern/werte.js';
 import { mz } from '../zeichen.js';
@@ -330,7 +331,7 @@ function yp({ eingebettet = !1 } = {}) {
                   class: `btn ton`,
                   style: `margin-top:6px`,
                   onClick: () =>
-                    navigator.clipboard?.writeText(FIREBASE_REGELN),
+                    kopieren(FIREBASE_REGELN),
                   children: `Regeln kopieren`,
                 }),
               ],
@@ -376,7 +377,7 @@ function yp({ eingebettet = !1 } = {}) {
               children: [
                 o &&
                   jsx(`button`, {
-                    class: `btn ton grow`,
+                    class: `btn ton grow gefahr`,
                     onClick: () => {
                       confirm(
                         `Server entfernen? Die Helden auf diesem Gerät bleiben erhalten.`,
@@ -751,7 +752,7 @@ function KontoSeite({ ohneServer = !1 } = {}) {
           class: `card`,
           children: [
             jsx(`b`, {
-              children: [`Ohne Server`, jsx(InfoI, { text: `Deine Helden sind nur in diesem Browser gespeichert. Für einen Handywechsel: Mehr → Einstellungen → Helden verwalten → Alle Helden sichern, Datei aufs neue Handy kopieren und dort einlesen.` })],
+              children: [`Ohne Server`, jsx(InfoI, { text: `Deine Helden sind nur in diesem Browser gespeichert. Für einen Handywechsel: Mehr → Einstellungen → Helden → Alle Helden sichern, Datei aufs neue Handy kopieren und dort einlesen.` })],
             }),
           ],
         }),

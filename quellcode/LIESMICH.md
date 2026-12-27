@@ -24,6 +24,7 @@ wird hier weiterentwickelt.
   - `tests/online/konto.online.mjs` prüft Konto, automatischen Online-Speicher zwischen zwei Geräten und Sicherungspunkte.
   - `tests/online/kampf.online.mjs`: Initiative, Zugfolge, KR-Wechsel, Gegner aus dem Bestiarium mit Treffer/Wunde.
   - `tests/online/karte.online.mjs`: Hexkarte teilen, Gelände, Spielermarker, Pings, Figuren ziehen, Gegner setzen, Bild-Markierungen, Karte beenden.
+  - `tests/gestaltung.test.mjs` prüft die festen Gestaltungsregeln aus `GESTALTUNG.md` (vor jeder Änderung an der Oberfläche lesen).
   - Gemeinsame Abläufe (Party gründen, beitreten, Reiter wechseln) stehen in `tests/online/ablauf.mjs`.
   - Einzelne Datei: `npm run test:online -- party`. Bildschirmfotos landen in `test-results/online-*.png`.
   - Die App spricht den Emulator an, wenn in `dsa41.firebase` `emulatorAuth` gesetzt ist und sie auf `localhost` läuft (siehe `APP_KONFIG` in `tests/online/hilfe.mjs`).

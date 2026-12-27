@@ -592,7 +592,7 @@ function ImpWaffen() {
     },
     weg = (liste, id) => heldAendern((d) => ((d.kampf[liste] = d.kampf[liste].filter((e) => e.id !== id)), liste === `nk` && d.kampf.waffe === id && (d.kampf.waffe = d.kampf.nk[0]?.id ?? ``))),
     zeile = (liste, e, info) =>
-      jsx(`div`, { class: `imp-waffe`, children: [jsx(`div`, { class: `grow`, children: [jsx(`b`, { children: e.name || `ohne Namen` }), jsx(`div`, { class: `small muted`, children: info })] }), jsx(`button`, { type: `button`, class: `btn txt klein`, "aria-label": `${e.name} entfernen`, onClick: () => weg(liste, e.id), children: `Entfernen` })] }, e.id),
+      jsx(`div`, { class: `imp-waffe`, children: [jsx(`div`, { class: `grow`, children: [jsx(`b`, { children: e.name || `ohne Namen` }), jsx(`div`, { class: `small muted`, children: info })] }), jsx(`button`, { type: `button`, class: `btn txt klein gefahr`, "aria-label": `${e.name} entfernen`, onClick: () => weg(liste, e.id), children: `Entfernen` })] }, e.id),
     leer = !h.kampf.nk.length && !h.kampf.fk.length && !h.kampf.ruestung.length;
   return jsx(Fragment, {
     children: [

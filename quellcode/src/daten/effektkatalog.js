@@ -54,6 +54,10 @@ export const EFFEKT_KATALOG = {
   'Falkenauge Meisterschuss': { dauer: `w KR`, ziel: `selbst`, mods: { fk: `p` }, hinweis: `Gilt nur für den nächsten Schuss/Wurf auf das anvisierte Ziel.` },
   Hexenkrallen: { dauer: `p/2 SR`, ziel: `selbst`, mods: { 't:Klettern': `p/2` }, hinweis: `Krallen: 1W6+1 TP im Nahkampf.` },
   'Karnifilo Raserei': { dauer: `p*5 KR`, ziel: `beide`, mods: { at: `5`, pa: `-5`, MU: `5`, KK: `5`, KL: `-5`, CH: `-5` }, flags: [`ohneBasis`, `keineLePMali`, `keineWundMali`], hinweis: `Nur Ausweichen, Befreiungsschlag, Hammerschlag, Niederwerfen, Schildparade, Sturmangriff, Wuchtschlag. Danach AU 0 und ZfP*/2 Erschöpfung.` },
+  // 1.164: bedingte Wirkungen; gat/gfk = Attacke/Fernkampf der Gegner gegen den Geschützten
+  'Böser Blick': { dauer: `p Minuten`, ziel: `fremd`, halb: [`MU`], hinweis: `Unter MU 8 greift das Opfer den Zaubernden nicht an und flieht vor einer Drohung.` },
+  'Aura des Regenbogens': { dauer: `p SR`, ziel: `beide`, mods: { gat: `-p/2`, gfk: `-p` }, hinweis: `Wer angreifen will, braucht erst Selbstbeherrschung +LkP*+5. Endet, sobald der Geschützte selbst kämpft.` },
+  Kirschblütenregen: { dauer: `p*10 KR`, ziel: `selbst`, mods: { gat: `-p/2`, gfk: `-p/2-5` }, hinweis: `Nur solange die Geweihte pfeift.` },
   Psychostabilis: { ziel: `beide`, dauer: `x SR`, wahl: { art: `zahl`, label: `Wirkungsdauer in SR (nach AsP, vorher festgelegt)`, max: `60` }, mods: { mr: `p` }, nameZusatz: ` (MR nur gg. Einfluss/Hellsicht/Herrschaft/Verständigung)` },
   'Satuarias Herrlichkeit': { dauer: `p Stunden`, ziel: `selbst`, mods: { 't:Betören': `p` } },
   'Standfest Katzengleich': { dauer: `p*3 KR`, ziel: `selbst`, hinweis: `Keine Patzer im Nahkampf; Zuschläge auf AT/PA durch Manöver um 4 gemindert; Entwaffnen +8 erschwert.` },
@@ -102,11 +106,11 @@ export const EFFEKT_KATALOG = {
   'Stillstand': { ziel: `fremd`, dauer: `x SR`, wahl: { art: `zahl`, label: `Wirkungsdauer in SR (nach AsP-Einsatz)`, max: `p` }, halb: [`gs`], hinweis: `In der Zone: nur halb so viele Aktionen je KR, AT-Werte halbiert, Treffer richten nur halbe TP an; keine Patzer. Der Zaubernde ist nicht betroffen.` },
   // 1.106.2: Liturgien (WdG S. 251ff.)
   'Heilungssegen': { ziel: `beide`, heil: { fest: `3+p/2` }, hinweis: `Schließt keine Wunden (dafür Wundsegen, WdG S. 278). Auch bei LeP 0 bis −KO möglich.` },
-  'Goldene Rüstung': { ziel: `selbst`, dauer: `p*10 KR`, hinweis: `Angreifer: MU-Probe +LkP*/2 nötig, AT gegen den Geweihten −LkP*/2, FK −LkP*; Zauber gegen ihn +LkP*/2 erschwert. Wirkt wie Sonnenlicht auf lichtscheue Wesen.` },
+  'Goldene Rüstung': { ziel: `selbst`, dauer: `p*10 KR`, mods: { gat: `-p/2`, gfk: `-p` }, hinweis: `Angreifer: MU-Probe +LkP*/2 nötig; Zauber gegen ihn +LkP*/2 erschwert. Wirkt wie Sonnenlicht auf lichtscheue Wesen.` },
   'Göttliches Zeichen': { ziel: `beide`, dauer: `p SR`, mods: { MU: `1` }, flags: [`ohneBasis`], hinweis: `Gilt für alle Gläubigen, die das Zeichen wahrnehmen.` },
   'Mannschaftssegen': { ziel: `beide`, dauer: `p SR`, mods: { MU: `p/4` }, flags: [`ohneBasis`], hinweis: `MU der ganzen Mannschaft „etwa um LkP*/4“ erhöht (Meisterentscheid); Talentproben für die Seefahrt um LkP*/2 erleichtert; Dauer nach Meister.` },
   'Wundsegen': { ziel: `beide`, heil: { wunde: 1 }, hinweis: `Schließt eine Wunde und verhindert Wundbrand. Grad III: alle Wunden und zusätzlich LkP*+5 LeP; Grad IV: abgetrennte Gliedmaßen anfügen (WdG S. 278).` },
-  'Sternenstaub': { ziel: `selbst`, dauer: `p*10 KR`, hinweis: `Angreifer: AT gegen den Geweihten um LkP*/2+5 erschwert, FK um LkP*+5.` },
+  'Sternenstaub': { ziel: `selbst`, dauer: `p*10 KR`, mods: { gat: `-p/2-5`, gfk: `-p-5` } },
   'Serpentialis Schlangenleib': { ziel: `selbst`, begleiter: { name: `Schlangenarm`, anzahl: `p/2`, min: 2, ini: `p`, pa: 0, rs: 3, lep: 10, at: [{ n: `Vipernzähne`, dk: `HNS`, at: `p`, tp: `1W6+3` }], notiz: `INI-Basis ZfP*, keine PA. Gift Stufe 7 bei Schaden durch die Rüstung (1 SP(A)/KR für ZfP* KR; GE, KO, KK, PA je −2 für einen Tag). Die Hälfte des Schadens an den Schlangen verliert der Zaubernde nach Ablauf an LeP.` }, hinweis: `Die Schlangen sind mit den Schultern verbunden und greifen in H, N und S an. Wirkungsdauer nach AsP-Aufwand (LC S. 240).` },
   // 1.112: Stabzauber Schuppenhaut (WdZ S. 110) – p = RkP* der Aktivierung; Speikobra nach ZBA
   'Schuppenhaut (Speikobra)': { ziel: `selbst`, begleiter: { name: `Stab als Speikobra`, art: `tier`, ini: `7+2W6`, pa: 4, rs: `p/2`, lep: 15, gs: 3, mr: `6/3`, at: [{ n: `Biss`, dk: `HN`, at: 12, tp: `1W6+1 (+Gift)` }, { n: `Speiangriff`, dk: `NSP`, at: 17, tp: `Gift` }], notiz: `Geist des Magiers im Stab (WdZ S. 110); sein Körper ist wie unter Paralysis. Kein Zaubern in Tiergestalt. Je volle RkP* Spielrunden W20: bei 20 Ritualkenntnisprobe MU/IN/KO +7, sonst gefangen.` } },

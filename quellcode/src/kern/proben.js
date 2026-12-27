@@ -1,4 +1,5 @@
 // Herdfeuer – Rechenkern: proben (seit 1.93.3 aus app.js ausgelagert)
+import { anz } from './text.js';
 import { VN_PROBEN } from '../daten/vnproben.js';
 import { EIGENSCHAFTEN, berechneWerte, effektZeilen, eigModListe, sfDaten, vnDaten, P, effektFlag, regelAn, talentDaten, vnEigMalus } from './werte.js';
 
@@ -35,15 +36,15 @@ function sfBoni(e, t, n, r) {
         s(`Niedrige LeP`, 3 * t.maliLeP),
         s(`Niedrige AuP`, 3 * t.maliAuP),
         n === `ZAU`
-          ? (t.wunden > 0 && s(`${t.wunden} Wunde(n) je +2`, 2 * t.wunden),
+          ? (t.wunden > 0 && s(`${t.wunden === 1 ? `1 Wunde` : `${t.wunden} Wunden`} je +2`, 2 * t.wunden),
             a > 0 &&
               s(
-                `${a} aufrechterhaltene(r) Zauber${o ? ` (Simultanzaubern)` : ``}`,
+                `${anz(a, `aufrechterhaltener`, `aufrechterhaltene`)} Zauber${o ? ` (Simultanzaubern)` : ``}`,
                 (o ? 1 : 3) * a,
               ))
-          : a > 0 && !o && s(`${a} aufrechterhaltene(r) Zauber`, 3 * a))
+          : a > 0 && !o && s(`${anz(a, `aufrechterhaltener`, `aufrechterhaltene`)} Zauber`, 3 * a))
       : (n === `EIG` || n === `FK` || n === `AT`) &&
-        [[`Niedrige LeP`, t.maliLeP], [`Niedrige AuP`, t.maliAuP], [`${a} aufrechterhaltene(r) Zauber`, a > 0 && !o ? a : 0]].forEach(([x, v]) => (n === `EIG` ? s(x, v) : v && (r?.z(x, mitVorzeichen(-v)), (i += v)))),
+        [[`Niedrige LeP`, t.maliLeP], [`Niedrige AuP`, t.maliAuP], [`${anz(a, `aufrechterhaltener`, `aufrechterhaltene`)} Zauber`, a > 0 && !o ? a : 0]].forEach(([x, v]) => (n === `EIG` ? s(x, v) : v && (r?.z(x, mitVorzeichen(-v)), (i += v)))),
     i
   );
 }

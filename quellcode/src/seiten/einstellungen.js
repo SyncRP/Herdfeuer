@@ -1,3 +1,5 @@
+import { SeitenKopf } from './bausteine.js';
+import { SICHT_WAS } from '../app.js';
 // Herdfeuer – Oberfläche: einstellungen (seit 1.93.4 aus app.js ausgelagert)
 import { ap, Gf } from '../app.js';
 import { FokusFalle } from './bausteine.js';
@@ -17,7 +19,6 @@ import {
   MenueFuss,
   REGEL_GRUPPEN,
   SICHERUNG_MAX,
-  SICHT_GRUPPE,
   SICHT_ICONS,
   SICHT_NAMEN,
   Sr,
@@ -207,7 +208,7 @@ function RegelAuswahl() {
                     }),
                     jsx(`span`, {
                       class: `muted`,
-                      children: mz(o ? `▴` : `▾`),
+                      children: jsx(`span`, { class: `pf` + (o ? ` auf` : ``), "aria-hidden": `true`, children: Icon.pfeil }),
                     }),
                   ],
                 }),
@@ -485,8 +486,7 @@ function HeldenVerwalten() {
                   children: `Sichern`,
                 }),
                 jsx(`button`, {
-                  class: `btn txt`,
-                  style: `color:var(--bad)`,
+                  class: `btn txt gefahr`,
                   onClick: () => t(e.id),
                   children: `Löschen`,
                 }),
@@ -686,25 +686,16 @@ function ZusatzSicht() {
   return e
     ? jsx(Fragment, {
         children: [
-          jsx(`button`, {
-            class: `btn txt`,
-            style: `padding-left:0`,
-            onClick: () => {
-              ((offeneSicht.value = null), window.scrollTo(0, 0));
-            },
-            children: e === `ers` ? mz(`✕ Später weitermachen`) : mz(`‹ Zurück`),
-          }),
-          e !== `ers` &&
-            jsx(`div`, {
-              class: `small muted`,
-              style: `margin:-6px 4px 0`,
-              children: SICHT_GRUPPE[e] ?? ``,
-            }),
-          e !== `ers` &&
-            jsx(`h2`, {
-              style: `margin:4px 4px 12px;font-size:var(--fs-seite)`,
-              children: SICHT_NAMEN[e],
-            }),
+          e === `ers`
+            ? jsx(`button`, {
+                class: `btn txt`,
+                style: `padding-left:0`,
+                onClick: () => {
+                  ((offeneSicht.value = null), window.scrollTo(0, 0));
+                },
+                children: mz(`✕ Später weitermachen`),
+              })
+            : jsx(SeitenKopf, { titel: SICHT_NAMEN[e], zurueck: () => ((offeneSicht.value = null), window.scrollTo(0, 0)) }),
           // 1.88: zusammengelegte Seiten mit Reitern
           [[`vn`, `sf`, `Vor- und Nachteile`, `Sonderfertigkeiten`], [`ausr`, `inv`, `Ausrüstung`, `Inventar & Geld`]].map(
             ([k1, k2, t1, t2]) =>
@@ -754,7 +745,7 @@ function menueGruppen() {
           `Ausrüstung & Inventar`,
           `${e.kampf.nk.length + e.kampf.fk.length} Waffen · ${e.kampf.ruestung.length} Rüstungsteile · ${e.verw.inventar.length} Gegenstände · ${t.D} D`,
         ],
-        [`vn`, `Vor- und Nachteile & SF`, `${Object.keys(e.vn).length} Vor-/Nachteile · ${Object.keys(e.sf).length} SF`],
+        // 1.164: Vor-/Nachteile und SF stehen nur noch unter „Charakter“ (vorher doppelt)
         // 1.104.2: Begleiter stehen auf der Kampf-Seite (Reiter „Begleiter“) und kompakt auf Status
         [
           `zus`,
@@ -769,7 +760,7 @@ function menueGruppen() {
         [`party`, `Party`, Hf()],
         [
           `helden`,
-          `Helden verwalten & neuer Held`,
+          `Helden`,
           `${nHelden(alleHelden.value.length)} · ${wr.value ? `zuletzt gesichert ${new Date(wr.value).toLocaleDateString(`de-DE`)}` : `Neuer Held, Sicherung, Import, Löschen`}`,
         ],
         [
@@ -845,38 +836,6 @@ function menueGruppen() {
     .filter(([, e]) => e.length > 0);
 }
 
-// 1.78: Notizen als Pille unten rechts, immer sichtbar, über der Rechenweg-Pille (bzw. über der geöffneten Rechenweg-Leiste)
-function NotizPille() {
-  let [unten, setUnten] = useState(null),
-    [weg, setWeg] = useState(!1);
-  useEffect(() => {
-    let y = window.scrollY,
-      f = () => {
-        let n = window.scrollY;
-        Math.abs(n - y) > 8 && (setWeg(n > y && n > 80), (y = n));
-      };
-    window.addEventListener(`scroll`, f, { passive: !0 });
-    return () => window.removeEventListener(`scroll`, f);
-  }, []);
-  useEffect(() => {
-    let t = setInterval(() => {
-      // 1.81: über der Rechenweg-Leiste/-Pille, sonst auf deren Platz
-      let l = document.querySelector(`.wurfleiste`) || document.querySelector(`.wurf-pille:not(.notiz-pille)`),
-        h = l ? Math.round(window.innerHeight - l.getBoundingClientRect().top + 8) : -1;
-      setUnten((u) => (u === h ? u : h));
-    }, 300);
-    return () => clearInterval(t);
-  }, []);
-  return jsx(`button`, {
-    class: `wurf-pille notiz-pille` + (weg ? ` weg` : ``),
-    style: unten > 0 ? { bottom: `${unten}px` } : unten === -1 ? { bottom: `calc(var(--pille-unten, 76px) + env(safe-area-inset-bottom))` } : undefined,
-    title: `Notizen`,
-    onClick: () => (notizOffen.value = !0),
-    "aria-label": `Notizen öffnen`,
-    children: Icon.notiz,
-  });
-}
-
 function BearbeitenKnopf() {
   return jsx(`button`, {
     class: `btn bearbeiten-knopf` + (bearbeitenModus.value ? `` : ` ton`),
@@ -891,7 +850,6 @@ function NotizKnopf() {
   return e
     ? jsx(Fragment, {
         children: [
-          offeneSicht.value !== `ers` && jsx(NotizPille, {}),
           jsx(Sheet, {
             open: notizOffen.value,
             onClose: () => (notizOffen.value = !1),
@@ -1015,10 +973,6 @@ function Einstellungen() {
     n = aktHeld.value;
   return jsx(Fragment, {
     children: [
-      jsx(`h2`, {
-        style: `margin:4px 0 8px;font-size:var(--fs-seite)`,
-        children: `Einstellungen`,
-      }),
       e.map(([e, r]) =>
         jsx(
           `section`,
@@ -1243,42 +1197,6 @@ function AnsichtSeite() {
             }),
           ],
         }),
-      t.length > 0 &&
-        (t.includes(`ers`) || t.includes(`prot`)) &&
-        jsx(`div`, {
-          class: `list`,
-          style: `margin-top:12px`,
-          children: [
-            t.includes(`ers`) &&
-              jsx(`button`, {
-                class: `item`,
-                onClick: () => {
-                  offeneSicht.value = `ers`;
-                },
-                children: [
-                  jsx(`span`, {
-                    class: `grow`,
-                    children: `Erschaffung trotzdem öffnen`,
-                  }),
-                  Icon.pfeil,
-                ],
-              }),
-            t.includes(`prot`) &&
-              jsx(`button`, {
-                class: `item`,
-                onClick: () => {
-                  offeneSicht.value = `prot`;
-                },
-                children: [
-                  jsx(`span`, {
-                    class: `grow`,
-                    children: `Protokoll trotzdem öffnen`,
-                  }),
-                  Icon.pfeil,
-                ],
-              }),
-          ],
-        }),
     ],
   });
 }
@@ -1294,6 +1212,10 @@ function nm() {
   });
 }
 
+/** 1.164: Menüpunkt mit einer Zeile, die sagt, was darin steckt */
+function MenueText(t, was) {
+  return jsx(`span`, { class: `grow`, children: was ? [t, jsx(`span`, { class: `small muted sb-was`, children: was })] : t });
+}
 function Schublade({
   open: e,
   onClose: t,
@@ -1398,20 +1320,20 @@ function Schublade({
           n
             .filter(([e]) => e !== `einst`)
             .map(([e, t, n]) =>
-              jsx(`button`, { class: `sb-item` + (r === e && !i ? ` on` : ``), onClick: () => u(() => a(e)), children: [n, jsx(`span`, { class: `grow`, children: t })] }, e),
+              jsx(`button`, { class: `sb-item` + (r === e && !i ? ` on` : ``), onClick: () => u(() => a(e)), children: [n, MenueText(t, SICHT_WAS[e])] }, e),
             ),
           (c.find(([e]) => e === `Dein Held`)?.[1] ?? []).map(([e, t]) =>
             jsx(`button`, {
               class: `sb-item` + (i === e || (e === `vn` && i === `sf`) || (e === `ausr` && i === `inv`) ? ` on` : ``),
               onClick: () => u(() => o(e)),
-              children: [SICHT_ICONS[e] ?? Icon.pfeil, jsx(`span`, { class: `grow`, children: t })],
+              children: [SICHT_ICONS[e] ?? Icon.pfeil, MenueText(t, SICHT_WAS[e])],
             }, e),
           ),
           jsx(`div`, { class: `sb-gruppe`, children: `Runde` }),
           jsx(`button`, {
             class: `sb-item` + (i === `party` ? ` on` : ``),
             onClick: () => u(() => o(`party`)),
-            children: [SICHT_ICONS.party, jsx(`span`, { class: `grow`, children: partySitzung.value ? `Party: ${partyDaten.value?.info?.name || partySitzung.value.code}` : `Party beitreten oder gründen` }), (_bel > 0 || l > 0) && jsx(`span`, { class: `sb-badge`, children: _bel || l })],
+            children: [SICHT_ICONS.party, MenueText(partySitzung.value ? `Party: ${partyDaten.value?.info?.name || partySitzung.value.code}` : `Party beitreten oder gründen`, partySitzung.value ? `Mitglieder, Einladen, Regeln` : `Gemeinsam mit deiner Runde spielen`), (_bel > 0 || l > 0) && jsx(`span`, { class: `sb-badge`, children: _bel || l })],
           }),
           jsx(`div`, { class: `sb-trenner` }),
           jsx(MenueEinstellungen, { an: r === `einst` && !i, onClick: () => u(() => a(`einst`)) }),
@@ -1483,8 +1405,8 @@ export {
   AutoSicherungen,
   HeldenVerwalten,
   ZusatzSicht,
+  MenueText,
   menueGruppen,
-  NotizPille,
   BearbeitenKnopf,
   NotizKnopf,
   FehlerSeite,

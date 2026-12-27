@@ -557,6 +557,8 @@ function Pn() {
       wunden: 0,
       gelaende: 0,
       gegner: 1,
+      at: 11,
+      tp: `1W6+2`,
     },
     wms: {
       waffe: ``,
@@ -966,7 +968,7 @@ function wzText(e, t) {
     : `Wunden`;
 }
 // 1.94: Werte aus laufenden Effekten (Spieltisch) und aktiven Zuständen (Status)
-var EFFEKT_WERTE = [[`MU`, `MU`], [`KL`, `KL`], [`IN`, `IN`], [`CH`, `CH`], [`FF`, `FF`], [`GE`, `GE`], [`KO`, `KO`], [`KK`, `KK`], [`at`, `AT`], [`pa`, `PA`], [`fk`, `FK`], [`ini`, `INI`], [`aw`, `Ausweichen`], [`tp`, `Nahkampf-TP`], [`rs`, `RS`], [`ws`, `Wundschwelle`], [`be`, `BE`], [`mr`, `MR`], [`gs`, `GS`], [`probe`, `alle Proben`], [`talent`, `Talentproben`], [`zauber`, `Zauberproben`], [`bfH`, `BF hölzerner Waffen und Schilde`], [`bfM`, `BF metallener Waffen und Schilde`]];
+var EFFEKT_WERTE = [[`MU`, `MU`], [`KL`, `KL`], [`IN`, `IN`], [`CH`, `CH`], [`FF`, `FF`], [`GE`, `GE`], [`KO`, `KO`], [`KK`, `KK`], [`at`, `AT`], [`pa`, `PA`], [`fk`, `FK`], [`ini`, `INI`], [`aw`, `Ausweichen`], [`tp`, `Nahkampf-TP`], [`rs`, `RS`], [`ws`, `Wundschwelle`], [`be`, `BE`], [`mr`, `MR`], [`gs`, `GS`], [`gat`, `Gegner-AT gegen dich`], [`gfk`, `Gegner-FK gegen dich`], [`probe`, `alle Proben`], [`talent`, `Talentproben`], [`zauber`, `Zauberproben`], [`bfH`, `BF hölzerner Waffen und Schilde`], [`bfM`, `BF metallener Waffen und Schilde`]];
 function effektListe(e) {
   let l = [];
   for (let x of e.kampf?.effekte ?? []) x.rest > 0 && l.push({ name: x.name, mods: x.mods ?? {}, rest: x.rest, einheit: x.einheit, quelle: `Effekt` });
@@ -1123,6 +1125,8 @@ function berechneWerte(e) {
   for (let r of EIGENSCHAFTEN)
     ((i[r] = e.eig[r].start + (t?.eig[r] ?? 0) + (n?.eig[r] ?? 0)),
       (a[r] = i[r] + e.eig[r].gest + e.eig[r].temp + effektSumme(e, r) - vnEigMalus(e, r)),
+      // 1.164: Böser Blick halbiert den Mut (LC S. 50)
+      effektHalb(e, r) && (a[r] = runden(a[r] / 2)),
       // 1.135: Fettleibig senkt das Maximum von GE und FF um 4 (WdH S. 263)
       (o[r] = runden(i[r] * 1.5) - ([`GE`, `FF`].includes(r) && vnWirkungS(e, `Fettleibig`) ? 4 : 0)));
   let s = regelAn(e, `Selbstbeh`) ? (e.kampf.wundIgn ?? []) : [],
@@ -1339,7 +1343,7 @@ function berechneWerte(e) {
     gsBE = (vnWirkungS(e, `Zwergenwuchs`) ? runden(pe / 2) : pe) + (vnWirkungS(e, `Einbeinig`) ? 3 : vnWirkungS(e, `Lahm`) ? 1 : 0),
     gsFlink = pe >= 5 && vnWirkungS(e, `Flink`) ? 1 : 0;
   return (
-    Ee > 0 && Te.push(`${Ee} Wunde(n)`),
+    Ee > 0 && Te.push(Ee === 1 ? `1 Wunde` : `${Ee} Wunden`),
     e.ap.gesamt - e.ap.ausgegeben < 0 && Te.push(`AP-Konto negativ!`),
     Te.length && (A += ` · ` + Te.join(` · `)),
     {

@@ -2402,3 +2402,54 @@ test('1.162.1: Ohne Netz startet die App und hat die Pakete der Erschaffung, auc
   await ctx.close();
   assert.deepEqual(r, [true, true, true, true, true, true, true]);
 });
+
+test('1.164: Gegner – Ausweichen, Sicht und Wasser, Element der Angriffe, Furcht, Schutz und Karten im Konto', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, G = (n, x = {}) => ({ name: n, wesen: n, lepMax: 30, at: 12, pa: 8, rs: 1, ...x }), o = {}, sechs = () => 0.999;
+    o.aw = [H.gegnerAusweichen(G('Mepharasch, der Feuerwirsch')), H.gegnerAusweichen(G('Wolf')), H.gegnerAusweichen(G('Wolf', { aw: 11 }))];
+    const l = { sicht: 'Sternenlicht', wasser: 'hüfttief' }, su = (g, a) => H.gegnerUmgebung(g, l, a).map((x) => x[1]);
+    o.um = [su(G('Mensch (Mittelländer) (erfahren)'), 'at'), su(G('Mensch (Mittelländer) (erfahren)'), 'pa'), su(G('Ork (erfahren)'), 'at'), su(G('Ork (erfahren)'), 'fk'), su(G('Wolf'), 'at'), su(G('Wolf', { umg: true }), 'at'), su(G('Krakonier (erfahren)'), 'pa'), su({ name: 'Räuber' }, 'at')];
+    o.el = ['Geist des Feuers', 'Dschinn der Luft', 'Elementarer Meister des Erzes', 'Rosendschinn', 'Hagelfalke', 'Wolf', 'Drachenfliege'].map((n) => H.gegnerElement(G(n)));
+    o.f = [H.zauberFolgen('Horriphobus Schreckgestalt', 3), H.zauberFolgen('Horriphobus Schreckgestalt', 5, sechs)[0], H.zauberFolgen('Horriphobus Schreckgestalt', 8, sechs)[0], H.zauberFolgen('Waliburias Wehr', 6)[0].mod, H.zauberAufGegner('Waliburias Wehr', { p: 6 }).ini];
+    const ork = G('Ork (erfahren)'); o.mu = [H.gegnerEig(ork, 'MU'), H.gegnerEig({ ...ork, effekte: [{ name: 'B', halb: 'MU', rest: 5 }] }, 'MU'), H.gegnerEig({ ...ork, effekte: [{ name: 'H', eigs: { MU: -3 }, rest: 5 }] }, 'MU')];
+    const h = H.neuerHeld('B'); for (const e of ['MU', 'KL', 'IN', 'CH', 'FF', 'GE', 'KO', 'KK']) h.eig[e].start = 13; const vor = H.berechneWerte(h);
+    h.kampf.effekte = [{ name: 'Böser Blick', rest: 5, einheit: 'KR', halb: ['MU'], mods: {} }]; const nach = H.berechneWerte(h); o.h = [vor.wert?.MU ?? vor.eig?.MU, nach.wert?.MU ?? nach.eig?.MU, vor.iniBasis > nach.iniBasis];
+    o.ka = H.kartenAbgleich([{ id: 'a', t: 5 }, { id: 'b', t: 1, konto: 'u' }, { id: 'c', t: 3 }, { id: 'd', t: 3, konto: 'x' }, { id: 'e', t: 9 }], { a: { t: 7 }, b: { weg: 2 }, e: { t: 4 }, f: { t: 1 } }, 'u');
+    return o;
+  });
+  assert.deepEqual(r.aw.map((x) => [x.wert, x.aus]), [[19, 'Bestiarium'], [8, 'PA als Näherung'], [11, 'eingetragen']]);
+  assert.deepEqual(r.um, [[-5, -2], [-5, -4], [-3, -2], [-3], [], [-5, -2], [-5, -4], [-5, -2]]);
+  assert.deepEqual(r.el, ['Feuer', 'Luft', 'Erz', 'Humus', 'Eis', '', '']);
+  assert.deepEqual(r.f[0], []); assert.deepEqual([r.f[1].mod, r.f[1].folge.at, r.f[1].folge.ini, r.f[1].folge.eigs, r.f[1].folge.pa, r.f[1].folge.rest], [5, -6, -6, { MU: -6 }, undefined, 300]);
+  assert.deepEqual([r.f[2].folge.pa, r.f[2].folge.eigs], [-6, { MU: -6, KL: -6, CH: -6, FF: -6 }]); assert.deepEqual(r.f.slice(3), [11, -11]);
+  if (r.mu[0]) assert.deepEqual(r.mu.slice(1), [Math.round(r.mu[0] / 2), r.mu[0] - 3]);
+  assert.equal(r.h[2], true); if (r.h[0]) assert.equal(r.h[1], Math.round(r.h[0] / 2));
+  assert.deepEqual([r.ka.holen.map((x) => x.id), r.ka.senden.map((x) => x.id), r.ka.weg], [['a', 'f'], ['e', 'c'], ['b']]);
+});
+
+test('1.164: Schutz laut Bestiarium, Varianten des Bösen Blicks, Ableiten, Angriffe des Pferdes', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, G = (n) => ({ name: n, wesen: n, lepMax: 30 }), o = {};
+    const mit = (re) => H.WESEN.find((w) => re.test(w.eig ?? ''))?.n;
+    const prof = mit(/^Immunität gegen profane Waffen|, Immunität gegen profane Waffen/), feuer = mit(/Immun gegen Feuer/), wasser = mit(/empfindlich gegen Wasser/), form = mit(/Resistenz gegen Form-Zauber/);
+    o.f = [H.schutzFaktor(G(prof), {}), H.schutzFaktor(G(prof), { waffe: 'magisch' }), H.schutzFaktor(G(prof), { zauber: true }), H.schutzFaktor(G(feuer), { element: 'Feuer', zauber: true }), H.schutzFaktor(G(feuer), {}), H.schutzFaktor(G(wasser), { element: 'Wasser' }), H.schutzFaktor(G(form), { waffe: 'magisch' }), H.schutzFaktor(G('Wolf'), {})];
+    o.w = [H.gegnerWinzig(G(H.WESEN.find((w) => /winzig/.test(w.kampf ?? '')).n)), H.gegnerWinzig(G('Wolf'))];
+    o.b = ['', 'Hass', 'Zweifel', 'Reversalis'].map((v) => { const e = H.zauberAufGegner('Böser Blick', { p: 5, variante: v }); return [e.halb ?? '', e.eigs ?? null]; });
+    o.e = ['Frostfee', 'Quecksilbergeist', 'Dornenwolf', 'Regenbringer'].map((n) => H.gegnerElement(G(n)));
+    const h = H.neuerHeld('A'); h.talente = { Akrobatik: { taw: 9 }, Athletik: { taw: 12 }, Körperbeherrschung: { taw: 5 }, Holzbearbeitung: { taw: 8 } };
+    o.a = [H.ersatzFuer(h, 'Klettern').map((x) => [x.n, x.z]), H.ersatzFuer(h, 'Zimmermann')[0].z, H.ersatzFuer(h, 'Rechnen').length];
+    h.sf['Meister der Improvisation'] = true; o.a.push(H.ersatzFuer(h, 'Zimmermann')[0].z);
+    const namen = new Set(H.TALENT_DATEN.map((t) => t.name)); o.fehlt = Object.entries(H.ERSATZ_TALENTE).flatMap(([k, l]) => [k, ...l.map((x) => x[0])]).filter((n) => !namen.has(n));
+    h.talente.Reiten = { taw: 8 }; o.r = [H.rossSperre(h, 'Niederreiten') !== '']; h.sf.Kriegsreiterei = true; o.r.push(H.rossSperre(h, 'Niederreiten'), H.rossSperre(h, 'Hufschlag') !== ''); h.kampf.reittier.ausb = 'geschult'; o.r.push(H.rossSperre(h, 'Hufschlag'), H.niederreitTP(5), H.niederreitTP(15), H.niederreitTP(16));
+    o.k = H.kartenAbgleich([{ id: 'a', t: 1 }, { id: 'b', t: 1, konto: 'u' }], {}, 'u', false).senden.map((x) => x.id);
+    return o;
+  });
+  assert.deepEqual(r.f, [0, null, null, 0, null, 2, null, null]);
+  assert.deepEqual(r.w, [true, false]);
+  assert.deepEqual(r.b, [['MU', null], ['', null], ['', { MU: -4, CH: -4 }], ['', null]]);
+  assert.deepEqual(r.e, ['Eis', 'Erz', 'Humus', 'Wasser']);
+  assert.deepEqual(r.a, [[['Athletik', 5], ['Akrobatik', 5], ['Körperbeherrschung', 10]], 10, 0, 5]);
+  assert.deepEqual(r.fehlt, []);
+  assert.deepEqual(r.r, [true, '', true, '', '1W6', '2W6', '2W6+2']);
+  assert.deepEqual(r.k, ['b']);
+});

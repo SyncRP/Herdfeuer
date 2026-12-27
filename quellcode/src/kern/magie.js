@@ -1,4 +1,5 @@
 // Herdfeuer – Rechenkern: magie (seit 1.93.3 aus app.js ausgelagert)
+import { anz } from './text.js';
 import { EFFEKT_KATALOG } from '../daten/effektkatalog.js';
 import { P, Xt, rn, runden, zauberDaten } from './werte.js';
 import { RechenSchritte, Y, mitVorzeichen } from './proben.js';
@@ -825,7 +826,7 @@ function co(e, t) {
 var ELEMENT_NEBEN = {
   // LC S. 123: elementare Sekundärschäden je angerichteter TP
   Feuer: (tp) => `Feuer: RS des Opfers sinkt um ${Math.floor(tp / 10)} (je 10 TP 1, BE bleibt); Brennbares kann entflammen.`,
-  Eis: (tp) => `Eis: ${Math.floor(tp / 10)} Punkt(e) Erschöpfung (je 10 TP 1); BF hölzerner Waffen/Schilde +10, metallener +2 für ${tp} KR.`,
+  Eis: (tp) => `Eis: ${anz(Math.floor(tp / 10), `Punkt`, `Punkte`)} Erschöpfung (je 10 TP 1); BF hölzerner Waffen/Schilde +10, metallener +2 für ${tp} KR.`,
   Erz: (tp) => `Erz: Angriff zum Niederwerfen (KK-Probe +${Math.floor(tp / 5)}); mehr SP als KO/2−2 = 1 Wunde, mehr als KO−2 = 2 Wunden.`,
   Luft: (tp) => `Luft: Niederwerfen (KK-Probe +${Math.floor(tp / 10)}; misslungen: ${Math.floor(tp / 10)} Schritt weggeschleudert); ${Math.floor(tp / 10)} Erschöpfung.`,
   Wasser: (tp) => `Wasser: Niederwerfen (KK-Probe +${Math.floor(tp / 10)}) und KO-Probe +${Math.floor(tp / 10)}: misslungen ZfP* KR kampfunfähig, ebenso viele AuP wie LeP verloren.`,
@@ -852,7 +853,7 @@ var WIRKUNG_SONDER = {
   'Iribaars Hand': { text: () => `Je Berührung (waffenlose AT, ZfP* KR lang): Opfer verliert 1W20 AP (bei 20 sinkt ein zufälliger TaW um 1). Gelingt ihm eine Selbstbeherrschungs-Probe +ZfP*, verliert es stattdessen ebenso viele AuP – mehr als KO AuP = 1 Wunde. Bei jeder Berührung neu würfeln.` },
   // LC S. 232: 3 AsP je Stunde (vorher festlegen), je Stunde ZfP*/2 LeP
   'Schwarz und Rot': { anzahl: !0, start: 1, max: () => 99, einsatz: () => `Wirkungsdauer in Stunden (vorher festgelegt, 3 AsP je Stunde):`, knopf: `Übernehmen`, kosten: { asp: (wk) => 3 * wk.anzahl },
-    text: (k) => `Das Opfer verliert ${k} Stunde(n) lang je Stunde ZfP*/2 LeP und insgesamt ZfP*/2 Punkte auf KO, KK, GE, FF (stündlich in dieser Reihenfolge verteilt); danach 1 SR bewusstlos. Fällt eine Eigenschaft auf 0, sinkt sie dauerhaft um 1.` },
+    text: (k) => `Das Opfer verliert ${anz(k, `Stunde`, `Stunden`)} lang je Stunde ZfP*/2 LeP und insgesamt ZfP*/2 Punkte auf KO, KK, GE, FF (stündlich in dieser Reihenfolge verteilt); danach 1 SR bewusstlos. Fällt eine Eigenschaft auf 0, sinkt sie dauerhaft um 1.` },
   // LC S. 258: 11 AsP (Bor: 1W20 AsP bzw. 1W20/2 LeP)
   'Tlalucs Odem Pestgestank': { text: () => `Alle in der Wolke (Kegel bis 7 Schritt): ZfP* SP(A), misslungene KO-Probe: 1W6 SR bewusstlos. Der Beschwörer selbst: 1W6 SP(A) und CH −2 für eine Stunde.` },
 };
@@ -971,10 +972,11 @@ function katalogEffekt(name, { p = 0, w = 0, x = 0, y = 0, eig = ``, tal = ``, t
   };
 }
 function effektText(x) {
-  let t = [], namen = { bfH: `BF Holz`, bfM: `BF Metall`, at: `AT`, pa: `PA`, fk: `FK`, ini: `INI`, mr: `MR`, gs: `GS`, aw: `Ausweichen`, tp: `Nahkampf-TP`, rs: `RS`, ws: `Wundschwelle`, be: `BE`, probe: `alle Proben`, talent: `Talentproben`, zauber: `Zauberproben`, aup: `AuP` };
+  let t = [], namen = { bfH: `BF Holz`, bfM: `BF Metall`, at: `AT`, pa: `PA`, fk: `FK`, ini: `INI`, mr: `MR`, gs: `GS`, aw: `Ausweichen`, tp: `Nahkampf-TP`, rs: `RS`, ws: `Wundschwelle`, be: `BE`, probe: `alle Proben`, talent: `Talentproben`, zauber: `Zauberproben`, aup: `AuP`, gat: `Gegner-AT`, gfk: `Gegner-FK` };
   for (let [k, v] of Object.entries(x.mods ?? {})) t.push(`${k.startsWith(`t:`) ? k.slice(2) : k.startsWith(`taw:`) ? `TaW ${k.slice(4)}` : (namen[k] ?? k)} ${v > 0 ? `+` : `−`}${Math.abs(v)}`);
   x.x2?.includes(`gs`) && t.push(`GS ×2`);
   x.halb?.includes(`gs`) && t.push(`GS halbiert`);
+  x.halb?.includes(`MU`) && t.push(`MU halbiert`);
   x.x2?.includes(`ini`) && t.push(`INI-Basis ×2`);
   x.rsSetzen && t.push(`RS ${x.rsSetzen}, BE 0`);
   x.sf?.length && t.push(`SF ${x.sf.join(`, `)}`);

@@ -1,3 +1,5 @@
+import { KopfKnopf } from './bausteine.js';
+import { ym } from '../app.js';
 // Herdfeuer – Oberfläche: notizen (seit 1.93.4 aus app.js ausgelagert)
 import { FallenGlobal } from './fallen.js';
 import {
@@ -22,6 +24,7 @@ import {
   heldenSpeichern,
   hintergrundAn,
   hm,
+  wurfRuht,
   jsx,
   meisterNotiz,
   om,
@@ -118,10 +121,10 @@ function NotizMitSeiten({ h }) {
           children: weg
             ? [
                 jsx(`span`, { class: `grow`, children: `„${seite.name}“ wirklich löschen?` }),
-                jsx(`button`, { class: `btn klein`, style: `background:#b3261e;color:#fff`, onClick: () => (aendern((o) => (o[feld] = (o[feld] ?? []).filter((x) => x.id !== seite.id))), setAkt(`haupt`), setWeg(!1)), children: `Löschen` }),
+                jsx(`button`, { class: `btn klein gefahr voll`, onClick: () => (aendern((o) => (o[feld] = (o[feld] ?? []).filter((x) => x.id !== seite.id))), setAkt(`haupt`), setWeg(!1)), children: `Löschen` }),
                 jsx(`button`, { class: `btn ton klein`, onClick: () => setWeg(!1), children: `Abbrechen` }),
               ]
-            : [jsx(`span`, { class: `grow muted`, children: `Reiter nochmal antippen zum Umbenennen` }), jsx(`button`, { class: `btn txt klein`, style: `color:var(--bad)`, onClick: () => setWeg(!0), children: `Seite löschen` })],
+            : [jsx(`span`, { class: `grow muted`, children: `Reiter nochmal antippen zum Umbenennen` }), jsx(`button`, { class: `btn txt klein gefahr`, onClick: () => setWeg(!0), children: `Seite löschen` })],
         }),
       jsx(NotizBuch, { h: blatt }, blatt.id),
     ],
@@ -372,24 +375,29 @@ function pm() {
   }
 }
 
+/** Letzter Wurf in der Kopfzeile, solange die Leiste unten nicht zu sehen ist */
+function WurfKopfKnopf() {
+  return vm.value.length > 0 && !ym.value ? jsx(KopfKnopf, { text: `Wurf`, label: `Berechnung des letzten Wurfs zeigen`, bild: Icon.wuerfel, onClick: () => ((wurfRuht.value = 0), gm(`leiste`)) }) : null;
+}
 function xm() {
   let [e, t] = useState(!1),
     [n, r] = useState(null),
     i = vm.value;
+  let zeit = i[0]?.t ?? 0,
+    o = hm.value === `leiste` && wurfRuht.value === zeit ? `zu` : hm.value;
+  // 1.164: die Leiste zieht sich nach einigen Sekunden zum Symbol zurück und verdeckt keine Zeile mehr
+  useEffect(() => {
+    if (!zeit || hm.value !== `leiste` || wurfRuht.value === zeit) return;
+    let t = setTimeout(() => (wurfRuht.value = zeit), 8000);
+    return () => clearTimeout(t);
+  }, [zeit, hm.value, wurfRuht.value]);
   if (!i.length) return null;
-  let a = i[0].e,
-    o = hm.value;
+  let a = i[0].e;
   return jsx(Fragment, {
     children: [
+      // 1.164: zugeklappt liegt der letzte Wurf als Knopf in der Kopfzeile, nichts schwebt mehr über der Seite
       o === `zu`
-        ? jsx(`button`, {
-            class: `wurf-pille`,
-            onClick: () => gm(`leiste`),
-            "aria-label": `Berechnung des letzten Wurfs zeigen`,
-            children: [
-              Icon.wuerfel,
-            ],
-          })
+        ? null
         : jsx(`section`, {
             class: `wurfleiste` + (o === `auf` ? ` auf` : ``),
             "aria-label": `Berechnung – letzter Wurf`,
@@ -675,6 +683,7 @@ function Wurzel() {
 }
 
 export {
+  WurfKopfKnopf,
   NotizMitSeiten,
   NotizBuch,
   notizEsc,

@@ -111,6 +111,21 @@ test('1.159: Partys gehen über das Konto auf das zweite Gerät und beim Verlass
   await A.page.evaluate(() => __herdfeuer.partyListeSpeichern([])); await warteBis(async () => (await da()) === 0, 'alles entfernt');
 });
 
+test('1.164: Gespeicherte Karten gehen über das Konto auf das zweite Gerät, Löschen gilt überall', async () => {
+  const lager = (g) => g.page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('herdfeuer-karten', 1); r.onupgradeneeded = () => r.result.createObjectStore('karten', { keyPath: 'id' }); r.onsuccess = () => { const q = r.result.transaction('karten').objectStore('karten').getAll(); q.onsuccess = () => { r.result.close(); ok(q.result.map((x) => x.id)); }; }; }));
+  const ab = (g) => g.page.evaluate(() => __herdfeuer.kartenOnline());
+  await lager(A);
+  await A.page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('herdfeuer-karten', 1); r.onsuccess = () => { const t = r.result.transaction('karten', 'readwrite'); t.objectStore('karten').put({ id: 'k1', titel: 'Lichtung', t: Date.now(), karte: { titel: 'Lichtung', spalten: 10, zeilen: 8, felder: { '1,1': 'wald' } } }); t.oncomplete = () => { r.result.close(); ok(); }; }; }));
+  assert.equal(await ab(A), true, 'Abgleich lief');
+  assert.equal((await cloud('kartenliste/k1')).titel, 'Lichtung');
+  assert.equal(await ab(B), true);
+  assert.deepEqual(await lager(B), ['k1']);
+  await B.page.evaluate(() => __herdfeuer.karteVergessen('k1'));
+  assert.ok((await cloud('kartenliste/k1')).weg > 0, 'Löschvermerk');
+  await ab(A);
+  assert.deepEqual(await lager(A), []);
+});
+
 test('1.160: Löschen ohne Anmeldung bleibt lokal, Löschen im Konto gilt überall, ein zweites Konto fasst fremde Helden nicht an', async () => {
   const p = A.page, namen = async (g) => (await helden(g)).map((h) => h.name).join(), online = async (u = uid) => Object.keys((await admin('GET', `users/${u}/helden`)) ?? {}).length;
   const ab = async () => { await p.waitForTimeout(1500); p.once('dialog', (d) => d.accept()); await anmeldeFenster(A); await p.getByRole('button', { name: 'Abmelden', exact: true }).click(); await p.locator('input[type=email]').first().waitFor(); };

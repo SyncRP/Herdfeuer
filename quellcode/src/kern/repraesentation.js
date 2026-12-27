@@ -1,4 +1,5 @@
 // Herdfeuer – Rechenkern: Besonderheiten der Repräsentationen und Metallrüstung (seit 1.135, WdZ S. 16–34, 259, 305–329)
+import { anz } from './text.js';
 import { P, runden, vnWirkungS, zauberDaten } from './werte.js';
 import { eigeneReps } from './proben.js';
 
@@ -42,7 +43,7 @@ export const bundAnteil = (k, opt = {}) => (opt.bund && opt.bundN > 0 && k > 0 ?
 export function repProbe(e, name, opt = {}) {
   let r = zauberRep(e, name),
     z = [];
-  if (r.rep === `Ach` && opt.kristalle > 0) z.push([`${opt.kristalle} fehlende(r) Kristall(e) (je +4, WdZ S. 325)`, 4 * opt.kristalle]);
+  if (r.rep === `Ach` && opt.kristalle > 0) z.push([`${anz(opt.kristalle, `fehlender Kristall`, `fehlende Kristalle`)} (je +4, WdZ S. 325)`, 4 * opt.kristalle]);
   opt.pforten && z.push([`Verbotene Pforten geöffnet (WdZ S. 33)`, 2]);
   opt.blut && (e.magie?.otta > 0 ? z.push([`Ottagaldr (SRD S. 72)`, 2]) : !opt.blutBesch && z.push([`Blutmagie (WdZ S. 34)`, 2]));
   // 1.137: UNITATIO-Bund – je fremder Repräsentation +1 für den Bundführer (LC S. 265)

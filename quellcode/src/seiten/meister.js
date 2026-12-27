@@ -1,3 +1,8 @@
+import { kopieren } from './einmal.js';
+import { MenueText } from './einstellungen.js';
+import { SICHT_WAS } from '../app.js';
+import { KopfKnopf, SeitenKopf } from './bausteine.js';
+import { notizOffen } from '../app.js';
 // Herdfeuer – Oberfläche: meister (seit 1.93.4 aus app.js ausgelagert)
 import { sheetZurueck } from '../app.js';
 import { ap, Gf } from '../app.js';
@@ -453,7 +458,7 @@ function Meisterschirm() {
           {
             class: `card schirm-karte`,
             children: [
-              jsx(`button`, { class: `schirm-kopf`, onClick: () => (schirmOffen.value = offen && !q ? `` : t), children: [jsx(`b`, { class: `grow`, children: t }), jsx(`span`, { class: `muted`, children: mz(offen ? `▾` : `▸`) })] }),
+              jsx(`button`, { class: `schirm-kopf`, onClick: () => (schirmOffen.value = offen && !q ? `` : t), children: [jsx(`b`, { class: `grow`, children: t }), jsx(`span`, { class: `pf` + (offen ? ` auf` : ``), "aria-hidden": `true`, children: Icon.pfeil })] }),
               offen &&
                 jsx(Fragment, {
                   children: [
@@ -567,7 +572,7 @@ function NscKarte() {
                   // 1.157: mit eigenen Werten in den Kampf
                   partySitzung.value && jsx(`button`, { class: `btn ton grow`, onClick: () => (setGeg({ id: null, name: akt.name || `NSC`, lepMax: 30, at: 12, pa: 8, rs: 1, ws: 6, iniBasis: 10, iniWurf: `1W6`, ini: null, tp: `1W6+4`, notiz: [akt.beruf, akt.eigenart].filter(Boolean).join(`, `) }), setAkt(null)), children: `In den Kampf` }),
                   !akt._alt && jsx(`button`, { class: `btn ton grow`, onClick: () => setAkt(nscErzeugen({ herkunft: her, geschlecht: gs })), children: `Neu würfeln` }),
-                  akt._alt && jsx(`button`, { class: `btn ton grow`, style: `color:var(--bad)`, onClick: () => { let alt = liste; nscSpeichern(liste.filter((e) => e.id !== akt.id)); setAkt(null); zeigeMeldung(`${akt.name} gelöscht`, () => nscSpeichern(alt)); }, children: `Löschen` }),
+                  akt._alt && jsx(`button`, { class: `btn ton grow gefahr`, onClick: () => { let alt = liste; nscSpeichern(liste.filter((e) => e.id !== akt.id)); setAkt(null); zeigeMeldung(`${akt.name} gelöscht`, () => nscSpeichern(alt)); }, children: `Löschen` }),
                   jsx(`button`, {
                     class: `btn grow`,
                     onClick: () => {
@@ -677,7 +682,7 @@ function MeisterApp() {
     sicht = meisterSicht.value,
     bel = 0,
     setze = (v) => ((meisterSicht.value = v), menueZu(), window.scrollTo(0, 0)),
-    breit = useBreit(1000),
+    breit = useBreit(940),
     // 1.141: am Handy die vier wichtigsten Bereiche unten, der Rest unter „Mehr“; am Laptop stehen die Reiter über den Spalten
     tabs = s ? tischReiterListe(d, s, !0) : [],
     tab = s ? aktiverTischReiter(tabs, d) : ``,
@@ -686,7 +691,7 @@ function MeisterApp() {
     schmal = !!s && !breit,
     reiter = schmal ? haupt.map((k) => tabs.find((x) => x[0] === k)) : [[`tisch`, `Spieltisch`, Icon.flamme]],
     weitere = schmal ? tabs.filter((x) => !haupt.includes(x[0])) : [],
-    neben = { party: `Party`, einst: `Einstellungen`, konto: `Konto`, hilfe: `Hilfe & Begriffe`, fehler: `Fehlerprotokoll`, setup: ` ` };
+    neben = { party: `Party & Regeln`, einst: `Einstellungen`, konto: `Konto`, hilfe: `Hilfe & Begriffe`, fehler: `Fehlerprotokoll`, setup: `Einrichtung` };
   return jsx(Fragment, {
     children: [
       jsx(SitzungsBeobachter, {}),
@@ -701,13 +706,13 @@ function MeisterApp() {
             onClick: () => (meisterProfilOffen.value = !0),
             "aria-label": `Profilmenü`,
             children: [
-              jsx(`h1`, { children: [`Meister `, jsx(`span`, { class: `muted`, style: `font-size:var(--fs-text)`, children: mz(`▾`) })] }),
+              jsx(`h1`, { children: [`Meister `, jsx(`span`, { class: `pf auf`, "aria-hidden": `true`, children: Icon.pfeil })] }),
               jsx(`span`, { class: `sub`, children: s ? d?.info?.name || `Party ${s.code}` : `keine Party geöffnet` }),
             ],
           }),
           jsx(`div`, {
             class: `kopf-knoepfe`,
-            children: geteilt.value && jsx(`button`, { class: `icon-btn kopf-mehr`, "aria-label": `Mehr`, onClick: () => (meisterMenue.value = !0), children: [Icon.burger, jsx(`span`, { class: `kopf-lbl`, children: `Mehr` })] }),
+            children: [jsx(KopfKnopf, { text: `Notizen`, label: `Notizen öffnen`, bild: Icon.notiz, onClick: () => (notizOffen.value = !0) }), (geteilt.value || breit) && jsx(`button`, { class: `icon-btn kopf-mehr`, "aria-label": `Mehr`, onClick: () => (meisterMenue.value = !0), children: [Icon.burger, jsx(`span`, { class: `kopf-lbl`, children: `Mehr` })] })],
           }),
         ],
       }),
@@ -736,8 +741,7 @@ function MeisterApp() {
           neben[sicht] &&
             jsx(Fragment, {
               children: [
-                jsx(`button`, { class: `btn txt`, style: `padding-left:0`, onClick: () => setze([`konto`, `hilfe`, `fehler`].includes(sicht) ? `einst` : `tisch`), children: mz(`‹ Zurück`) }),
-                sicht !== `setup` && jsx(`h2`, { style: `margin:4px 4px 12px;font-size:var(--fs-seite)`, children: neben[sicht] }),
+                jsx(SeitenKopf, { titel: neben[sicht].trim() || `Einrichtung`, zurueck: () => setze([`konto`, `hilfe`, `fehler`].includes(sicht) ? `einst` : `tisch`) }),
               ],
             }),
           sicht === `tisch` && (s ? jsx(Spieltisch, {}) : jsx(MeisterOhneParty, {})),
@@ -750,14 +754,14 @@ function MeisterApp() {
         ],
       }),
       jsx(`nav`, {
-        class: `bottom` + (geteilt.value ? ` weg` : ``),
+        class: `bottom` + (geteilt.value || breit ? ` weg` : ``),
         "aria-label": `Meister-Bereiche`,
         children: [
           ...reiter.map(([k, l, ic, punkt]) => {
             let an = sicht === (schmal ? `tisch` : k) && (!schmal || tab === k);
             return jsx(`button`, { class: an ? `on` : ``, "aria-current": an ? `page` : void 0, onClick: () => (schmal ? zuReiter(k) : setze(k)), children: [jsx(`span`, { class: `ic`, children: [ic, punkt && !an && jsx(`i`, { class: `tr-punkt`, "aria-label": `neu` })] }), l] }, k);
           }),
-          jsx(`button`, { class: meisterMenue.value || (schmal && sicht === `tisch` && !haupt.includes(tab)) ? `on` : ``, onClick: () => (meisterMenue.value = !0), "aria-label": `Mehr`, children: [jsx(`span`, { class: `ic`, children: [Icon.burger, weitere.some((x) => x[3] && x[0] !== tab) && jsx(`i`, { class: `tr-punkt`, "aria-label": `neu` })] }), `Mehr`] }, `mehr`),
+          jsx(`button`, { class: meisterMenue.value || (schmal && (sicht !== `tisch` || !haupt.includes(tab))) ? `on` : ``, onClick: () => (meisterMenue.value = !0), "aria-label": `Mehr`, children: [jsx(`span`, { class: `ic`, children: [Icon.burger, weitere.some((x) => x[3] && x[0] !== tab) && jsx(`i`, { class: `tr-punkt`, "aria-label": `neu` })] }), `Mehr`] }, `mehr`),
         ],
       }),
       meisterMenue.value &&
@@ -793,7 +797,7 @@ function MeisterApp() {
                 }),
                 weitere.length > 0 && jsx(`div`, { class: `sb-gruppe`, children: `Am Spieltisch` }),
                 ...weitere.map(([k, l, ic, punkt]) =>
-                  jsx(`button`, { class: `sb-item` + (sicht === `tisch` && tab === k ? ` on` : ``), onClick: () => zuReiter(k), children: [ic, jsx(`span`, { class: `grow`, children: k === `schirm` ? `Meisterschirm` : l }), punkt && jsx(`span`, { class: `sb-punkt`, "aria-label": `neu` })] }, k),
+                  jsx(`button`, { class: `sb-item` + (sicht === `tisch` && tab === k ? ` on` : ``), onClick: () => zuReiter(k), children: [ic, MenueText(k === `schirm` ? `Meisterschirm` : l, SICHT_WAS[k === `chronik` ? `protokoll` : k]), punkt && jsx(`span`, { class: `sb-punkt`, "aria-label": `neu` })] }, k),
                 ),
                 s && jsx(`div`, { class: `sb-gruppe`, children: `Runde` }),
                 s && jsx(`button`, { class: `sb-item` + (sicht === `party` ? ` on` : ``), onClick: () => setze(`party`), children: [Icon.gruppe, jsx(`span`, { class: `grow`, children: [`Party & Regeln`, jsx(`span`, { class: `small muted`, style: `display:block`, children: `Einladen, Mitglieder, optionale Regeln` })] })] }),
@@ -840,7 +844,7 @@ function HeldLoeschenDialog() {
         class: `row`,
         children: [
           jsx(`button`, { class: `btn ton grow`, onClick: sheetSchliessen, children: `Abbrechen` }),
-          jsx(`button`, { class: `btn grow`, style: `background:var(--bad);color:var(--bad-c)`, onClick: () => (hr(h.id), sheetSchliessen()), children: `Löschen` }),
+          jsx(`button`, { class: `btn grow gefahr voll`, onClick: () => (hr(h.id), sheetSchliessen()), children: `Löschen` }),
         ],
       }),
     ],
@@ -899,7 +903,7 @@ function SchnellMagie() {
         class: `row`,
         style: `align-items:baseline`,
         children: [
-          jsx(`b`, { class: `grow`, children: `Favoriten` }),
+          jsx(`h3`, { class: `grow`, style: `margin:0`, children: `Favoriten` }),
           jsx(`span`, { class: `small muted`, children: [hatAsp && `${t.asp}/${t.aspMax} AsP`, hatAsp && hatKap && ` · `, hatKap && `${t.kap}/${t.kapMax} KaP`] }),
         ],
       }),
@@ -1209,7 +1213,7 @@ function SitzungsProtokoll() {
   };
   return jsx(Klappkarte, { hilfe: `Schreibt automatisch mit, was in der Runde passiert: Kämpfe, Treffer, Proben, Belohnungen, Bilder und neue Tage. Nur auf diesem Gerät gespeichert.`,
     id: `sitzung`,
-    start: !1,
+    start: !0,
     titel: `Sitzungs-Protokoll`,
     info: `${sicht.length} Einträge`,
     children: [
@@ -1787,13 +1791,14 @@ function BegleiterKarte({ b: b0, i, setze, loesche }) {
         jsx(`button`, { class: `btn txt`, "aria-label": `${x.name}: eine Einheit weniger`, onClick: () => s((y) => ({ effekte: (y.effekte ?? []).map((z) => (z.id === x.id ? { ...z, rest: z.rest - 1 } : z)).filter((z) => z.rest > 0) })), children: `−1` }),
         jsx(`button`, { class: `btn txt`, "aria-label": `${x.name} beenden`, onClick: () => s((y) => ({ effekte: (y.effekte ?? []).filter((z) => z.id !== x.id) })), children: mz(`✕`) }),
       ] }, x.id)) }),
-      jsx(`div`, { class: `wesen-werte`, children: [[`INI`, b.ini], [`PA`, b.pa], [`RS`, b.rs], [`MR`, b.mr], [`GS`, b.gs]].filter(([, v]) => v !== `` && v != null).map(([k, v]) => jsx(`span`, { children: [jsx(`small`, { children: k }), jsx(`b`, { children: String(v) })] }, k)) }),
+      jsx(`div`, { class: `wesen-werte`, children: [[`INI`, b.ini], [`PA`, b.pa], [`RS`, b.rs], [`MR`, b.mr], [`GS`, b.gs], [`LO`, b0.lo]].filter(([, v]) => v !== `` && v != null).map(([k, v]) => jsx(`span`, { children: [jsx(`small`, { children: k }), jsx(`b`, { children: String(v) })] }, k)) }),
       jsx(`div`, {
         class: `begl-aktionen`,
         children: [
           ...(b.at ?? []).map((a, j) => jsx(`button`, { class: `btn`, onClick: () => (kampfGegner(aktHeld.value).length ? (beglOffen.value = { id: b.id, nr: j }) : begleiterAngriff(b, a)), children: [a.n, jsx(`small`, { children: ` AT ${a.at} · ${a.tp}` })] }, j)),
           b.pa > 0 && jsx(`button`, { class: `btn ton`, onClick: () => (kampfGegner(aktHeld.value).length ? (beglOffen.value = { id: b.id, nr: -1 }) : begleiterParade(b)), children: `Parade ${b.pa}` }),
           b.ini && jsx(`button`, { class: `btn ton`, onClick: () => begleiterIni(b), children: `INI würfeln` }),
+          Number(b0.lo) > 0 && jsx(`button`, { class: `btn ton`, onClick: () => { let w = Y(20), ok = w === 1 || (w !== 20 && w <= Number(b0.lo)); begleiterWurf(b, `Loyalitätsprobe (LO ${b0.lo})`, ok ? `gehorcht` : `verweigert den Befehl`, [w], [[`W20`, `${w} gegen LO ${b0.lo}`]]); }, children: `Loyalität ${b0.lo}` }),
         ],
       }),
       b0.lep < b0.lepMax && jsx(`button`, { class: `btn txt`, style: `margin-top:8px;padding-left:0`, onClick: () => { let w = Y(6); s((x) => ({ lep: Math.min(x.lepMax, x.lep + w), ...(x.aspMax > 0 ? { asp: Math.min(x.aspMax, (x.asp ?? 0) + Y(6)) } : {}) })); zeigeMeldung(`${b0.name}: Nachtruhe, LeP +${w}`, !1); }, children: `Nachtruhe (+1W6 LeP${b0.aspMax > 0 ? ` und AsP` : ``})` }),
@@ -1804,7 +1809,7 @@ function BegleiterKarte({ b: b0, i, setze, loesche }) {
         jsx(`div`, {
           class: `begl-bearb`,
           children: [
-            jsx(`div`, { class: `begl-raster`, children: [feld(`name`, `Name`), feld(`ini`, `INI`), feld(`lepMax`, `LeP max.`, `number`), feld(`aspMax`, `AsP max.`, `number`), feld(`pa`, `PA`, `number`), feld(`rs`, `RS`, `number`), feld(`mr`, `MR`), feld(`gs`, `GS`)] }),
+            jsx(`div`, { class: `begl-raster`, children: [feld(`name`, `Name`), feld(`ini`, `INI`), feld(`lepMax`, `LeP max.`, `number`), feld(`aspMax`, `AsP max.`, `number`), feld(`pa`, `PA`, `number`), feld(`rs`, `RS`, `number`), feld(`mr`, `MR`), feld(`lo`, `Loyalität`, `number`), feld(`gs`, `GS`)] }),
             jsx(`h4`, { style: `margin:12px 0 4px`, children: `Angriffe` }),
             (b0.at ?? []).map((a, j) =>
               jsx(`div`, {
@@ -1821,7 +1826,7 @@ function BegleiterKarte({ b: b0, i, setze, loesche }) {
             jsx(`label`, { class: `fl`, children: `Notiz` }),
             jsx(`textarea`, { class: `f`, rows: 3, value: b.notiz, onInput: (e) => s(() => ({ notiz: e.target.value })) }),
             jsx(`div`, { class: `row`, style: `align-items:center;margin-top:10px`, children: [jsx(`span`, { class: `grow`, children: `Für die Gruppe sichtbar` }), jsx(SchalterFeld, { label: `Für die Gruppe sichtbar`, checked: b.versteckt !== !0, onChange: (v) => s(() => ({ versteckt: !v })) })] }),
-            jsx(`button`, { class: `btn ton block warn-btn`, style: `margin-top:12px`, onClick: loesche, children: `Begleiter entlassen` }),
+            jsx(`button`, { class: `btn ton block gefahr`, style: `margin-top:12px`, onClick: loesche, children: `Begleiter entlassen` }),
           ],
         }),
     ],
@@ -1983,7 +1988,7 @@ function MeisterRechtKarte() {
           jsx(`summary`, { class: `small`, children: `Kein Schlüssel vorhanden?` }),
           jsx(`p`, { class: `small muted`, children: [`Dann einmalig in der Firebase-Konsole unter Realtime Database den Eintrag `, jsx(`code`, { children: `parties/${r.code}/info/meisterUid` }), ` auf diese Kennung setzen:`] }),
           jsx(`code`, { class: `uid-code`, children: r.uid }),
-          jsx(`button`, { class: `btn ton`, style: `margin-top:6px`, onClick: () => navigator.clipboard?.writeText(r.uid).then(() => zeigeMeldung(`Kennung kopiert`, !1, `ok`)), children: `Kennung kopieren` }),
+          jsx(`button`, { class: `btn ton`, style: `margin-top:6px`, onClick: () => kopieren(r.uid).then(() => zeigeMeldung(`Kennung kopiert`, !1, `ok`)), children: `Kennung kopieren` }),
         ],
       }),
     ],
@@ -1999,7 +2004,7 @@ function MeisterSchluesselAnzeige() {
     info: `Meister-Schlüssel`,
     start: !1,
     children: [
-      jsx(`div`, { class: `row`, style: `align-items:center;gap:8px`, children: [jsx(`code`, { class: `einricht-code schluessel-code grow`, children: r.schluessel }), jsx(`button`, { class: `btn ton`, onClick: () => navigator.clipboard?.writeText(r.schluessel).then(() => zeigeMeldung(`Schlüssel kopiert`, !1, `ok`)), children: `Kopieren` })] }),
+      jsx(`div`, { class: `row`, style: `align-items:center;gap:8px`, children: [jsx(`code`, { class: `einricht-code schluessel-code grow`, children: r.schluessel }), jsx(`button`, { class: `btn ton`, onClick: () => kopieren(r.schluessel).then(() => zeigeMeldung(`Schlüssel kopiert`, !1, `ok`)), children: `Kopieren` })] }),
     ],
   });
 }

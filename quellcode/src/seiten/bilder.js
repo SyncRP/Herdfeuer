@@ -299,7 +299,7 @@ function MarkenLeiste({ id, malen, setMalen, meister }) {
                 children: mz(`↶ Zurück`),
               }),
             Object.keys(meine).length > 0 &&
-              jsx(`button`, { class: `btn ton`, onClick: () => weg(`bildmarken/${id}/${s.heldId}`), children: `Meine löschen` }),
+              jsx(`button`, { class: `btn ton gefahr`, onClick: () => weg(`bildmarken/${id}/${s.heldId}`), children: `Meine löschen` }),
           ],
         }),
       !meister &&
@@ -344,7 +344,7 @@ function MarkenLeiste({ id, malen, setMalen, meister }) {
         }),
       meister &&
         wer.length > 0 &&
-        jsx(`button`, { class: `btn ton`, style: `margin-top:6px`, onClick: () => weg(`bildmarken/${id}`), children: `Alle Markierungen löschen` }),
+        jsx(`button`, { class: `btn ton gefahr`, style: `margin-top:6px`, onClick: () => weg(`bildmarken/${id}`), children: `Alle Markierungen löschen` }),
     ],
   });
 }

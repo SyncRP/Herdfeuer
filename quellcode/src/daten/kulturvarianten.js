@@ -12,7 +12,7 @@ const z = (t) => t.split(`;`).filter(Boolean).map((x) => {
   return [art === `S` ? `Sprache` : art === `W` ? `Schrift` : KAMPF.has(l[0]) ? KT : T, l[0], Number(wert), ...(l.length > 1 ? [l] : [])];
 });
 const V = (n, gp, tal = ``, mehr = {}) => ({ n, gp, tal: z(tal), ...mehr });
-const GEL = `Geländekunde`, KUS = `W:Kusliker Zeichen`, ADEL = `Voraussetzung: SO mindestens 7 und Vorteil Adlig.`;
+const GEL = `Geländekunde`, KUS = `W:Kusliker Zeichen`, ADLIG = [`Adlige Abstammung`, `Adliges Erbe`, `Amtsadel`], ADEL = `Voraussetzung: SO mindestens 7 und Vorteil Adlig.`;
 const HAFEN = `Schwimmen 1;Menschenkenntnis 1;Überreden 1;Fesseln/Entfesseln 1;Fischen/Angeln 1;Geographie 1;Boote Fahren 1;Seefahrt 1`,
   TEMPEL = `Überreden 2;Geographie 1;Geschichtswissen 1;Götter/Kulte 2;S:* 4`,
   ROUTE = `Etikette 1;Menschenkenntnis 1;Geographie 1;Sagen/Legenden 1;S:* 2;Fahrzeuge Lenken 1`,
@@ -42,7 +42,7 @@ export const KULTUR_VARIANTEN = {
     V(`Hafenstadt`, 3, HAFEN, { mehr: 1, t: `Auch Städte an großen Flüssen, z. B. Havena, Festum, Perricum.` }),
     V(`Stadt mit wichtigem Tempel`, 2, TEMPEL, { mehr: 1, t: `Angbar, Gareth, Rommilys.` }),
     V(`Siedlerstadt des Nordens`, 1, `Wildnisleben 1;Ackerbau 1;Viehzucht 1;S:Nujuka|Alaani|Oloarkh 3`, { mehr: 1, talWeg: [`Tulamidya`], t: `Uhdenberg, Donnerbach, Riva, Lowangen, Norburg.` }),
-    V(`Städtischer Adel`, 1, `Fechtwaffen|Schwerter 1;Etikette 2;Heraldik 2;${KUS} 2`, { mehr: 1, talWeg: [`Infanteriewaffen`, `Gassenwissen`], t: ADEL }),
+    V(`Städtischer Adel`, 1, `Fechtwaffen|Schwerter 1;Etikette 2;Heraldik 2;${KUS} 2`, { mehr: 1, talWeg: [`Infanteriewaffen`, `Gassenwissen`], soMin: 7, brauchtVn: ADLIG, t: ADEL }),
     V(`Kannemünde oder Mhanerhaven`, 3, `Menschenkenntnis 1;Überreden 1;Geographie 1;Rechnen 1;Boote Fahren|Fischen/Angeln|Kochen 1`, { mehr: 1, talWeg: [`Tulamidya`], sfVerb: [[`Kulturkunde`, `Tulamidenlande`]], t: `Tulamidya ist hier Zweitsprache.` }),
     V(`Flüchtling aus borbaradianisch besetzten Städten`, FLUCHT[0], FLUCHT[1], { ...FLUCHT[2], mehr: 1 }), EXIL(2),
   ],
@@ -50,20 +50,20 @@ export const KULTUR_VARIANTEN = {
     V(`Küste oder großer Fluss`, 3, KUESTE, { mehr: 1 }), V(`Wichtige Handelsroute`, 2, ROUTE, { mehr: 1 }),
     V(`Weiden und Greifenfurt`, 2, `Selbstbeherrschung 1;Fallenstellen 1;Wildnisleben 1;Viehzucht 1`, { mehr: 1 }), V(`Gebirge`, 1, GEBIRGE, { mehr: 1 }),
     V(`Fern der Zivilisation`, 4, `Athletik 1;Menschenkenntnis -1;Überreden -1;Fährtensuchen 1;Orientierung 1;Wettervorhersage 1;Wildnisleben 2;Pflanzenkunde 1;Tierkunde 1`, { mehr: 1, sfWahl: [[[GEL, `Wald`], [GEL, `Gebirge`], [GEL, `Sumpf`], [GEL, `Steppe`], [GEL, `Eis`]]] }),
-    V(`Landadel`, 3, `Schwerter 1;Reiten 1;${WISSEN};${KUS} 2`, { mehr: 1, talWeg: [`Infanteriewaffen`], t: ADEL }),
+    V(`Landadel`, 3, `Schwerter 1;Reiten 1;${WISSEN};${KUS} 2`, { mehr: 1, talWeg: [`Infanteriewaffen`], soMin: 7, brauchtVn: ADLIG, t: ADEL }),
     V(`Jilaskan`, 4, `Dolche -1;Hiebwaffen 1;Selbstbeherrschung 2;Singen 2;Zechen -1;Überreden -1;Götter/Kulte 2;Pflanzenkunde 1;Rechtskunde 2;Tierkunde 1;Heilkunde Gift 1`, { mehr: 1, talWeg: [`Tulamidya`], sfVerb: [[GEL, `Maraskan`]] }),
     V(`Borbaradianisch besetztes Gebiet`, FLUCHT[0], FLUCHT[1], { ...FLUCHT[2], mehr: 1 }),
   ],
   'Andergast und Nostria': [
     V(`Stadt`, 0, `Armbrust|Bogen 1;Infanteriewaffen 1;Menschenkenntnis 1;Überreden 1;Wildnisleben -1`, { talWeg: [`Wurfspeere`, `Speere`, `Fallenstellen`], t: `Andergast, Nostria, Salza, Joborn.` }),
-    V(`Landadel`, 3, `Schwerter|Hiebwaffen 1;Reiten 2;${WISSEN};${KUS} 2`, { talWeg: [`Speere`], t: ADEL }),
+    V(`Landadel`, 3, `Schwerter|Hiebwaffen 1;Reiten 2;${WISSEN};${KUS} 2`, { talWeg: [`Speere`], soMin: 7, brauchtVn: ADLIG, t: ADEL }),
     V(`Gebirge`, 1, `Athletik 1;Klettern 1;Fährtensuchen 1`, { sfVerbWeg: [GEL], sfVerb: [[GEL, `Gebirge oder Wald`]] }),
     V(`Küste`, 2, `Schwimmen 1;Fesseln/Entfesseln 1;Fischen/Angeln 2;Seefahrt|Boote Fahren 2`, { sfVerbWeg: [GEL], sfVerb: [[GEL, `Meer oder Wald`]] }),
     V(`Teshkalien`, 4, `Reiten 2;Fährtensuchen 2;Fallenstellen 1;Orientierung 1;Abrichten 2;Fahrzeuge Lenken 2`, steppe),
   ],
   Bornland: [
     V(`Landstadt`, 3, `Bogen 1;Infanteriewaffen 1;Überreden 1;Geographie 1;${LISTE} 2`, { t: `Firunen, Norburg, Notmark, Ouvenmas, Rodebrannt.` }), V(`Küste`, 3, KUESTE),
-    V(`Landadel (Bronnjar)`, 5, `Bogen 1;Hiebwaffen|Schwerter 1;Reiten 2;Zechen 1;Etikette 1;Geschichtswissen 1;Heraldik 2;Hauswirtschaft 1`, { t: ADEL }),
+    V(`Landadel (Bronnjar)`, 5, `Bogen 1;Hiebwaffen|Schwerter 1;Reiten 2;Zechen 1;Etikette 1;Geschichtswissen 1;Heraldik 2;Hauswirtschaft 1`, { soMin: 7, brauchtVn: ADLIG, t: ADEL }),
   ],
   'Svellttal und Nordlande': [
     V(`Stadt`, 0, `Infanteriewaffen 1;Körperbeherrschung -1;Menschenkenntnis 1;Überreden 1;Götter/Kulte 1`, { talWeg: [`Speere`, `Fallenstellen`], t: `Gashok, Tiefhusen, Tjolmar.` }),
@@ -74,22 +74,22 @@ export const KULTUR_VARIANTEN = {
   ],
   Almada: [
     V(`Stadt am Yaquir`, 2, HAFEN, { t: `Punin, Ragath.` }), V(`Ort mit wichtigem Tempel`, 2, TEMPEL, { t: `Punin, Brig-Lo.` }),
-    V(`Städtischer Adel`, 2, `Fechtwaffen|Schwerter 1;Etikette 2;Geschichtswissen 1;Heraldik 2;${KUS} 2`, { talWeg: [`Infanteriewaffen`], t: ADEL }),
-    V(`Wichtige Handelsroute`, 1, ROUTE), V(`Gebirge`, 1, GEBIRGE), V(`Landadel`, 2, `Schwerter 1;Reiten 1;${WISSEN};${KUS} 4`, { talWeg: [`Infanteriewaffen`], t: ADEL }),
+    V(`Städtischer Adel`, 2, `Fechtwaffen|Schwerter 1;Etikette 2;Geschichtswissen 1;Heraldik 2;${KUS} 2`, { talWeg: [`Infanteriewaffen`], soMin: 7, brauchtVn: ADLIG, t: ADEL }),
+    V(`Wichtige Handelsroute`, 1, ROUTE), V(`Gebirge`, 1, GEBIRGE), V(`Landadel`, 2, `Schwerter 1;Reiten 1;${WISSEN};${KUS} 4`, { talWeg: [`Infanteriewaffen`], soMin: 7, brauchtVn: ADLIG, t: ADEL }),
   ],
   Horasreich: [
     V(`Hafenstadt`, 3, HAFEN, { t: `Auch Städte an großen Flüssen: Kuslik, Grangor, Vinsalt.` }), V(`Stadt mit wichtigem Tempel`, 2, TEMPEL, { t: `Kuslik, Bethana, Arivor, Neetha.` }),
-    V(`Städtischer Adel`, 1, `Fechtwaffen|Schwerter 1;Etikette 2;Geschichtswissen 1;Heraldik 2;${KUS} 2`, { talWeg: [`Infanteriewaffen`], t: ADEL }),
+    V(`Städtischer Adel`, 1, `Fechtwaffen|Schwerter 1;Etikette 2;Geschichtswissen 1;Heraldik 2;${KUS} 2`, { talWeg: [`Infanteriewaffen`], soMin: 7, brauchtVn: ADLIG, t: ADEL }),
     V(`Dorf an Küste oder Fluss`, 3, KUESTE), V(`Wichtige Handelsroute`, 2, ROUTE), V(`Gebirge`, 1, GEBIRGE),
     V(`Fernab der Zivilisation (Chababien)`, 1, `Bogen|Armbrust 1;Speere 1;Raufen 1;Ringen 1;Athletik 1;Etikette -1;Fährtensuchen 1;Fallenstellen 1;Fischen/Angeln 1;Wildnisleben 2;S:Tulamidya|Mohisch 5;Ackerbau|Hauswirtschaft|Viehzucht 1;Holzbearbeitung 1`, { talWeg: [`Armbrust`, `Infanteriewaffen`, `Fechtwaffen`, `Gassenwissen`, `Rechtskunde`, `Tulamidya`, `Ackerbau`] }),
-    V(`Landadel`, 2, `Schwerter 1;Reiten 2;${WISSEN};${KUS} 2`, { talWeg: [`Infanteriewaffen`], t: ADEL }),
+    V(`Landadel`, 2, `Schwerter 1;Reiten 2;${WISSEN};${KUS} 2`, { talWeg: [`Infanteriewaffen`], soMin: 7, brauchtVn: ADLIG, t: ADEL }),
   ],
-  Zyklopeninseln: [V(`Landadel`, 2, `Bogen 1;Hiebwaffen 1;${WISSEN};${KUS} 2`, { talWeg: [`Schleuder`], t: ADEL })],
+  Zyklopeninseln: [V(`Landadel`, 2, `Bogen 1;Hiebwaffen 1;${WISSEN};${KUS} 2`, { talWeg: [`Schleuder`], soMin: 7, brauchtVn: ADLIG, t: ADEL })],
   Aranien: [
     V(`Frauen`, 0, `Etikette 1;Menschenkenntnis 1`, { g: `Geschlecht` }), V(`Männer`, 0, `Ackerbau|Viehzucht 1`, { g: `Geschlecht` }),
     V(`Stadt`, 2, `Gassenwissen 1;Überreden 1`, { sf: [[`Ortskenntnis`]], t: `Anchopal, Baburin, Zorgan, Elburum, Llanka.` }),
     V(`Küste oder Barun-Ulah`, 2, `Schwimmen 2;Fesseln/Entfesseln 1;Fischen/Angeln 1;Seefahrt 1;Geographie 1;Boote Fahren 1`),
-    V(`Adel`, 2, `Säbel 1;Reiten|Fahrzeuge Lenken 1;Etikette 2;Geschichtswissen 1;Rechtskunde 1;W:Kusliker Zeichen|Tulamidya 2`, { t: ADEL }),
+    V(`Adel`, 2, `Säbel 1;Reiten|Fahrzeuge Lenken 1;Etikette 2;Geschichtswissen 1;Rechtskunde 1;W:Kusliker Zeichen|Tulamidya 2`, { soMin: 7, brauchtVn: ADLIG, t: ADEL }),
   ],
   Mhanadistan: [
     V(`Wichtige Handelsroute`, 1, `Etikette 1;Menschenkenntnis 1;Geographie 1;Rechnen 1;Schätzen 1`),
@@ -122,7 +122,7 @@ export const KULTUR_VARIANTEN = {
     V(`Selem`, 2, `Philosophie|Heilkunde Seele 1;S:Mohisch|Garethi|Rssahh|Tulamidya|Zelemja 4`, { talWeg: [`Tulamidya`, `Mohisch`], sfVerb: [[`Kulturkunde`, `Stammes-Achaz`], [GEL, `Sumpf`]], t: `Mutter- und Zweitsprache aus Garethi, Rssahh, Tulamidya und Zelemja.` }), EXIL(2),
   ],
   Nivesenstämme: [V(`Halbsesshafter Küstenstamm`, 1, `Schwimmen 1;Boote Fahren 2`, { t: `Als Profession geht zusätzlich Robbenjäger.` })],
-  'Nuanaä-Lie': [V(`Nauoke`, 10, `Raufen 2;Ringen 3;Speere 1;Athletik 1;Klettern 1;Körperbeherrschung 1;Schleichen 1;Selbstbeherrschung 2;Sinnenschärfe 1;Fährtensuchen 1;Orientierung 1;Tierkunde 2`, { vn: [[`Wolfskind`, 0, `willentliche Verwandlung`]], t: `Setzt den Vorteil Viertelzauberer voraus.` })],
+  'Nuanaä-Lie': [V(`Nauoke`, 10, `Raufen 2;Ringen 3;Speere 1;Athletik 1;Klettern 1;Körperbeherrschung 1;Schleichen 1;Selbstbeherrschung 2;Sinnenschärfe 1;Fährtensuchen 1;Orientierung 1;Tierkunde 2`, { vn: [[`Wolfskind`, 0, `willentliche Verwandlung`]], brauchtVn: [`Viertelzauberer`, `Halbzauberer`, `Vollzauberer`], t: `Setzt den Vorteil Viertelzauberer voraus.` })],
   'Orkland-Orks': [
     ...KASTEN(5, 5),
     V(`Korogai`, 3, `Bergbau 1;Grobschmied 1`, { ...STAMM, mr: 1, sf: [[`Meister der Improvisation`]] }), V(`Mokolash`, 3, `Schwimmen 2;Fischen/Angeln 2;Boote Fahren 1`, { ...STAMM, sf: [[GEL, `Sumpf`]] }),

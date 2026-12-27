@@ -131,6 +131,8 @@ function begleiterAusWesen(w) {
     rs: wesenRs(w.rs),
     mr: w.mr != null ? String(w.mr) : ``,
     gs: w.gs || ``,
+    // 1.164: Loyalität, bei „1W6+7“ einmal ausgewürfelt
+    ...(w.lo ? { lo: /W/i.test(String(w.lo)) ? _i(String(w.lo)).summe : wesenZahl(w.lo) } : {}),
     at: (w.at ?? []).map((a) => ({ n: a[0], dk: a[1], at: wesenKampfwert(w, a[2]), tp: String(a[3] ?? ``), ...(/automatisch/i.test(String(a[2])) ? { auto: !0 } : {}) })),
     notiz: [w.kampf, w.eig].filter(Boolean).join(` · `),
     q: w.q || ``,

@@ -1,5 +1,5 @@
 // Herdfeuer – Karte: Schreiben mit sofortiger Anzeige, Rückgängig, Nebel und gespeicherte Karten (seit 1.153)
-import { aktHeld, partyDaten, partyServer, partySitzung, signal, useEffect, zeigeMeldung } from '../app.js';
+import { aktHeld, kontoSpeicher, partyDaten, partyServer, partySitzung, signal, useEffect, zeigeMeldung } from '../app.js';
 import { kartenFk } from '../kern/kampf.js';
 import { hexAbstand } from './karte.js';
 import { kampfGegner, kampfZiel } from './heldangriff.js';
@@ -156,6 +156,14 @@ function zielSchritt(h, ziel) {
     g = Object.values(k.gegner ?? {}).find((x) => x?.k && x.k === ziel);
   return !m || !g || nebelVerdeckt(k.nebel, g.c, g.r) ? null : Math.max(1, hexAbstand([m.c, m.r], [g.c, g.r]));
 }
+/** 1.164: dasselbe aus Sicht des Meisters */
+function gegnerSchritt(heldId, ziel) {
+  let d = partyDaten.value,
+    k = d?.karte,
+    m = d?.kartemarker?.[heldId],
+    g = Object.values(k?.gegner ?? {}).find((x) => x?.k && x.k === ziel);
+  return !k?.aktiv || !m || !g ? null : Math.max(1, hexAbstand([m.c, m.r], [g.c, g.r]));
+}
 // 1.153: gilt nur auf diesem Gerät und steht nicht im Helden; `hand` = Entfernung, bei der von Hand etwas anderes eingetragen wurde
 const kartenStand = signal(null),
   entfernungVonHand = () => kartenStand.value && (kartenStand.value = { ...kartenStand.value, hand: kartenStand.value.n }),
@@ -172,7 +180,7 @@ function KartenEntfernung() {
   return null;
 }
 
-// --- Gespeicherte Karten (auf diesem Gerät) ---
+// --- Gespeicherte Karten (auf diesem Gerät, seit 1.164 mit Konto auch online) ---
 let db = null;
 const karten = signal(null),
   dbOeffnen = () =>
@@ -194,19 +202,81 @@ async function kartenLaden() {
     karten.value = [];
   }
 }
+/** Je Karte gilt der neuere Stand; ein Löschvermerk ({ weg: Zeit }) schlägt ältere Stände. Karten eines anderen Kontos bleiben hier, solche ohne Konto nur, wenn das Gerät schon einem anderen gehörte (ohne = !1). */
+function kartenAbgleich(lokal, fern, uid, ohne = !0) {
+  let holen = [], senden = [], weg = [], l = new Map(lokal.map((x) => [x.id, x]));
+  for (let [id, x] of Object.entries(fern ?? {})) {
+    let h = l.get(id);
+    if (!x) continue;
+    if (x.weg) h && (h.t <= x.weg ? weg.push(id) : senden.push(h));
+    else !h || h.t < x.t ? holen.push({ ...x, id, konto: uid }) : h.t > x.t && senden.push(h);
+  }
+  for (let x of lokal) (fern ?? {})[x.id] || (x.konto ? x.konto !== uid : !ohne) || senden.push(x);
+  return { holen, senden, weg };
+}
+const GERAET_KONTO = `dsa41.karten.konto`,
+  WEG_OFFEN = `dsa41.karten.weg.`,
+  wegOffen = (uid, neu) => {
+    try {
+      if (neu) return localStorage.setItem(WEG_OFFEN + uid, JSON.stringify(neu)), neu;
+      return JSON.parse(localStorage.getItem(WEG_OFFEN + uid) || `{}`) ?? {};
+    } catch {
+      return {};
+    }
+  };
+let kartenLauf = null,
+  kartenNoch = !1;
+/** Karten mit dem Konto abgleichen; ohne Konto oder Netz bleibt alles, wie es ist. Online liegt eine kleine Liste (kartenliste) neben den Karten selbst, geladen wird nur, was fehlt. */
+function kartenOnline() {
+  if (kartenLauf) return (kartenNoch = !0), kartenLauf;
+  return (kartenLauf = (async () => {
+    let k = kontoSpeicher();
+    if (!k) return !1;
+    let gilt = () => kontoSpeicher()?.uid === k.uid,
+      // Löschungen ohne Netz nachholen
+      offen = wegOffen(k.uid);
+    for (let [id, t] of Object.entries(offen)) {
+      await k.db.setzen(`${k.pfad}kartenliste/${id}`, { weg: t });
+      await k.db.setzen(`${k.pfad}karten/${id}`, null);
+      let { [id]: _, ...rest } = wegOffen(k.uid);
+      wegOffen(k.uid, rest);
+    }
+    let gehoert = null;
+    try { gehoert = localStorage.getItem(GERAET_KONTO); gehoert || localStorage.setItem(GERAET_KONTO, k.uid); } catch {}
+    let a = kartenAbgleich((await dbTun(`readonly`, (s) => s.getAll())) ?? [], (await k.db.lesen(`${k.pfad}kartenliste`)) ?? {}, k.uid, !gehoert || gehoert === k.uid),
+      gut = !0;
+    // eine Karte, die nicht durchgeht, hält die anderen nicht auf
+    let je = async (l, f) => { for (let x of l) { if (!gilt()) return; try { await f(x); } catch { gut = !1; } } };
+    await je(a.holen, async (x) => { let karte = await k.db.lesen(`${k.pfad}karten/${x.id}`); karte && gilt() && (await dbTun(`readwrite`, (s) => s.put({ ...x, karte }))); });
+    await je(a.weg, (id) => dbTun(`readwrite`, (s) => s.delete(id)));
+    await je(a.senden, async (x) => {
+      await k.db.setzen(`${k.pfad}karten/${x.id}`, JSON.parse(JSON.stringify(x.karte)));
+      await k.db.setzen(`${k.pfad}kartenliste/${x.id}`, { titel: x.titel, t: x.t });
+      let jetzt = await dbTun(`readonly`, (s) => s.get(x.id));
+      jetzt && (await dbTun(`readwrite`, (s) => s.put({ ...jetzt, konto: k.uid })));
+    });
+    await kartenLaden();
+    return gut;
+  })().catch(() => !1).finally(() => { kartenLauf = null; kartenNoch && ((kartenNoch = !1), kartenOnline()); }));
+}
 /** Aktuelle Karte speichern; dieselbe Karte überschreibt ihren früheren Stand */
 async function karteMerken() {
   await schlange;
   let k = karteDaten()?.karte;
   if (!k) return;
   let id = k.sid ?? Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-  await dbTun(`readwrite`, (s) => s.put({ id, titel: k.titel || `Karte`, t: Date.now(), karte: { ...k, sid: id } }));
+  let konto = (await dbTun(`readonly`, (s) => s.get(id)))?.konto ?? kontoSpeicher()?.uid;
+  await dbTun(`readwrite`, (s) => s.put({ id, titel: k.titel || `Karte`, t: Date.now(), karte: { ...k, sid: id }, ...(konto ? { konto } : {}) }));
   k.sid || (await karteSchreiben(`karte/sid`, id));
   await kartenLaden();
+  kartenOnline();
 }
 async function karteVergessen(id) {
+  let konto = (await dbTun(`readonly`, (s) => s.get(id)))?.konto ?? kontoSpeicher()?.uid;
   await dbTun(`readwrite`, (s) => s.delete(id));
   await kartenLaden();
+  // der Vermerk bleibt liegen, bis er im Konto angekommen ist
+  konto && (wegOffen(konto, { ...wegOffen(konto), [id]: Date.now() }), await kartenOnline());
 }
 
-export { fuellFelder, flaecheAktiv, KartenEntfernung, entfernungKarte, entfernungVonHand, karteDaten, karteMerken, karteSchreiben, karteTun, karteVergessen, karteVor, karteZurueck, karten, kartenLaden, liesPfad, nebelSetzen, nebelVerdeckt, setzePfad, verlaufLeeren, verlaufStand, zielSchritt };
+export { gegnerSchritt, fuellFelder, flaecheAktiv, KartenEntfernung, entfernungKarte, entfernungVonHand, karteDaten, karteMerken, karteSchreiben, karteTun, karteVergessen, karteVor, karteZurueck, karten, kartenAbgleich, kartenLaden, kartenOnline, liesPfad, nebelSetzen, nebelVerdeckt, setzePfad, verlaufLeeren, verlaufStand, zielSchritt };

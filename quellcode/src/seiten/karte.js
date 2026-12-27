@@ -2,7 +2,7 @@
 import { Zeichen, mz } from '../zeichen.js';
 import { gegnerWesen } from '../kern/gegner.js';
 import { bewegenBuchen, imKampf } from '../kern/aktionen.js';
-import { flaecheAktiv, fuellFelder, karteDaten, karteMerken, karteSchreiben, karteTun, karteVergessen, karteVor, karteZurueck, karten, kartenLaden, nebelSetzen, nebelVerdeckt, verlaufLeeren, verlaufStand } from './kartenwerk.js';
+import { flaecheAktiv, fuellFelder, karteDaten, karteMerken, karteSchreiben, karteTun, karteVergessen, karteVor, karteZurueck, karten, kartenLaden, kartenOnline, nebelSetzen, nebelVerdeckt, verlaufLeeren, verlaufStand } from './kartenwerk.js';
 import {
   FARB_NAMEN,
   aktHeld,
@@ -35,6 +35,8 @@ import {
   notizOffen,
   versionVergleich,
   zeigeMeldung,
+  sheetSchliessen,
+  sheetZurueck,
 } from '../app.js';
 import {
   G,
@@ -356,12 +358,15 @@ function gsListe(gs, wunden = 0) {
 }
 
 function hexStartAnsicht(welt, m) {
-  let b = Math.min(welt.b + 1, 13 * HEX_S3),
+  // 1.164: am Handy näher heran, damit Figuren und Namen lesbar sind
+  let b = Math.min(welt.b + 1, (innerWidth < 600 ? 8 : 13) * HEX_S3),
     h = b * 1.25,
     [cx, cy] = m ? hexMitte(m.c, m.r) : [welt.x + welt.b / 2, welt.y + welt.h / 2],
     lim = (v, a, l, L) => (L <= l ? a + (L - l) / 2 : Math.min(Math.max(v, a), a + L - l)),
     x = lim(cx - b / 2, welt.x - 0.5, b, welt.b + 1),
     y = lim(cy - h / 2, welt.y - 0.5, h, welt.h + 1);
+  // die Figur soll nicht hinter der Werkzeugleiste am unteren Rand liegen
+  m && cy > y + h * 0.55 && (y = cy - h * 0.45);
   return { x, y, b, h };
 }
 
@@ -478,7 +483,7 @@ function KarteNeu() {
       bild && jsx(`button`, { class: `btn ton block`, style: `margin-top:6px`, onClick: () => setBild(``), children: `Ohne Bild` }),
       fehler && jsx(`div`, { class: `warn`, style: `margin-top:8px`, children: fehler }),
       jsx(`label`, { class: `fl`, style: `margin-top:12px`, children: `Spieler sehen die Karte` }),
-      jsx(G, { value: zeigen ? `an` : `aus`, options: [[`an`, `Sofort`], [`aus`, `Erst nach Freigabe`]], onChange: (v) => setZeigen(v === `an`) }),
+      jsx(G, { value: zeigen ? `an` : `aus`, options: [[`an`, `Ja`], [`aus`, `Erst nach Freigabe`]], onChange: (v) => setZeigen(v === `an`) }),
       jsx(`button`, { class: `btn block`, style: `margin-top:14px`, onClick: anlegen, children: zeigen ? `Karte erstellen und teilen` : `Karte verdeckt erstellen` }),
       jsx(GespeicherteKarten, {}),
     ],
@@ -498,6 +503,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
   let welt = hexWelt(k),
     svg = useRef(null),
     [view, setView] = useState(null),
+    startFest = useRef(null),
     [voll, setVoll] = useState(!1),
     [gel, setGel] = useState(`wald`),
     [objTyp, setObjTyp] = useState(null),
@@ -575,7 +581,17 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
     },
     setAnsicht = (n) => setView(begrenzt(n)),
     maxB = Math.max(welt.b, welt.h * 0.8) * 1.3,
-    v = view ?? hexStartAnsicht(welt, s.heldId ? (d?.kartemarker ?? {})[s.heldId] : null),
+    // der Meister sieht zuerst die Mitte aller Figuren
+    startMarke = (() => {
+      if (s.heldId) return (d?.kartemarker ?? {})[s.heldId] ?? null;
+      let l = [...Object.values(marker), ...Object.values(gegner)].filter((x) => x && Number.isFinite(x.c));
+      if (startFest.current?.t === k.t) return startFest.current.m;
+      let m = l.length ? { c: Math.round(l.reduce((a, x) => a + x.c, 0) / l.length), r: Math.round(l.reduce((a, x) => a + x.r, 0) / l.length) } : null;
+      // einmal je Karte, sonst springt die Ansicht mit jeder neuen Figur
+      startFest.current = { t: k.t, m };
+      return m;
+    })(),
+    v = view ?? hexStartAnsicht(welt, startMarke),
     jetzt = Date.now(),
     aktivePings = Object.entries(pings).filter(([, p]) => p && jetzt - p.t < 6000),
     raster = hexRaster(k.spalten || 20, k.zeilen || 15),
@@ -754,6 +770,8 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
   let zurueck = () => (zugTyp && zugPunkte.length ? setZugPunkte(zugPunkte.slice(0, -1)) : karteZurueck()),
     zurueckRef = useRef(null);
   zurueckRef.current = zurueck;
+  // Zurück-Taste und Escape beenden das Vollbild wie jedes Fenster
+  sheetZurueck(voll, () => setVoll(!1));
   useEffect(() => {
     if (!meister) return;
     let f = (e) => {
@@ -942,7 +960,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
     // Rückfrage vor dem Löschen: der Knopf wird zur Frage
     loeschen = (key, text, ja, tun, moeglich = !0) =>
       frage === key
-        ? [jsx(`button`, { type: `button`, class: `btn klein`, style: `background:#b3261e;color:#fff`, onClick: () => (tun(), setFrage(null)), children: ja }, key + `j`), jsx(`button`, { type: `button`, class: `btn ton klein`, onClick: () => setFrage(null), children: `Abbrechen` }, key + `n`)]
+        ? [jsx(`button`, { type: `button`, class: `btn klein gefahr voll`, onClick: () => (tun(), setFrage(null)), children: ja }, key + `j`), jsx(`button`, { type: `button`, class: `btn ton klein`, onClick: () => setFrage(null), children: `Abbrechen` }, key + `n`)]
         : jsx(`button`, { type: `button`, class: `btn ton klein`, disabled: !moeglich, onClick: () => setFrage(key), children: text }, key),
     gsVon = (t) => {
       if (t.art === `spieler`) return gsListe(mitglieder?.[t.id]?.gs);
@@ -978,7 +996,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
       return [
         jsx(`div`, { class: `kw-zeile`, children: [
           jsx(`input`, { class: `f grow`, value: x.n, placeholder: `Name, z. B. Ignisphaero`, "aria-label": `Name der Zauberfläche`, onChange: (e) => aendern({ n: e.target.value.trim() || (w ? `Zauber` : ``) }) }),
-          w && jsx(`button`, { type: `button`, class: `btn ton klein`, onClick: () => (karteTun([[`karte/flaechen/${zfWahl}`, null]]), setZfWahl(null)), children: `Entfernen` }),
+          w && jsx(`button`, { type: `button`, class: `btn ton klein gefahr`, onClick: () => (karteTun([[`karte/flaechen/${zfWahl}`, null]]), setZfWahl(null)), children: `Entfernen` }),
         ] }),
         jsx(`div`, { class: `kw-zeile`, children: [
           jsx(`label`, { class: `row small`, style: `gap:6px`, children: [`Radius`, jsx(Zaehler, { value: x.rad, min: 0, max: 20, onChange: (n) => aendern({ rad: n }) })] }),
@@ -1028,7 +1046,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
                   class: `row`,
                   style: `gap:6px;margin:6px 0;flex-wrap:wrap`,
                   children: [
-                    jsx(`span`, { class: `small grow`, style: `min-width:100%`, children: zugPunkte.length ? `${zugPunkte.length} Punkt(e) – weitere Felder antippen, um ums Eck zu bauen. Letztes Feld nochmal antippen beendet.` : `Startfeld antippen, dann jedes Feld, an dem die ${HEX_ZUEGE[zugTyp].n} abknickt.` }),
+                    jsx(`span`, { class: `small grow`, style: `min-width:100%`, children: zugPunkte.length ? `${zugPunkte.length === 1 ? `1 Punkt` : `${zugPunkte.length} Punkte`} – weitere Felder antippen, um ums Eck zu bauen. Letztes Feld nochmal antippen beendet.` : `Startfeld antippen, dann jedes Feld, an dem die ${HEX_ZUEGE[zugTyp].n} abknickt.` }),
                     jsx(`button`, { class: `btn`, disabled: zugPunkte.length < 2, onClick: zugFertig, children: `Fertig` }),
                     jsx(`button`, { class: `btn ton`, disabled: !zugPunkte.length, onClick: () => setZugPunkte(zugPunkte.slice(0, -1)), children: `Zurück` }),
                     jsx(`button`, { class: `btn ton`, onClick: () => (setZugPunkte([]), setZugTyp(null)), children: `Abbrechen` }),
@@ -1040,7 +1058,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
                   style: `gap:6px;margin:6px 0`,
                   children: [
                     jsx(`span`, { class: `small grow`, children: `${HEX_ZUEGE[zuege[zugWahl].typ]?.n ?? `Linie`} gewählt.` }),
-                    jsx(`button`, { class: `btn ton`, onClick: () => (karteTun([[`karte/zuege/${zugWahl}`, null]]), setZugWahl(null)), children: `Entfernen` }),
+                    jsx(`button`, { class: `btn ton gefahr`, onClick: () => (karteTun([[`karte/zuege/${zugWahl}`, null]]), setZugWahl(null)), children: `Entfernen` }),
                   ],
                 })
               : objWahl && objekte[objWahl]
@@ -1050,7 +1068,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
                   children: [
                     jsx(`span`, { class: `small grow`, children: `Ziehen oder Zielfeld antippen zum Verschieben.` }),
                     jsx(`button`, { class: `btn ton`, onClick: () => karteTun([[`karte/objekte/${objWahl}/dreh`, ((objekte[objWahl].dreh || 0) + 30) % 360]]), children: mz(`↻ Drehen`) }),
-                    jsx(`button`, { class: `btn ton`, onClick: () => (karteTun([[`karte/objekte/${objWahl}`, null]]), setObjWahl(null)), children: `Entfernen` }),
+                    jsx(`button`, { class: `btn ton gefahr`, onClick: () => (karteTun([[`karte/objekte/${objWahl}`, null]]), setObjWahl(null)), children: `Entfernen` }),
                   ],
                 })
               : jsx(`div`, {
@@ -1144,7 +1162,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
           jsx(`div`, { class: `grow`, style: `min-width:0`, children: [jsx(`b`, { children: k.titel || `Karte` }), jsx(`div`, { class: `small muted`, children: `${k.spalten}×${k.zeilen} Felder, je 1 Schritt` })] }),
           jsx(`button`, { type: `button`, class: `btn ton zoom-knopf kw-notiz`, "aria-label": `Notizen öffnen`, title: `Notizen`, onClick: () => (notizOffen.value = !0), children: jsx(Zeichen, { z: `notiz` }) }),
           meister && jsx(`button`, { type: `button`, class: `btn ton zoom-knopf`, "aria-label": `Karteneinstellungen`, title: `Karteneinstellungen`, onClick: () => setEinst(!0), children: jsx(Zeichen, { z: `regler` }) }),
-          jsx(`button`, { type: `button`, class: `btn ton zoom-knopf`, "aria-label": voll ? `Vollbild beenden` : `Vollbild`, title: voll ? `Vollbild beenden` : `Vollbild`, onClick: () => setVoll(!voll), children: voll ? mz(`✕`) : mz(`⛶`) }),
+          jsx(`button`, { type: `button`, class: `btn ton zoom-knopf`, "aria-label": voll ? `Vollbild beenden` : `Vollbild`, title: voll ? `Vollbild beenden` : `Vollbild`, onClick: () => (voll ? sheetSchliessen() : setVoll(!0)), children: voll ? mz(`✕`) : mz(`⛶`) }),
         ],
       }),
       alteApps.length > 0 && jsx(`div`, { class: `kw-verdeckt small`, role: `status`, children: `Ältere App-Version bei ${alteApps.join(`, `)}: Dort ist alles sichtbar, auch Nebel und verdeckte Karten. Bitte erst aktualisieren.` }),
@@ -1342,13 +1360,13 @@ function GespeicherteKarten({ k = null }) {
         zeigeMeldung(`„${x.titel}“ geladen. Die Spieler sehen sie erst, wenn du sie zeigst.`, !1, `info`);
       });
   useEffect(() => {
-    kartenLaden();
+    kartenLaden().then(kartenOnline);
   }, []);
   if (!k && !l?.length) return null;
   return jsx(`div`, {
     class: `kw-karten`,
     children: [
-      jsx(`label`, { class: `fl`, style: `margin-top:14px`, children: [`Gespeicherte Karten`, jsx(InfoI, { text: `Liegen nur auf diesem Gerät. Gespeichert werden Gelände, Objekte, Linien, Nebel, Bild und Gegnerfiguren, nicht die Marker der Helden.` })] }),
+      jsx(`label`, { class: `fl`, style: `margin-top:14px`, children: [`Gespeicherte Karten`, jsx(InfoI, { text: `Mit angemeldetem Konto auf allen deinen Geräten, sonst nur hier. Gespeichert werden Gelände, Objekte, Linien, Nebel, Bild und Gegnerfiguren, nicht die Marker der Helden.` })] }),
       k && jsx(`button`, { type: `button`, class: `btn ton`, disabled: laeuft, onClick: () => tun(async () => (await karteMerken(), zeigeMeldung(`Karte gespeichert`, !1, `info`))), children: k.sid && l?.some((x) => x.id === k.sid) ? `Stand speichern` : `Diese Karte speichern` }),
       ...(l ?? []).map((x) =>
         jsx(`div`, {
@@ -1356,7 +1374,7 @@ function GespeicherteKarten({ k = null }) {
           children: [
             jsx(`span`, { class: `grow`, children: [jsx(`b`, { children: x.titel }), jsx(`span`, { class: `small muted`, style: `display:block`, children: k?.sid === x.id ? `gerade offen` : new Date(x.t).toLocaleDateString(`de-DE`, { day: `numeric`, month: `long`, year: `numeric` }) })] }),
             weg === x.id
-              ? [jsx(`button`, { type: `button`, class: `btn klein`, style: `background:#b3261e;color:#fff`, onClick: () => (setWeg(null), tun(() => karteVergessen(x.id))), children: `Ja, löschen` }), jsx(`button`, { type: `button`, class: `btn ton klein`, onClick: () => setWeg(null), children: `Abbrechen` })]
+              ? [jsx(`button`, { type: `button`, class: `btn klein gefahr voll`, onClick: () => (setWeg(null), tun(() => karteVergessen(x.id))), children: `Ja, löschen` }), jsx(`button`, { type: `button`, class: `btn ton klein`, onClick: () => setWeg(null), children: `Abbrechen` })]
               : [k?.sid !== x.id && jsx(`button`, { type: `button`, class: `btn ton klein`, disabled: laeuft, onClick: () => laden(x), children: `Laden` }), jsx(`button`, { type: `button`, class: `icon-btn`, "aria-label": `${x.titel} löschen`, onClick: () => setWeg(x.id), children: mz(`🗑`) })],
           ],
         }, x.id),
@@ -1399,7 +1417,7 @@ function KarteEinstellungen({ k }) {
     children: [
       jsx(`h3`, { children: `Karteneinstellungen` }),
       jsx(`label`, { class: `fl`, children: `Spieler sehen die Karte` }),
-      jsx(G, { value: k.verdeckt ? `aus` : `an`, options: [[`an`, `Ja`], [`aus`, `Noch nicht`]], onChange: (v) => karteSchreiben(`karte/verdeckt`, v === `aus` ? !0 : null) }),
+      jsx(G, { value: k.verdeckt ? `aus` : `an`, options: [[`an`, `Ja`], [`aus`, `Erst nach Freigabe`]], onChange: (v) => karteSchreiben(`karte/verdeckt`, v === `aus` ? !0 : null) }),
       jsx(`label`, { class: `fl`, children: `Name` }),
       jsx(`input`, { class: `f`, value: k.titel || ``, onChange: (e) => setze(`titel`, e.target.value) }),
       jsx(`div`, {
@@ -1442,7 +1460,7 @@ function KarteEinstellungen({ k }) {
                 ],
               }, key),
             ),
-            jsx(`button`, { class: `btn ton block`, style: `margin-top:6px`, onClick: () => setze(`bild`, null), children: `Kartenbild entfernen` }),
+            jsx(`button`, { class: `btn ton block gefahr`, style: `margin-top:6px`, onClick: () => setze(`bild`, null), children: `Kartenbild entfernen` }),
           ],
         }),
       !b &&
@@ -1498,7 +1516,7 @@ function KarteEinstellungen({ k }) {
                   class: `karte-frage`,
                   children: [
                     key === `ende` && jsx(`button`, { class: `btn klein grow`, onClick: () => karteMerken().then(() => karteBeenden()).then(() => zeigeMeldung(`Karte gespeichert und beendet`, !1, `info`), () => zeigeMeldung(`Die Karte ließ sich auf diesem Gerät nicht speichern und bleibt offen.`, !1)), children: `Speichern und beenden` }),
-                    jsx(`button`, { class: `btn klein grow`, style: `background:#b3261e;color:#fff`, onClick: () => (tun(), setAllesWeg(null), zeigeMeldung(ok, !1, `info`)), children: ja }),
+                    jsx(`button`, { class: `btn klein grow gefahr voll`, onClick: () => (tun(), setAllesWeg(null), zeigeMeldung(ok, !1, `info`)), children: ja }),
                     jsx(`button`, { class: `btn ton klein`, onClick: () => setAllesWeg(null), children: `Abbrechen` }),
                   ],
                 }, key)

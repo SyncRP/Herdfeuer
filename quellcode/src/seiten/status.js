@@ -1,3 +1,4 @@
+import { anz } from '../kern/text.js';
 import { kulturName, professionName } from '../kern/werte.js';
 // Herdfeuer – Oberfläche: status (seit 1.93.4 aus app.js ausgelagert)
 import { Q } from './held.js';
@@ -957,7 +958,7 @@ function WundEffekte({ held: h, werte: w }) {
             ],
           }),
       ign > 0 &&
-        jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: `${ign} Wunde(n) per Selbstbeherrschung ignoriert – ohne Auswirkung.` }),
+        jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: `${ign === 1 ? `1 Wunde` : `${ign} Wunden`} per Selbstbeherrschung ignoriert – ohne Auswirkung.` }),
       jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: `Quelle: WdS S. 57 und 107 ff. Die Abzüge sind in allen Werten und Proben der App schon eingerechnet.` }),
       jsx(`button`, { class: `btn block`, style: `margin-top:16px`, onClick: sheetSchliessen, children: `Fertig` }),
     ],
@@ -1006,7 +1007,7 @@ function HudZustand({ kopf: e = !0, onErholung: _erhOeffnen }) {
                       }, `eff-` + x.name),
                     ),
                     a.map((e) =>
-                      /Wunde\(n\)$/.test(e)
+                      /^\d+ Wunden?$/.test(e)
                         ? jsx(
                             `button`,
                             {
@@ -1816,8 +1817,8 @@ function Yc({ open: e, onClose: t }) {
 function Xc() {
   return aktHeld.value?.bild
     ? jsx(`button`, {
-        class: `btn txt block`,
-        style: `margin-top:8px;color:var(--bad)`,
+        class: `btn txt block gefahr`,
+        style: `margin-top:8px`,
         onClick: () => {
           (heldAendern(
             (e) => {
@@ -2382,7 +2383,7 @@ function il() {
               }),
             }),
             jsx(SpaetKnopf, {}),
-            jsx(`button`, { class: `btn ton block held-loeschen-knopf`, onClick: () => (heldLoeschenId.value = aktHeld.value?.id), children: `Diesen Helden löschen` }),
+            jsx(`button`, { class: `btn ton gefahr held-loeschen-knopf`, onClick: () => (heldLoeschenId.value = aktHeld.value?.id), children: `Diesen Helden löschen` }),
           ],
         }),
       _rt === `eig` && jsx(Fragment, { children: [jsx($c, {}), jsx(el, {})] }),
@@ -2970,7 +2971,7 @@ function StabzauberKarte({ r: rit, mod = 0 }) {
     erg?.ohne && zeile(`Aktiviert, ${akt.asp} AsP abgezogen.`),
     // Waffenformen: Ewige Flamme, Halbes Maß, Flammenschwert
     erg?.ok && sz.waffe === `schwert` && jsx(Fragment, { children: [
-      zeile(`${rkp} RkP*: ${Math.floor(rkp / 2)} Paar(e) verteilen – TP +1 je Paar, sonst Gegner-PA −1 je Paar (max. 5).`),
+      zeile(`${rkp} RkP*: ${Math.floor(rkp / 2) === 1 ? `1 Paar` : `${Math.floor(rkp / 2)} Paare`} verteilen – TP +1 je Paar, sonst Gegner-PA −1 je Paar (max. 5).`),
       jsx(`div`, { class: `row`, style: `margin-top:6px;align-items:center`, children: [jsx(`span`, { class: `small grow`, children: `Paare für TP` }), jsx(Zaehler, { value: Math.min(tpPaare, Math.floor(rkp / 2)), onChange: setTpPaare, min: 0, max: Math.floor(rkp / 2) })] }),
     ] }),
     erg?.ok && sz.waffe && jsx(`button`, { class: `btn ton`, style: `margin-top:8px`, onClick: () => waffeSetzen(stabWaffe(h, sz.waffe, rkp, tpPaare)), children: `Als Waffe eintragen` }),
@@ -3355,7 +3356,7 @@ function fl({ r: e, onClose: t }) {
                 style: `margin-top:16px`,
                 children: [
                   jsx(`button`, {
-                    class: `btn ton grow`,
+                    class: `btn ton grow gefahr`,
                     onClick: () => {
                       (heldAendern((t) => {
                         t.ap.ausgegeben -= t.magie.rituale.find((t) => t.id === e.id)?.gez ?? 0;
@@ -3580,7 +3581,7 @@ function RepWahl() {
             style: `margin-top:6px`,
             children: eigeneReps(e).length
               ? `Leiteigenschaft ${leitEig(e)}. Zauber anderer Repräsentation: +2 Spalten (Mag↔Srl/Bor +1, Schelme +3), Maximum = niedrigste Probe-Eigenschaft, spontane Modifikationen nur mit Matrixverständnis (WdZ S. 18, 73).`
-              : `Repräsentation(en) wählen, die der Held beherrscht – dann rechnet die App Fremdzauber, Leiteigenschaft und Ritualkenntnis-Maximum nach WdZ.`,
+              : `Repräsentationen wählen, die der Held beherrscht – dann rechnet die App Fremdzauber, Leiteigenschaft und Ritualkenntnis-Maximum nach WdZ.`,
           }),
         ],
       }),
@@ -3722,7 +3723,7 @@ function pl() {
                 style: `margin-top:16px`,
                 children: [
                   jsx(`button`, {
-                    class: `btn ton grow`,
+                    class: `btn ton grow gefahr`,
                     onClick: () => {
                       (heldAendern((e) => {
                         e.magie.rk = e.magie.rk.filter((e) => e.id !== r.id);
@@ -4954,7 +4955,7 @@ function vl({ af: e, onClose: t }) {
                 style: `margin-top:16px`,
                 children: [
                   jsx(`button`, {
-                    class: `btn ton grow`,
+                    class: `btn ton grow gefahr`,
                     onClick: () => {
                       (heldAendern((t) => {
                         t.magie.artefakte = t.magie.artefakte.filter(
@@ -4983,7 +4984,7 @@ function vl({ af: e, onClose: t }) {
                   jsx(`span`, {
                     class: `muted`,
                     style: `font-size:var(--fs-text);font-weight:400`,
-                    children: [e.max > 0 ? ` / ${e.max}` : ``, ` Ladung(en)`],
+                    children: [e.max > 0 ? ` / ${e.max}` : ``, ` Ladungen`],
                   }),
                 ],
               }),
@@ -4997,7 +4998,7 @@ function vl({ af: e, onClose: t }) {
                   d((e) => {
                     e.akt--;
                   });
-                  let t = `${e.name} ausgelöst${e.ausl ? ` (${e.ausl})` : ``}${e.spruch ? `: ${e.spruch}` : ``} – noch ${e.akt - 1} Ladung(en)`;
+                  let t = `${e.name} ausgelöst${e.ausl ? ` (${e.ausl})` : ``}${e.spruch ? `: ${e.spruch}` : ``} – noch ${e.akt === 2 ? `1 Ladung` : `${e.akt - 1} Ladungen`}`;
                   (setAusgeloest(!0), c(t),
                     heldAendern(() => {}, {
                       art: `Artefakt`,
@@ -5057,11 +5058,11 @@ function vl({ af: e, onClose: t }) {
                             },
                             {
                               art: `Artefakt`,
-                              text: `${e.name}: +${t} Ladung(en), −${f} AsP`,
+                              text: `${e.name}: +${t === 1 ? `1 Ladung` : `${t} Ladungen`}, −${f} AsP`,
                             },
                           ),
                           c(
-                            `${i.text ? i.text + ` ` : ``}+${t} Ladung(en), −${f} AsP`,
+                            `${i.text ? i.text + ` ` : ``}+${t === 1 ? `1 Ladung` : `${t} Ladungen`}, −${f} AsP`,
                           ))
                         : (c(i.text),
                           heldAendern(() => {}, {
@@ -5164,7 +5165,7 @@ function yl({ open: e, onClose: t }) {
       (a.fehl >= 3
         ? (a.ende = `verdorben`)
         : a.summe >= y.noetig && (a.ende = `fertig`),
-        (t.text = `ARCANOVI Probe ${a.proben}: ${t.text} – ${a.summe} / ${y.noetig} ZfP*${a.fehl ? ` (${a.fehl} Fehlschlag/Fehlschläge in Folge)` : ``}${a.ende === `verdorben` ? ` – drei misslungene Proben hintereinander: das Artefakt ist verdorben (WdA S. 80).` : ``}`),
+        (t.text = `ARCANOVI Probe ${a.proben}: ${t.text} – ${a.summe} / ${y.noetig} ZfP*${a.fehl ? ` (${anz(a.fehl, `Fehlschlag`, `Fehlschläge`)} in Folge)` : ``}${a.ende === `verdorben` ? ` – drei misslungene Proben hintereinander: das Artefakt ist verdorben (WdA S. 80).` : ``}`),
         heldAendern(
           (e) => {
             J(e, `asp`, -10, !0);
@@ -5222,8 +5223,8 @@ function yl({ open: e, onClose: t }) {
                       ` / `,
                       y.noetig,
                       ` ZfP* nach `,
-                      c.proben,
-                      ` Probe(n) · `,
+                      anz(c.proben, `Probe`, `Proben`),
+                      ` · `,
                       c.aspA,
                       ` AsP`,
                     ],
@@ -5285,7 +5286,7 @@ function yl({ open: e, onClose: t }) {
                                       y.katTxt +
                                       (o.kat === 6
                                         ? ``
-                                        : `, ${o.n} Wirkende(r) Spruch/Sprüche`),
+                                        : `, ${anz(o.n, `wirkender Spruch`, `wirkende Sprüche`)}`),
                                     max: o.kat <= 2 ? o.ladungen : 0,
                                     akt: o.kat <= 2 ? o.ladungen : 0,
                                     aspJe: 0,

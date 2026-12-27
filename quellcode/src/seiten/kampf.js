@@ -2,6 +2,7 @@
 import { weltsicht } from '../kern/werte.js';
 import { reitet } from '../kern/reiter.js';
 import { spezKosten } from './talente.js';
+import { RossManoever } from './rossmanoever.js';
 import { zielSchritt } from './kartenwerk.js';
 import { sicherSenden } from './einmal.js';
 import { berechneWerte } from '../kern/werte.js';
@@ -970,6 +971,8 @@ function KampfProbe({ anf: e, onClose: t }) {
                     ((ids) => (setHid(ids[0]), setMehrHid(ids.slice(1))))([gegen || kampfZiel.value, ...(gegen ? [] : weitereZiele.value.slice(0, (O === `FK` && P(n, `Eisenhagel`) ? n.kampf.fkm.hagelZiele || 1 : t.meld?.ziele ?? 1) - 1))].map((zid) => angriffMelden(n, {
                       n: O === `AT` && a === 21 ? n.kampf.nebenName || `Parierwaffe` : O === `AT` && a === 24 ? `Schild` : de || fe,
                       fern: O === `FK`,
+                      ...((w) => (w?.art ? { waffe: w.art } : {}))(O === `FK` ? n.kampf.fk.find((x) => x.id === n.kampf.waffe) : O === `AT` && ![21, 24].includes(a) ? n.kampf.nk.find((x) => x.id === n.kampf.waffe) : null),
+                      ...(O === `AT` && regelAn(n, `DK`) && /^[HNSP]/.test(n.kampf.ks.dk) ? { dk: n.kampf.ks.dk[0] } : {}),
                       krit: !!t.kritisch,
                       halb: /KRITISCHER TREFFER|Glückliche Attacke/.test(t.text),
                       ...meldeDaten(t),
@@ -1464,7 +1467,7 @@ function Gl() {
         }),
       laeuft && !mk && jsx(`div`, { class: `runden-knoepfe`, children: [
         jsx(`button`, { class: `btn ton`, onClick: c, children: `Kampf beenden` }),
-        jsx(`button`, { class: `btn mit-weiter`, onClick: o, children: [`Nächste KR`, jsx(Zeichen, { z: `weiter` })] }),
+        jsx(`button`, { class: `btn mit-weiter`, onClick: o, children: [`Nächste Kampfrunde`, jsx(Zeichen, { z: `weiter` })] }),
       ] }),
       laeuft &&
         jsx(`button`, {
@@ -2242,6 +2245,13 @@ function Yl({ blatt } = {}) {
   });
 }
 
+/** 1.164: zählt gegen Wesen mit Immunität oder Resistenz (Bestiarium) */
+function waffenArtWahl(wert, set) {
+  return jsx(Fragment, { children: [
+    jsx(`label`, { class: `fl`, children: `Art der Waffe` }),
+    jsx(G, { value: wert || ``, options: [[``, `gewöhnlich`], [`magisch`, `magisch`], [`geweiht`, `geweiht`], [`silber`, `Silber`]], onChange: set }),
+  ] });
+}
 function Xl({ l: e, v: t, set: n, breit: r = !1 }) {
   return jsx(`div`, {
     class: r ? `` : `grow`,
@@ -2416,7 +2426,7 @@ function Ql() {
                 style: `margin-top:18px`,
                 children: [
                   jsx(`button`, {
-                    class: `btn ton grow`,
+                    class: `btn ton grow gefahr`,
                     onClick: () => {
                       (heldAendern(
                         (e) => {
@@ -2879,6 +2889,7 @@ function nu() {
                       }),
                     ],
                   }),
+                waffenArtWahl(c.art, (v) => u((t) => { t.art = v; })),
                 jsx(Wl, {
                   t: `Waffenspezialisierung`,
                   s: `AT und PA +1`,
@@ -2970,7 +2981,7 @@ function nu() {
                   style: `margin-top:18px`,
                   children: [
                     jsx(`button`, {
-                      class: `btn ton grow`,
+                      class: `btn ton grow gefahr`,
                       onClick: p,
                       children: `Löschen`,
                     }),
@@ -3155,6 +3166,7 @@ function nu() {
                       ],
                     });
                   })(),
+                waffenArtWahl(l.art, (v) => d((t) => { t.art = v; })),
                 jsx(Wl, {
                   t: `Waffenspezialisierung`,
                   s: `FK +2`,
@@ -3177,7 +3189,7 @@ function nu() {
                   style: `margin-top:18px`,
                   children: [
                     jsx(`button`, {
-                      class: `btn ton grow`,
+                      class: `btn ton grow gefahr`,
                       onClick: p,
                       children: `Löschen`,
                     }),
@@ -3522,7 +3534,7 @@ function ru() {
                 style: `margin-top:18px`,
                 children: [
                   jsx(`button`, {
-                    class: `btn ton grow`,
+                    class: `btn ton grow gefahr`,
                     onClick: () => {
                       (heldAendern((e) => {
                         e.kampf.ruestung = e.kampf.ruestung.filter(
@@ -3919,6 +3931,8 @@ function au() {
                 t.gelaende = e;
               }),
           }),
+          jsx(Zl, { l: `AT des Tiers`, v: n.at ?? 11, set: (e) => y((t) => { t.at = e; }), min: 0 }),
+          jsx(Xl, { l: `TP (Hufe)`, v: n.tp ?? `1W6+2`, set: (e) => y((t) => { t.tp = e; }) }),
         ],
       }),
       jsx(`div`, {
@@ -3941,6 +3955,7 @@ function au() {
               onClick: () => o(!0),
               children: kachel(`lanze`, `Lanzengang …`),
             }),
+          reitet(e) === `fuss` && jsx(RossManoever, {}),
           reitet(e) && jsx(`button`, {
             class: `btn ton kachel`,
             // Ausweichen des Pferdes: +4, diese Erschwernis halbiert Reiterkampf nicht (WdS S. 103)
@@ -4362,7 +4377,7 @@ function pu() {
           onClick: () => setAuf(!auf),
           children: [
             jsx(`span`, { children: i ? `Fehler` : `Offen` }),
-            jsx(`b`, { style: { color: i ? `var(--bad)` : pr.length ? `var(--warn)` : `var(--ok)` }, children: pr.length ? [pr.length, mz(` ▾`)] : mz(`keine ✓`) }),
+            jsx(`b`, { style: { color: i ? `var(--bad)` : pr.length ? `var(--warn)` : `var(--ok)` }, children: pr.length ? [pr.length, jsx(`span`, { class: `pf` + (auf ? ` auf` : ``), "aria-hidden": `true`, children: Icon.pfeil })] : mz(`keine ✓`) }),
           ],
         }),
       ],

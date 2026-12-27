@@ -59,9 +59,6 @@ import {
   importOffen,
 } from './einlesen.js';
 import {
-  NotizPille,
-} from './einstellungen.js';
-import {
   KatalogWahl,
   portraitPfad,
 } from './held.js';
@@ -826,7 +823,7 @@ function StartSeite() {
 }
 
 function MeisterNotizSheet() {
-  return jsx(Fragment, { children: [jsx(NotizPille, {}), jsx(MeisterNotizSheetInnen, {})] });
+  return jsx(MeisterNotizSheetInnen, {});
 }
 
 function MeisterNotizSheetInnen() {
@@ -850,7 +847,7 @@ function MeisterHelden() {
         class: `row`,
         style: `margin:4px 0 8px`,
         children: [
-          jsx(`h2`, { class: `grow`, style: `margin:0;font-size:var(--fs-seite)`, children: `Helden der Party` }),
+          jsx(`h2`, { class: `grow seiten-titel`, children: `Helden der Party` }),
           jsx(`span`, { class: `small muted`, children: [ids.length, ` `, ids.length === 1 ? `Held` : `Helden`] }),
         ],
       }),
@@ -929,7 +926,7 @@ function EinrichtungsAssistent({ onFertig }) {
       jsx(`div`, { class: `card einricht-karte`, children: [...inhalt, jsx(`div`, { class: `row`, style: `gap:8px;margin-top:16px`, children: knoepfe })] });
   return jsx(Fragment, {
     children: [
-      jsx(`h2`, { style: `margin:4px 4px 4px;font-size:var(--fs-seite)`, children: [`Einrichtung für den Meister`, jsx(InfoI, { text: `In fünf Schritten zur eigenen Party. Überspringen ist jederzeit möglich – was noch fehlt, zeigt dir danach die Party-Seite.` })] }),
+      jsx(`h2`, { class: `seiten-titel`, children: [`In fünf Schritten zur Party`, jsx(InfoI, { text: `Überspringen ist jederzeit möglich – was noch fehlt, zeigt dir danach die Party-Seite.` })] }),
       jsx(`ol`, {
         class: `einricht-schritte`,
         children: EINRICHT_SCHRITTE.map((t, i) =>
