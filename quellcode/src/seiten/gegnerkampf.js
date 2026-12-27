@@ -68,6 +68,7 @@ function KampfStart({ mit, k, fertig }) {
     [ueberzahl, setUeberzahl] = useState(alt.ueberzahl ?? 0),
     [uz, setUz] = useState(alt.uz ?? {}),
     [uzAuf, setUzAuf] = useState(!!alt.uz),
+    [einzeln, setEinzeln] = useState(Object.values(alt.helden ?? {}).some(Boolean)),
     gleich = ids.every((i) => (helden[i] ?? ``) === (helden[ids[0]] ?? ``)) ? (helden[ids[0]] ?? ``) : null,
     wahl = (wert, l, set, name) => jsx(`select`, { class: `f`, value: wert, "aria-label": name, onChange: (e) => set(e.target.value), children: l.map((x) => (Array.isArray(x) ? jsx(`option`, { value: x[0], children: x[1] }, x[0]) : jsx(`option`, { value: x, children: x }, x))) }),
     sende = () => {
@@ -85,7 +86,9 @@ function KampfStart({ mit, k, fertig }) {
     jsx(`div`, { class: `small muted`, children: k?.aktiv ? `Gilt sofort für alle Helden.` : `Danach werden alle Spieler aufgefordert, ihre Initiative zu würfeln.` }),
     ids.length > 0 && jsx(`label`, { class: `fl`, children: `Die Helden sind` }),
     ids.length > 1 && jsx(`div`, { class: `chips`, style: `margin-bottom:6px`, children: LAGEN.slice(0, 3).map(([w, n]) => jsx(`button`, { type: `button`, class: `chip` + (gleich === w ? ` on` : ``), "aria-pressed": gleich === w, onClick: () => setHelden({ ...helden, ...Object.fromEntries(ids.map((i) => [i, w])) }), children: `alle ${n}` }, n)) }),
-    ids.map((i) => jsx(Fragment, { children: [
+    // 1.163: ab fünf Helden zugeklappt, sonst liegt der Startknopf weit unten
+    ids.length > 4 && jsx(`button`, { type: `button`, class: `btn txt`, "aria-expanded": einzeln, onClick: () => setEinzeln(!einzeln), children: einzeln ? `Einzelne Helden ausblenden` : `Einzelne Helden festlegen (${ids.filter((i) => helden[i]).length ? `${ids.filter((i) => helden[i]).length} abweichend` : `${ids.length}`})` }),
+    (ids.length <= 4 || einzeln) && ids.map((i) => jsx(Fragment, { children: [
       jsx(`div`, { class: `row lage-zeile`, children: [jsx(`span`, { class: `grow`, children: mit[i].held || `?` }), wahl(helden[i] ?? ``, LAGEN, (v) => setHelden({ ...helden, [i]: v }), `Lage von ${mit[i].held}`)] }),
       helden[i] !== `nicht` && Object.entries(begl).filter(([x]) => beglTeilen(x)[0] === i).map(([x, b]) => jsx(`div`, { class: `row lage-zeile begl`, children: [jsx(`span`, { class: `grow`, children: [b.held, jsx(`span`, { class: `small muted`, children: ` kämpft mit` })] }), jsx(SchalterFeld, { checked: helden[x] !== `nicht`, onChange: (v) => setHelden({ ...helden, [x]: v ? `` : `nicht` }), label: `${b.held} kämpft mit` })] }, x)),
     ] }, i)),
@@ -97,7 +100,7 @@ function KampfStart({ mit, k, fertig }) {
     !uzAuf && jsx(Q, { l: `Überzahl (+ Helden, − Gegner)`, v: ueberzahl, set: setUeberzahl, min: -6, max: 6 }),
     ids.length > 1 && jsx(Wl, { t: `Überzahl je Held festlegen`, children: jsx(SchalterFeld, { checked: uzAuf, onChange: setUzAuf, label: `Überzahl je Held` }) }),
     uzAuf && ids.filter((i) => helden[i] !== `nicht`).map((i) => jsx(Q, { l: `Überzahl bei ${mit[i].held}`, v: uz[i] ?? ueberzahl, set: (n) => setUz({ ...uz, [i]: n }), min: -6, max: 6 }, i)),
-    jsx(`button`, { class: `btn block`, style: `margin-top:14px`, onClick: sende, children: k?.aktiv ? `Bedingungen übernehmen` : `Kampf starten` }),
+    jsx(`button`, { class: `btn block sheet-fuss`, style: `margin-top:14px`, onClick: sende, children: k?.aktiv ? `Bedingungen übernehmen` : `Kampf starten` }),
   ] });
 }
 

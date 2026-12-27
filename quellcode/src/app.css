@@ -2994,3 +2994,28 @@ body:has(.kampf-abfragen > *) .meldung { top: calc(env(safe-area-inset-top) + 8p
   .sheet { padding-top: 6px; max-height: 96vh; }
 }
 .zone-alle-weg { height: auto !important; min-height: 30px; line-height: 1.2; }
+
+/* 1.163: große Runden */
+.sheet-fuss { position: sticky; bottom: 0; z-index: 3; box-shadow: 0 0 0 6px var(--surface), 0 -14px 14px 2px var(--surface); }
+.sheet-fuss:disabled { opacity: 1; color: var(--muted); }
+body:has(.sheet) .meldung { top: calc(env(safe-area-inset-top) + 8px); }
+.kampf-kopf { position: sticky; top: calc(env(safe-area-inset-top) + 60px); z-index: 6; background: var(--surface); padding: 6px 0; margin: -6px 0 0; }
+.m-spalten .kampf-kopf, .sp-spalten .kampf-kopf { position: static; }
+.zugfolge li.fertig { opacity: .78; }
+.kampf-notiz { display: none; }
+@media (max-width: 999px) {
+  body:has(.kampf-kopf) .notiz-pille { display: none; }
+  .kampf-notiz { display: grid; }
+}
+/* 1.163: Spieltisch-Reiter bleiben unter der Kopfzeile statt sie zu überdecken; Abfragen haben Vorrang */
+@media (max-width: 999px) {
+  main .tisch-reiter { top: calc(env(safe-area-inset-top) + 62px); z-index: 18; }
+  body:has(.kampf-abfragen > *) main .tisch-reiter { position: static; }
+  body:has(.tisch-reiter) .kampf-kopf { position: static; }
+}
+@media (orientation: landscape) and (max-height: 480px) and (min-width: 560px) {
+  main .tisch-reiter, .kampf-kopf { position: static; }
+  .kampf-abfragen { top: calc(env(safe-area-inset-top) + 50px); }
+  .kampf-abfragen > .zug-banner { padding: 4px 10px; }
+  .zug-info { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: baseline; }
+}

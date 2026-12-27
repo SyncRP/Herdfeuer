@@ -1,3 +1,4 @@
+import { notizOffen } from '../app.js';
 // Herdfeuer – Oberfläche: party (seit 1.93.4 aus app.js ausgelagert)
 import { diesesSchliessen } from '../app.js';
 import { wundenSchliessen } from './bausteine.js';
@@ -2530,7 +2531,16 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
     [treffer, setTreffer] = useState(null),
     tg = treffer ? gegnerStand(treffer.id) : null,
     [aktion, setAktion] = useState(null),
-    [start, setStart] = useState(!1);
+    [start, setStart] = useState(!1),
+    folge = useRef(null);
+  // 1.163: wer dran ist, soll ohne Suchen zu sehen sein – nur scrollen, wenn die Zeile außerhalb liegt und kein Fenster offen ist
+  useEffect(() => {
+    let t = setTimeout(() => {
+      let z = folge.current?.querySelector(`li.dran`), b = z?.getBoundingClientRect();
+      b && b.height && !document.querySelector(`.sheet`) && (b.top < 130 || b.bottom > innerHeight - 130) && z.scrollIntoView({ block: `center`, behavior: matchMedia(`(prefers-reduced-motion: reduce)`).matches ? `auto` : `smooth` });
+    }, 120);
+    return () => clearTimeout(t);
+  }, [k?.aktiv && k.dran, k?.kr]);
   if (!meister && !k?.aktiv) return jsx(`div`, { class: `card`, children: [jsx(`b`, { children: `Kein Kampf` }), jsx(`div`, { class: `small muted`, children: `Sobald der Meister den Kampf startet, würfelst du deine Initiative.` })] });
   let ende = !!k?.aktiv && k.dran === `ende`,
     // 1.142: nach dem Start würfeln zuerst alle ihre Initiative
@@ -2573,13 +2583,14 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
     class: `card`,
     children: [
       jsx(`div`, {
-        class: `row`,
+        class: `row` + (k?.aktiv ? ` kampf-kopf` : ``),
         style: `align-items:center`,
         children: [
           jsx(`b`, { class: `grow`, children: k?.aktiv ? `Kampf – KR ${k.kr || 1}` : `Kein Kampf` }),
           // 1.152: selten Gebrauchtes als runde Symbole im Kopf, die Hauptaktion steht bei der Figur
           meister && gegner.length > 0 && jsx(`button`, { type: `button`, class: `btn rund`, "aria-label": `INI für alle Gegner würfeln`, title: `INI für alle Gegner würfeln`, onClick: iniAlle, children: jsx(Zeichen, { z: `🎲`, gross: !0 }) }),
           meister && k?.aktiv && jsx(`button`, { type: `button`, class: `btn rund`, "aria-label": `Bedingungen`, title: `Bedingungen`, onClick: () => setStart(!0), children: Icon.regler }),
+          k?.aktiv && jsx(`button`, { type: `button`, class: `btn rund kampf-notiz`, "aria-label": `Notizen öffnen`, title: `Notizen`, onClick: () => (notizOffen.value = !0), children: jsx(Zeichen, { z: `notiz` }) }),
           meister && !k?.aktiv && jsx(`button`, { class: `btn`, onClick: () => setStart(!0), children: `Kampf starten` }),
         ],
       }),
@@ -2597,6 +2608,7 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
       reihe.length > 0 &&
         jsx(`ol`, {
           class: `zugfolge`,
+          ref: folge,
           children: reihe.map((e, i) =>
             jsx(
               `li`,

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from '../app.js';
 // Herdfeuer – Oberfläche: start (seit 1.93.4 aus app.js ausgelagert)
 import { Vd } from './party.js';
 import { einladungGemerkt } from '../app.js';
@@ -211,12 +212,19 @@ function TischHud({ mitglieder: mit, eigeneId: eig }) {
       : Object.entries(mit ?? {})
           .map(([id, m]) => ({ id, art: `held`, name: m.held, ini: m.ini, m }))
           .sort((a, b) => (typeof b.ini == `number` ? b.ini : -99) - (typeof a.ini == `number` ? a.ini : -99) || (a.name || ``).localeCompare(b.name || ``)),
-    [sel, setSel] = useState(null);
+    [sel, setSel] = useState(null),
+    leiste = useRef(null);
+  // 1.163: in großen Runden rückt die Figur, die dran ist, von selbst ins Bild
+  useEffect(() => {
+    let l = leiste.current, d = l?.querySelector(`.hud-port.dran`);
+    d && l.scrollTo({ left: d.offsetLeft - (l.clientWidth - d.offsetWidth) / 2, behavior: `smooth` });
+  }, [k?.aktiv && k.dran, k?.kr]);
   if (!reihe.length) return null;
   let selM = sel ? mit?.[sel] : null;
   let anteil = (v, m) => (m ? Math.max(0, Math.min(1, v / m)) : 0);
   return jsx(`div`, {
     class: `tisch-hud`,
+    ref: leiste,
     children: [
       k?.aktiv && jsx(`div`, { class: `hud-kr`, children: [`KR`, jsx(`b`, { children: k.kr || 1 })] }),
       ...reihe.map((e, i) => {
@@ -556,7 +564,7 @@ function Lf({ open: e, an: t, onClose: n, empf: _empf }) {
           children: a,
         }),
       jsx(`button`, {
-        class: `btn block`,
+        class: `btn block sheet-fuss`,
         disabled: s || t.length === 0 || $u(r),
         onClick: async () => {
           (o(``), c(!0));
