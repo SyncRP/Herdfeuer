@@ -51,7 +51,7 @@ import { ZAUBERZEICHEN, zeichenSF } from './daten/zauberzeichen.js';
 import { gegnerZauberWerte, gegnerZauberWirkung } from './seiten/gegnerkampf.js';
 import { zeichenDauer, zeichenKomplex, zeichenText, zeichenVon } from './kern/zauberzeichen.js';
 import { fuellFelder } from './seiten/kartenwerk.js';
-import { kulturName, professionName, kulturVon, kulturZeilen, istWanderer, basiswertPosten, leitAufschlag, leitStatus, leitWahl, leitSF, ritualLernAP, sfBezahlt, ersOeffnen, merkmalAP, merkmalPasst, prof2Boni, zauberKaufen, zauberKaufStand, zauberKaufListe } from './kern/werte.js';
+import { kulturVarianten, kulturOffen, kulturWaehlen, kulturName, professionName, kulturVon, kulturZeilen, istWanderer, basiswertPosten, leitAufschlag, leitStatus, leitWahl, leitSF, ritualLernAP, sfBezahlt, ersOeffnen, merkmalAP, merkmalPasst, prof2Boni, zauberKaufen, zauberKaufStand, zauberKaufListe } from './kern/werte.js';
 import { Ls as sfKauf, sfZielSetzen } from './seiten/held.js';
 import { KampfAbfragen, iniFehlt } from './seiten/gegnerkampf.js';
 import * as beglKern from './seiten/begleiterkampf.js';
@@ -10538,7 +10538,7 @@ var Rm = document.getElementById(`app`);
   (globalThis.__herdfeuer = {
     // 1.158
     manSperre: mi, gegnerZauberWirkung, gegnerZauberWerte, katalogDauer, kostenOhneErfolg, basiswertPosten, rkpAnwenden, zweiterSchuss: aktionenKern.zweiterSchuss, partyAbgleich, partyListe, partyListeSpeichern, fuellFelder, zeichenKomplex, zeichenText, zeichenDauer, zeichenVon, prof2Boni, zauberKaufen, zauberKaufStand, zauberKaufListe, merkmalPasst, leitAufschlag, leitStatus, leitWahl, leitSF, ritualLernAP, sfBezahlt, ersOeffnen, kostenMehrere, elementHeld, eisBF,
-    heldEntfernen: hr, heldenLaden: Or, kontoAbgleich: sp, kulturVon, kulturName, professionName, kulturZeilen, istWanderer, kostenMehrere,
+    heldEntfernen: hr, heldenLaden: Or, kontoAbgleich: sp, kulturVarianten, kulturOffen, kulturWaehlen, vnGibt: (n) => vnDaten.has(n), sfGibt: (n) => sfDaten.has(n), kulturVon, kulturName, professionName, kulturZeilen, istWanderer, kostenMehrere,
     heldLoeschen: (id) => (heldLoeschenId.value = id),
     orientieren, neueKampfrunde, merkmalAP, sfKauf, sfZielSetzen,
     // 1.156

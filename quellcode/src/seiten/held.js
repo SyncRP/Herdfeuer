@@ -1,4 +1,4 @@
-import { kulturVon, istWanderer } from '../kern/werte.js';
+import { kulturVon, kulturOffen, istWanderer } from '../kern/werte.js';
 import { partyDaten } from '../app.js';
 import { zeitVergeht } from '../kern/kampf.js';
 import { kachel, mz } from '../zeichen.js';
@@ -2075,7 +2075,7 @@ function Gs(e) {
 
 function Ys(e) {
   let t = professionDaten.get(e.profession),
-    n = hn.get(e.kultur);
+    n = kulturVon(e);
   return typeof t?.soMax == `number`
     ? t.soMax
     : typeof n?.soMax == `number`
@@ -2190,9 +2190,10 @@ function Qs(e, t) {
   // 1.156: offene Paketzeilen, Mindest-Sozialstatus, fehlende Zauber
   let offenP = (e.ers.pakete ?? []).filter((x) => !x.gebucht && x.name?.trim()).length,
     // 1.159: mit Breitgefächerter Bildung gilt der höhere Mindestwert (WdH S. 248)
-    soMin = Math.max(professionDaten.get(e.profession)?.soMin ?? -1, e.prof2?.auto && e.prof2.art === `breit` ? (professionDaten.get(e.prof2.name)?.soMin ?? -1) : -1);
+    soMin = Math.max(kulturVon(e)?.soMin ?? -1, professionDaten.get(e.profession)?.soMin ?? -1, e.prof2?.auto && e.prof2.art === `breit` ? (professionDaten.get(e.prof2.name)?.soMin ?? -1) : -1);
   offenP && n.push({ s: `offen`, t: `${offenP === 1 ? `Eine Paketzeile ist` : `${offenP} Paketzeilen sind`} noch nicht gebucht (Schritt „Pakete“)` });
-  (Number(e.so) || 0) < soMin && n.push({ s: `fehler`, t: `Sozialstatus ${Number(e.so) || 0} liegt unter dem Mindestwert ${soMin} der Profession` });
+  (Number(e.so) || 0) < soMin && n.push({ s: `fehler`, t: `Sozialstatus ${Number(e.so) || 0} liegt unter dem Mindestwert ${soMin} ${(kulturVon(e)?.soMin ?? -1) >= soMin ? `der Kultur` : `der Profession`}` });
+  kulturOffen(e).forEach((g) => n.push({ s: `offen`, t: `${g} noch nicht gewählt (Schritt „Herkunft“, Kultur)` }));
   (e.vn?.Vollzauberer || e.vn?.Halbzauberer) && !Object.keys(e.zauber ?? {}).length && n.push({ s: `offen`, t: `Noch keine Zauber gewählt${zauberKaufVon(e) ? `: im Schritt „Zauber/Liturgien“ nach Punkten wählen` : `: Zauber in der Magie-Ansicht aktivieren`}` });
   for (let topf of [`k`, `p`]) {
     let zk = zauberKaufVon(e, topf) && zauberKaufStand(e, topf);

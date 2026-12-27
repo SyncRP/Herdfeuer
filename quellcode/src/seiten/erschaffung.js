@@ -1,6 +1,6 @@
 import { ELF5 } from '../daten/zauberkauf.js';
 import { SchalterFeld } from './bausteine.js';
-import { kulturVarianten, kulturVariante, weltlichMoeglich, weltlich, kulturVon, kulturZeilen, zeilenDazu, elfProfessionen, istWanderer, ersOeffnen, kaufKategorie, leitWahl, weltsicht, prof2Boni, zauberKaufListe, zauberKaufStand, zauberKaufVon, zauberKaufen } from '../kern/werte.js';
+import { kulturVarianten, kulturGewaehlt, kulturOffen, kulturWaehlen, kulturVariante, weltlichMoeglich, weltlich, kulturVon, kulturZeilen, zeilenDazu, elfProfessionen, istWanderer, ersOeffnen, kaufKategorie, leitWahl, weltsicht, prof2Boni, zauberKaufListe, zauberKaufStand, zauberKaufVon, zauberKaufen } from '../kern/werte.js';
 import { nc } from './held.js';
 import { talentDaten } from '../kern/werte.js';
 import { _n } from '../kern/werte.js';
@@ -152,7 +152,7 @@ function mindestwerteSetzen(h) {
     if (i < 0) continue;
     let soll = parseInt(v.slice(i + 3, i + 5).replace(/[,;)]/g, ``).trim());
     if (!(soll > 0)) continue;
-    let mod = (rassenDaten.get(h.rasse)?.eig?.[e] ?? 0) + (hn.get(h.kultur)?.eig?.[e] ?? 0);
+    let mod = (rassenDaten.get(h.rasse)?.eig?.[e] ?? 0) + (kulturVon(h)?.eig?.[e] ?? 0);
     h.eig[e].start = Math.min(mx, Math.max(h.eig[e].start, soll - mod));
   }
 }
@@ -577,24 +577,26 @@ function HaarAugen() {
   );
 }
 
-/** 1.161: Variante der elfischen Kultur und verweltlichte Elfen (WdH S. 76 f., 81) */
+const PFLICHTIG = (g) => [`Kaste`, `Stamm`, `Geschlecht`].includes(g);
+/** 1.161: Varianten der Kultur und verweltlichte Elfen (WdH S. 76 f., 81) */
 function KulturVarianten() {
-  let h = aktHeld.value, l = kulturVarianten(h), v = kulturVariante(h), w = weltlich(h),
+  let h = aktHeld.value, l = kulturVarianten(h), da = kulturGewaehlt(h), offen = kulturOffen(h), w = weltlich(h),
+    gruppen = [...new Set(l.map((x) => x.g ?? ``))].sort((a, b) => PFLICHTIG(b) - PFLICHTIG(a)),
     gp = (n) => (n ? `${n > 0 ? `+` : `−`}${Math.abs(n)} GP` : `±0 GP`),
-    setze = (fn, text) => heldAendern((t) => { fn(t.ers); rkpAnwenden(t); mindestwerteSetzen(t); }, { art: `Erschaffung`, text });
+    setze = (fn, text) => heldAendern((t) => { fn(t); rkpAnwenden(t); mindestwerteSetzen(t); }, { art: `Erschaffung`, text });
   if (!l.length && !weltlichMoeglich(h)) return null;
   return jsx(`div`, { class: `vorgaben`, children: [
-    l.length > 0 && jsx(Fragment, { children: [
-      jsx(`div`, { class: `vorgaben-kopf`, children: `Variante der Kultur` }),
-      jsx(`div`, { class: `chips`, children: [
-        jsx(`button`, { type: `button`, class: `chip` + (v ? `` : ` on`), "aria-pressed": !v, onClick: () => setze((x) => delete x.kvar, `Kultur ohne Variante`), children: `Keine` }),
-        ...l.map((x) => jsx(`button`, { type: `button`, class: `chip` + (v === x ? ` on` : ``), "aria-pressed": v === x, onClick: () => setze((y) => (y.kvar = x.n), `Variante ${x.n}`), children: `${x.n} (${gp(x.gp)})` }, x.n)),
-      ] }),
-      v?.t && jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: v.t }),
-    ] }),
+    gruppen.map((g) => {
+      let x = l.filter((y) => (y.g ?? ``) === g), mehr = x.some((y) => y.mehr), an = da.filter((y) => (y.g ?? ``) === g);
+      return jsx(`div`, { style: `margin-bottom:10px`, children: [
+        jsx(`div`, { class: `vorgaben-kopf`, children: [g || `Variante der Kultur`, jsx(`span`, { class: `small ` + (offen.includes(g) ? `warn-text` : `muted`), children: offen.includes(g) ? ` – bitte wählen` : mehr ? ` – mehrere möglich` : g && PFLICHTIG(g) ? `` : ` – freiwillig` })] }),
+        jsx(`div`, { class: `chips`, children: x.map((y) => jsx(`button`, { type: `button`, class: `chip` + (an.includes(y) ? ` on` : ``), "aria-pressed": an.includes(y), onClick: () => setze((t) => kulturWaehlen(t, y.n), an.includes(y) ? `Ohne Variante ${y.n}` : `Variante ${y.n}`), children: `${y.n} (${gp(y.gp)})` }, y.n)) }),
+        an.map((y) => y.t && jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: an.length > 1 ? `${y.n}: ${y.t}` : y.t }, y.n)),
+      ] }, g);
+    }),
     weltlichMoeglich(h) && jsx(`div`, { class: `row`, style: `margin-top:10px;gap:8px;align-items:center`, children: [
       jsx(`div`, { class: `grow`, children: [jsx(`div`, { children: `Verweltlicht (+5 GP)` }), jsx(`div`, { class: `small muted`, children: `Ohne Elfische Weltsicht, Große Meditation und verbilligte Regeneration I; AsP −3, MR −1 (WdH S. 76).` })] }),
-      jsx(SchalterFeld, { checked: w, onChange: (an) => setze((x) => (an ? (x.weltlich = !0) : delete x.weltlich), an ? `Verweltlichter Elf` : `Nicht mehr verweltlicht`) }),
+      jsx(SchalterFeld, { checked: w, onChange: (an) => setze((x) => (an ? (x.ers.weltlich = !0) : delete x.ers.weltlich), an ? `Verweltlichter Elf` : `Nicht mehr verweltlicht`) }),
     ] }),
   ] });
 }

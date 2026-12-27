@@ -1,3 +1,4 @@
+import { kulturVon } from '../kern/werte.js';
 // Herdfeuer – Oberfläche: einlesen (seit 1.93.4 aus app.js ausgelagert)
 import {
   $l,
@@ -403,7 +404,7 @@ function impFinden(map, text) {
 /** Eigenschaften vom Bogen (Endwerte) so ablegen, dass sie mit Rasse und Kultur wieder genau diese Werte ergeben */
 function impEigSetzen(h, eig) {
   let a = rassenDaten.get(h.rasse)?.eig ?? {},
-    b = hn.get(h.kultur)?.eig ?? {};
+    b = kulturVon(h)?.eig ?? {};
   for (let [k, v] of Object.entries(eig ?? {})) h.eig[k] && ((h.eig[k].start = v - (a[k] ?? 0) - (b[k] ?? 0)), (h.eig[k].gest = 0));
 }
 

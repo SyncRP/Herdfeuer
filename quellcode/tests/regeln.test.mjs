@@ -2254,6 +2254,35 @@ test('1.159: Prüfrunde – Zauberdauer, Gegnerzauber, zweiter Schuss, Laden, Sp
   assert.deepEqual(r.p, [['', 0, 0], ['5', 1, 0], ['8', 0, 0], ['8', 0, 0], ['', 0, 1]]);
 });
 
+test('1.162: Kulturvarianten – alle Zeilen buchbar, Kasten und Stämme, Kombination, Grundwerte, Sonderfertigkeiten der Kultur', async () => {
+  const r = await page.evaluate(async () => {
+    const H = globalThis.__herdfeuer, o = { fehl: [], weg: [] }, rk = (await (await fetch('daten/wdh-rk-3.json')).json()).kultur;
+    const held = (k, kvar) => { const h = H.neuerHeld('V'); for (const e of Object.keys(h.eig)) h.eig[e].start = 12; h.kultur = k; h.ers.fertig = false; if (kvar) h.ers.kvar = kvar; H.rkpAnwenden(h); return h; };
+    let n = 0, id = 0;
+    for (const k of Object.keys(rk)) for (const v of H.kulturVarianten({ kultur: k })) {
+      const h = held(k, [v.n]); n++;
+      h.ers.pakete = H.kulturZeilen(h, rk[k].z).flatMap((z) => (z[3] ?? [z[1]]).map((name) => ({ id: `x${id++}`, quelle: 'Kultur', art: z[0], name, wert: z[2], gebucht: false })));
+      const f = H.handwerk.paketBuchen(h).fehl; f.length && o.fehl.push([k, v.n, ...f]);
+      for (const w of v.talWeg ?? []) rk[k].z.some((z) => z[1] === w) || o.weg.push([k, v.n, w]);
+      for (const [x] of [...(v.vn ?? []), ...(v.vnWeg ?? [])]) typeof x === 'string' && x.length > 1 && !H.vnGibt(x) && o.fehl.push([k, v.n, x]);
+      for (const [x] of [...(v.sf ?? []), ...(v.sfVerb ?? []), ...(v.sfWahl ?? []).flat()]) H.sfGibt(x) || o.fehl.push([k, v.n, x]);
+    }
+    o.n = n;
+    // Orks: Kaste und Stamm müssen gewählt sein und gelten zusammen
+    let h = held('Orkland-Orks'); o.offen = H.kulturOffen(h); H.kulturWaehlen(h, 'Khurkach'); H.kulturWaehlen(h, 'Zholochai'); H.rkpAnwenden(h);
+    const kv = H.kulturVon(h); o.ork = [H.kulturOffen(h), kv.eig.MU - H.kulturVon({ kultur: 'Orkland-Orks' }).eig.MU, kv.gp - H.kulturVon({ kultur: 'Orkland-Orks' }).gp, kv.soMin, kv.soMax, h.sf['Geländekunde']?.ziel];
+    H.kulturWaehlen(h, 'Okwach'); o.kaste = [...h.ers.kvar].sort();
+    h = held('Mittelländische Städte'); H.kulturWaehlen(h, 'Hafenstadt'); H.kulturWaehlen(h, 'Städtischer Adel'); o.stadt = [h.ers.kvar.length, !!h.sf.Ortskenntnis];
+    h = held('Almada'); H.kulturWaehlen(h, 'Gebirge'); H.kulturWaehlen(h, 'Landadel'); o.almada = h.ers.kvar;
+    o.sf = ['Fjarninger', 'Gjalskerland', 'Novadis (Männer)', 'Norbardensippe'].map((k) => held(k).sf['Geländekunde']?.ziel ?? null);
+    h = held('Dschungelstämme', ['Bergstamm']); o.berg = [!!h.vn.Hitzeresistenz, H.berechneWerte(h).aupMax - H.berechneWerte(held('Dschungelstämme')).aupMax];
+    return o;
+  });
+  assert.deepEqual(r.fehl, []); assert.deepEqual(r.weg, []); assert.ok(r.n > 90, String(r.n));
+  assert.deepEqual(r.offen, ['Kaste', 'Stamm']); assert.deepEqual(r.ork, [[], 2, 9, 3, 5, 'Steppe']); assert.deepEqual(r.kaste, ['Okwach', 'Zholochai']);
+  assert.deepEqual(r.stadt, [2, true]); assert.deepEqual(r.almada, ['Landadel']);
+  assert.deepEqual(r.sf, ['Eis, Gebirge', null, 'Wüste', 'Steppe']); assert.deepEqual(r.berg, [false, 2]);
+});
 test('1.161: Elfen-Varianten, verweltlicht, Wanderer, Transversalis und Hilfreiche Tatze, Lehrer Druide, Kulturpakete', async () => {
   const r = await page.evaluate(async () => {
     const H = globalThis.__herdfeuer, o = {}, neu = (k, p, ers = {}) => { const h = H.neuerHeld('V'); for (const e of Object.keys(h.eig)) h.eig[e].start = 13; h.rasse = 'Auelfen'; h.kultur = k; h.profession = p; Object.assign(h.ers, { fertig: false }, ers); h.vn.Vollzauberer = { stufe: 0 }; H.rkpAnwenden(h); return h; };

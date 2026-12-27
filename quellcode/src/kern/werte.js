@@ -3,7 +3,7 @@ import { ARSENAL_DATEN } from '../daten/arsenal.js';
 import { ritualVon, ritualWerte, ritualKenntnis } from '../daten/rituale.js';
 import { STABZAUBER } from '../daten/stabzauber.js';
 import { KULTUR_VORGABEN, RASSE_VORGABEN } from '../daten/vorgaben.js';
-import { KULTUR_VARIANTEN, WELTLICH_KULTUREN } from '../daten/kulturvarianten.js';
+import { KULTUR_VARIANTEN, PFLICHT, WELTLICH_KULTUREN } from '../daten/kulturvarianten.js';
 import { PROFESSION_VORGABEN } from '../daten/professionsvorgaben.js';
 import { ZAUBERZEICHEN, zeichenSF } from '../daten/zauberzeichen.js';
 import { ELF5, ELF5_KULTUR, ZAUBERKAUF, ZAUBERKAUF_ELFEN, ZAUBERKAUF_KULTUR, ZAUBERKAUF_PROF, ZAUBERKAUF_SPALTE, ZAUBERKAUF_VARIANTE } from '../daten/zauberkauf.js';
@@ -1000,13 +1000,34 @@ function effektZeilen(e, k) {
 }
 // --- 1.161: Varianten der elfischen Kulturen, verweltlichte Elfen, Wanderer (WdH S. 76 f., 81, 166) ---
 const kulturVarianten = (h) => KULTUR_VARIANTEN[h?.kultur] ?? [],
-  kulturVariante = (h) => kulturVarianten(h).find((v) => v.n === h?.ers?.kvar) ?? null,
+  // 1.162: bis 1.161 stand hier ein einzelner Name
+  kulturGewaehlt = (h) => ((n) => kulturVarianten(h).filter((v) => n.includes(v.n)))([].concat(h?.ers?.kvar ?? [])),
+  /** Alle gewählten Varianten zu einer zusammengefasst */
+  kulturVariante = (h) => {
+    let l = kulturGewaehlt(h);
+    if (l.length < 2) return l[0] ?? null;
+    let su = (k) => l.reduce((a, v) => a + (v[k] ?? 0), 0), li = (k) => l.flatMap((v) => v[k] ?? []), eig = {};
+    for (let v of l) for (let [k, x] of Object.entries(v.eig ?? {})) eig[k] = (eig[k] ?? 0) + x;
+    return { n: l.map((v) => v.n).join(`, `), gp: su(`gp`), lep: su(`lep`), aup: su(`aup`), mr: su(`mr`), eig, sfWahlWeg: su(`sfWahlWeg`), soMin: l.find((v) => v.soMin != null)?.soMin, soMax: l.find((v) => v.soMax != null)?.soMax,
+      ...Object.fromEntries([`tal`, `talWeg`, `vn`, `vnWeg`, `sonst`, `sf`, `sfWeg`, `sfWahl`, `sfVerb`, `sfVerbWeg`, `leit`, `leitWeg`, `zauber`].map((k) => [k, li(k)])) };
+  },
+  /** Gruppen, aus denen noch gewählt werden muss (Kaste, Stamm, Geschlecht) */
+  kulturOffen = (h) => PFLICHT.filter((g) => kulturVarianten(h).some((v) => v.g === g) && !kulturGewaehlt(h).some((v) => v.g === g)),
+  /** Variante an- oder abwählen; je Gruppe eine, frei kombinierbare (`mehr`) nebeneinander */
+  kulturWaehlen = (h, n) => {
+    let v = kulturVarianten(h).find((x) => x.n === n), l = kulturGewaehlt(h);
+    l = l.includes(v) ? l.filter((x) => x !== v) : [...l.filter((x) => (x.g ?? ``) !== (v.g ?? ``) || (x.mehr && v.mehr)), v];
+    l.length ? (h.ers.kvar = l.map((x) => x.n)) : delete h.ers.kvar;
+  },
   weltlichMoeglich = (h) => WELTLICH_KULTUREN.includes(h?.kultur),
   weltlich = (h) => !!h?.ers?.weltlich && weltlichMoeglich(h);
 /** Grundwerte der Kultur samt Variante */
 function kulturVon(h) {
   let k = hn.get(h?.kultur), v = kulturVariante(h), w = weltlich(h);
-  return !k || (!v && !w) ? k : { ...k, gp: k.gp + (v?.gp ?? 0) + (w ? 5 : 0), mr: k.mr - (w ? 1 : 0), asp: w ? -3 : 0 };
+  return !k || (!v && !w) ? k : {
+    ...k, gp: k.gp + (v?.gp ?? 0) + (w ? 5 : 0), lep: k.lep + (v?.lep ?? 0), aup: k.aup + (v?.aup ?? 0), mr: k.mr + (v?.mr ?? 0) - (w ? 1 : 0), asp: w ? -3 : 0,
+    eig: v?.eig ? Object.fromEntries(Object.entries(k.eig).map(([e, n]) => [e, n + (v.eig[e] ?? 0)])) : k.eig, soMin: v?.soMin ?? k.soMin, soMax: v?.soMax ?? k.soMax,
+  };
 }
 function kulturName(h) {
   let z = [kulturVariante(h)?.n, weltlich(h) && `verweltlicht`].filter(Boolean);
@@ -1019,14 +1040,15 @@ function kulturVorgaben(h) {
   let weg = [...(v?.vnWeg ?? []), ...(weltlich(h) ? [`Elfische Weltsicht`, `Große Meditation`, `Regeneration I`] : [])],
     f = (l) => (l ?? []).filter(([n]) => !weg.includes(n));
   return {
-    ...d, vn: [...f(d.vn), ...(v?.vn ?? [])], sonst: f(d.sonst), sfVerb: f(d.sfVerb),
-    sf: f(d.sf).filter(([n]) => !(v?.gelaendeWahl && n === `Geländekunde`)),
-    sfWahl: [...(d.sfWahl ?? []), ...(v?.gelaendeWahl ? [v.gelaendeWahl.map((g) => [`Geländekunde`, g])] : [])],
+    ...d, vn: [...f(d.vn), ...(v?.vn ?? [])], sonst: [...f(d.sonst), ...(v?.sonst ?? [])],
+    sfVerb: [...f(d.sfVerb).filter(([n]) => !v?.sfVerbWeg?.includes(n)), ...(v?.sfVerb ?? [])],
+    sf: [...f(d.sf).filter(([n]) => !v?.sfWeg?.includes(n)), ...(v?.sf ?? [])],
+    sfWahl: [...(v?.sfWahlWeg ? [] : (d.sfWahl ?? [])), ...(v?.sfWahl ?? [])],
   };
 }
 function leitKultur(h) {
   let d = LEIT_KULTUR[h?.kultur], v = kulturVariante(h);
-  return !d || !v ? d : { ...d, l: [...d.l.filter((n) => !v.leitWeg?.includes(n)), ...(v.leit ?? [])], gelaende: v.gelaendeWahl?.[h.ers?.rkpWahl?.[`Kultur:sf0`] ?? 0] ?? d.gelaende };
+  return !d || !v ? d : { ...d, l: [...d.l.filter((n) => !v.leitWeg?.includes(n)), ...(v.leit ?? [])], gelaende: v.sfWahl?.[0]?.[h.ers?.rkpWahl?.[`Kultur:sf0`] ?? 0]?.[1] ?? d.gelaende };
 }
 /** Talentzeilen zu den Zeilen eines Pakets dazurechnen; gleiche Talente werden eine Zeile */
 function zeilenDazu(zeilen, dazu = [], weg = []) {
@@ -1796,7 +1818,7 @@ function rkpAnwenden(h) {
 }
 function rkpSchluessel(h) {
   // die Kennung der Vorgaben sorgt dafür, dass halbfertige Elfen neue Vorgaben bekommen
-  return `${LEIT_KULTUR[h.kultur] ? `v160|` : ``}${[kulturVariante(h)?.n, weltlich(h) && `W`, istWanderer(h) && `Wanderer`].filter(Boolean).map((x) => `${x}|`).join(``)}${h.rasse}|${h.kultur}|${h.profession}|${JSON.stringify(h.ers?.rkpWahl ?? {})}|${JSON.stringify(h.ers?.rkpFrei ?? {})}${handwerkArt(h.profession) ? `|${JSON.stringify(h.ers?.handwerk ?? {})}` : ``}`;
+  return `${LEIT_KULTUR[h.kultur] ? `v160|` : ``}${h.kultur ? `v162|` : ``}${[kulturVariante(h)?.n, weltlich(h) && `W`, istWanderer(h) && `Wanderer`].filter(Boolean).map((x) => `${x}|`).join(``)}${h.rasse}|${h.kultur}|${h.profession}|${JSON.stringify(h.ers?.rkpWahl ?? {})}|${JSON.stringify(h.ers?.rkpFrei ?? {})}${handwerkArt(h.profession) ? `|${JSON.stringify(h.ers?.handwerk ?? {})}` : ``}`;
 }
 // 1.96: Vorgaben einer Profession; bei Varianten zusammen mit der Grundprofession (ohne, was die Variante ersetzt)
 function professionVorgaben(name, tiefe = 0) {
@@ -2178,7 +2200,7 @@ export {
   ritualLernAP,
   sfBezahlt,
   sfErsPreis,
-  ersOeffnen, kulturVarianten, kulturVariante, weltlichMoeglich, weltlich, kulturVon, kulturName, kulturZeilen, zeilenDazu, elfProfessionen, istWanderer, professionName,
+  ersOeffnen, kulturVarianten, kulturGewaehlt, kulturOffen, kulturWaehlen, kulturVariante, weltlichMoeglich, weltlich, kulturVon, kulturName, kulturZeilen, zeilenDazu, elfProfessionen, istWanderer, professionName,
   weltsicht,
   leitWahl,
   leitStatus,

@@ -2985,3 +2985,12 @@ body:has(.kampf-abfragen > *) .meldung { top: calc(env(safe-area-inset-top) + 8p
 .seg-rollen { overflow-x: auto; scrollbar-width: none; }
 .seg-rollen::-webkit-scrollbar { display: none; }
 .seg-rollen .seg { min-width: max-content; width: 100%; }
+
+/* 1.162: Handy quer – Leisten flacher, damit für Inhalt und Fenster Platz bleibt */
+@media (orientation: landscape) and (max-height: 480px) and (min-width: 560px) {
+  nav.bottom button { flex-direction: row; justify-content: center; gap: 8px; min-height: 44px; padding-block: 4px; }
+  .topbar { padding-block: 4px; }
+  .topbar .avatar, .topbar img { max-height: 36px; max-width: 36px; }
+  .sheet { padding-top: 6px; max-height: 96vh; }
+}
+.zone-alle-weg { height: auto !important; min-height: 30px; line-height: 1.2; }
