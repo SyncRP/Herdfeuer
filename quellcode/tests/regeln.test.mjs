@@ -2380,3 +2380,25 @@ test('1.160: Prüfrunde – Erstattung alter Elfen, Wiederöffnen, Aufschlag je 
   assert.deepEqual(r.e, [0, 2, 10, 2]); assert.deepEqual(r.reps, []); assert.deepEqual(r.v, [3, 'Wald']);
   assert.doesNotMatch(r.t, /12 SP/);
 });
+
+test('1.162.1: Ohne Netz startet die App und hat die Pakete der Erschaffung, auch wenn sie nie geöffnet waren', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 839 } });
+  const p = await ctx.newPage();
+  await p.goto(`http://localhost:${port}/?test`);
+  await p.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    for (let i = 0; i < 60; i++) {
+      const k = (await caches.keys()).find((x) => x.includes('precache'));
+      if (k && (await (await caches.open(k)).keys()).some((r) => r.url.includes('wdh-rk'))) return;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  });
+  await p.reload();
+  await ctx.setOffline(true);
+  await p.reload();
+  await p.getByText('Als Spieler').waitFor();
+  // Quelle prüfen: die Antwort kommt vom Offline-Dienst, nicht vom Testserver
+  const r = await p.evaluate(async () => { const e = await Promise.all(['wdh-rk-3', 'wdh-pakete-2', 'wdh-farben-2'].map((n) => caches.match(`daten/${n}.json`, { ignoreSearch: true }).then((x) => !!x))); return [!!navigator.serviceWorker.controller, ...e, ...(await Promise.all(['wdh-rk-3', 'wdh-pakete-2', 'wdh-farben-2'].map((n) => fetch(`daten/${n}.json`).then((x) => x.ok, () => false))))]; });
+  await ctx.close();
+  assert.deepEqual(r, [true, true, true, true, true, true, true]);
+});
