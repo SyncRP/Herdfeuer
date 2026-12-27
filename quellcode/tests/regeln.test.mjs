@@ -2495,3 +2495,51 @@ test('1.165: Tiere erziehen und ausbilden (ZBA S. 17–20)', async () => {
   assert.deepEqual([r.k.lepMax, r.k.pa, r.k.ini, r.k.gs, r.k.at[0].at, r.k.at[0].tp, r.k.ausb], [29, 8, '9+1W6', '12', 12, '1W6+3', ['Kampftier']]);
   assert.deepEqual(r.w.sort(), ['Jagdtier', 'Kampftier', 'Suchtier', 'Tragetier', 'Wachtier'].sort());
 });
+
+test('1.166: Einlesen – ausgefülltes Heldendokument (PDF-Formular) und eigener Excel-Bogen', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, o = {}, f = [];
+    for (const [k, v] of Object.entries({ Mut: 13, Klugheit: 12, Intuition: 14, Charisma: 12, Fingerfertigkeit: 13, Gewandtheit: 13, Konstitution: 12, 'Körperkraft': 13 })) f.push([k, String(v)]);
+    f.push(['Name', 'Testa'], ['Rasse', 'Mittelländer'], ['Profession', 'Jäger, Kundschafter'], ['Grösse', '90 Finger (181 cm)'], ['Lebensenergie', '30'], ['Karmaenergie', '11'], ['Karmaenergie (Start)', '0'], ['Gesamt', '3000'], ['Guthaben', '50'],
+      ['Vorteile & Nachteile 1', 'Begabung für [Talent] Bogen; Breitgefächerte Bildung; Angst vor Spinnen: 5'], ['Vorteile & Nachteile 2', 'Prinzipientreu: 6 (Ehre); Neugierig: 7; Quatschwort'], ['Sonderfertigkeiten (ausser Kampf) 1', 'Waldkundig; Kulturkunde (Nivesen)'],
+      ['Fernkampf (Sonderfertigkeiten) 1', 'Talentspezialisierung Bogen (Langbogen); Waffenmeister (Langbogen)'], ['Ausweichen I', 'Yes'], ['Magische Sonderfertigkeiten.1', 'Eiserner Wille 2'],
+      ['Körperliche Talente (TaW) 6.1', '6'], ['Körperliche Talente (TaW) 6.2', '9'], ['Wissenstalente (TaW) 1.1', '3'], ['Handwerkliche Talente 12', 'Heilkunde: Gift (MU•KL•IN)'], ['Handwerkliche Talente (TaW) 12.1', '3'],
+      ['Kampftechniken 7', 'Bogen (Langbogen)'], ['Kampftechniken (TaW) 7.1', '12'], ['Kampftechniken (TaW) 1.1', '4'], ['Kampftechniken (AT) 1', '12'], ['Kampftechniken (PA) 1', '10'],
+      ['Sprachen & Schriften 1', 'Garethi'], ['Sprachen und Schriften (TaW) 1.1', '8'], ['Sprachen & Schriften 2', 'Tulamydia (Sprache) / Tulamydia (Schrift)'], ['Sprachen und Schriften (TaW) 2.1', '6/4'],
+      ['Zaubername 1.0', 'Exposami Lebenskraft'], ['ZfW 1a.0', '4'], ['ZfW 1b.0', '11'], ['Hauszauber 1.0', 'A'], ['Repräsentation 1.0', 'Mag'], ['Zaubername 2.1', 'Frigifaxius Eisstrahl'], ['ZfW 2a.1', '3'],
+      ['Fernkampfwaffe 1', 'Langbogen (J)'], ['Fernkampfwaffe (TP) 1', '1W+6'], ['Rüstungsstück 1', 'Lederhelm'], ['Rüstungsstück (RS) 1', '1'], ['RS (Kopf)', '2'], ['RS (Oberkörper)', '5'], ['RS (Rücken)', '6'], ['RS (Unterleib)', '4'], ['BE', '3'], ['Dukaten 1', '12'], ['Kampfreflexe', 'Off']);
+    const x = H.impLeer(); o.ok = H.impFormular(x, f); o.nein = H.impFormular(H.impLeer(), [['Titel', 'x']]);
+    const h = H.heldAusImport(x);
+    o.a = [h.profession, h.prof2.name, h.groesse, h.geweiht, h.ap.gesamt - h.ap.ausgegeben, x.nicht.map((y) => y.text), h.ers.mutter];
+    o.vn = [h.vn['Begabung für [Talent]'].ziel, h.vn.Spinnenangst.stufe, h.vn.Prinzipientreue, h.vn.Neugier.stufe];
+    o.sf = Object.keys(h.sf).filter((k) => /Eiserner|Gelände|Waffenmeister|Ausweichen|reflexe/.test(k)).sort(); o.wm = [h.kampf.wms.waffe, h.sf['Geländekunde'].ziel, h.kampf.fk[0].spez, h.kampf.fk[0].tp];
+    o.tal = [h.talente.Selbstbeherrschung.taw, h.talente['Götter/Kulte'].taw, h.talente['Heilkunde Gift'].taw, h.talente['Sprachen kennen: Tulamidya'].taw, h.talente['Lesen/Schreiben: Tulamidya'].taw];
+    o.kt = [h.kampf.talente.Bogen, h.kampf.talente.Dolche]; o.zau = [h.zauber['Exposami Lebenskraft'], h.zauber.Frigifaxius?.zfw, h.magie.reps]; o.rs = [h.kampf.ruestung[0].rs, h.kampf.ruestung[0].be, h.verw.geld.D];
+    // Excel mit Tierblock, Zonen-RS, Geld als Spaltenkopf, Ausrüstungsliste, mehrzeiligen Listen
+    const e = H.impTabellen([
+      { name: 'Steigern', zeilen: [['Kosten', 'AP', 4000], [null, 'AP*', 120]] }, { name: 'NPC', zeilen: [['Profession', 'Wer weiß das']] },
+      { name: 'Kampf', zeilen: [['MU', 'KL', 'IN', 'CH', 'FF', 'GE', 'KO', 'KK'], [13, 12, 14, 12, 13, 13, 12, 13], [],
+        [null, null, null, 'Nahkampfwaffen', 'TYP/eBE', 'DK', 'TP', 'TP/KK', 'INI', 'WM'], ['AsP:', 40, null, 'Dolch', 'Do', 'H', '1W+1', '12/5', 0, '0/-1'], [],
+        ['Kopf:', 2], ['Br/Rü:', '5/6'], ['Bauch:', 4], ['BE:', 3], [], ['Kampfsonderfertigkeiten:\nAusweichen 2: Ausweichen +6\nKampfreflexe: +4 INI'], [],
+        ['Wolf Rex:'], [null, 'INI:', '9+1W6', 'PA:', 7, 'LeP:', 23], [null, 'RS:', 2, 'KO:', 11], ['Biss:', 'DK:', 'H', 'AT:', 10, 'TP:', '1W6+3'], [null, 'GS:', 12, 'AuP:', 100, 'MR:', 1]] },
+      { name: 'Zauber', zeilen: [['Sonderfertigkeiten:\n-Eiserner Wille 1 (+3 MR bei Einfluss, Herrschaft)\n-Aurapanzer (Schutz = MR)'], ['Zaubername', 'ZfW', 'Rep', 'H'], ['Odem Arcanum', 5, 'Mag', 'A']] },
+      { name: 'Talente', zeilen: [['Handwerk', 'TaW'], ['Heilkunde: Wunden', 7], ['Kräuter suchen', 5], [], ['Sprache (A)', 'TaW'], ['Zelemia', 2], [], ['Schrift (A)', 'TaW'], ['Kusliker Zeichen', 6]] },
+      { name: 'Inventar', zeilen: [['Dukaten', 'Silbertaler', 'Heller'], [20, 5, 0], ['Ausrüstung', 'Anzahl'], ['Seil', 2], ['Heiltrank', 0], ['Erz', '2,5 Stein']] }]);
+    const k = H.heldAusImport(e);
+    o.e = [e.ap, e.apFrei, e.aup, e.asp, e.profession, e.waffen.map((w) => [w.n, w.tp]), e.ruestung[0].zonen, e.ruestung[0].be];
+    o.sfE = Object.keys(k.sf).sort(); o.begl = k.begleiter.map((b) => [b.name, b.lep, b.at[0].n, b.at[0].at, b.gs]); o.zE = [k.zauber['Odem Arcanum'], k.magie.reps];
+    o.tE = [k.talente['Heilkunde Wunden'].taw, k.talente['Sprachen kennen: Zelemja'].taw, k.talente['Lesen/Schreiben: Kusliker Zeichen'].taw]; o.geld = [k.verw.geld.D, k.verw.geld.S]; o.inv = k.verw.inventar.map((q) => [q.name, q.anzahl]); o.nE = e.nicht.map((q) => q.text);
+    const s = H.neuerHeld(); o.kk = [H.sfAP(s, 'Kulturkunde')]; s.vn['Soziale Anpassungsfähigkeit'] = {}; o.kk.push(H.sfAP(s, 'Kulturkunde')); s.sf['Nandusgefälliges Wissen'] = {}; o.kk.push(H.sfAP(s, 'Kulturkunde'));
+    return o;
+  });
+  assert.equal(r.ok, true); assert.equal(r.nein, false);
+  assert.deepEqual(r.a, ['Jäger', 'Kundschafter', '1,81', false, 50, ['Quatschwort'], 'Garethi']);
+  assert.deepEqual(r.vn, ['Bogen', 5, { stufe: 6, ziel: 'Ehre' }, 7]);
+  assert.deepEqual(r.sf, ['Ausweichen I', 'Eiserner Wille I', 'Eiserner Wille II', 'Geländekunde', 'Waffenmeister']); assert.deepEqual(r.wm, ['Langbogen', 'Wald', true, '1W6+6']);
+  assert.deepEqual(r.tal, [9, 3, 3, 6, 4]); assert.deepEqual(r.kt, [{ taw: 12, at: 12 }, { taw: 4, at: 4 }]);
+  assert.deepEqual(r.zau, [{ zfw: 11, hauszauber: true }, 3, ['Mag']]); assert.deepEqual(r.rs, [[2, 5, 6, 4, 0, 0, 0, 0], 3, 12]);
+  assert.deepEqual(r.e, [4000, 120, null, 40, '', [['Dolch', '1W6+1']], [2, 5, 6, 4, 0, 0, 0, 0], 3]);
+  assert.deepEqual(r.sfE, ['Aurapanzer', 'Ausweichen I', 'Ausweichen II', 'Eiserner Wille I', 'Kampfreflexe']); assert.deepEqual(r.begl, [['Wolf Rex', 23, 'Biss', 10, '12']]);
+  assert.deepEqual(r.zE, [{ zfw: 5, hauszauber: true }, ['Mag']]); assert.deepEqual(r.tE, [7, 2, 6]); assert.deepEqual(r.geld, [20, 5]); assert.deepEqual(r.inv, [['Seil', 2], ['Erz', 1]]); assert.deepEqual(r.nE, ['Blatt „NPC“ (Notizen)']);
+  assert.deepEqual(r.kk, [150, 75, 40]);
+});

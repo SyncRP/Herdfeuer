@@ -638,8 +638,8 @@ function impProf2Vorteil(r, text) {
 }
 
 function impTp(text) {
-  let m = /(\d?)\s*[Ww]\s*(6|20)\s*(?:([+-])\s*(\d{1,2}))?/.exec(String(text ?? ``));
-  return m ? `${m[1] || 1}W${m[2]}${m[3] ? m[3] + m[4] : ``}` : null;
+  let m = /(\d?)\s*[Ww]\s*(6|20)?\s*(?:([+\-−])\s*(\d{1,2}))?/.exec(String(text ?? ``));
+  return m ? `${m[1] || 1}W${m[2] ?? 6}${m[3] ? m[3] + m[4] : ``}` : null;
 }
 
 function impWaffeMerken(r, name, kat, werte = {}) {
@@ -651,11 +651,15 @@ function impWaffeMerken(r, name, kat, werte = {}) {
 
 // Text einer Zelle/Zeile einem bekannten Namen zuordnen
 function impFinde(text, arten) {
-  let roh = String(text ?? ``).split(/[(:\[]/)[0],
-    k = impNorm(roh);
-  if (k.length < 3) return null;
-  let { idx, liste } = impIndex(),
+  let ganz = String(text ?? ``).split(`*`)[0],
+    { idx, liste } = impIndex(),
+    // 1.166: „Heilkunde: Wunden“ steht mit Doppelpunkt auf vielen Bögen
+    v = idx.get(impNorm(ganz));
+  if (v && (!arten || arten.includes(v[0]))) return v;
+  let roh = ganz.split(/[(:\[]/)[0],
+    k = impNorm(roh),
     t = idx.get(k);
+  if (k.length < 3) return null;
   if (t && (!arten || arten.includes(t[0]))) return t;
   if (k.length < 6) return null;
   let best = null,
@@ -666,11 +670,24 @@ function impFinde(text, arten) {
     let d = impLev(k, n);
     d < bd && ((bd = d), (best = v));
   }
-  return bd <= (k.length > 10 ? 2 : 1) ? best : null;
+  if (bd <= (k.length > 10 ? 2 : 1)) return best;
+  // 1.166: „Frigifaxius Eisstrahl“ – das erste Wort steht im Katalog
+  if (!arten || arten.includes(`zau`)) {
+    let e = impNorm(roh.trim().split(/\s+/)[0]), q = e.length >= 7 && e !== k && idx.get(e);
+    if (q && q[0] === `zau`) return q;
+  }
+  // 1.166: abgeschnittene oder verschriebene Zaubernamen am Anfang bzw. am ersten Wort erkennen
+  if (arten?.length === 1 && arten[0] === `zau`) {
+    let erst = impNorm(roh.trim().split(/\s+/)[0]),
+      tr = liste.filter(([n, v]) => v[0] === `zau` && (k.length >= 10 && n.startsWith(k)));
+    if (tr.length) return tr[0][1];
+    if (erst.length >= 7) for (let [n, v] of liste) if (v[0] === `zau` && impLev(erst, impNorm(v[1].split(/[\s,!]/)[0])) <= 2 && n) return v;
+  }
+  return null;
 }
 
 /** 1.165: steht der Name genau so im Katalog, oder war es nur ein ähnlicher? */
-const impGenau = (text) => impIndex().idx.has(impNorm(String(text ?? ``).split(/[(:\[]/)[0]));
+const impGenau = (text) => impIndex().idx.has(impNorm(String(text ?? ``).split(`*`)[0])) || impIndex().idx.has(impNorm(String(text ?? ``).split(/[(:\[*]/)[0]));
 /** Zeile vom Bogen, zu der die App nichts kennt – für den Abgleich nach dem Einlesen */
 function impNicht(r, art, text, wert = ``) {
   let t = String(text ?? ``).replace(/\s+/g, ` `).trim().slice(0, 80);
@@ -700,9 +717,10 @@ function impAngabe(r, label, wert) {
 }
 /** „Merkmalskenntnis: Hellsicht“, „Kulturkunde (Orks)“, „Liturgie: …“, „Repräsentation: Magier“ */
 function impSonderform(r, name) {
-  let m = /^(Liturgie|Repräsentation|Merkmalskenntnis|Kulturkunde|Ortskenntnis|Geländekunde|Akklimatisierung|Runenkunde|Talentspezialisierung|Zauberspezialisierung)\s*[:(]?\s*(.+?)\)?$/i.exec(String(name ?? ``).trim());
+  let m = /^(Liturgie|Repräsentation|Merkmalsk[a-zß]+|Kulturkunde|Ortskenntnis|Geländekunde|Akklimatisierung|Runenkunde|Talentspezialisierung|Zauberspezialisierung)\s*[:(]?\s*(.+?)\)?$/i.exec(String(name ?? ``).trim());
   if (!m || !m[2]) return !1;
-  let art = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase(), ziel = m[2].trim();
+  let art = /^merkmalsk/i.test(m[1]) ? `Merkmalskenntnis` : m[1][0].toUpperCase() + m[1].slice(1).toLowerCase(), ziel = m[2].trim();
+  /\([^)]*$/.test(ziel) && (ziel += `)`);
   if (art === `Liturgie`) {
     let l = impLit(ziel);
     return l ? (r.lit[l] = !0) : impNicht(r, `lit`, ziel), !0;
@@ -712,8 +730,8 @@ function impSonderform(r, name) {
     return k ? r.reps.includes(k) || r.reps.push(k) : impNicht(r, `sf`, name), !0;
   }
   if (art === `Talentspezialisierung`) {
-    let q = /^(.+?)\s*[(:]\s*(.+?)\)?$/.exec(ziel), f = q && impFinde(q[1], [`tal`]);
-    return f ? r.spez.push([f[1], q[2]]) : impNicht(r, `sf`, name), !0;
+    let q = /^(.+?)\s*[(:]\s*(.+?)\)?$/.exec(ziel), f = q && impFinde(q[1], [`tal`, `kt`]);
+    return f ? (f[0] === `kt` ? r.waffenSpez.push(q[2].replace(/\)+$/, ``)) : r.spez.push([f[1], q[2].replace(/\)+$/, ``)])) : impNicht(r, `sf`, name), !0;
   }
   if (art === `Zauberspezialisierung`) return impNicht(r, `sf`, name), !0;
   if (!sfDaten.has(art)) return !1;
@@ -726,7 +744,7 @@ function impSonderform(r, name) {
   return !0;
 }
 function impLeer() {
-  return { name: ``, geschlecht: ``, rasse: ``, kultur: ``, profession: ``, eig: {}, lep: null, asp: null, kap: null, mr: null, ap: null, tal: {}, kt: {}, zau: {}, vn: {}, sf: {}, waffen: [], ruestung: [], hinweise: [], nicht: [], unsicher: [], lit: {}, aup: null, so: null, alter: ``, groesse: ``, gewicht: ``, haar: ``, augen: ``, mutter: ``, gottheit: ``, lkw: null, reps: [], spez: [], sfZiel: {}, apFrei: null, inv: [], geld: null, quelle: `` };
+  return { name: ``, geschlecht: ``, rasse: ``, kultur: ``, profession: ``, eig: {}, lep: null, asp: null, kap: null, mr: null, ap: null, tal: {}, kt: {}, zau: {}, vn: {}, sf: {}, waffen: [], ruestung: [], hinweise: [], nicht: [], unsicher: [], lit: {}, aup: null, so: null, alter: ``, groesse: ``, gewicht: ``, haar: ``, augen: ``, mutter: ``, gottheit: ``, lkw: null, reps: [], spez: [], sfZiel: {}, apFrei: null, inv: [], geld: null, rituale: [], rk: [], waffenSpez: [], wmWaffe: ``, tiere: [], geschosse: {}, titel: ``, stand: ``, quelle: `` };
 }
 
 function impZahl(v) {

@@ -1950,6 +1950,11 @@ function sfAP(h, name) {
     ap = Math.max(0, ap - Math.max(0, (h.talente?.[`Malen/Zeichnen`]?.taw ?? 0) - 10));
     ap = Math.ceil(ap * (h.vn?.[`Eidetisches Gedächtnis`] ? 0.5 : h.vn?.[`Gutes Gedächtnis`] ? 0.75 : 1) * (h.vn?.[`Akademische Ausbildung (Magier)`] ? 0.75 : 1));
   }
+  // 1.166: Kulturkunde halb so teuer mit Sozialer Anpassungsfähigkeit oder Nandusgefälligem Wissen, 40 AP mit beidem (WdS)
+  if (name === `Kulturkunde`) {
+    let n = [h.vn?.[`Soziale Anpassungsfähigkeit`], h.sf?.[`Nandusgefälliges Wissen`]].filter(Boolean).length;
+    if (n) return n === 2 ? 40 : Math.ceil(ap / 2);
+  }
   return sfVerbilligt(h, name) ? Math.ceil(ap / 2) : leitSF(h, name) ? ap : Math.ceil(ap * 1.5);
 }
 /** 1.160: Was für eine SF bezahlt ist: der gebuchte Betrag, sonst der frühere Preis ohne den Aufschlag der Elfischen Weltsicht */

@@ -34,6 +34,7 @@ export function importAbgleich(h) {
   }
   // Angaben, die weder auf dem Bogen standen noch inzwischen nachgetragen sind
   let f = (text, schritt = ``) => fehlt.push([text, schritt]);
+  /^Eingelesener Held$/.test(h.name) && f(`Name des Helden`, `grund`);
   !h.rasse && f(i.gelesen?.rasse ? `Rasse: „${i.gelesen.rasse}“ kennt die App nicht` : `Rasse`, `herkunft`);
   !h.kultur && f(i.gelesen?.kultur ? `Kultur: „${i.gelesen.kultur}“ kennt die App nicht` : `Kultur`, `herkunft`);
   !h.profession && f(i.gelesen?.profession ? `Profession: „${i.gelesen.profession}“ kennt die App nicht` : `Profession`, `herkunft`);
@@ -56,11 +57,13 @@ export function importAbgleich(h) {
   h.geweiht && !Object.keys(h.liturgien ?? {}).length && f(`Liturgien (keine erkannt)`, `seite:magie`);
   !Object.keys(h.talente ?? {}).some((k) => talentDaten.get(k)?.gruppe !== `Sprachen` && (h.talente[k]?.taw ?? 0) !== 0) && f(`Talentwerte (keine erkannt)`, `seite:tal`);
   !Object.values(h.kampf.talente).some((t) => t.taw > 0) && f(`Kampftalente (keine erkannt)`, `seite:kampf`);
-  Object.entries(i.kt ?? {}).some(([k, x]) => x.at == null && h.kampf.talente[k]?.taw > 0) && !i.ktOk && f(`Verteilung auf AT und PA (von der App je zur Hälfte gesetzt)`, `seite:kampf`);
+  let geteilt = i.ktOk ? [] : Object.entries(i.kt ?? {}).filter(([k, x]) => x.at == null && !x.fk && h.kampf.talente[k]?.taw > 0).map(([k]) => k);
+  geteilt.length && f(`Verteilung auf AT und PA bei ${geteilt.slice(0, 4).join(`, `)}${geteilt.length > 4 ? ` und ${geteilt.length - 4} weiteren` : ``} (von der App je zur Hälfte gesetzt)`, `seite:kampf`);
   !h.kampf.nk.length && !h.kampf.fk.length && f(`Waffen`, `waffen`);
   !h.kampf.ruestung.length && f(`Rüstung`, `waffen`);
   for (let x of h.kampf.nk) /^Eingelesen/.test(x.notiz ?? ``) && !(i.kat ?? []).includes(x.name) && f(`${x.name}: steht nicht im Arsenal, fehlende Werte sind Standard`, `seite:kampf`);
   !(b.lep > 0) && f(`LeP (nur Grundwert, ohne Zukauf)`, `werte`);
+  !(b.aup > 0) && f(`AuP (nur Grundwert, ohne Zukauf)`, `werte`);
   i.ap == null && !(h.ap.gesamt > 0) && f(`Abenteuerpunkte`, `seite:held`);
   !(h.verw?.inventar ?? []).length && f(`Ausrüstung und Inventar`, `seite:inv`);
   let g = h.verw?.geld ?? {};

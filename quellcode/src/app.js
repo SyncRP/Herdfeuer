@@ -30,6 +30,8 @@ import { mehrereWort, mehrereEins, mehrereFrage, kostenMehrere, festeKosten, kat
 import { waffenlosFolge } from './kern/kampf.js';
 import { trefferAuf as trefferAufKern } from './kern/gegner.js';
 import { impEigSetzen } from './seiten/einlesen.js';
+import { impFormular } from './seiten/bogenlesen.js';
+import { impLeer } from './seiten/meister.js';
 import { ODUN } from './daten/odun.js';
 import { RITUALE, ritualVon, ritualKosten } from './daten/rituale.js';
 import { ZAUBER_VARIANTEN } from './daten/zaubervarianten.js';
@@ -8570,6 +8572,10 @@ function impIndex() {
   for (let [a, n] of x) add(impNorm(n), [a, n]);
   // 1.159: Zauberzeichen auch ohne „Zauberrune“ oder „Arkanoglyphe“ davor
   for (let z of ZAUBERZEICHEN) for (let n of [z.n, `Zauberzeichen ${z.n}`, `Runenkunde ${z.n}`]) add(impNorm(n), [`sf`, zeichenSF(z)]);
+  // 1.166: übliche Schreibweisen auf Bögen
+  for (let [k, a, n] of [[`Geografie`, `tal`, `Geographie`], [`Götter und Kulte`, `tal`, `Götter/Kulte`], [`Sagen und Legenden`, `tal`, `Sagen/Legenden`], [`Fahrzeug lenken`, `tal`, `Fahrzeuge Lenken`], [`Grobschmid`, `tal`, `Grobschmied`], [`Alchemie`, `tal`, `Alchimie`], [`Brettspiel`, `tal`, `Brett-/Kartenspiel`], [`Fischen`, `tal`, `Fischen/Angeln`], [`Fesseln`, `tal`, `Fesseln/Entfesseln`], [`Malen`, `tal`, `Malen/Zeichnen`], [`Gerben`, `tal`, `Gerber/Kürschner`],
+    [`Neugierig`, `vn`, `Neugier`], [`Prinzipientreu`, `vn`, `Prinzipientreue`], [`Verpflichtung`, `vn`, `Verpflichtungen`], [`Goldgierig`, `vn`, `Goldgier`], [`Eitel`, `vn`, `Eitelkeit`], [`Arrogant`, `vn`, `Arroganz`], [`Jähzornig`, `vn`, `Jähzorn`], [`Abergläubisch`, `vn`, `Aberglaube`], [`Rachsüchtig`, `vn`, `Rachsucht`], [`Neidisch`, `vn`, `Neid`], [`Geizig`, `vn`, `Geiz`], [`Angst vor Spinnen`, `vn`, `Spinnenangst`], [`Angst vor Toten`, `vn`, `Totenangst`], [`Angst vor Dunkelheit`, `vn`, `Dunkelangst`], [`Angst vor Wasser`, `vn`, `Meeresangst`], [`Hautfarbe Albino`, `vn`, `Albino`]])
+    ({ tal: talentDaten, vn: vnDaten })[a].has(n) && add(impNorm(k), [a, n]);
   for (let [a, n] of x) a === `zau` && add(impNorm(n.split(/[\s,!]/)[0]), [a, n]);
   return (_impIndex = { idx, liste: [...idx.entries()] });
 }
@@ -10610,7 +10616,7 @@ var Rm = document.getElementById(`app`);
     rundeFolgen,
     spaltenAnteil,
     // 1.142: Gegner und Kampfbedingungen
-    ...gegnerKern, ...tierKern, importAbgleich, abgleichOffen, TALENT_DATEN, ersatzFuer, ERSATZ_TALENTE, rossSperre, niederreitTP, kartenAbgleich, kartenOnline, karteVergessen,
+    ...gegnerKern, ...tierKern, importAbgleich, impFormular, impLeer, abgleichOffen, TALENT_DATEN, ersatzFuer, ERSATZ_TALENTE, rossSperre, niederreitTP, kartenAbgleich, kartenOnline, karteVergessen,
     schadenSymbol,
     begl: beglKern,
     lageUebernehmen,

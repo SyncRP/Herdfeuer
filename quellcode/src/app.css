@@ -2796,15 +2796,16 @@ main:has(.m-spalten:not(.eine)) { padding-bottom: 0; }
 .sp-reiter .tisch-reiter button { flex: 1 1 0; min-width: 0; }
 .sp-reiter .tisch-reiter button > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sp-kopf .icon-btn { flex: none; background: var(--surface2); }
-/* schmale Spalte: nur der aktive Reiter behält seinen Namen, alle bleiben sichtbar */
+/* 1.166: schmale Spalte – die Reiter stehen in zwei Reihen, damit jeder seinen Namen behält */
 @container (max-width: 430px) {
-  .sp-reiter .tisch-reiter:has(> :nth-child(8)) button:not(.on) > span:last-child:not(.tr-ic) { display: none; }
-  .sp-reiter .tisch-reiter:has(> :nth-child(8)) button.on { flex: 1.8 1 0; }
   .sp-reiter .tisch-reiter button { font-size: var(--fs-mini); }
+  .sp-reiter .tisch-reiter:has(> :nth-child(8)) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container (max-width: 500px) {
+  .sp-reiter .tisch-reiter:has(> :nth-child(9)) { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 @container (max-width: 340px) {
-  .sp-reiter .tisch-reiter button:not(.on) > span:last-child:not(.tr-ic) { display: none; }
-  .sp-reiter .tisch-reiter button.on { flex: 1.8 1 0; }
+  .sp-reiter .tisch-reiter:has(> :nth-child(5)):not(:has(> :nth-child(8))) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .m-spalten:not(.eine) .hud-mitte:not(.ohne-figur) { grid-template-columns: min(44%, 220px) minmax(0, 1fr); }
 .m-spalten:not(.eine) .char-reiter { margin-inline: 0; padding-inline: 0; }
@@ -3062,3 +3063,5 @@ body:has(main.im-assistent):not(:has(.sheet)) .meldung { top: auto; bottom: calc
 @media (max-height: 640px) and (min-width: 700px) {
   @container karte (max-width: 559px) { .hex-buehne .kw-verlauf ~ .hex-zoom { top: 6px; right: auto; left: 6px; } }
 }
+/* 1.166: Wirkung ohne feste Werte – Zeile zum Aufklappen */
+.freie-wirkung > .klapp { display: flex; width: 100%; align-items: center; gap: 8px; min-height: 44px; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; padding: 0; cursor: pointer; }

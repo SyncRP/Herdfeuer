@@ -1,6 +1,9 @@
 import { anz } from '../kern/text.js';
 import { IMP_ARTEN, abgleichOffen, importAbgleich } from '../kern/importabgleich.js';
 import { kulturVon } from '../kern/werte.js';
+import { impEintrag, zeilenLesen, impSprache, impRk, tierBloecke, impFormular, merkeUnsicher } from './bogenlesen.js';
+import { ritualVon, ritualWerte } from '../daten/rituale.js';
+import { STABZAUBER } from '../daten/stabzauber.js';
 // Herdfeuer – Oberfläche: einlesen (seit 1.93.4 aus app.js ausgelagert)
 import {
   $l,
@@ -79,35 +82,41 @@ import {
 } from './talente.js';
 
 // 1.165: Listen von Vor-/Nachteilen, SF und Liturgien, auch mehrere Einträge in einer Zelle oder Zeile
-const LISTEN_KOPF = /^(Vor-?\s*(?:und|\/|&)\s*Nachteile|Vorteile|Nachteile|Sonderfertigkeiten|Liturgien)\s*(?::|$)/i,
+const LISTEN_KOPF = /^(?:Magische|Allgemeine|Profane|Karmale|Kampf-?)?\s*(Vor-?\s*(?:und|\/|&)\s*Nachteile|Vorteile|Nachteile|Sonderfertigkeiten|Liturgien)\s*(?::|$)/i,
   listenArt = (t) => (/^lit/i.test(t) ? `lit` : /^sonder/i.test(t) ? `sf` : `vn`),
-  merkeUnsicher = (r, gelesen, genommen) => r.unsicher.length < 40 && !r.unsicher.some((x) => x.genommen === genommen) && r.unsicher.push({ gelesen: String(gelesen).trim().slice(0, 60), genommen });
+  // 1.166: Metatalente rechnet die App selbst aus; Blätter mit Notizen, NSC oder Nachschlagetabellen gehören nicht zum Heldenbogen
+  META_ZEILE = /^(Kräuter ?such|Nahrung ?samm|Pflanzen ?such|Ansitzjagd|Pirschjagd|Hetzjagd|Wache ?halten|Speerfischen)/i,
+  NEBENBLATT = /npc|nsc|kalender|verlauf|information|notiz|tagebuch|\||steiger|kosten|tabelle|legende|hilfe/i;
 function listeLesen(r, art, text, stufe = null) {
+  if (/\n/.test(String(text).trim())) return zeilenLesen(r, art, text);
   for (let t of String(text).split(/[,;•]\s*(?![^()]*\))/).map((x) => x.replace(/^[-–\s]+/, ``).trim()).filter(Boolean)) {
-    if (/^(keine?|–|-)$/i.test(t) || impProf2Vorteil(r, t) || impSonderform(r, t)) continue;
+    if (/^(keine?|–|-)$/i.test(t)) continue;
     if (art === `lit`) {
       let l = impLit(t);
       l ? (r.lit[l] = !0) : impNicht(r, `lit`, t);
-      continue;
-    }
-    let ohne = t.replace(/\s*-?\d{1,2}\s*$/, ``),
-      direkt = [...vnDaten.keys()].find((k) => impNorm(k) === impNorm(ohne)),
-      f = direkt ? [`vn`, direkt] : impFinde(ohne, [`vn`, `sf`]),
-      n = stufe ?? (/(\d{1,2})\s*\)?$/.exec(t) ? Number(/(\d{1,2})\s*\)?$/.exec(t)[1]) : null),
-      ziel = /\(([^)\d]{3,})\)/.exec(t)?.[1];
-    if (!f) impNicht(r, art, t, stufe ?? ``);
-    else {
-      r[f[0]][f[1]] = f[0] === `vn` && (n > 0 || ziel) ? { ...(n > 0 && n <= 20 ? { stufe: n } : {}), ...(ziel ? { ziel } : {}) } : !0;
-      f[0] === `sf` && ziel && (r.sfZiel[f[1]] = ziel);
-      direkt || impGenau(ohne) || merkeUnsicher(r, t, f[1]);
-    }
+    } else impEintrag(r, stufe != null && !/\d/.test(t) ? `${t} ${stufe}` : t) || impNicht(r, art, t, stufe ?? ``);
   }
 }
 // Tabellen (Excel): Bezeichnungen suchen und Werte daneben bzw. darunter lesen
 function impTabellen(blaetter) {
   let r = impLeer();
   r.quelle = `Excel`;
-  for (let { name: bn, zeilen: z } of blaetter) {
+  for (let { name: bn, zeilen: z0 } of blaetter) {
+    let z = z0.map((q) => [...(q ?? [])]);
+    // Abenteuerpunkte stehen oft auf einem eigenen Steigerungsblatt
+    for (let q of z.slice(0, 60)) for (let c = 0; c < q.length; c++) {
+      let l = String(q[c] ?? ``).trim(), v = impZahl(q[c + 1]);
+      v !== null && v >= 0 && (/^(AP|AP gesamt|Abenteuerpunkte|Gesamt-?AP)\s*:?$/i.test(l) && r.ap === null && v >= 100 ? (r.ap = v) : /^(AP\s?\*|AP frei|freie AP|AP übrig|Guthaben)\s*:?$/i.test(l) && r.apFrei === null && (r.apFrei = v));
+    }
+    if (blaetter.length > 1 && NEBENBLATT.test(bn ?? ``)) {
+      /npc|nsc|verlauf|notiz|tagebuch/i.test(bn) && z.some((q) => q.some((x) => x != null && x !== ``)) && impNicht(r, `sonst`, `Blatt „${bn}“ (Notizen)`);
+      continue;
+    }
+    tierBloecke(r, z);
+    let sprache = {},
+      inventar = {},
+      letztes = null,
+      zonen = {};
     let kopf = null,
       // 1.165: Wertspalten und Listen je Spalte, damit unbekannte Einträge auffallen
       spalten = {},
@@ -118,8 +127,8 @@ function impTabellen(blaetter) {
       {
         let nz = row.map((c) => impNorm(c)),
           hat = (x) => nz.indexOf(x);
-        if (hat(`tp`) >= 0 && (hat(`tpkk`) >= 0 || hat(`ini`) >= 0 || hat(`wm`) >= 0 || hat(`bf`) >= 0 || hat(`rw`) >= 0 || hat(`reichweite`) >= 0 || hat(`reichweiten`) >= 0)) {
-          kopf = { art: hat(`rw`) >= 0 || hat(`reichweite`) >= 0 || hat(`reichweiten`) >= 0 ? `fk` : `nk`, tp: hat(`tp`), tpkk: hat(`tpkk`), ini: hat(`ini`), wm: hat(`wm`), bf: hat(`bf`) };
+        if (hat(`tp`) >= 0 && (hat(`tpkk`) >= 0 || hat(`ini`) >= 0 || hat(`wm`) >= 0 || hat(`bf`) >= 0 || hat(`rw`) >= 0 || hat(`entfernung`) >= 0 || hat(`entfernungen`) >= 0 || hat(`reichweite`) >= 0 || hat(`reichweiten`) >= 0)) {
+          kopf = { art: hat(`rw`) >= 0 || hat(`reichweite`) >= 0 || hat(`reichweiten`) >= 0 || hat(`entfernung`) >= 0 || hat(`entfernungen`) >= 0 ? `fk` : `nk`, name: row.findIndex((c, q) => q < hat(`tp`) && /waffe|^name|bezeichnung/i.test(String(c ?? ``))), gesch: nz.findIndex((x) => /^anzahlgeschosse|^geschosse|^pfeile/.test(x)), ende: nz.findLastIndex(Boolean), tp: hat(`tp`), tpkk: hat(`tpkk`), ini: hat(`ini`), wm: hat(`wm`), bf: hat(`bf`) };
           continue;
         }
         if (hat(`rs`) >= 0 && (hat(`be`) >= 0 || hat(`gbe`) >= 0)) {
@@ -129,13 +138,17 @@ function impTabellen(blaetter) {
         if (kopf && row.every((c) => c === null || c === ``)) kopf = null;
         else if (kopf) {
           let grenze = kopf.art === `rue` ? kopf.rs : kopf.tp,
-            nameC = row.findIndex((c, q) => q < grenze && typeof c == `string` && c.trim() && !/^\d/.test(c.trim()));
+            nameC = row.findIndex((c, q) => q < grenze && q >= Math.max(0, kopf.name ?? 0) && typeof c == `string` && c.trim() && !/^\d/.test(c.trim()));
+          // Geschosse stehen mit Anzahl rechts neben der Fernkampfwaffe
+          if (kopf.gesch >= 0) for (let q = kopf.gesch; q < row.length; q++) if (typeof row[q] == `string` && /pfeil|bolzen|schneider/i.test(row[q])) { let v = row.slice(q + 1, q + 6).find((x) => x != null && x !== ``); impZahl(v) !== null && (r.geschosse[row[q].trim()] = impZahl(v)); row[q] = null; }
           if (nameC >= 0) {
             let nm = row[nameC].trim(),
               kat = impKat(nm, kopf.art === `rue` ? [`rue`] : [`nk`, `fk`], !0);
             let treffer = kopf.art === `rue` ? !!kat || impZahl(row[kopf.rs]) !== null : !!kat || !!impTp(row[kopf.tp]);
             // Zeile ohne Waffe/Rüstung beendet die Tabelle – dann normal weiterlesen (z. B. Talente)
-            if (!treffer) kopf = null;
+            // Waffe ohne eingetragene Werte
+            if (!treffer && kopf.name >= 0 && nameC === kopf.name && kopf.art !== `rue` && /^[A-ZÄÖÜ][^:\n]{3,40}$/.test(nm) && row.slice(nameC + 1, kopf.ende + 1).every((x) => x == null || x === ``)) impWaffeMerken(r, nm, null, { art: kopf.art }), (row[nameC] = null);
+            else if (!treffer) kopf = null;
             else if (kopf.art === `rue`) {
               impWaffeMerken(r, nm, kat ?? [`rue`, null]);
               let ru = r.ruestung?.at(-1), be = kopf.be >= 0 ? impZahl(row[kopf.be]) : null;
@@ -155,7 +168,8 @@ function impTabellen(blaetter) {
                   ...(kopf.bf >= 0 && impZahl(row[kopf.bf]) !== null ? { bf: impZahl(row[kopf.bf]) } : {}),
                 });
             }
-            if (treffer) continue;
+            // links und rechts neben der Tabelle kann noch etwas anderes stehen
+            if (treffer) for (let q = nameC; q < row.length; q++) row[q] = null;
           }
         }
       }
@@ -173,6 +187,39 @@ function impTabellen(blaetter) {
             }
           }
         }
+      // 1.166: Geld als Spaltenköpfe, Wert darunter
+      {
+        let m = row.map((c) => /^(Dukaten|Silbertaler|Heller|Kreuzer)$/i.test(String(c ?? ``).trim()));
+        if (m.filter(Boolean).length >= 2) { m.forEach((x, c) => { x && impZahl(z[i + 1]?.[c]) !== null && impAngabe(r, String(row[c]), impZahl(z[i + 1][c])); x && (row[c] = null); }); }
+      }
+      // Ausrüstungslisten: „Ausrüstung | Anzahl“
+      for (let c = 0; c < row.length; c++) {
+        if (!/^(Ausrüstung|Bücher|Gegenst[aä]nde?|Inventar|Proviant|Kleidung|Tränke|Sonstiges)\s*:?$/i.test(String(row[c] ?? ``).trim())) continue;
+        let a = row.findIndex((x, q) => q > c && q <= c + 7 && /^(Anzahl|Menge|Stück|Anz\.?)$/i.test(String(x ?? ``).trim()));
+        a > 0 && ((inventar[c] = { a, art: String(row[c]).trim().replace(/:$/, ``) }), row.forEach((_, q) => q >= c && q <= a && (row[q] = null)));
+      }
+      for (let [c0, { a, art }] of Object.entries(inventar)) {
+        let c = Number(c0), x = row[c];
+        if (typeof x != `string` || !x.trim()) continue;
+        let m = row[a], n = impZahl(m) ?? (typeof row[c - 1] == `string` ? impZahl(/^(\d+)\s*x$/i.exec(row[c - 1].trim())?.[1]) : null);
+        row[c] = null;
+        for (let q = c + 1; q <= a; q++) row[q] = null;
+        if (n === 0) continue;
+        r.inv.push((letztes = inventar[c0].letztes = { n: x.replace(/\s+/g, ` `).trim(), anz: n ?? 1, notiz: [impZahl(m) !== null || art !== `Bücher` ? art : ``, n === null && m != null && m !== `` ? `Menge: ${m}` : ``].filter(Boolean).join(` · `) }));
+      }
+      if (Object.keys(inventar).length) for (let c = 0; c < row.length; c++) {
+        // Anmerkung rechts neben der Liste gehört zum letzten Eintrag dieser Liste
+        if (typeof row[c] != `string` || !/^-\s*\S/.test(row[c])) continue;
+        let k = Math.max(...Object.keys(inventar).map(Number).filter((q) => q < c)), l = inventar[k]?.letztes ?? letztes;
+        l && ((l.notiz = [l.notiz, row[c].replace(/^-\s*/, ``).trim()].filter(Boolean).join(` · `)), (row[c] = null));
+      }
+      // Rüstung nach Trefferzonen: „Kopf: 2“, „Br/Rü: 5/6“, „Arme: 3“
+      for (let c = 0; c < row.length; c++) {
+        let zo = { kopf: [0], br: [1], brust: [1], ruecken: [2], rue: [2], brrue: [1, 2], brustruecken: [1, 2], bauch: [3], arme: [4, 5], larm: [4], linkerarm: [4], rarm: [5], rechterarm: [5], beine: [6, 7], lbein: [6], linkesbein: [6], rbein: [7], rechtesbein: [7] }[impNorm(row[c])], v = row[c + 1];
+        if (!zo || typeof row[c] != `string` || v == null || v === ``) continue;
+        let w = String(v).split(/\s*\/\s*/).map(impZahl);
+        w.some((x) => x === null || x > 30) || zo.forEach((k, q) => (zonen[k] ??= w[q] ?? w[0]));
+      }
       for (let c = 0; c < row.length; c++) {
         let t = row[c];
         if (typeof t != `string` || !t.trim()) continue;
@@ -188,6 +235,7 @@ function impTabellen(blaetter) {
         /^(AsP|Astralenergie)\s*:?$/i.test(s) && r.asp === null && (r.asp = rechts());
         /^(KaP|Karmaenergie)\s*:?$/i.test(s) && r.kap === null && (r.kap = rechts());
         /^(MR|Magieresistenz)\s*:?$/i.test(s) && r.mr === null && (r.mr = rechts());
+        /^BE\s*:?$/i.test(s) && zonen.be === void 0 && rechts() !== null && (zonen.be = rechts());
         /^Name\s*:?$/i.test(s) && !r.name && typeof row[c + 1] == `string` && (r.name = row[c + 1].trim());
         // 1.93: Herkunft und zweite Profession aus beschrifteten Zellen (Text rechts daneben)
         {
@@ -198,6 +246,22 @@ function impTabellen(blaetter) {
           /^(2\.\s*Profession|Zweite Profession|Zweitprofession)\s*:?$/i.test(s) && txt() && ((r.profession2 = txt()), r.prof2Art || (r.prof2Art = `breit`));
         }
         if (impAngabe(r, s.replace(/\s*:$/, ``), row.slice(c + 1, c + 4).find((x) => x != null && String(x).trim()))) continue;
+        // Sprachen und Schriften, Ritualkenntnis: eigene Blöcke mit TaW-Spalte
+        if (/^(Sprachen?|Schrift(en)?)\b/i.test(s) && s.length < 30) {
+          let wc = row.findIndex((x, q) => q > c && q <= c + 14 && /^(TaW|Wert)$/i.test(String(x ?? ``).trim()));
+          if (wc >= 0) { sprache[c] = { wc, art: /^Schrift/i.test(s) ? `schrift` : `sprache` }; continue; }
+        } else if (sprache[c]) {
+          let neu = row.some((x, q) => q > c && q <= c + 14 && /^(TaW|ZfW|Wert)$/i.test(String(x ?? ``).trim()));
+          if (neu) delete sprache[c];
+          else { impSprache(r, sprache[c].art, s, impZahl(row[sprache[c].wc]) ?? 0); continue; }
+        }
+        if (/^Ritualkenntnis\s*[:(]/i.test(s)) {
+          let v = null;
+          for (let u = i - 1; u >= Math.max(0, i - 8) && v === null; u--) { let q = (z[u] ?? []).findIndex((x, q) => q > c && q <= c + 14 && /^(TaW|RkW|Wert)$/i.test(String(x ?? ``).trim())); q >= 0 && (v = impZahl(row[q])); }
+          impRk(r, s.replace(/^Ritualkenntnis\s*[:(]\s*/i, ``).replace(/^([^()]*)\)$/, `$1`), v ?? 0);
+          continue;
+        }
+        if (META_ZEILE.test(s)) continue;
         // Überschrift einer Liste ohne Werte: „Vorteile“, „Sonderfertigkeiten“, „Liturgien“
         let ue = LISTEN_KOPF.exec(s);
         if (ue) {
@@ -209,7 +273,7 @@ function impTabellen(blaetter) {
           continue;
         }
         if (listen[c] && i - listen[c].i > 2) delete listen[c];
-        if (listen[c] && !/^(TaW|ZfW|Wert|Stufe|AP|GP|Name|Kosten)$/i.test(s)) {
+        if (listen[c] && !/^(TaW|ZfW|Wert|Stufe|AP|GP|Name|Kosten|Nr\.?|Zaubername|Zauber|Talente?|Probe|Rep\.?|Merkmale?|Waffe|Rüstung)$/i.test(s)) {
           let kein = impFinde(s, [`tal`, `kt`, `zau`]) && impZahl(row[c + 1]) !== null;
           if (!kein) {
             listen[c].i = i;
@@ -222,13 +286,18 @@ function impTabellen(blaetter) {
         if (f) {
           // Wertspalte: Überschrift TaW/ZfW oberhalb im selben Block
           let wc = -1,
-            atpa = -1;
+            atpa = -1,
+            repC = -1,
+            hausC = -1;
           for (let u = i - 1; u >= Math.max(0, i - 60) && wc < 0; u--) {
             let h = z[u] ?? [];
-            for (let q = c; q <= c + 14 && q < h.length; q++) {
+            for (let q = c; q <= c + 20 && q < h.length; q++) {
               let ht = String(h[q] ?? ``).trim();
-              /^(TaW|ZfW|Wert)$/i.test(ht) && wc < 0 && (wc = q);
-              /^AT\s*\/?\s*PA$/i.test(ht) && (atpa = q);
+              /^(TaW|ZfW|Wert)$/i.test(ht) && wc < 0 && q <= c + 14 && (wc = q);
+              /^AT\s*\/?\s*PA$/i.test(ht) && atpa < 0 && (atpa = q);
+              // Zauberliste: Repräsentation und Hauszauber stehen in eigenen Spalten
+              /^Rep\.?$/i.test(ht) && (repC = q);
+              /^(H|Haus\??|Hauszauber)$/i.test(ht) && (hausC = q);
             }
           }
           let v = wc >= 0 ? impZahl(row[wc]) : null;
@@ -239,9 +308,19 @@ function impTabellen(blaetter) {
           if (f[0] === `kt`) {
             let ap = atpa >= 0 ? /^(\d{1,2})\s*\/\s*(\d{1,2})$/.exec(String(row[atpa] ?? ``)) : null;
             r.kt[f[1]] = { taw: v, at: ap ? Number(ap[1]) : null, pa: ap ? Number(ap[2]) : null };
-          } else r[f[0]][f[1]] = v;
+            // „Bogen (Bo) (Langbogen)“: Spezialisierung auf die Waffe
+            for (let m of s.matchAll(/\(([^()]{5,})\)/g)) impKat(m[1], [`nk`, `fk`], !0) && r.waffenSpez.push(m[1]);
+          } else {
+            r[f[0]][f[1]] = v;
+            if (f[0] === `zau`) {
+              repC > 0 && row[repC] && impSonderform(r, `Repräsentation: ${row[repC]}`);
+              hausC > 0 && String(row[hausC] ?? ``).trim() && (r.haus = [...(r.haus ?? []), f[1]]);
+            }
+          }
         } else {
           if (impProf2Vorteil(r, s)) continue;
+          // „Waffenmeister:“ mit Erklärung darunter
+          if (/^[^:\n]{4,30}:\s*\n/.test(s) && /waffenmeister/i.test(s.split(`:`)[0])) { r.wmText = s; }
           let g = impFinde(s, [`vn`, `sf`]);
           if (g && impNorm(s.split(/[(:\[]/)[0]) === impNorm(g[1])) r[g[0]][g[1]] = !0;
           else if (spalten[c] && i - spalten[c].i <= 3 && /^[A-ZÄÖÜ]/.test(s) && !/^(Summe|Gesamt|Talent|Zauber|Name|Körper|Gesellschaft|Natur|Wissen|Handwerk|Kampf|Sprachen|Schriften|Gaben)/i.test(s)) {
@@ -251,7 +330,9 @@ function impTabellen(blaetter) {
         }
       }
     }
+    if ([0, 1, 2, 3].filter((k) => zonen[k] != null).length >= 3) r.ruestung.push({ n: `Rüstung laut Bogen`, zonen: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => zonen[k] ?? 0), be: zonen.be ?? 0 });
   }
+  r.wmText && !r.wmWaffe && (r.wmWaffe = r.waffen.find((w) => r.wmText.toLowerCase().includes(w.n.toLowerCase()))?.n ?? ``);
   return r;
 }
 
@@ -422,6 +503,16 @@ function impXml(text) {
   return r;
 }
 
+/** Ausgefülltes PDF-Formular: Feldnamen und Werte */
+async function impPdfFelder(buf) {
+  let pdfjs = await import(`./pdf.min.mjs`);
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL(`./pdf.worker.min.mjs`, import.meta.url).href;
+  let doc = await pdfjs.getDocument({ data: buf }).promise,
+    felder = [];
+  for (let p = 1; p <= Math.min(doc.numPages, 20); p++) for (let a of await (await doc.getPage(p)).getAnnotations()) a.fieldName && felder.push([a.fieldName, a.fieldValue]);
+  return felder;
+}
+
 async function impPdfText(buf, fortschritt) {
   let pdfjs = await import(`./pdf.min.mjs`);
   pdfjs.GlobalWorkerOptions.workerSrc = new URL(`./pdf.worker.min.mjs`, import.meta.url).href;
@@ -491,15 +582,24 @@ async function heldEinlesen(datei, fortschritt) {
   if (/\.(xlsx|xlsm|xls|ods)$/.test(n) || typ.includes(`spreadsheet`) || typ.includes(`excel`)) {
     fortschritt?.(`Excel wird gelesen …`);
     let X = await import(`./xlsx.mjs`),
-      wb = X.read(new Uint8Array(await datei.arrayBuffer()), { type: `array`, cellDates: !1 });
+      wb = X.read(new Uint8Array(await datei.arrayBuffer()), { type: `array`, cellDates: !1, cellNF: !0 });
+    // 1.166: „12/10“ und „5/6“ macht Excel zu Datumswerten – dann gilt der angezeigte Text
+    for (let s of wb.SheetNames) for (let [k, c] of Object.entries(wb.Sheets[s])) k[0] !== `!` && c?.t === `n` && c.z && X.SSF?.is_date?.(c.z) && c.w && ((c.v = c.w.trim().replace(/^(\d{1,2})[ .](\d{1,2})$/, `$1/$2`)), (c.t = `s`));
     return impTabellen(wb.SheetNames.map((s) => ({ name: s, zeilen: X.utils.sheet_to_json(wb.Sheets[s], { header: 1, raw: !0, defval: null }) })));
   }
   if (n.endsWith(`.xml`) || typ === `text/xml` || typ === `application/xml`) return impXml(await datei.text());
+  if (n.endsWith(`.pdf`) || typ === `application/pdf`) {
+    fortschritt?.(`PDF wird gelesen …`);
+    let r = impLeer();
+    r.quelle = `PDF-Formular`;
+    if (impFormular(r, await impPdfFelder(new Uint8Array(await datei.arrayBuffer())).catch(() => []))) return r;
+  }
   if (n.endsWith(`.pdf`) || typ === `application/pdf`) return impText(await impPdfText(new Uint8Array(await datei.arrayBuffer()), fortschritt), `PDF`);
   if (typ.startsWith(`image/`) || /\.(jpe?g|png|webp|heic)$/.test(n)) return impText(await impOcr(datei, fortschritt), `Foto`);
   throw Error(`Dateityp nicht unterstützt – bitte Excel, XML, PDF oder ein Foto wählen.`);
 }
 
+const impFindenGenau = (map, text) => { let k = impNorm(text); return [...map.keys()].find((n) => impNorm(n) === k); };
 function impFinden(map, text) {
   if (!text) return ``;
   if (map.has(text)) return text;
@@ -521,6 +621,11 @@ function heldAusImport(r, auswahl = {}) {
   let h = tr(r.name?.trim() || `Eingelesener Held`),
     an = (k) => auswahl[k] !== !1,
     notiz = [];
+  // „Jäger, Kundschafter“ mit Breitgefächerter Bildung sind zwei Professionen
+  if (r.profession && !impFindenGenau(professionDaten, r.profession)) {
+    let t = r.profession.split(/\s*(?:,|;|\/| und )\s*/).filter(Boolean);
+    t.length === 2 && t.every((x) => impFinden(professionDaten, x)) && ((r = { ...r, profession: t[0] }), r.prof2Art && !r.profession2 && (r.profession2 = t[1]));
+  }
   r.geschlecht && (h.geschlecht = /w/i.test(r.geschlecht[0]) ? `weiblich` : `männlich`);
   for (let [k, m] of [[`rasse`, rassenDaten], [`kultur`, hn], [`profession`, professionDaten]]) {
     let t = impFinden(m, r[k]);
@@ -553,7 +658,20 @@ function heldAusImport(r, auswahl = {}) {
   let mut = r.mutter && Rs.sprachen.find((n) => impNorm(n) === impNorm(r.mutter) || impNorm(n).startsWith(impNorm(r.mutter)));
   mut ? (h.ers.mutter = mut) : r.mutter && impNicht(r, `sonst`, `Muttersprache: ${r.mutter}`);
   for (let [k, x] of Object.entries(r.geld ?? {})) h.verw.geld[k] = x;
-  for (let x of r.inv ?? []) h.verw.inventar.push({ id: Kn(), name: x.n, anzahl: x.anz, gewicht: 0, wert: 0, ort: ``, notiz: `Eingelesen` });
+  for (let x of r.inv ?? []) h.verw.inventar.push({ id: Kn(), name: x.n, anzahl: x.anz, gewicht: 0, wert: 0, ort: ``, notiz: [`Eingelesen`, x.notiz].filter(Boolean).join(` · `) });
+  r.titel && (h.titel = r.titel);
+  // 1.166: Ritualkenntnis, Rituale, Begleiter und Geschosse
+  for (let k of r.rk ?? []) {
+    let v = h.magie.rk.find((x) => impNorm(x.name).includes(impNorm(k.n)));
+    v ? (v.rkw = k.w) : h.magie.rk.push({ id: Kn(), name: `Ritualkenntnis (${k.n})`, spalte: `E`, rkw: k.w });
+    h.magiebegabt = !0;
+  }
+  for (let n of r.rituale ?? []) {
+    let kat = ritualVon(n), stab = STABZAUBER[n]?.erschaffung;
+    h.magie.rituale.push({ id: Kn(), name: n, rk: h.magie.rk[0]?.id ?? ``, probe: stab ? [...stab.probe] : [`KL`, `IN`, `CH`], kosten: stab?.kosten ?? ``, dauer: ``, rw: ``, wd: ``, ...(kat ? ritualWerte(kat) : {}), notiz: `Eingelesen` });
+    h.magiebegabt = !0;
+  }
+  for (let b of r.tiere ?? []) (h.begleiter ??= []).push({ id: Kn(), ...b });
   // 1.93: zweite Profession
   if (r.prof2Art) {
     let p2 = impFinden(professionDaten, r.profession2);
@@ -568,6 +686,15 @@ function heldAusImport(r, auswahl = {}) {
       kat && (wf.art === `fk` ? Fl(n, kat, gel) : Pl(n, kat, gel));
       n.name = wf.n;
       for (let k of [`tp`, `tpkk`, `ini`, `wmAt`, `wmPa`, `bf`]) wf[k] !== void 0 && (n[k] = wf[k]);
+      (r.waffenSpez ?? []).some((x) => impNorm(wf.n).includes(impNorm(x))) && (n.spez = !0);
+      if (wf.art === `fk` && n.talent === `Bogen` && Object.keys(r.geschosse ?? {}).length && !h.kampf.fk.some((x) => x.koecher)) {
+        n.koecher = {};
+        for (let [g, x] of Object.entries(r.geschosse)) {
+          let k = impNorm(g), typ = (El.munition ?? []).map((e) => e.name).find((e) => (/seil|sehnen/.test(k) ? /Seilschneider/ : /brand/.test(k) ? /^Brand/ : /gehaertet/.test(k) ? /^Gehärtet/ : /kriegs/.test(k) ? /^Kriegs/ : /stumpf/.test(k) ? /^Stumpf/ : /singend/.test(k) ? /^Singend/ : /standard|jagd|^pfeil/.test(k) ? /^Jagd/ : /^$/).test(e));
+          typ ? (n.koecher[typ] = (n.koecher[typ] ?? 0) + x) : h.verw.inventar.push({ id: Kn(), name: g, anzahl: x, gewicht: 0, wert: 0, ort: ``, notiz: `Eingelesen` });
+        }
+        n.munition = n.koecher[`Jagdpfeil / Jagdbolzen`] ?? null;
+      }
       n.notiz = [`Eingelesen`, n.notiz].filter(Boolean).join(` · `);
       wf.art === `fk` ? h.kampf.fk.push(n) : h.kampf.nk.push(n);
     }
@@ -581,9 +708,11 @@ function heldAusImport(r, auswahl = {}) {
       n.name = ru.n;
       // RS vom Bogen gilt ohne Katalogtreffer für den ganzen Oberkörper
       if (!kat && ru.rs != null) { n.rs = n.rs.map((x, i) => (i >= 1 && i <= 3 ? ru.rs : x)); n.be = ru.be ?? 0; }
+      if (ru.zonen) { n.rs = [...ru.zonen]; n.be = ru.be ?? 0; n.notiz = [`Eingelesen`, ru.teile].filter(Boolean).join(`: `); h.kampf.ruestung.push(n); continue; }
       kat || (n.notiz = ru.rs != null ? `Eingelesen – RS auf Brust, Rücken und Bauch gelegt, bitte prüfen` : `Eingelesen – Werte bitte eintragen`);
       h.kampf.ruestung.push(n);
     }
+  r.wmWaffe && h.sf.Waffenmeister && (h.kampf.wms.waffe = r.wmWaffe);
   // 1.91: was gelesen wurde, für die Rückfragen nach dem Einlesen
   h.ers.imp = { eig: an(`eig`) ? { ...r.eig } : null, waffen: (r.waffen ?? []).length, vnStufe: Object.keys(r.vn).filter((k) => r.vn[k]?.stufe), quelle: r.quelle, t: Date.now(), gelesen: { rasse: r.rasse || ``, kultur: r.kultur || ``, profession: r.profession || ``, profession2: r.profession2 || `` }, bogen: { lep: r.lep, aup: r.aup ?? null, asp: r.asp, kap: r.kap, mr: r.mr ?? null }, ap: r.ap, erledigt: {},
     // 1.165: Grundlage für den Abgleich mit dem Bogen
@@ -592,6 +721,8 @@ function heldAusImport(r, auswahl = {}) {
   let w = berechneWerte(h);
   if (an(`kt`))
     for (let [k, v] of Object.entries(r.kt)) {
+      // Fernkampf kennt nur einen Wert
+      if (_n.get(k)?.art === `FK`) { h.kampf.talente[k] = { taw: v.taw, at: v.taw }; h.ers.imp.kt[k] && ((h.ers.imp.kt[k].at = null), (h.ers.imp.kt[k].fk = !0)); continue; }
       let at = v.at !== null && v.at !== void 0 ? v.at - w.atBasis : Math.ceil(v.taw / 2);
       h.kampf.talente[k] = { taw: v.taw, at: Math.max(0, Math.min(v.taw, at)) };
     }

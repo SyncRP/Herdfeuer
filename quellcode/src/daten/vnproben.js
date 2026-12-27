@@ -18,6 +18,7 @@ export const VN_PROBEN = [
   [`Innerer Kompass`, `T`, kunde, 7, `zur Orientierung (S. 254)`],
   [`Innerer Kompass`, `T`, tal(`Orientierung`), 7, `auf See oder in der Wüste: zusätzlich bis zu 7, Meisterentscheid (S. 254)`, { kurz: `See oder Wüste` }],
   [`Richtungssinn`, `T`, tal(`Orientierung`, `Wildnisleben`), 5, `Orientierung im heimischen Geländetyp (S. 256)`],
+  [`Soziale Anpassungsfähigkeit`, `T`, gesGrp, `?`, `in einer fremden Kultur: wie viel vom Zuschlag wegfällt, entscheidet der Meister (S. 256)`, { max: 7, kurz: `fremde Kultur` }],
   [`Schlangenmensch`, `T`, tal(`Fesseln/Entfesseln`), 1, `sich aus einer Umschlingung befreien (S. 256)`],
   [`Tierfreund`, `T`, tal(`Abrichten`, `Reiten`, `Fahrzeuge Lenken`, `Viehzucht`, `Tierkunde`), 3, `Umgang mit Tieren (S. 256)`],
   [`Tierfreund`, `T`, tal(`Abrichten`, `Reiten`, `Viehzucht`, `Tierkunde`), 2, `artverwandte Tiere, etwa Affen: zusätzlich (S. 257)`, { kurz: `artverwandt` }],

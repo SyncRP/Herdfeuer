@@ -4229,9 +4229,9 @@ function wirkungKurz(wk) {
 // Dauer aus der Wirkungsdauer des Zaubers für „Als Effekt starten“ (ZfP*/LkP* eingesetzt)
 function wirkungDauer(wk) {
   let t = String(wk.wd ?? ``), z = wirkungAuswerten(t, { k: wk.k, p: wk.p, w: 0 }, () => 0.5).teile.map((x) => x.t ?? ` ${x.wert} `).join(``),
-    m = z.match(/(\d+)\s*(KR|SR|Spielrunde|Stunde|Tag|Woche)/i),
-    einheit = m ? ({ kr: `KR`, sr: `SR`, spielrunde: `SR`, stunde: `Stunden`, tag: `Tage`, woche: `Tage` })[m[2].toLowerCase()] : `SR`;
-  return { rest: m ? Number(m[1]) * (/woche/i.test(m[2]) ? 7 : 1) : Math.max(1, wk.p), einheit };
+    m = z.match(/(\d+)\s*(KR|SR|Spielrunde|Stunde|Tag|Woche|Akt|Minute)/i),
+    einheit = m ? ({ kr: `KR`, sr: `SR`, spielrunde: `SR`, stunde: `Stunden`, tag: `Tage`, woche: `Tage`, akt: `KR`, minute: `KR` })[m[2].toLowerCase()] : `SR`;
+  return { rest: m ? Math.ceil(Number(m[1]) * (/woche/i.test(m[2]) ? 7 : /akt/i.test(m[2]) ? 0.5 : /minute/i.test(m[2]) ? 20 : 1)) : Math.max(1, wk.p), einheit };
 }
 // 1.105: Wirkung auf Werte aus dem Katalog – auf den Helden oder einen Begleiter anwenden
 /** 1.158: Zauber und Heilung für Mitspieler gehen direkt an sie; ohne die neuen Server-Regeln reicht der Meister sie weiter */
@@ -4345,6 +4345,39 @@ function KatalogWirkung({ wk, zfw, bezahlt = !1, fenster = !1 }) {
       ] }),
     ],
   });
+}
+
+/** 1.166: Wirkungen, für die das Buch keine feste Zahl nennt: Dauer mitzählen und nach Meisterentscheid Werte eintragen */
+function FreieWirkung({ wk, text = ``, onMods }) {
+  let h = aktHeld.value,
+    [auf, setAuf] = useState(!1),
+    [mods, setMods] = useState({}),
+    [fertig, setFertig] = useState([]),
+    d0 = wirkungDauer(wk),
+    [rest, setRest] = useState(Math.max(1, d0.rest)),
+    [einheit, setEinheit] = useState(d0.einheit);
+  if (!h || /augenblicklich|permanent|dauerhaft/i.test(wk.wd ?? ``) || !String(wk.wd ?? ``).trim()) return null;
+  let eintrag = () => ({ id: Kn(), name: wk.name, rest, einheit, mods, ...(text ? { hinweis: text.slice(0, 220) } : {}) }),
+    kurz = effektKurz({ mods }),
+    knopf = (id, label, fn) => jsx(`button`, { class: `btn ton`, style: `margin:6px 6px 0 0`, disabled: fertig.includes(id), onClick: () => (fn(), setFertig([...fertig, id])), children: fertig.includes(id) ? mz(`${label} ✓`) : label }, id),
+    log = (n) => ({ art: `Effekt`, text: `${wk.name}${n ? ` auf ${n}` : ``}: ${rest} ${einheit}${kurz ? ` (${kurz})` : ``}` });
+  return jsx(`div`, { class: `katalog-wirkung freie-wirkung`, children: [
+    jsx(`button`, { type: `button`, class: `klapp`, style: `margin-top:8px`, "aria-expanded": auf, onClick: () => setAuf(!auf), children: [jsx(`span`, { class: `grow`, children: `Wirkung mitzählen` }), jsx(`span`, { class: `small muted`, children: `${rest} ${einheit}${kurz ? ` · ${kurz}` : ``}` }), jsx(`span`, { class: `pf` + (auf ? ` auf` : ``), "aria-hidden": `true`, children: Icon.pfeil })] }),
+    auf && jsx(Fragment, { children: [
+      jsx(`div`, { class: `small muted`, children: `Das Buch nennt keine feste Zahl. Trage Werte nach Absprache mit dem Meister ein oder zähle nur die Dauer mit.` }),
+      jsx(`div`, { class: `row`, style: `gap:8px;align-items:center;margin-top:6px`, children: [
+        jsx(`span`, { class: `small grow`, children: `Dauer` }),
+        jsx(Zaehler, { value: rest, min: 1, max: 999, onChange: setRest }),
+        jsx(`select`, { class: `f`, style: `width:auto`, "aria-label": `Einheit der Dauer`, value: einheit, onChange: (e) => setEinheit(e.target.value), children: [`KR`, `SR`, `Stunden`, `Tage`].map((u) => jsx(`option`, { value: u, children: u }, u)) }),
+      ] }),
+      jsx(EffektWerte, { mods, onChange: (m) => (setMods(m), onMods?.(m)) }),
+      jsx(`div`, { children: [
+        knopf(`ich`, `Auf ${h.name || `mich`} anwenden`, () => heldAendern((t) => { t.kampf.effekte = [...(t.kampf.effekte ?? []), eintrag()]; mods.aup && typeof t.energie.aup === `number` && (t.energie.aup += mods.aup); }, log(``))),
+        (h.begleiter ?? []).map((b) => knopf(b.id, `Auf ${b.name} anwenden`, () => heldAendern((t) => { let z = (t.begleiter ?? []).find((y) => y.id === b.id); z && (z.effekte = [...(z.effekte ?? []), eintrag()]); }, log(b.name)))),
+        jsx(MitspielerHilfe, { h, label: (n) => `Auf ${n} anwenden`, daten: () => ({ name: wk.name, eff: eintrag() }) }),
+      ] }),
+    ] }),
+  ] });
 }
 
 // 1.107: Zauber und Liturgien, die Wesen erschaffen (Serpentialis, Schlangenstab) – als Begleiter anlegen
@@ -4476,6 +4509,8 @@ function WirkungBlock({ w }) {
         jsx(`button`, { class: `btn ton`, onClick: () => { let n = { ...wirkungAuswerten(``, { k: w.k, p: w.p, w: zfw, name: w.name, anzahl }), name: w.name, wd: w.wd }; n.kosten = kostenAuswerten(``, n); w.kosten = n.kosten; w.schaden = n.schaden; w.neben = n.neben; w.teile = n.teile; setWk(n); wirkungKostenNeu.value = n.kosten; }, children: w.sonder.knopf ?? `Schaden würfeln` }),
       ] }),
       wk.katalog && h && jsx(KatalogWirkung, { wk, zfw: wk.wert || zfw, fenster: !0 }),
+      // Werte aus der freien Wirkung gehen beim Senden auch an den Gegner (w.mods liest das Zauberfenster)
+      !wk.katalog && !mods && !beschwoerungWesen(w.name) && !wk.schaden?.length && jsx(FreieWirkung, { wk, text: wk.teile.map((x) => x.t ?? x.wert).join(``), onMods: (m) => (w.mods = m) }),
       !wk.katalog && mods && h && jsx(`button`, {
         class: `btn ton`,
         style: `margin-top:8px`,
@@ -4501,6 +4536,7 @@ export {
   HeilkundeFolge,
   wundenSchliessen,
   KatalogWirkung,
+  FreieWirkung,
   zauberVariante,
   InfoI,
   WirkungBlock,

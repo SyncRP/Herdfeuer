@@ -129,6 +129,7 @@ import {
   effektKurz,
   InfoI,
   KatalogWirkung,
+  FreieWirkung,
 } from './bausteine.js';
 import {
   ImportOffenKarte,
@@ -3059,7 +3060,10 @@ function RitualWirkung({ k, p = 0, w = 0 }) {
     effekte = (k.eff ?? [k.n]).filter((n) => EFFEKT_KATALOG[n]);
   // 1.155: Rituale gegen Gegner (z. B. Hexenschuss) gehen mit Ziel an den Meister
   let ziel = [`Hexenfluch`, `Schamanenritual`].includes(k.t) || /\b(TP|SP)\b/.test(k.w ?? ``) ? jsx(ZielSenden, { name: k.n, wirkung: k.w ?? ``, p, w, k: `RkP*` }) : null;
-  if (!k.lep && !effekte.length) return ziel;
+  if (!k.lep && !effekte.length) {
+    let frei = !k.passiv && !/\b(TP|SP)\b/.test(k.w ?? ``) && k.wd ? jsx(FreieWirkung, { wk: { name: k.n, p, k: `RkP*`, wd: k.wd }, text: k.w ?? `` }) : null;
+    return frei ? jsx(`div`, { class: `wirkung-block`, style: `margin-top:10px`, children: [ziel, frei] }) : ziel;
+  }
   let heilen = (id, name, fn) => jsx(`button`, { class: `btn ton`, style: `margin:6px 6px 0 0`, disabled: fertig.includes(id) || lep <= 0, onClick: () => { heldAendern(fn, { art: `LeP`, text: `${k.n}: ${name} +${lep} LeP` }); setFertig([...fertig, id]); }, children: fertig.includes(id) ? mz(`${name} ✓`) : `${name} +${lep} LeP` }, id);
   return jsx(`div`, { class: `wirkung-block`, style: `margin-top:10px`, children: [
     ziel,
