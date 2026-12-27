@@ -1,5 +1,6 @@
 import { ELF5 } from '../daten/zauberkauf.js';
-import { ersOeffnen, kaufKategorie, leitWahl, weltsicht, prof2Boni, zauberKaufListe, zauberKaufStand, zauberKaufVon, zauberKaufen } from '../kern/werte.js';
+import { SchalterFeld } from './bausteine.js';
+import { kulturVarianten, kulturVariante, weltlichMoeglich, weltlich, kulturVon, kulturZeilen, zeilenDazu, elfProfessionen, istWanderer, ersOeffnen, kaufKategorie, leitWahl, weltsicht, prof2Boni, zauberKaufListe, zauberKaufStand, zauberKaufVon, zauberKaufen } from '../kern/werte.js';
 import { nc } from './held.js';
 import { talentDaten } from '../kern/werte.js';
 import { _n } from '../kern/werte.js';
@@ -144,7 +145,7 @@ import {
 // 1.95: Eigenschaften mindestens auf die Voraussetzungen der Profession heben (Start-Wert ohne Rasse/Kultur, höchstens Maximum)
 function mindestwerteSetzen(h) {
   let b = PROFESSION_VORGABEN[h.profession]?.basis,
-    v = [berufVoraussetzung(h), professionDaten.get(h.profession)?.voraussetzung ?? ``, b ? (professionDaten.get(b)?.voraussetzung ?? ``) : ``].join(`, `),
+    v = [berufVoraussetzung(h), istWanderer(h) ? `MU 12` : ``, professionDaten.get(h.profession)?.voraussetzung ?? ``, b ? (professionDaten.get(b)?.voraussetzung ?? ``) : ``].join(`, `),
     mx = Us(h.ers.startGP);
   for (let e of EIGENSCHAFTEN) {
     let i = v.indexOf(e + ` `);
@@ -346,7 +347,7 @@ function ZauberKauf({ topf = `p` }) {
   let h = aktHeld.value,
     k = zauberKaufVon(h, topf),
     [such, setSuch] = useState(``);
-  if (topf === `p` && h.profession === `Wanderer`) return jsx(`div`, { class: `hinweis`, children: `Der Wanderer baut auf einer anderen elfischen Profession auf (WdH S. 165): Seine Startzauber sind die dieser Profession. Trage sie unten von Hand ein.` });
+  if (topf === `p` && h.profession === `Wanderer`) return jsx(`div`, { class: `hinweis`, children: `Der Wanderer baut auf einer elfischen Profession auf. Wähle sie im Schritt Herkunft, dann stehen hier ihre Startzauber.` });
   if (!k) return null;
   let st = zauberKaufStand(h, topf),
     setze = (x, neu = {}) => { let y = { ...x, ...neu }; heldAendern((t) => zauberKaufen(t, y.n, y.w, y.haus, topf, y.leit)); },
@@ -576,11 +577,47 @@ function HaarAugen() {
   );
 }
 
+/** 1.161: Variante der elfischen Kultur und verweltlichte Elfen (WdH S. 76 f., 81) */
+function KulturVarianten() {
+  let h = aktHeld.value, l = kulturVarianten(h), v = kulturVariante(h), w = weltlich(h),
+    gp = (n) => (n ? `${n > 0 ? `+` : `−`}${Math.abs(n)} GP` : `±0 GP`),
+    setze = (fn, text) => heldAendern((t) => { fn(t.ers); rkpAnwenden(t); mindestwerteSetzen(t); }, { art: `Erschaffung`, text });
+  if (!l.length && !weltlichMoeglich(h)) return null;
+  return jsx(`div`, { class: `vorgaben`, children: [
+    l.length > 0 && jsx(Fragment, { children: [
+      jsx(`div`, { class: `vorgaben-kopf`, children: `Variante der Kultur` }),
+      jsx(`div`, { class: `chips`, children: [
+        jsx(`button`, { type: `button`, class: `chip` + (v ? `` : ` on`), "aria-pressed": !v, onClick: () => setze((x) => delete x.kvar, `Kultur ohne Variante`), children: `Keine` }),
+        ...l.map((x) => jsx(`button`, { type: `button`, class: `chip` + (v === x ? ` on` : ``), "aria-pressed": v === x, onClick: () => setze((y) => (y.kvar = x.n), `Variante ${x.n}`), children: `${x.n} (${gp(x.gp)})` }, x.n)),
+      ] }),
+      v?.t && jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: v.t }),
+    ] }),
+    weltlichMoeglich(h) && jsx(`div`, { class: `row`, style: `margin-top:10px;gap:8px;align-items:center`, children: [
+      jsx(`div`, { class: `grow`, children: [jsx(`div`, { children: `Verweltlicht (+5 GP)` }), jsx(`div`, { class: `small muted`, children: `Ohne Elfische Weltsicht, Große Meditation und verbilligte Regeneration I; AsP −3, MR −1 (WdH S. 76).` })] }),
+      jsx(SchalterFeld, { checked: w, onChange: (an) => setze((x) => (an ? (x.weltlich = !0) : delete x.weltlich), an ? `Verweltlichter Elf` : `Nicht mehr verweltlicht`) }),
+    ] }),
+  ] });
+}
+/** 1.161: Der Wanderer ist ein Zusatz zu einer elfischen Profession (WdH S. 166) */
+function WandererWahl() {
+  let h = aktHeld.value, elf = elfProfessionen(),
+    setze = (fn, text) => heldAendern((t) => { fn(t); mindestwerteSetzen(t); rkpAnwenden(t); }, { art: `Erschaffung`, text });
+  if (h.profession === `Wanderer`) return jsx(`div`, { class: `vorgaben`, children: [
+    jsx(`div`, { class: `vorgaben-kopf`, children: `Grundprofession des Wanderers` }),
+    jsx(`div`, { class: `small muted`, children: `Der Wanderer hat vorher eine elfische Profession erlernt. Ihre Werte kommen dazu, der Wanderer kostet 2 GP extra.` }),
+    jsx(Lr, { label: `Elfische Profession`, value: ``, leerText: `– wählen –`, optionen: elf.map((n) => ({ name: n, info: `${professionGP(n)} GP` })), onChange: (n) => n && setze((t) => { t.profession = n; t.ers.wanderer = !0; }, `Wanderer mit Grundprofession ${n}`) }),
+  ] });
+  if (!elf.includes(h.profession)) return null;
+  return jsx(`div`, { class: `row`, style: `margin-top:10px;gap:8px;align-items:center`, children: [
+    jsx(`div`, { class: `grow`, children: [jsx(`div`, { children: `Wanderer (+2 GP)` }), jsx(`div`, { class: `small muted`, children: `Zusatz: Nachteil Sippenlosigkeit, weitere Talente, Voraussetzung MU 12 (WdH S. 166).` })] }),
+    jsx(SchalterFeld, { checked: istWanderer(h), onChange: (an) => setze((t) => (an ? (t.ers.wanderer = !0) : delete t.ers.wanderer), an ? `Wanderer` : `Kein Wanderer mehr`) }),
+  ] });
+}
 function hu({ art: e }) {
   let t = aktHeld.value,
     n = heldWerte.value,
     r = rassenDaten.get(t.rasse),
-    i = hn.get(t.kultur),
+    i = kulturVon(t),
     a = professionDaten.get(t.profession),
     o = (e) =>
       e
@@ -661,6 +698,7 @@ function hu({ art: e }) {
               mindestwerteSetzen(t);
             }, { art: `Erschaffung`, text: `Kultur ${e}: Vorgaben übernommen` }),
         }),
+        jsx(KulturVarianten, {}),
         t.kultur && jsx(VorgabenKarte, { quelle: `Kultur` }),
         i &&
           jsx(`div`, {
@@ -726,6 +764,7 @@ function hu({ art: e }) {
             rkpAnwenden(t);
           }, { art: `Erschaffung`, text: `Profession ${e}: Mindestwerte und Vorgaben eingestellt` }),
       }),
+      jsx(WandererWahl, {}),
       t.profession && jsx(VorgabenKarte, { quelle: `Profession` }),
       handwerkWahl(t) && jsx(HandwerkWahl, {}),
       a &&
@@ -735,7 +774,7 @@ function hu({ art: e }) {
           children: [
             jsx(`div`, {
               children: [
-                professionGP(t.profession),
+                professionGP(t.profession) + (istWanderer(t) ? 2 : 0),
                 ` GP`,
                 PROFESSION_VORGABEN[t.profession]?.basis ? ` (${PROFESSION_VORGABEN[t.profession].basis} + ${a.gp})` : ``,
                 ` · SO `,
@@ -1006,11 +1045,15 @@ function _u() {
   });
 }
 
+/** Kennung des Kulturpakets; seit 1.161 mit Handwerk und Sprachen, darum lädt es sich bei halbfertigen Helden neu */
+const kulturPaket = (h) => `${h.kultur}#3${kulturVariante(h) ? `|${kulturVariante(h).n}` : ``}`,
+  profPaket = (h) => h.profession + (istWanderer(h) ? `, Wanderer` : ``);
 function wdhRKZeilen(e, t, n) {
+  let e0 = e;
   let r = e.ers.pakete.filter((e) => e.quelle !== t || e.gebucht);
-  for (let [e, i, a, o] of n.z) r.push({ id: Kn(), quelle: t, art: e, name: i, wert: a, gebucht: !1, ...(o ? { alt: o } : {}) });
+  for (let [e, i, a, o] of t === `Kultur` ? kulturZeilen(e0, n.z) : n.z) r.push({ id: Kn(), quelle: t, art: e, name: i, wert: a, gebucht: !1, ...(o ? { alt: o } : {}) });
   e.ers.pakete = r;
-  t === `Rasse` ? (e.ers.wdhRasse = e.rasse) : (e.ers.wdhKultur = e.kultur);
+  t === `Rasse` ? (e.ers.wdhRasse = e.rasse) : (e.ers.wdhKultur = kulturPaket(e));
 }
 
 function wdhVorschlag(e) {
@@ -1040,7 +1083,7 @@ function wdhZeilenUebernehmen(e, t) {
   let n = e.ers.pakete.filter((e) => e.quelle !== `Profession` || e.gebucht);
   for (let [e, r, i, a] of t.z)
     n.push({ id: Kn(), quelle: `Profession`, art: e, name: r, wert: i, gebucht: !1, ...(a ? { alt: a } : {}) });
-  ((e.ers.pakete = n), (e.ers.wdhProf = e.profession));
+  ((e.ers.pakete = n), (e.ers.wdhProf = profPaket(e)));
   handwerkAnwenden(e);
 }
 
@@ -1057,17 +1100,19 @@ function WdhPaketKarte() {
       heldAendern((e) => wdhRKZeilen(e, `Rasse`, _ra), { art: `Erschaffung`, text: `Paket-Vorschlag Rasse ${e.rasse}` });
   }, [e.rasse, !!_ra]);
   useEffect(() => {
-    _ku && e.ers.wdhKultur !== e.kultur && !e.ers.pakete.some((e) => e.quelle === `Kultur` && e.gebucht) &&
+    _ku && e.ers.wdhKultur !== kulturPaket(e) && !e.ers.pakete.some((e) => e.quelle === `Kultur` && e.gebucht) &&
       heldAendern((e) => wdhRKZeilen(e, `Kultur`, _ku), { art: `Erschaffung`, text: `Paket-Vorschlag Kultur ${e.kultur}` });
-  }, [e.kultur, !!_ku]);
-  let t = wdhVorschlag(e.profession);
+  }, [kulturPaket(e), !!_ku]);
+  let t = wdhVorschlag(e.profession),
+    wa = istWanderer(e) ? wdhVorschlag(`Wanderer`) : null;
+  if (t && wa) t = { ...t, z: zeilenDazu(t.z, wa.z) };
   if (
     (useEffect(() => {
       t &&
-        e.ers.wdhProf !== e.profession &&
+        e.ers.wdhProf !== profPaket(e) &&
         !e.ers.pakete.some((e) => e.quelle === `Profession` && e.gebucht) &&
         heldAendern((e) => wdhZeilenUebernehmen(e, t), { art: `Erschaffung`, text: `Paket-Vorschlag ${e.profession} (${String(t.q ?? ``).split(` – `)[0]})` });
-    }, [e.profession, !!t]),
+    }, [profPaket(e), !!t]),
     !e.profession)
   )
     return null;
@@ -1082,10 +1127,11 @@ function WdhPaketKarte() {
             jsx(`div`, { class: `small`, style: `margin-bottom:6px`, children: [
               `Rasse: `, e.rasse ? (_ra ? `${_ra.z.length} Zeilen (${_ra.q})` : _rk ? `keine Talentänderungen bzw. kein Vorschlag` : `…`) : `–`, ` · Kultur: `,
               e.kultur ? (_ku ? `${_ku.z.length} Zeilen (${_ku.q})` : _rk ? `noch kein Vorschlag – bitte von Hand eintragen` : `…`) : `–`] }),
-            e.ers.wdhProf && e.ers.wdhProf !== e.profession && e.ers.pakete.some((x) => x.quelle === `Profession` && x.gebucht) && jsx(`div`, { class: `hinweis`, children: [
+            e.ers.wdhProf && e.ers.wdhProf !== profPaket(e) && e.ers.pakete.some((x) => x.quelle === `Profession` && x.gebucht) && jsx(`div`, { class: `hinweis`, children: [
               `Gebucht ist noch das Paket von „${e.ers.wdhProf}“. `,
               jsx(`button`, { class: `btn ton`, style: `margin-top:8px`, onClick: () => heldAendern((h) => (paketZurueck(h), wdhZeilenUebernehmen(h, t)), { art: `Erschaffung`, text: `Paket ${e.ers.wdhProf} zurückgenommen` }), children: `Zurücknehmen und ${e.profession} laden` }),
             ] }),
+            _ku?.h && jsx(`div`, { class: `small`, style: `color:var(--warn);margin-bottom:6px`, children: `Kultur: ${_ku.h}` }),
             jsx(`div`, { children: [jsx(`b`, { children: `Profession vorausgewählt` }), ` · `, String(t.q ?? ``).split(` – `)[0]] }),
             jsx(`div`, {
               class: `small muted`,

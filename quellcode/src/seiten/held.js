@@ -1,3 +1,4 @@
+import { kulturVon, istWanderer } from '../kern/werte.js';
 import { partyDaten } from '../app.js';
 import { zeitVergeht } from '../kern/kampf.js';
 import { kachel, mz } from '../zeichen.js';
@@ -2041,8 +2042,9 @@ function Gs(e) {
     r = {
       start: e.ers.startGP,
       rasse: rassenDaten.get(e.rasse)?.gp ?? 0,
-      kultur: hn.get(e.kultur)?.gp ?? 0,
-      prof: professionGP(e.profession),
+      kultur: kulturVon(e)?.gp ?? 0,
+      // Wanderer: 2 GP auf die Grundprofession (WdH S. 166)
+      prof: professionGP(e.profession) + (istWanderer(e) ? 2 : 0),
       prof2: prof2Werte(e).gp,
       korr: e.ers.korrGP,
       eig: Ws(e),
@@ -2091,7 +2093,7 @@ function Xs(e) {
 
 function Zs(e, t) {
   // die Werte des Handwerksberufs stehen vorn und gehen vor (WdH S. 150)
-  let n = [berufVoraussetzung(e), professionDaten.get(e.profession)?.voraussetzung ?? ``].filter(Boolean).join(`, `),
+  let n = [berufVoraussetzung(e), professionDaten.get(e.profession)?.voraussetzung ?? ``, istWanderer(e) && `MU 12`].filter(Boolean).join(`, `),
     r = [];
   for (let e of EIGENSCHAFTEN) {
     let i = n.indexOf(e + ` `);

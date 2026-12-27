@@ -1,3 +1,4 @@
+import { kulturName, professionName } from '../kern/werte.js';
 // Herdfeuer – Oberfläche: druck (seit 1.93.4 aus app.js ausgelagert)
 import {
   DRUCK_KEY,
@@ -88,7 +89,7 @@ function DruckKompakt() {
                 children: e.name || `Unbenannt`,
               }),
               jsx(`div`, {
-                children: [e.rasse, e.kultur, e.profession]
+                children: [e.rasse, kulturName(e), professionName(e)]
                   .filter(Boolean)
                   .join(` · `),
               }),
@@ -889,7 +890,7 @@ function Bogen41() {
                     bgFeld(`Name`, e.name, `breit`),
                     bgFeld(`Spieler`, e.spieler),
                     bgFeld(`Rasse`, e.rasse),
-                    bgFeld(`Kultur`, e.kultur),
+                    bgFeld(`Kultur`, kulturName(e)),
                     bgFeld(`Profession`, professionMitZweiter(e)),
                     bgFeld(`Geschlecht`, e.geschlecht),
                     bgFeld(`Alter`, e.alter),
@@ -1377,7 +1378,7 @@ function pdfWerte(e, t) {
   (r([`Name`, `Heldenname`, `Name des Helden`, `Charaktername`], e.name),
     r([`Spieler`, `Spielername`], e.spieler),
     r(`Rasse`, e.rasse),
-    r(`Kultur`, e.kultur),
+    r(`Kultur`, kulturName(e)),
     r(`Profession`, professionMitZweiter(e)),
     r(`Geschlecht`, e.geschlecht),
     r(`Alter`, e.alter),

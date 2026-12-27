@@ -3,6 +3,7 @@ import { ARSENAL_DATEN } from '../daten/arsenal.js';
 import { ritualVon, ritualWerte, ritualKenntnis } from '../daten/rituale.js';
 import { STABZAUBER } from '../daten/stabzauber.js';
 import { KULTUR_VORGABEN, RASSE_VORGABEN } from '../daten/vorgaben.js';
+import { KULTUR_VARIANTEN, WELTLICH_KULTUREN } from '../daten/kulturvarianten.js';
 import { PROFESSION_VORGABEN } from '../daten/professionsvorgaben.js';
 import { ZAUBERZEICHEN, zeichenSF } from '../daten/zauberzeichen.js';
 import { ELF5, ELF5_KULTUR, ZAUBERKAUF, ZAUBERKAUF_ELFEN, ZAUBERKAUF_KULTUR, ZAUBERKAUF_PROF, ZAUBERKAUF_SPALTE, ZAUBERKAUF_VARIANTE } from '../daten/zauberkauf.js';
@@ -997,9 +998,53 @@ function effektSumme(e, k) {
 function effektZeilen(e, k) {
   return effektListe(e).filter((x) => Number(x.mods[k])).map((x) => [x.name, Number(x.mods[k])]);
 }
+// --- 1.161: Varianten der elfischen Kulturen, verweltlichte Elfen, Wanderer (WdH S. 76 f., 81, 166) ---
+const kulturVarianten = (h) => KULTUR_VARIANTEN[h?.kultur] ?? [],
+  kulturVariante = (h) => kulturVarianten(h).find((v) => v.n === h?.ers?.kvar) ?? null,
+  weltlichMoeglich = (h) => WELTLICH_KULTUREN.includes(h?.kultur),
+  weltlich = (h) => !!h?.ers?.weltlich && weltlichMoeglich(h);
+/** Grundwerte der Kultur samt Variante */
+function kulturVon(h) {
+  let k = hn.get(h?.kultur), v = kulturVariante(h), w = weltlich(h);
+  return !k || (!v && !w) ? k : { ...k, gp: k.gp + (v?.gp ?? 0) + (w ? 5 : 0), mr: k.mr - (w ? 1 : 0), asp: w ? -3 : 0 };
+}
+function kulturName(h) {
+  let z = [kulturVariante(h)?.n, weltlich(h) && `verweltlicht`].filter(Boolean);
+  return h?.kultur ? h.kultur + (z.length ? ` (${z.join(`, `)})` : ``) : ``;
+}
+/** Vorgaben der Kultur samt Variante */
+function kulturVorgaben(h) {
+  let d = KULTUR_VORGABEN[h.kultur], v = kulturVariante(h);
+  if (!d || (!v && !weltlich(h))) return d;
+  let weg = [...(v?.vnWeg ?? []), ...(weltlich(h) ? [`Elfische Weltsicht`, `Große Meditation`, `Regeneration I`] : [])],
+    f = (l) => (l ?? []).filter(([n]) => !weg.includes(n));
+  return {
+    ...d, vn: [...f(d.vn), ...(v?.vn ?? [])], sonst: f(d.sonst), sfVerb: f(d.sfVerb),
+    sf: f(d.sf).filter(([n]) => !(v?.gelaendeWahl && n === `Geländekunde`)),
+    sfWahl: [...(d.sfWahl ?? []), ...(v?.gelaendeWahl ? [v.gelaendeWahl.map((g) => [`Geländekunde`, g])] : [])],
+  };
+}
+function leitKultur(h) {
+  let d = LEIT_KULTUR[h?.kultur], v = kulturVariante(h);
+  return !d || !v ? d : { ...d, l: [...d.l.filter((n) => !v.leitWeg?.includes(n)), ...(v.leit ?? [])], gelaende: v.gelaendeWahl?.[h.ers?.rkpWahl?.[`Kultur:sf0`] ?? 0] ?? d.gelaende };
+}
+/** Talentzeilen zu den Zeilen eines Pakets dazurechnen; gleiche Talente werden eine Zeile */
+function zeilenDazu(zeilen, dazu = [], weg = []) {
+  let l = zeilen.filter((z) => !weg.includes(z[1])).map((z) => [...z]);
+  for (let d of dazu) {
+    let da = !d[3] && l.find((z) => z[0] === d[0] && z[1] === d[1] && !z[3]);
+    da ? (da[2] += d[2]) : l.push([...d]);
+  }
+  return l.filter((z) => z[2]);
+}
+const kulturZeilen = (h, zeilen) => ((v) => (v ? zeilenDazu(zeilen, v.tal, v.talWeg) : zeilen))(kulturVariante(h)),
+  /** Elfische Professionen, auf denen der Wanderer aufbaut */
+  elfProfessionen = () => Object.keys(LEIT_PROFESSION).filter((n) => n !== `Wanderer` && professionDaten.has(n)),
+  istWanderer = (h) => !!h?.ers?.wanderer && h.profession !== `Wanderer` && !!LEIT_PROFESSION[h.profession],
+  professionName = (h) => (h?.profession ?? ``) + (istWanderer(h) ? `, Wanderer` : ``);
 /** 1.159: alle Posten eines Basiswerts mit Namen: { formel, posten: [[Name, Wert]] }; die Formel ist der Rest */
 function basiswertPosten(e, w = berechneWerte(e)) {
-  let quelle = [[`Rasse`, rassenDaten.get(e.rasse), e.rasse], [`Kultur`, hn.get(e.kultur), e.kultur], [`Profession`, professionDaten.get(e.profession), e.profession]],
+  let quelle = [[`Rasse`, rassenDaten.get(e.rasse), e.rasse], [`Kultur`, kulturVon(e), kulturName(e)], [`Profession`, professionDaten.get(e.profession), e.profession]],
     p2 = prof2Boni(e),
     s = (k, ausser = []) => [...quelle.filter(([q]) => !ausser.includes(q)).map(([q, d, n]) => [`${q} ${n}`, Number(d?.[k]) || 0]), [`zweite Profession (Hälfte)`, p2[k] ?? 0]],
     hand = (k) => [[`zugekauft`, e.zukauf?.[k] ?? 0], [`Anpassung von Hand`, e.mods?.[k] ?? 0]],
@@ -1010,7 +1055,7 @@ function basiswertPosten(e, w = berechneWerte(e)) {
     l = {
       lep: [...s(`lep`), ...rrL(e, `LeP`), ...hand(`lep`), ...(regelAn(e, `LePPerm`) ? [[`dauerhafter LeP-Verlust`, -(e.kampf.lepPerm || 0)]] : []), ...alter(`lep`)],
       aup: [...s(`aup`), ...rrL(e, `AuP`), ...hand(`aup`), ...alter(`aup`), ...effektZeilen(e, `aup`), [`Überanstrengung`, -2 * v]],
-      asp: w.magiebegabt ? [...s(`asp`, [`Kultur`]).slice(0, 2), ...rrL(e, `AsP`), [`Zauberhaar`, e.vn?.Zauberhaar && !m.haarKurz ? 7 : 0], ...hand(`asp`), [`Große Meditation`, m.grosseMed ?? 0], [`Druidenrache`, m.rache?.asp ?? 0], [`dauerhaft ausgegeben`, -(m.aspPerm || 0)]] : [],
+      asp: w.magiebegabt ? [...s(`asp`).slice(0, 3), ...rrL(e, `AsP`), [`Zauberhaar`, e.vn?.Zauberhaar && !m.haarKurz ? 7 : 0], ...hand(`asp`), [`Große Meditation`, m.grosseMed ?? 0], [`Druidenrache`, m.rache?.asp ?? 0], [`dauerhaft ausgegeben`, -(m.aspPerm || 0)]] : [],
       kap: w.geweiht ? [[`zugekauft`, e.zukauf?.kap ?? 0], [`Anpassung von Hand`, e.mods?.kap ?? 0], [`Karmaqueste`, e.karma?.queste ?? 0], [`Spätweihe`, e.karma?.spaet ?? 0], [`dauerhaft verloren`, -(e.karma?.permVerl ?? 0)]] : [],
       mr: [...s(`mr`), ...rrL(e, `MR`), ...hand(`mr`), ...effektZeilen(e, `mr`)],
       ini: [...s(`ini`, [`Kultur`]), ...rrL(e, `INI`), [`Anpassung von Hand`, e.mods?.ini ?? 0], ...effektZeilen(e, `ini`)],
@@ -1048,7 +1093,7 @@ function vnEigMalus(e, r) {
 }
 function berechneWerte(e) {
   let t = rassenDaten.get(e.rasse),
-    n = hn.get(e.kultur),
+    n = kulturVon(e),
     r = professionDaten.get(e.profession),
     i = {},
     a = {},
@@ -1122,6 +1167,7 @@ function berechneWerte(e) {
     w = b
       ? te +
         (t?.asp ?? 0) +
+        (n?.asp ?? 0) +
         (r?.asp ?? 0) +
         vnWirkung(e, `AsP`) +
         // 1.136: Zauberhaar +7 AsP, solange das Haar lang ist (WdH S. 259)
@@ -1581,7 +1627,7 @@ function herkunftVorgaben(h) {
         ? ((alt.stufe = Math.max(alt.stufe, stufe)), alt.quelle.includes(quelle) || (alt.quelle += ` + ${quelle}`), ziel && (!alt.ziel ? (alt.ziel = ziel) : name === `Weltfremd` && !alt.ziel.includes(ziel) && (alt.ziel += `, ${ziel}`)))
         : erg.vn.push({ name, stufe, ziel, quelle });
     };
-  for (let [quelle, d] of [[`Rasse`, RASSE_VORGABEN[h.rasse]], [`Kultur`, KULTUR_VORGABEN[h.kultur]], [`Profession`, professionVorgaben(h.profession)], [`2. Profession`, prof2Vorgaben(h)]]) {
+  for (let [quelle, d] of [[`Rasse`, RASSE_VORGABEN[h.rasse]], [`Kultur`, kulturVorgaben(h)], [`Profession`, professionVorgaben(h.profession)], [`Profession`, istWanderer(h) ? { vn: [[`Sippenlosigkeit`]] } : null], [`2. Profession`, prof2Vorgaben(h)]]) {
     if (!d) continue;
     for (let v of d.vn ?? []) {
       let m = v[0] === `Meisterhandwerk` && String(v[2] ?? ``).match(/^(.+?)\s+und\s+(zwei|drei|eine?n?)\s+(?:weitere\s+)?nach Wahl$/);
@@ -1750,7 +1796,7 @@ function rkpAnwenden(h) {
 }
 function rkpSchluessel(h) {
   // die Kennung der Vorgaben sorgt dafür, dass halbfertige Elfen neue Vorgaben bekommen
-  return `${LEIT_KULTUR[h.kultur] ? `v160|` : ``}${h.rasse}|${h.kultur}|${h.profession}|${JSON.stringify(h.ers?.rkpWahl ?? {})}|${JSON.stringify(h.ers?.rkpFrei ?? {})}${handwerkArt(h.profession) ? `|${JSON.stringify(h.ers?.handwerk ?? {})}` : ``}`;
+  return `${LEIT_KULTUR[h.kultur] ? `v160|` : ``}${[kulturVariante(h)?.n, weltlich(h) && `W`, istWanderer(h) && `Wanderer`].filter(Boolean).map((x) => `${x}|`).join(``)}${h.rasse}|${h.kultur}|${h.profession}|${JSON.stringify(h.ers?.rkpWahl ?? {})}|${JSON.stringify(h.ers?.rkpFrei ?? {})}${handwerkArt(h.profession) ? `|${JSON.stringify(h.ers?.handwerk ?? {})}` : ``}`;
 }
 // 1.96: Vorgaben einer Profession; bei Varianten zusammen mit der Grundprofession (ohne, was die Variante ersetzt)
 function professionVorgaben(name, tiefe = 0) {
@@ -1817,11 +1863,11 @@ const weltsicht = (h) => !!h?.vn?.[`Elfische Weltsicht`];
 /** Leittalente, die der Spieler selbst wählt: je Gruppe Anzahl, Auswahl und bisher Gewähltes */
 function leitWahl(h) {
   let aus = [];
-  for (let [quelle, d] of [[`Kultur`, LEIT_KULTUR[h.kultur]], [`Profession`, LEIT_PROFESSION[h.profession]]])
+  for (let [quelle, d] of [[`Kultur`, leitKultur(h)], [`Profession`, LEIT_PROFESSION[h.profession]], [`Wanderer`, istWanderer(h) ? LEIT_PROFESSION.Wanderer : null]])
     for (let g of d?.wahl ?? []) aus.push({ quelle, n: g.n, text: g.text ?? (g.gruppe === `Handwerk` ? `Handwerkstalente` : null), aus: (g.aus ?? [...talentDaten.values()].filter((t) => [g.gruppe, g.auchGruppe].includes(t.gruppe)).map((t) => t.name).concat([])).filter((n) => !leitFest(h, n)) });
   return aus;
 }
-const leitFest = (h, n) => LEIT_NATUR.includes(n) || talentDaten.get(n)?.gruppe === `Gabe` || !!LEIT_KULTUR[h.kultur]?.l.includes(n) || !!LEIT_PROFESSION[h.profession]?.l.includes(n);
+const leitFest = (h, n) => LEIT_NATUR.includes(n) || talentDaten.get(n)?.gruppe === `Gabe` || !!leitKultur(h)?.l.includes(n) || !!LEIT_PROFESSION[h.profession]?.l.includes(n) || (istWanderer(h) && LEIT_PROFESSION.Wanderer.l.includes(n));
 /** `fest`: von selbst Leittalent oder Leitzauber, `gewaehlt`: vom Spieler gesetzt, sonst leer */
 function leitStatus(h, art, n) {
   if (art !== `zau`) return leitFest(h, n) ? `fest` : h.leit?.[n] ? `gewaehlt` : ``;
@@ -1837,9 +1883,10 @@ function leitSF(h, name) {
   let z = String(h.sf?.[name]?.ziel ?? ``).trim();
   if (h.sf?.[name]?.rkp || LEIT_SF.includes(name)) return !0;
   if (name === `Kulturkunde`) { let eigen = (/^(Au|Steppen|Wald|Firn)elf/i.exec(h.kultur) ?? [`auelf`])[0].toLowerCase(); return !z || z === h.kultur || z.toLowerCase().includes(eigen); }
-  if (name === `Geländekunde`) return !z || z.toLowerCase().includes((LEIT_KULTUR[h.kultur]?.gelaende ?? `–`).toLowerCase());
+  if (name === `Geländekunde`) return !z || z.toLowerCase().includes((leitKultur(h)?.gelaende ?? `–`).toLowerCase());
   return name === `Repräsentation` && (!z || /elf/i.test(z));
 }
+const SCHAMANE_DRUIDE = [`Wachs der Herrschaft`, `Miniatur der Herrschaft`, `Kristall der Herrschaft`, `Wurzel des Blutes`];
 /** 1.160: Lernkosten eines Rituals für diesen Helden mit Rechenweg; null, wenn das Buch keine nennt (Schamanen) */
 function ritualLernAP(h, name) {
   let k = ritualVon(name),
@@ -1857,7 +1904,9 @@ function ritualLernAP(h, name) {
   if (beg || verb) ((ap = Math.ceil(ap / 2)), weg.push(beg ? `Vorteil Begabung für dieses Ritual: halbe Kosten (WdH S. 248)` : `verbilligt durch die Herkunft: halbe Kosten`));
   // Elfenlieder sind Leit-Sonderfertigkeiten (WdH S. 76)
   else if (weltsicht(h) && k?.t !== `Elfenlied`) ((ap = Math.ceil(ap * 1.5)), weg.push(`Elfische Weltsicht: 150 % (WdH S. 76)`));
-  return { ap, voll, weg };
+  // Schamanen der Ferkinas und Trollzacker lernen vier Druidenrituale; lehrt sie ein Druide, kosten sie das Doppelte (WdZ S. 165)
+  let schamane = SCHAMANE_DRUIDE.includes(k?.n) && (h.profession === `Nuranshär` || (h.magie?.rk ?? []).some((r) => /ferkina|trollzack/i.test(r.name))) && !(h.magie?.rk ?? []).some((r) => /druid/i.test(r.name));
+  return { ap, voll, weg, druide: schamane };
 }
 function sfAP(h, name) {
   let ap = sfDaten.get(name)?.ap ?? 0;
@@ -1939,7 +1988,8 @@ function prof2Vorgaben(h) {
 // 1.160: Elfen wählen zweimal, für die Kultur (Topf `k`) und für die Profession (Topf `p`)
 const KAUF_FELDER = { p: [`kauf`, `kaufHaus`, `kaufLeit`], k: [`kaufK`, `kaufKHaus`, `kaufKLeit`] };
 function zauberKaufVon(h, topf = `p`) {
-  let kultur = ZAUBERKAUF_KULTUR[h?.kultur];
+  let kultur = ZAUBERKAUF_KULTUR[h?.kultur], kv = kulturVariante(h);
+  if (kultur && (kv?.zauber || kv?.zauberVon)) kultur = { ...kultur, liste: [...new Set([...kultur.liste, ...(kv.zauber ?? []), ...(ZAUBERKAUF_KULTUR[kv.zauberVon]?.liste ?? [])])] };
   if (topf === `k`) return kultur && (h.vn?.Vollzauberer || h.vn?.Halbzauberer) ? { ...kultur, elf: 1 } : null;
   let k = ZAUBERKAUF[ZAUBERKAUF_PROF[h?.profession] ?? h?.profession],
     v = ZAUBERKAUF_VARIANTE[h?.profession];
@@ -2128,7 +2178,7 @@ export {
   ritualLernAP,
   sfBezahlt,
   sfErsPreis,
-  ersOeffnen,
+  ersOeffnen, kulturVarianten, kulturVariante, weltlichMoeglich, weltlich, kulturVon, kulturName, kulturZeilen, zeilenDazu, elfProfessionen, istWanderer, professionName,
   weltsicht,
   leitWahl,
   leitStatus,

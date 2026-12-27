@@ -26,7 +26,7 @@ function ZeichenSeite() {
     jsx(`h2`, { children: `Zeichen erstellen` }),
     !gelernt.length && jsx(`div`, { class: `leer`, children: `Noch kein Zeichen gelernt. Glyphen, Kreise und Runen lernst du einzeln bei den Sonderfertigkeiten (Gruppe „Zauberzeichen“).` }),
     jsx(`div`, { class: `list`, children: gelernt.map((z) => jsx(`button`, { class: `item`, onClick: () => setOffen({ n: z.n }), children: [
-      jsx(`div`, { class: `grow`, children: [jsx(`div`, { class: `t`, children: z.n }), jsx(`div`, { class: `s`, children: `Komplexität ${z.k} · ${zeichenAsP(z.k)} AsP · ${z.s.replace(` `, ` S. `)}` })] }),
+      jsx(`div`, { class: `grow`, children: [jsx(`div`, { class: `t`, children: z.n }), jsx(`div`, { class: `s`, children: `Komplexität ${z.kFrei ? `nach Meister` : z.k} · ${z.kFrei ? `–` : zeichenAsP(z.k)} AsP · ${z.s.replace(` `, ` S. `)}` })] }),
     ] }, z.n)) }),
     jsx(Sheet, { open: !!offen, onClose: () => setOffen(null), children: offen && jsx(ZeichenFenster, { ...offen, fertig: () => setOffen(null) }) }),
   ] });
@@ -60,7 +60,7 @@ function ZeichenFenster({ n, alt, fertig }) {
     [rk, setRk] = useState(rks[0]?.id ?? ``),
     [ziel, setZiel] = useState(alt?.ziel ?? ``),
     [selbst, setSelbst] = useState(!!alt?.selbst),
-    [opt, setOpt] = useState({ dauer: alt?.siegel ?? 0, namen: 0, ausloeser: alt?.ausloeser ?? 0, zusatz: ``, gruppe: !1, name: 0 }),
+    [opt, setOpt] = useState({ dauer: alt?.siegel ?? 0, namen: 0, ausloeser: alt?.ausloeser ?? 0, zusatz: ``, gruppe: !1, name: 0, grund: 0 }),
     [mod, setMod] = useState(0),
     [bau, setBau] = useState(null),
     [akt, setAkt] = useState(null),
@@ -109,6 +109,7 @@ function ZeichenFenster({ n, alt, fertig }) {
     !akt && !bau && !alt && jsx(Fragment, { children: [
       z.art === `Rune` && jsx(`label`, { class: `row`, style: `gap:8px;margin-top:12px`, children: [jsx(`input`, { type: `checkbox`, checked: selbst, onChange: (e) => setSelbst(e.target.checked) }), `Auf mir selbst${z.eff ? ` (Werte rechnen mit)` : ``}`] }),
       !selbst && jsx(Fragment, { children: [jsx(`label`, { class: `fl`, children: `Worauf?` }), jsx(`input`, { class: `f`, value: ziel, placeholder: z.art === `Kreis` ? `z. B. Boden der Kammer` : `z. B. Truhe, Schwert, Tür`, onInput: (e) => setZiel(e.target.value) })] }),
+      z.kFrei && zaehler(`Komplexität (legt der Meister fest)`, `grund`, 12, `Das Buch nennt für diesen Kreis nur die Lernkosten. Zum Vergleich: gegen Geisterwesen 5, Niedere Dämonen 6, Elementare 7, Gehörnte Dämonen 8.`),
       jsx(`label`, { class: `fl`, children: `Handwerk` }),
       talente.length ? jsx(`select`, { class: `f`, value: tal, onChange: (e) => setTal(e.target.value), children: talente.map((t) => jsx(`option`, { value: t, children: `${t} (${h.talente[t].taw})` }, t)) }) : jsx(`div`, { class: `small warn-text`, children: `Kein passendes Handwerkstalent aktiviert.` }),
       z.art !== `Rune` && !ohne && jsx(Fragment, { children: [jsx(`label`, { class: `fl`, children: `Satinavs Siegel (längere Wirkung)` }), jsx(`select`, { class: `f`, value: opt.dauer, onChange: (e) => setOpt({ ...opt, dauer: Number(e.target.value) }), children: ZEICHEN_DAUER.map(([v, t]) => jsx(`option`, { value: v, children: t }, v)) })] }),
@@ -118,7 +119,7 @@ function ZeichenFenster({ n, alt, fertig }) {
       !ohne && z.art !== `Kreis` && zaehler(`Zuschlag für besonderen Auslöser`, `ausloeser`, 12, `Berührung ist frei. Andere Auslöser erschweren die Aktivierung wie beim ARCANOVI, die Komplexität steigt um den halben Zuschlag (SRD S. 62).`),
       zusatz.map((q) => jsx(`label`, { class: `row`, style: `gap:8px;margin-top:10px`, children: [jsx(`input`, { type: `checkbox`, checked: opt.zusatz === q.n, onChange: (e) => setOpt({ ...opt, zusatz: e.target.checked ? q.n : `` }) }), `${q.n} (Komplexität +3)`] }, q.n)),
       jsx(ModWahl, { value: mod, onChange: setMod }),
-      jsx(`button`, { class: `btn block`, style: `margin-top:14px`, disabled: !talente.length, onClick: erstellen, children: `Anfertigen (${tal || `Handwerk`} +${k})` }),
+      jsx(`button`, { class: `btn block`, style: `margin-top:14px`, disabled: !talente.length || k < 1, onClick: erstellen, children: `Anfertigen (${tal || `Handwerk`} +${k})` }),
     ] }),
     bau && !akt && jsx(Fragment, { children: [jsx(WurfErgebnis, { e: bau }), !bau.ok && jsx(Fragment, { children: [jsx(`div`, { class: `small`, style: `margin-top:8px`, children: `Das Zeichen ist unbrauchbar.${(bau.zwanziger ?? 0) >= 2 ? ` Beim Patzer merkst du es nicht (Meister).` : ``}` }), jsx(`button`, { class: `btn ton block`, style: `margin-top:12px`, onClick: () => setBau(null), children: `Neu beginnen` })] })] }),
     !akt && (alt || bau?.ok) && jsx(Fragment, { children: [

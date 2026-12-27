@@ -1,3 +1,4 @@
+import { kulturName, professionName } from '../kern/werte.js';
 // Herdfeuer – Oberfläche: status (seit 1.93.4 aus app.js ausgelagert)
 import { Q } from './held.js';
 import { ritualLernAP } from '../kern/werte.js';
@@ -2206,7 +2207,7 @@ function tl() {
           jsx(`div`, {
             class: `small muted`,
             children:
-              [e.rasse, e.kultur, e.profession].filter(Boolean).join(` · `) ||
+              [e.rasse, kulturName(e), professionName(e)].filter(Boolean).join(` · `) ||
               `Herkunft noch offen`,
           }),
           jsx(`button`, {
@@ -2349,7 +2350,7 @@ function il() {
               titel: `Herkunft`,
               start: !e.ers.fertig,
               info:
-                [e.rasse, e.kultur, e.profession].filter(Boolean).join(` · `) ||
+                [e.rasse, kulturName(e), professionName(e)].filter(Boolean).join(` · `) ||
                 `offen`,
               aktion: jsx(rl, {
                 onClick: () => r(`herk`),
@@ -3028,10 +3029,11 @@ function RitualUebernehmen({ r }) {
 function RitualLernen({ r }) {
   let h = aktHeld.value,
     l = ritualLernAP(h, r.name),
-    [wert, setWert] = useState(null);
-  useEffect(() => setWert(null), [r.name]);
+    [wert, setWert] = useState(null),
+    [druide, setDruide] = useState(!1);
+  useEffect(() => { setWert(null); setDruide(!1); }, [r.name]);
   if (r.rkp || !r.name) return null;
-  let ap = wert ?? l?.ap ?? 0,
+  let ap = wert ?? (l?.ap ?? 0) * (l?.druide && druide ? 2 : 1),
     frei = Js(h, heldWerte.value),
     buche = (n) => heldAendern((x) => { let y = x.magie.rituale.find((q) => q.id === r.id); y && ((x.ap.ausgegeben += n), n > 0 ? ((y.gez = n), (y.gezFuer = r.name)) : (delete y.gez, delete y.gezFuer)); }, { art: `Ritual`, text: n > 0 ? `${r.name} erlernt: ${n} AP` : `${r.name}: ${-n} AP erstattet` });
   if (r.gez) return jsx(`div`, { class: `row`, style: `margin-top:10px;gap:8px;align-items:center`, children: [
@@ -3039,8 +3041,9 @@ function RitualLernen({ r }) {
     jsx(`button`, { class: `btn txt`, onClick: () => buche(-r.gez), children: `AP erstatten` }),
   ] });
   return jsx(Fragment, { children: [
+    l?.druide && jsx(`div`, { class: `row`, style: `margin-top:10px;gap:8px;align-items:center`, children: [jsx(`span`, { class: `grow small`, children: `Lehrer ist ein Druide (doppelte Kosten, WdZ S. 165)` }), jsx(SchalterFeld, { checked: druide, onChange: (v) => { setDruide(!!v); setWert(null); } })] }),
     jsx(Q, { l: `Lernkosten in AP`, v: ap, set: setWert, min: 0, max: 999 }),
-    jsx(`div`, { class: `small muted`, children: l ? l.weg.join(` · `) : `Das Buch nennt für dieses Ritual keine Lernkosten. Trage sie nach Absprache selbst ein.` }),
+    jsx(`div`, { class: `small muted`, children: l ? [...l.weg, l.druide && druide && `Lehrer Druide: doppelte Kosten`].filter(Boolean).join(` · `) : `Das Buch nennt für dieses Ritual keine Lernkosten. Trage sie nach Absprache selbst ein.` }),
     ap > 0 && jsx(`button`, { class: `btn ton`, style: `margin-top:8px`, onClick: () => (ap <= frei || confirm(`${r.name} kostet ${ap} AP, frei sind ${frei}. Trotzdem erlernen?`)) && buche(ap), children: `Für ${ap} AP erlernen` }),
   ] });
 }

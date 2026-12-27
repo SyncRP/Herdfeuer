@@ -11,5 +11,5 @@ export const SF_DATEN = JSON.parse(
 {
   let da = new Set(SF_DATEN.map((x) => x.name));
   for (let z of ZAUBERZEICHEN) z.ohneSF && (SF_DATEN.find((x) => x.name === zeichenSF(z)).text = `Ermöglicht: Bann- und Schutzkreise (Voraussetzung SF Zauberzeichen oder ${z.ohneSF} ab ZfW 7; WdZ S. 59).`),
-    da.has(zeichenSF(z)) || SF_DATEN.push({ name: zeichenSF(z), bereich: `Magie`, gruppe: `Zauberzeichen`, typ: `Info`, ziel: ``, wert: ``, abfrage: `immer`, text: `Ermöglicht: ${z.art === `Rune` ? `Zauberrune` : z.art === `Kreis` ? `magischer Kreis` : `Arkanoglyphe`}, Komplexität ${z.zu ? `+` : ``}${z.k} (Voraussetzung SF ${z.art === `Rune` ? `Runenkunde` : `Zauberzeichen`}${z.n === `Blutrune` ? ` und Blutmagie` : ``}; ${z.s.replace(` `, ` S. `)}).`, ap: z.ap });
+    da.has(zeichenSF(z)) || SF_DATEN.push({ name: zeichenSF(z), bereich: `Magie`, gruppe: `Zauberzeichen`, typ: `Info`, ziel: ``, wert: ``, abfrage: `immer`, text: `Ermöglicht: ${z.art === `Rune` ? `Zauberrune` : z.art === `Kreis` ? `magischer Kreis` : `Arkanoglyphe`}, Komplexität ${z.kFrei ? `legt der Meister fest` : `${z.zu ? `+` : ``}${z.k}`} (Voraussetzung SF ${z.art === `Rune` ? `Runenkunde` : `Zauberzeichen`}${z.n === `Blutrune` ? ` und Blutmagie` : ``}; ${z.s.replace(` `, ` S. `)}).`, ap: z.ap });
 }

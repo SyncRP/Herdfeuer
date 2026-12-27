@@ -87,6 +87,7 @@ export const KULTUR_VORGABEN = {
   Bornland: { sfVerb: [[GELAENDE, `Eis, Sumpf oder Wald`]] },
   'Svellttal und Nordlande': { sfVerb: [[`Meister der Improvisation`], [GELAENDE, `Steppe oder Sumpf`]] },
   Almada: {},
+  Horasreich: { sfVerb: [[`Nandusgefälliges Wissen`]] },
   Zyklopeninseln: { sfVerb: [[GELAENDE, `Meer`]] },
   Amazonenburg: { vn: [[`Arroganz`, 5], [`Vorurteile`, 5, `gegen Männer`]] },
   Aranien: {},

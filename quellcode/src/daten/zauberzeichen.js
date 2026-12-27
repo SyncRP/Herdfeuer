@@ -21,6 +21,7 @@ export const ZAUBERZEICHEN = [
   Z(`Bann- und Schutzkreis gegen Niedere Dämonen`, `Kreis`, 6, 50, `Mag 6, Alc 4, Sch 4, Zib 1`, `SRD 68`, `Hält Niedere Dämonen mit MR unter {p} fern (Schutz, bis {wh} Schritt Durchmesser) oder fest (Bann, zieht den ersten auf {w} Schritt hinein).`, { ohneSF: `Invocatio minor` }),
   Z(`Bann- und Schutzkreis gegen Gehörnte Dämonen`, `Kreis`, 8, 75, `Mag 5, Sch 3, Alc 2`, `SRD 68`, `Hält Gehörnte Dämonen mit MR unter {p} fern (Schutz, bis {wh} Schritt Durchmesser) oder fest (Bann, zieht den ersten auf {w} Schritt hinein).`, { ohneSF: `Invocatio maior` }),
   Z(`Bann- und Schutzkreis gegen Elementare`, `Kreis`, 7, 75, `Ach 5, Alc 4, Mag 3, Sch 2`, `SRD 68`, `Hält Elementare mit MR unter {p} fern (Schutz, bis {wh} Schritt Durchmesser) oder fest (Bann, zieht das erste auf {w} Schritt hinein).`),
+  Z(`Bannkreis gegen Chimären`, `Kreis`, 0, 75, `–`, `SRD 69`, `Hält eine Chimäre mit MR unter {p} fest, die du selbst mit einem CHIMAEROFORM erschaffen hast.`, { kFrei: !0 }),
   Z(`Schutzkreis gegen Traumgänger`, `Kreis`, 6, 50, `Zib 5, Mag 2`, `SRD 68`, `Wesen mit MR unter {p} dringen nicht in die Träume eines im Kreis Schlafenden ein.`),
   Z(`Schutzkreis gegen Ungeziefer`, `Kreis`, 3, 25, `Ach 6, Mag 4, Alc 3`, `SRD 68`, `Hält Kleintiere mit MR unter {p2x} fern.`),
   Z(`Schutzkreis gegen Reptilien`, `Kreis`, 4, 25, `Mag 3`, `SRD 69`, `Hält echsische Wesen fern, die kleiner als der Zauberer sind und eine MR unter {p} haben.`),

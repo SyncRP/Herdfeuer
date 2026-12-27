@@ -870,24 +870,30 @@ function kostenOhneErfolg(name, w, anzahl = null, rnd = Math.random) {
 /** 1.160: Kosten, wenn der Zauber mehrere Opfer trifft (Liber Cantiones, Variante „mehrere Personen“): `fix` + `je` Opfer; `doppelt`: Erschwernis doppelte Anzahl */
 const MEHRERE = {
   Alpgestalt: { je: 5 }, 'Band und Fessel': { je: 7 }, Bannbaladin: { je: 6, doppelt: !0 }, 'Blitz dich find': { je: 3 }, 'Böser Blick': { je: 6 },
-  'Corpofesso Gliederschmerz': { je: 6 }, 'Corpofrigo Kälteschock': { je: 7 }, 'Horriphobus Schreckgestalt': { je: 6 }, 'Juckreiz, dämlicher!': { je: 3, doppelt: !0 },
+  'Corpofesso Gliederschmerz': { je: 6 }, 'Corpofrigo Kälteschock': { je: 7 }, 'Hilfreiche Tatze, rettende Schwinge': { je: 6, plus: `GW aller Tiere zusammen`, plusText: `GW`, wort: `Tiere`, eins: { fix: 3 }, }, 'Horriphobus Schreckgestalt': { je: 6 }, 'Juckreiz, dämlicher!': { je: 3, doppelt: !0 },
   Koboldgeschenk: { je: 3, doppelt: !0 }, 'Krabbelnder Schrecken': { je: 12 }, Lachkrampf: { je: 4, doppelt: !0 }, 'Langer Lulatsch': { fix: 8, je: 2, doppelt: !0, mal: `Wirkungsdauer in SR`, text: `Spielrunden` },
   'Levthans Feuer': { fix: 3, je: 4 }, Nackedei: { je: 4, plus: `RS aller Opfer zusammen` }, 'Paralysis starr wie Stein': { je: 9 }, 'Plumbumbarum schwerer Arm': { fix: 4, je: 2, immer: !0, sch: { fix: 3, je: 1 } },
   Schabernack: { je: 3, doppelt: !0 }, 'Schelmenlaune': { fix: 6, je: 2, immer: !0, sch: { fix: 4, je: 1 } }, Schelmenrausch: { doppelt: !0 }, 'Schwarz und Rot': { je: 2, stunden: !0, text: `Stunden` },
-  'Schwarzer Schrecken': { je: 8 }, 'Seidenzunge Elfenwort': { fix: 3, je: 3 }, 'Somnigravis tiefer Schlaf': { je: 6 }, 'Visibili Vanitar': { je: 4, mal: `Wirkungsdauer in SR`, text: `Spielrunden` }, 'Zunge lähmen': { je: 5 }, Zwingtanz: { je: 6 },
+  'Schwarzer Schrecken': { je: 8 }, 'Seidenzunge Elfenwort': { fix: 3, je: 3 }, 'Somnigravis tiefer Schlaf': { je: 6 }, 'Transversalis Teleport': { je: 7, jeZahl: 2, plus: `Entfernung in Meilen`, wort: `Personen`, eins: { fix: 10, jeZahl: 1 } }, 'Visibili Vanitar': { je: 4, mal: `Wirkungsdauer in SR`, text: `Spielrunden`, wort: `Personen` }, 'Zunge lähmen': { je: 5 }, Zwingtanz: { je: 6 },
 };
 /** Kosten für n Opfer oder null, wenn die Grundkosten gelten bzw. das Buch nichts nennt. `zahl`: Dauer oder RS-Summe, wo das Buch danach fragt; `sch`: schelmische Repräsentation mit eigenen Kosten (`fest`) */
 function kostenMehrere(name, n, { stunden = 1, zahl = null, sch = !1 } = {}) {
   let m = MEHRERE[name];
-  if (!m?.je || (n < 2 && !m.immer)) return null;
+  if (!m?.je || (n < 2 && !m.immer && !m.eins)) return null;
+  if (m.eins && (n < 2 || m.jeZahl)) {
+    // eine Person oder mehrere mit Entfernung: Preis hängt an `zahl` (Meilen, GW)
+    let q = n < 2 ? m.eins : { fix: 7, jeZahl: 2 }, z = Math.max(0, zahl ?? 0), je = q.fix + (q.jeZahl ?? 1) * z, k = Math.max(1, n);
+    return { asp: k * je, fest: !1, text: `${k > 1 ? `${k} × (` : ``}${q.fix} + ${q.jeZahl > 1 ? `${q.jeZahl} × ` : ``}${z}${k > 1 ? `)` : ``} AsP` };
+  }
   let fest = sch && !!m.sch,
     q = fest ? { ...m, ...m.sch } : m,
     mal = q.stunden ? Math.max(1, stunden) : q.mal ? Math.max(1, zahl ?? 1) : 1,
     plus = q.plus ? Math.max(0, zahl ?? 0) : 0,
     k = Math.max(1, n);
-  return { asp: (q.fix ?? 0) + k * q.je * mal + plus, fest, text: `${q.fix ? `${q.fix} + ` : ``}${k} × ${q.je}${mal > 1 || q.mal || q.stunden ? ` × ${mal} ${q.text}` : ``}${q.plus ? ` + ${plus} (RS)` : ``} AsP` };
+  return { asp: (q.fix ?? 0) + k * q.je * mal + plus, fest, text: `${q.fix ? `${q.fix} + ` : ``}${k} × ${q.je}${mal > 1 || q.mal || q.stunden ? ` × ${mal} ${q.text}` : ``}${q.plus ? ` + ${plus} (${q.plusText ?? `RS`})` : ``} AsP` };
 }
 /** Wonach die Kosten bei mehreren Opfern noch fragen */
+const mehrereWort = (name) => MEHRERE[name]?.wort ?? null, mehrereEins = (name) => !!MEHRERE[name]?.eins;
 const mehrereFrage = (name) => MEHRERE[name]?.mal ?? MEHRERE[name]?.plus ?? null;
 const festeKosten = (name) => { let a = WIRKUNG_SONDER[name]?.kosten?.asp; return typeof a === `number` ? a : null; };
 // Kosten nach gelungener Probe: AsP (Zahl, Würfel oder gleich dem Schaden), LeP, Erschöpfung
@@ -1044,7 +1050,7 @@ export {
   kostenOhneErfolg,
   festeKosten,
   kostenMehrere,
-  mehrereFrage,
+  mehrereFrage, mehrereWort, mehrereEins,
   effektFormel,
   kostenAuswerten,
   ELEMENT_NEBEN,

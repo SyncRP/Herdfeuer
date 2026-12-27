@@ -2254,6 +2254,35 @@ test('1.159: Prüfrunde – Zauberdauer, Gegnerzauber, zweiter Schuss, Laden, Sp
   assert.deepEqual(r.p, [['', 0, 0], ['5', 1, 0], ['8', 0, 0], ['8', 0, 0], ['', 0, 1]]);
 });
 
+test('1.161: Elfen-Varianten, verweltlicht, Wanderer, Transversalis und Hilfreiche Tatze, Lehrer Druide, Kulturpakete', async () => {
+  const r = await page.evaluate(async () => {
+    const H = globalThis.__herdfeuer, o = {}, neu = (k, p, ers = {}) => { const h = H.neuerHeld('V'); for (const e of Object.keys(h.eig)) h.eig[e].start = 13; h.rasse = 'Auelfen'; h.kultur = k; h.profession = p; Object.assign(h.ers, { fertig: false }, ers); h.vn.Vollzauberer = { stufe: 0 }; H.rkpAnwenden(h); return h; };
+    let h = neu('Auelfische Sippe', 'Zauberweber', { kvar: 'Hoher Norden' });
+    o.norden = [H.kulturName(h), h.vn.Neugier?.stufe ?? null, h.vn.Arroganz?.stufe, H.leitStatus(h, 'tal', 'Boote Fahren'), H.leitStatus(h, 'tal', 'Heilkunde Wunden'), H.zauberKaufListe(h, 'k').includes('Firnlauf')];
+    const rk = await (await fetch('daten/wdh-rk-3.json')).json(), z = H.kulturZeilen(h, rk.kultur['Auelfische Sippe'].z), w = (n) => z.find((x) => x[1] === n)?.[2] ?? null;
+    o.paket = [w('Schwimmen'), w('Betören'), w('Magiekunde'), w('Skifahren'), w('Tierkunde')];
+    const a = neu('Auelfische Sippe', 'Zauberweber'), b = neu('Auelfische Sippe', 'Zauberweber', { weltlich: true }), wa = H.berechneWerte(a), wb = H.berechneWerte(b);
+    o.weltlich = [wb.aspMax - wa.aspMax, wb.mr - wa.mr, H.kulturVon(b).gp - H.kulturVon(a).gp, !!b.vn['Elfische Weltsicht'], !!b.sf['Große Meditation'], !!a.sf['Große Meditation'], H.basiswertPosten(b).asp.posten.some(([n, x]) => /verweltlicht/.test(n) && x === -3)];
+    const k = neu('Firnelfische Sippe', 'Firnelfischer Kämpfer', { kvar: 'Küste und Inseln', rkpWahl: { 'Kultur:sf0': 1 } });
+    o.kueste = [k.sf['Geländekunde'].ziel, H.kulturVon(k).aup];
+    const wd = neu('Auelfische Sippe', 'Auelfischer Kämpfer', { wanderer: true });
+    o.wanderer = [H.professionName(wd), !!wd.vn.Sippenlosigkeit, H.leitStatus(wd, 'tal', 'Geographie'), H.zauberKaufListe(wd).length > 20];
+    const c = (n, x, zahl) => { const m = H.kostenMehrere(n, x, { zahl }); return m && m.asp; };
+    o.kosten = [c('Transversalis Teleport', 1, 5), c('Transversalis Teleport', 2, 5), c('Hilfreiche Tatze, rettende Schwinge', 1, 6), c('Hilfreiche Tatze, rettende Schwinge', 3, 10)];
+    const n = H.neuerHeld('N'); n.profession = 'Nuranshär'; o.druide = [H.ritualLernAP(n, 'Wurzel des Blutes')?.druide, H.ritualLernAP(H.neuerHeld('X'), 'Wurzel des Blutes')?.druide];
+    // jede Kultur hat ein Paket, und alle Namen gibt es in der App
+    o.pakete = Object.entries(rk.kultur).filter(([, v]) => v.z.some((q) => ['KL', 'AuP', 'MR'].includes(q[1])) || !v.z.length).map(([q]) => q); o.horas = rk.kultur.Horasreich.z.length > 15 && !!H.kulturVon({ kultur: 'Horasreich' });
+    return o;
+  });
+  assert.deepEqual(r.norden, ['Auelfische Sippe (Hoher Norden)', null, 5, 'fest', '', true]);
+  assert.deepEqual(r.paket, [2, null, 1, 1, 3]);
+  assert.deepEqual(r.weltlich, [-3, -1, 5, false, false, true, true]);
+  assert.deepEqual(r.kueste, ['Meer', 2]);
+  assert.deepEqual(r.wanderer, ['Auelfischer Kämpfer, Wanderer', true, 'fest', true]);
+  assert.deepEqual(r.kosten, [15, 34, 9, 28]);
+  assert.deepEqual(r.druide, [true, false]);
+  assert.deepEqual(r.pakete, []); assert.ok(r.horas);
+});
 test('1.160: Elfische Weltsicht, Startzauber der Kultur, Kosten je Opfer, elementare Folgen am Helden, Lernkosten der Rituale', async () => {
   const r = await page.evaluate(() => {
     const H = globalThis.__herdfeuer, o = {}, neu = (k, p) => { const h = H.neuerHeld('L'); for (const e of Object.keys(h.eig)) h.eig[e].start = 13; h.rasse = 'Auelfen'; h.kultur = k; h.profession = p; h.ers.fertig = false; h.vn.Vollzauberer = { stufe: 0 }; H.rkpAnwenden(h); return h; };

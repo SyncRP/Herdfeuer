@@ -2650,6 +2650,8 @@ function va(e, t, n, r, i = Math.random) {
     if (r.spontan) throw Error(`${k}: Ohne ${k === `Artefaktgebunden` ? `das Artefakt` : `die Thesis`} sind keine weiteren Spontanen Modifikationen möglich (WdH S. 260, 271).`);
   }
   let vari = zauberVariante(n, r.variante);
+  // Transversalis: der Zuschlag gilt je mitgenommener Person (LC S. 262)
+  vari && r.varMal > 1 && (vari = { ...vari, name: `${vari.name} × ${r.varMal}`, zuschlag: vari.zuschlag * r.varMal });
   // Scharlatane: Zuschlag einer Illusionsvariante halbiert (WdZ S. 305)
   vari && vari.zuschlag > 0 && spontanRep(e, n).halbEinzeln && (vari = { ...vari, zuschlag: runden(vari.zuschlag / 2) });
   if (vari && !vari.rev) {

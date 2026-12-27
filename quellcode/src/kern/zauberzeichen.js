@@ -13,7 +13,7 @@ export function zeichenRK(h, z) {
   return z.art === `Rune` ? l.filter((r) => /Runen/i.test(r.name)) : ohneGrundSF(h, z) ? l : l.filter((r) => /Gilden|Alchimi|Kristallomant|Zibilja|Geister binden|Schaman/i.test(r.name));
 }
 /** Gesamte Komplexität: Zeichen, Zusatzzeichen, Satinavs Siegel, Namenssigillen, Auslöser (halber Aufschlag) */
-export const zeichenKomplex = (z, o = {}) => z.k + (o.zusatz ? 3 : 0) + (z.art === `Rune` ? 0 : (o.dauer ?? 0)) + (o.namen ?? 0) + Math.floor((o.ausloeser ?? 0) / 2);
+export const zeichenKomplex = (z, o = {}) => z.k + (z.kFrei ? (o.grund ?? 0) : 0) + (o.zusatz ? 3 : 0) + (z.art === `Rune` ? 0 : (o.dauer ?? 0)) + (o.namen ?? 0) + Math.floor((o.ausloeser ?? 0) / 2);
 export const zeichenAsP = (k) => 3 * k;
 /** Text mit eingesetzten Werten */
 export function zeichenText(z, p, w) {

@@ -17,7 +17,7 @@ import { SchutzgeistBlock, ZauberHalten, ZauberUnterbrechen } from './seiten/zau
 import { beschwoerungZahlen, bindbar, bundsaenger, dienstKosten, druidenrache, nachtBindung, ottaBeginnen, racheZurueck, skelettKosten } from './kern/beschwoerung.js';
 import { blutErlaubt, blutRitual, blutVorrat, blutZahlen, istBeschwoerung } from './kern/blutmagie.js';
 import { ZIEL_STUFEN, folgeZuschlag, istMetall, kraftkontrolleMoeglich, metallMalus, zauberRep } from './kern/repraesentation.js';
-import { mehrereFrage, kostenMehrere, festeKosten, katalogDauer, kostenAuswerten, kostenOhneErfolg, kostenRep } from './kern/magie.js';
+import { mehrereWort, mehrereEins, mehrereFrage, kostenMehrere, festeKosten, katalogDauer, kostenAuswerten, kostenOhneErfolg, kostenRep } from './kern/magie.js';
 import { waffenlosFolge } from './kern/kampf.js';
 import { trefferAuf as trefferAufKern } from './kern/gegner.js';
 import { impEigSetzen } from './seiten/einlesen.js';
@@ -51,7 +51,7 @@ import { ZAUBERZEICHEN, zeichenSF } from './daten/zauberzeichen.js';
 import { gegnerZauberWerte, gegnerZauberWirkung } from './seiten/gegnerkampf.js';
 import { zeichenDauer, zeichenKomplex, zeichenText, zeichenVon } from './kern/zauberzeichen.js';
 import { fuellFelder } from './seiten/kartenwerk.js';
-import { basiswertPosten, leitAufschlag, leitStatus, leitWahl, leitSF, ritualLernAP, sfBezahlt, ersOeffnen, merkmalAP, merkmalPasst, prof2Boni, zauberKaufen, zauberKaufStand, zauberKaufListe } from './kern/werte.js';
+import { kulturName, professionName, kulturVon, kulturZeilen, istWanderer, basiswertPosten, leitAufschlag, leitStatus, leitWahl, leitSF, ritualLernAP, sfBezahlt, ersOeffnen, merkmalAP, merkmalPasst, prof2Boni, zauberKaufen, zauberKaufStand, zauberKaufListe } from './kern/werte.js';
 import { Ls as sfKauf, sfZielSetzen } from './seiten/held.js';
 import { KampfAbfragen, iniFehlt } from './seiten/gegnerkampf.js';
 import * as beglKern from './seiten/begleiterkampf.js';
@@ -2655,20 +2655,20 @@ var MS_ = `Mittelländische Städte`,
   SV_ = `Svellttal und Nordlande`,
   TS_ = `Tulamidische Stadtstaaten`,
   RASSE_KULTUR = {
-    Mittelländer: { u: [MS_, ML_, AN_, `Bornland`, SV_, `Almada`, `Zyklopeninseln`, `Maraskan`, `Südaventurien`, `Bukanier`], m: [`Aranien`, TS_, `Thorwal`, `Mhanadistan`, `Amazonenburg`] },
+    Mittelländer: { u: [MS_, ML_, AN_, `Bornland`, SV_, `Almada`, `Horasreich`, `Zyklopeninseln`, `Maraskan`, `Südaventurien`, `Bukanier`], m: [`Aranien`, TS_, `Thorwal`, `Mhanadistan`, `Amazonenburg`] },
     Tulamiden: { u: [`Aranien`, `Mhanadistan`, TS_, `Novadis (Männer)`, `Novadis (Frauen)`, `Ferkina`, `Zahori`, `Maraskan`, `Südaventurien`, `Bukanier`], m: [MS_, `Almada`, `Amazonenburg`] },
     Thorwaler: { u: [`Thorwal`, `Fjarninger`, `Gjalskerland`], m: [MS_, ML_, AN_, `Bornland`, SV_, `Südaventurien`, TS_, `Bukanier`] },
     Nivesen: { u: [`Nivesenstämme`, `Nuanaä-Lie`], m: [MS_, ML_, `Bornland`, SV_, `Thorwal`, `Gjalskerland`, `Fjarninger`, `Norbardensippe`] },
     Norbarden: { u: [`Norbardensippe`], m: [MS_, ML_, `Bornland`, `Thorwal`, SV_, `Nivesenstämme`, `Gjalskerland`] },
     Trollzacker: { u: [`Trollzacken`], m: [`Ferkina`, ML_, `Aranien`] },
     Rochshaz: { u: [`Trollzacken`], m: [] },
-    Waldmenschen: { u: [`Dschungelstämme`, `Verlorene Stämme`, `Miniwatu`, `Darna`, `Südaventurien`, `Bukanier`], m: [`Tocamuyac`, `Aranien`, TS_] },
+    Waldmenschen: { u: [`Dschungelstämme`, `Verlorene Stämme`, `Miniwatu`, `Darna`, `Südaventurien`, `Bukanier`], m: [`Tocamuyac`, `Horasreich`, `Aranien`, TS_] },
     Tocamuyac: { u: [`Tocamuyac`], m: [`Dschungelstämme`, `Miniwatu`, `Waldinsel-Utulu`, `Südaventurien`, `Bukanier`, `Aranien`, TS_, MS_] },
     Utulus: { u: [`Waldinsel-Utulu`, `Dschungelstämme`, `Verlorene Stämme`, `Südaventurien`, `Bukanier`], m: [`Aranien`, `Tocamuyac`, TS_] },
     Auelfen: { u: [`Auelfische Sippe`, `Steppenelfische Sippe`, `Elfische Siedlung`], m: [`Waldelfische Sippe`, AN_, `Bornland`, MS_, ML_, `Norbardensippe`, SV_, `Almada`] },
     Waldelfen: { u: [`Waldelfische Sippe`], m: [`Auelfische Sippe`, `Steppenelfische Sippe`, `Elfische Siedlung`, MS_, ML_, `Norbardensippe`, SV_] },
     Firnelfen: { u: [`Firnelfische Sippe`], m: [`Auelfische Sippe`, `Steppenelfische Sippe`, `Elfische Siedlung`, `Fjarninger`, `Gjalskerland`, `Nivesenstämme`, `Norbardensippe`, `Thorwal`] },
-    Halbelfen: { u: [`Elfische Siedlung`, MS_, ML_, AN_, `Almada`, SV_, `Nivesenstämme`, `Norbardensippe`], m: [`Auelfische Sippe`, `Waldelfische Sippe`, `Firnelfische Sippe`, `Aranien`, `Thorwal`, `Bornland`, `Fjarninger`, `Gjalskerland`] },
+    Halbelfen: { u: [`Elfische Siedlung`, MS_, ML_, AN_, `Almada`, SV_, `Nivesenstämme`, `Norbardensippe`], m: [`Auelfische Sippe`, `Waldelfische Sippe`, `Firnelfische Sippe`, `Aranien`, `Thorwal`, `Horasreich`, `Bornland`, `Fjarninger`, `Gjalskerland`] },
     "Zwerge (Erz-/Hügelzwerge)": { u: [`Erzzwerge`, `Hügelzwerge`], m: [`Ambosszwerge`, `Brillantzwerge`, MS_, ML_, `Thorwal`, AN_, TS_, SV_] },
     Brillantzwerge: { u: [`Brillantzwerge`], m: [`Ambosszwerge`, `Erzzwerge`, `Hügelzwerge`, MS_, ML_, TS_] },
     Ambosszwerge: { u: [`Ambosszwerge`], m: [`Erzzwerge`, `Brillantzwerge`, `Hügelzwerge`, MS_, ML_, `Thorwal`, AN_, TS_, SV_] },
@@ -2688,7 +2688,7 @@ var wdhFarben = signal(null),
 function wdhFarbenHolen() {
   return (
     wdhFarbenLaden ||
-      (wdhFarbenLaden = fetch(`daten/wdh-farben-1.json`)
+      (wdhFarbenLaden = fetch(`daten/wdh-farben-2.json`)
         .then((e) => (e.ok ? e.json() : {}))
         .then((e) => (wdhFarben.value = e))
         .catch(() => ((wdhFarbenLaden = null), (wdhFarben.value = {})))),
@@ -3284,6 +3284,7 @@ function Eo() {
     [te, w] = useState(!1),
     [T, ne] = useState(Ta()),
     [opferZusatz, setOpferZusatz] = useState(null),
+    [opferPers, setOpferPers] = useState(null),
     [flaeche, setFlaeche] = useState({}),
     [re, D] = useState(`KL`),
     [ie, ae] = useState(``),
@@ -3312,6 +3313,7 @@ function Eo() {
         w(!1),
         ne(Ta()),
         setOpferZusatz(null),
+        setOpferPers(null),
         setFlaeche({}),
         (weitereZiele.value = []),
         ae(``),
@@ -3411,8 +3413,8 @@ function Eo() {
     Le = ba(t, n, k === `zau`);
   // 1.143: Kosten laufen über „Fertig“, ein eigener Knopf entfällt
   // 1.160: Zahl der Opfer für die Kosten
-  let opferZahl = k !== `zau` ? 1 : T.anzahl[15] ? Math.max(2, T.zahl[15] ?? 2) : T.anzahl[14] && /^Visibili/.test(A) ? Math.max(2, T.zahl[14] ?? 2) : 1,
-    opferKosten = (wk) => kostenMehrere(A, opferZahl, { stunden: wk?.anzahl ?? 1, zahl: opferZusatz, sch: k === `zau` && zauberRep(t, A).rep === `Sch` }),
+  let opferZahl = k !== `zau` ? 1 : T.anzahl[15] ? Math.max(2, T.zahl[15] ?? 2) : T.anzahl[14] && mehrereWort(A) ? Math.max(2, T.zahl[14] ?? 2) : /^Transversalis/.test(A) && zauberVariante(A, zauberVarWahl[A] ?? ``)?.name === `Personen mitnehmen` ? Math.max(2, opferPers ?? 2) : 1,
+    opferKosten = (wk) => kostenMehrere(A, opferZahl, { stunden: wk?.anzahl ?? 1, zahl: opferZusatz ?? (/Meilen/.test(mehrereFrage(A) ?? ``) ? 1 : null), sch: k === `zau` && zauberRep(t, A).rep === `Sch` }),
     kostenFuer = (wk, sonst, ok) => { let m = opferKosten(wk); return kostenRep(t, A, m?.asp ?? sonst, ok, Ie, m?.fest ? { ...repOpt, festBasis: !0 } : repOpt); };
   let kostenJetzt = k === `zau` && _?.ok && wirkungKostenNeu.value?.asp != null && !x ? kostenFuer(_.wirkung, wirkungKostenNeu.value.asp, !0) : y,
     zauberDauerAkt = () => ((n) => (_?.ok ? n : misslungenAktionen(t, n)))(zauberAktionen(zauberDaten.get(A)?.zd, Ie, Ie ? T.anzahl : {})),
@@ -4089,7 +4091,7 @@ function Eo() {
                     jsx(`select`, {
                       class: `f`,
                       value: wert,
-                      onChange: (e) => { zauberVarWahl = { ...zauberVarWahl, [A]: e.target.value }; },
+                      onChange: (e) => { zauberVarWahl = { ...zauberVarWahl, [A]: e.target.value }; setOpferPers((x) => (x === null ? void 0 : null)); },
                       children: [
                         jsx(`option`, { value: ``, children: `Grundform` }),
                         ...(d.v ?? []).map((v, i) => jsx(`option`, { value: String(i), disabled: !!v[2] && zfw < v[2], children: `${v[0]}${v[1] ? ` (${v[1] > 0 ? `+` : ``}${v[1]})` : ``}${v[2] ? ` – ab ZfW ${v[2]}` : ``}` }, i)),
@@ -4119,6 +4121,7 @@ function Eo() {
                     rep: repOpt,
                     attrEig: attrEigWahl,
                     variante: k === `zau` && A ? (zauberVarWahl[A] ?? ``) : ``,
+                    ...(k === `zau` && /^Transversalis/.test(A) && !T.anzahl[14] && opferZahl > 1 ? { varMal: opferZahl - 1 } : {}),
                   },
                   i;
                 if (k === `eig`) i = eigenschaftsProbe(t, n, A, e);
@@ -4152,7 +4155,7 @@ function Eo() {
                   k === `zau` && b(((n) => {
                     // 1.156: der Text nennt die Kosten, die auch abgezogen werden
                     let alt = i.wirkung?.kosten?.asp;
-                    i.ok && alt != null && n !== alt && (i.text += opferKosten(i.wirkung) ? ` (${opferZahl} Opfer: ${n} AsP)` : ` (nach Repräsentation ${n} AsP)`);
+                    i.ok && alt != null && n !== alt && (i.text += opferKosten(i.wirkung) ? ` (${opferZahl > 1 ? `${opferZahl} ${mehrereWort(A) ?? `Opfer`}: ` : ``}${n} AsP)` : ` (nach Repräsentation ${n} AsP)`);
                     return n;
                   })(kostenFuer(i.wirkung, (i.ok && i.wirkung?.kosten?.asp != null ? i.wirkung.kosten.asp : ((i.ok ? null : kostenOhneErfolg(A, t.zauber[A]?.zfw ?? 0)) ?? zauberDaten.get(A).kosten)), i.ok || !!i.volleKosten))),
                   (wirkungKostenNeu.value = null),
@@ -4173,7 +4176,8 @@ function Eo() {
               children: zielFehlt ? `Zuerst das Ziel wählen` : `Würfeln`,
             }),
             k === `zau` && !_ && !te && Ie?.fehler && jsx(`div`, { class: `hinweis`, role: `alert`, children: `Spontane Modifikationen: ${Ie.fehler}` }),
-            k === `zau` && !_ && (T.anzahl[15] > 0 || opferZahl > 1) && mehrereFrage(A) && jsx(Fragment, { children: [jsx(`label`, { class: `fl`, children: `${mehrereFrage(A)} (für die Kosten)` }), jsx(Zaehler, { value: opferZusatz ?? (/RS/.test(mehrereFrage(A)) ? 0 : 1), onChange: setOpferZusatz, min: 0, max: 99 })] }),
+            k === `zau` && !_ && /^Transversalis/.test(A) && !T.anzahl[14] && opferZahl > 1 && jsx(Fragment, { children: [jsx(`label`, { class: `fl`, children: `Personen mit dir (je Mitreisendem +7)` }), jsx(Zaehler, { value: opferZahl, onChange: setOpferPers, min: 2, max: 3 })] }),
+            k === `zau` && !_ && (T.anzahl[15] > 0 || opferZahl > 1 || mehrereEins(A)) && mehrereFrage(A) && jsx(Fragment, { children: [jsx(`label`, { class: `fl`, children: `${mehrereFrage(A)} (für die Kosten)` }), jsx(Zaehler, { value: opferZusatz ?? (/RS|GW/.test(mehrereFrage(A)) ? 0 : 1), onChange: setOpferZusatz, min: 0, max: 99 })] }),
             k === `zau` && !_ && A && !repOpt.pforten && !repOpt.blut && !repOpt.lepZahlen && ((n0) => (festeKosten(A) ?? n0) > n.asp && ((n0 = festeKosten(A) ?? n0), !0) && jsx(`div`, { class: `hinweis`, role: `alert`, children: `Der Zauber kostet mindestens ${n0} AsP, du hast ${n.asp}. Ohne Verbotene Pforten oder Blutmagie gelingt er nicht.` }))(kostenFuer(null, String(zauberDaten.get(A)?.kosten ?? ``).replace(/^.*?(\d+).*$/, `$1`), !0)),
             k === `tal` &&
               [`Sinnenschärfe`, `Schlösser Knacken`, `Feinmechanik`, `Zwergennase`, `Gefahreninstinkt`].includes(A) &&
@@ -4284,7 +4288,7 @@ function Eo() {
                       }),
                     ],
                   }),
-                  k === `zau` && (T.anzahl[15] > 0 || opferZahl > 1) && jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: ((m) => (m ? `${opferZahl} Opfer: ${m.text} (Liber Cantiones)` : `Mehrere Opfer: Für diesen Zauber nennt das Liber Cantiones keine eigenen Kosten (Grundkosten: ${zauberDaten.get(A)?.kosten} AsP). Der Meister entscheidet.`))(opferKosten(_.wirkung)) }),
+                  k === `zau` && (T.anzahl[15] > 0 || opferZahl > 1 || mehrereEins(A)) && jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: ((m) => (m ? `${opferZahl > 1 ? `${opferZahl} ${mehrereWort(A) ?? `Opfer`}: ` : ``}${m.text} (Liber Cantiones)` : `Mehrere Opfer: Für diesen Zauber nennt das Liber Cantiones keine eigenen Kosten (Grundkosten: ${zauberDaten.get(A)?.kosten} AsP). Der Meister entscheidet.`))(opferKosten(_.wirkung)) }),
                   ie &&
                     jsx(`div`, {
                       class: `hinweis`,
@@ -4939,6 +4943,7 @@ Augen: golden 1-2, gelb 3-4, hellgrün 5-9, olivgrün 10-14, dunkelgrün 15-17, 
       `Platzangst`,
       `Übler Geruch`,
     ],
+    Horasreich: [`Feenfreund`, `Koboldfreund`, `Angst vor Menschenmassen`, `Raumangst`],
     Bornland: [
       `Ausrüstungsvorteil (außer Adlige)`,
       `Krankhafte Reinlichkeit`,
@@ -5960,7 +5965,7 @@ var wdhRK = signal(null),
 function wdhRKHolen() {
   return (
     wdhRKLaden ||
-      (wdhRKLaden = fetch(`daten/wdh-rk-2.json`)
+      (wdhRKLaden = fetch(`daten/wdh-rk-3.json`)
         .then((e) => (e.ok ? e.json() : {}))
         .then((e) => (wdhRK.value = e))
         .catch(() => ((wdhRKLaden = null), (wdhRK.value = {})))),
@@ -10023,7 +10028,7 @@ function HauptApp() {
                         }),
                         jsx(`div`, {
                           class: `s`,
-                          children: [e.rasse, e.kultur, e.profession]
+                          children: [e.rasse, kulturName(e), professionName(e)]
                             .filter(Boolean)
                             .join(` · `),
                         }),
@@ -10533,7 +10538,7 @@ var Rm = document.getElementById(`app`);
   (globalThis.__herdfeuer = {
     // 1.158
     manSperre: mi, gegnerZauberWirkung, gegnerZauberWerte, katalogDauer, kostenOhneErfolg, basiswertPosten, rkpAnwenden, zweiterSchuss: aktionenKern.zweiterSchuss, partyAbgleich, partyListe, partyListeSpeichern, fuellFelder, zeichenKomplex, zeichenText, zeichenDauer, zeichenVon, prof2Boni, zauberKaufen, zauberKaufStand, zauberKaufListe, merkmalPasst, leitAufschlag, leitStatus, leitWahl, leitSF, ritualLernAP, sfBezahlt, ersOeffnen, kostenMehrere, elementHeld, eisBF,
-    heldEntfernen: hr, heldenLaden: Or, kontoAbgleich: sp, kostenMehrere,
+    heldEntfernen: hr, heldenLaden: Or, kontoAbgleich: sp, kulturVon, kulturName, professionName, kulturZeilen, istWanderer, kostenMehrere,
     heldLoeschen: (id) => (heldLoeschenId.value = id),
     orientieren, neueKampfrunde, merkmalAP, sfKauf, sfZielSetzen,
     // 1.156
