@@ -1,3 +1,6 @@
+import { liturgieDaten, sfDaten } from '../kern/werte.js';
+import { xa as REPS, Sa as REP_NAMEN } from '../kern/proben.js';
+import { TierAusbildung } from './tierausbildung.js';
 import { kopieren } from './einmal.js';
 import { MenueText } from './einstellungen.js';
 import { SICHT_WAS } from '../app.js';
@@ -666,8 +669,64 @@ function impFinde(text, arten) {
   return bd <= (k.length > 10 ? 2 : 1) ? best : null;
 }
 
+/** 1.165: steht der Name genau so im Katalog, oder war es nur ein ähnlicher? */
+const impGenau = (text) => impIndex().idx.has(impNorm(String(text ?? ``).split(/[(:\[]/)[0]));
+/** Zeile vom Bogen, zu der die App nichts kennt – für den Abgleich nach dem Einlesen */
+function impNicht(r, art, text, wert = ``) {
+  let t = String(text ?? ``).replace(/\s+/g, ` `).trim().slice(0, 80);
+  if (impNorm(t).length < 3 || r.nicht.length >= 80 || r.nicht.some((x) => x.text === t)) return;
+  r.nicht.push({ art, text: t, wert: wert == null ? `` : String(wert) });
+}
+/** Liturgie nach Namen, auch ohne Zusatz in Klammern */
+function impLit(text) {
+  let k = impNorm(text), n = impNorm(String(text ?? ``).split(/[(\[]/)[0]);
+  return [...liturgieDaten.values()].find((x) => [k, n].includes(impNorm(x.name)) || (x.alias && [k, n].includes(impNorm(x.alias))))?.name ?? null;
+}
+/** Feste Angaben zur Person; true, wenn die Bezeichnung passt */
+function impAngabe(r, label, wert) {
+  let l = impNorm(label), w = String(wert ?? ``).trim(), z = /-?\d+(?:[.,]\d+)?/.exec(w)?.[0];
+  if (!w) return !1;
+  if (/^(so|sozialstatus)$/.test(l) && z) return (r.so ??= Number(z)), !0;
+  if (/^(aup|ausdauer|ausdauerpunkte)$/.test(l) && z) return (r.aup ??= Number(z)), !0;
+  if (l === `alter` && z) return (r.alter ||= z), !0;
+  if (l === `groesse` && z) return (r.groesse ||= (Number(z.replace(`,`, `.`)) > 10 ? (Number(z.replace(`,`, `.`)) / 100).toFixed(2).replace(`.`, `,`) : z.replace(`.`, `,`))), !0;
+  if (l === `gewicht` && z) return (r.gewicht ||= z), !0;
+  if (/^(haarfarbe|haare|haar)$/.test(l) && !/\d/.test(w)) return (r.haar ||= w), !0;
+  if (/^(augenfarbe|augen)$/.test(l) && !/\d/.test(w)) return (r.augen ||= w), !0;
+  if (/^(muttersprache)$/.test(l)) return (r.mutter ||= w), !0;
+  if (/^(gottheit|gott|kirche)$/.test(l) && !/\d/.test(w)) return (r.gottheit ||= w), !0;
+  if (/^(dukaten|silbertaler|heller|kreuzer)$/.test(l) && z) return ((r.geld ??= {})[{ d: `D`, s: `S`, h: `H`, k: `K` }[l[0]]] = Number(z.replace(`,`, `.`))), !0;
+  return !1;
+}
+/** „Merkmalskenntnis: Hellsicht“, „Kulturkunde (Orks)“, „Liturgie: …“, „Repräsentation: Magier“ */
+function impSonderform(r, name) {
+  let m = /^(Liturgie|Repräsentation|Merkmalskenntnis|Kulturkunde|Ortskenntnis|Geländekunde|Akklimatisierung|Runenkunde|Talentspezialisierung|Zauberspezialisierung)\s*[:(]?\s*(.+?)\)?$/i.exec(String(name ?? ``).trim());
+  if (!m || !m[2]) return !1;
+  let art = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase(), ziel = m[2].trim();
+  if (art === `Liturgie`) {
+    let l = impLit(ziel);
+    return l ? (r.lit[l] = !0) : impNicht(r, `lit`, ziel), !0;
+  }
+  if (art === `Repräsentation`) {
+    let k = REPS.find((x) => impNorm(REP_NAMEN[x]).slice(0, 4) === impNorm(ziel).slice(0, 4) || impNorm(x) === impNorm(ziel) || (x === `Mag` && /magier|gilden/i.test(ziel)) || (x === `Srl` && /scharl/i.test(ziel)));
+    return k ? r.reps.includes(k) || r.reps.push(k) : impNicht(r, `sf`, name), !0;
+  }
+  if (art === `Talentspezialisierung`) {
+    let q = /^(.+?)\s*[(:]\s*(.+?)\)?$/.exec(ziel), f = q && impFinde(q[1], [`tal`]);
+    return f ? r.spez.push([f[1], q[2]]) : impNicht(r, `sf`, name), !0;
+  }
+  if (art === `Zauberspezialisierung`) return impNicht(r, `sf`, name), !0;
+  if (!sfDaten.has(art)) return !1;
+  if (art === `Merkmalskenntnis`) {
+    let n = [`Merkmalskenntnis`, `Merkmalskenntnis (2.)`, `Merkmalskenntnis (3.)`].find((x) => !r.sf[x]);
+    return n ? ((r.sf[n] = !0), (r.sfZiel[n] = ziel)) : impNicht(r, `sf`, name), !0;
+  }
+  r.sf[art] = !0;
+  r.sfZiel[art] = [r.sfZiel[art], ziel].filter(Boolean).join(`, `);
+  return !0;
+}
 function impLeer() {
-  return { name: ``, geschlecht: ``, rasse: ``, kultur: ``, profession: ``, eig: {}, lep: null, asp: null, kap: null, mr: null, ap: null, tal: {}, kt: {}, zau: {}, vn: {}, sf: {}, waffen: [], ruestung: [], hinweise: [], quelle: `` };
+  return { name: ``, geschlecht: ``, rasse: ``, kultur: ``, profession: ``, eig: {}, lep: null, asp: null, kap: null, mr: null, ap: null, tal: {}, kt: {}, zau: {}, vn: {}, sf: {}, waffen: [], ruestung: [], hinweise: [], nicht: [], unsicher: [], lit: {}, aup: null, so: null, alter: ``, groesse: ``, gewicht: ``, haar: ``, augen: ``, mutter: ``, gottheit: ``, lkw: null, reps: [], spez: [], sfZiel: {}, apFrei: null, inv: [], geld: null, quelle: `` };
 }
 
 function impZahl(v) {
@@ -1799,6 +1858,7 @@ function BegleiterKarte({ b: b0, i, setze, loesche }) {
           b.pa > 0 && jsx(`button`, { class: `btn ton`, onClick: () => (kampfGegner(aktHeld.value).length ? (beglOffen.value = { id: b.id, nr: -1 }) : begleiterParade(b)), children: `Parade ${b.pa}` }),
           b.ini && jsx(`button`, { class: `btn ton`, onClick: () => begleiterIni(b), children: `INI würfeln` }),
           Number(b0.lo) > 0 && jsx(`button`, { class: `btn ton`, onClick: () => { let w = Y(20), ok = w === 1 || (w !== 20 && w <= Number(b0.lo)); begleiterWurf(b, `Loyalitätsprobe (LO ${b0.lo})`, ok ? `gehorcht` : `verweigert den Befehl`, [w], [[`W20`, `${w} gegen LO ${b0.lo}`]]); }, children: `Loyalität ${b0.lo}` }),
+          b0.art === `tier` && jsx(TierAusbildung, { b: b0, setze }),
         ],
       }),
       b0.lep < b0.lepMax && jsx(`button`, { class: `btn txt`, style: `margin-top:8px;padding-left:0`, onClick: () => { let w = Y(6); s((x) => ({ lep: Math.min(x.lepMax, x.lep + w), ...(x.aspMax > 0 ? { asp: Math.min(x.aspMax, (x.asp ?? 0) + Y(6)) } : {}) })); zeigeMeldung(`${b0.name}: Nachtruhe, LeP +${w}`, !1); }, children: `Nachtruhe (+1W6 LeP${b0.aspMax > 0 ? ` und AsP` : ``})` }),
@@ -2009,6 +2069,7 @@ function MeisterSchluesselAnzeige() {
   });
 }
 
+export { impGenau, impNicht, impLit, impAngabe, impSonderform };
 export {
   Kalender,
   lageWerte,

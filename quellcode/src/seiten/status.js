@@ -132,6 +132,7 @@ import {
 } from './bausteine.js';
 import {
   ImportOffenKarte,
+  ImportAbgleichKarte,
 } from './einlesen.js';
 import {
   Prof2Wahl,
@@ -1404,6 +1405,7 @@ function StatusSeite() {
     class: `hud-seite`,
     children: [
       jsx(ImportOffenKarte, {}),
+      jsx(ImportAbgleichKarte, {}),
       jsx(HudZustand, { onErholung: (k) => t(k || `nacht`) }),
       jsx(BegleiterKompakt, {}),
       jsx(HudWerte, {}),

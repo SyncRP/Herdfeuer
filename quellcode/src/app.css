@@ -2798,6 +2798,11 @@ main:has(.m-spalten:not(.eine)) { padding-bottom: 0; }
 .sp-kopf .icon-btn { flex: none; background: var(--surface2); }
 /* schmale Spalte: nur der aktive Reiter behält seinen Namen, alle bleiben sichtbar */
 @container (max-width: 430px) {
+  .sp-reiter .tisch-reiter:has(> :nth-child(8)) button:not(.on) > span:last-child:not(.tr-ic) { display: none; }
+  .sp-reiter .tisch-reiter:has(> :nth-child(8)) button.on { flex: 1.8 1 0; }
+  .sp-reiter .tisch-reiter button { font-size: var(--fs-mini); }
+}
+@container (max-width: 340px) {
   .sp-reiter .tisch-reiter button:not(.on) > span:last-child:not(.tr-ic) { display: none; }
   .sp-reiter .tisch-reiter button.on { flex: 1.8 1 0; }
 }
@@ -2829,7 +2834,7 @@ svg.i.voll { fill: currentColor; }
 .kw-verdeckt { order: 1; align-items: center; gap: 10px; margin-bottom: 8px; padding: 6px 6px 6px 12px; border-radius: 10px; background: var(--surface2); }
 .hex-karte .hex-buehne { container: karte / inline-size; }
 .hex-karte:not(.hex-voll) .hex-svg { height: var(--kh, 60vh); }
-.m-spalten:not(.eine) .m-spalte div:not(.hex-voll) > .hex-buehne .hex-svg { height: max(400px, calc(var(--sp) - 150px)); }
+.m-spalten:not(.eine) .m-spalte div:not(.hex-voll) > .hex-buehne .hex-svg { height: max(270px, calc(var(--sp) - 150px)); }
 .kw-bedienung { position: absolute; left: 6px; right: 6px; bottom: 6px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
 .kw-bedienung > * { pointer-events: auto; background: color-mix(in srgb, var(--surface) 95%, transparent); border-radius: 12px; box-shadow: 0 2px 10px #0007; }
 .hex-buehne .hex-modi { display: flex; flex-wrap: nowrap; gap: 0; min-width: min(100%, 230px); margin: 0 auto; padding: 3px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
@@ -2951,7 +2956,7 @@ body:has(.kampf-abfragen > *) .meldung { top: calc(env(safe-area-inset-top) + 8p
 .zone-alle-weg { height: auto !important; min-height: 30px; line-height: 1.2; }
 
 /* 1.163: große Runden */
-.sheet-fuss { position: sticky; bottom: 0; z-index: 3; box-shadow: 0 0 0 6px var(--surface), 0 -14px 14px 2px var(--surface); }
+.sheet-fuss { position: sticky; bottom: 0; z-index: 3; box-shadow: 0 0 0 6px var(--surface), 0 26px 0 6px var(--surface), 0 -14px 14px 2px var(--surface); }
 .btn.block.sheet-fuss:disabled { opacity: 1; background: color-mix(in srgb, var(--surface2) 90%, var(--text)); color: var(--muted); }
 body:has(.sheet) .meldung { top: calc(env(safe-area-inset-top) + 8px); }
 .kampf-kopf { position: sticky; top: calc(env(safe-area-inset-top) + var(--kopf-h) - 2px); z-index: 6; background: var(--surface); padding: 6px 0; margin: -6px 0 0; }
@@ -3035,3 +3040,25 @@ body:has(.hex-voll) .scrim { z-index: 75; }
 body:has(.hex-voll) .sheet { z-index: 76; }
 body:has(.hex-voll) .meldung { z-index: 80; }
 body:has(.hex-voll) .kampf-abfragen { inset: calc(env(safe-area-inset-top) + 64px) 8px auto; max-height: 46vh; }
+/* 1.165: Abgleich nach dem Einlesen */
+.imp-nicht { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.imp-nicht:last-child { border-bottom: 0; }
+/* 1.165: Assistent – Felder mit eigener Fläche, kein Kasten hinter den Knöpfen, Meldung verdeckt die Schritte nicht */
+main.im-assistent .f:not(.card *, .sheet *) { background: var(--surface); }
+.ers-nav { background: linear-gradient(transparent, var(--bg) 45%); backdrop-filter: none; box-shadow: 0 30px 0 var(--bg); clip-path: inset(0 0 -30px); }
+.ers-nav .btn { box-shadow: 0 2px 10px #0003; }
+.ers-nav .btn:disabled { opacity: 1; color: var(--muted); }
+body:has(main.im-assistent):not(:has(.sheet)) .meldung { top: auto; bottom: calc(env(safe-area-inset-bottom) + 84px); }
+/* 1.165: Tablet quer und kleine Laptops – neun Kartenwerkzeuge in zwei Spalten, damit keines abgeschnitten ist */
+@media (max-height: 800px) {
+  @container karte (min-width: 560px) {
+    .hex-buehne .hex-modi { display: grid; grid-template-columns: 60px 60px; align-content: start; width: 126px !important; }
+    .hex-buehne .hex-modi:not(:has(> :nth-child(6))) { grid-template-columns: 60px; width: 66px !important; }
+    .kw-oben { left: 142px; }
+  }
+  @container karte (min-width: 1000px) { .kw-oben { left: 442px; } }
+}
+/* 1.165: sehr niedrige Fenster – Zoom neben Rückgängig, damit die Auswahl ihn nicht verdeckt */
+@media (max-height: 640px) and (min-width: 700px) {
+  @container karte (max-width: 559px) { .hex-buehne .kw-verlauf ~ .hex-zoom { top: 6px; right: auto; left: 6px; } }
+}

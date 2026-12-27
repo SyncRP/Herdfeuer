@@ -1,3 +1,4 @@
+import { importAbgleichAuf } from '../app.js';
 import { SeitenKopf } from './bausteine.js';
 import { SICHT_WAS } from '../app.js';
 // Herdfeuer – Oberfläche: einstellungen (seit 1.93.4 aus app.js ausgelagert)
@@ -504,6 +505,9 @@ function HeldenVerwalten() {
         },
         children: `Neuer Held`,
       }),
+      aktHeld.value?.ers?.imp?.schau && jsx(Fragment, { children: [
+        jsx(`button`, { class: `btn ton`, style: `margin-top:10px`, onClick: () => (importAbgleichAuf.value = !0), children: `${aktHeld.value.name}: Abgleich mit dem Bogen` }),
+      ] }),
       jsx(`h2`, { class: `sec`, children: `Sicherung` }),
       jsx(`div`, {
         class: `card`,

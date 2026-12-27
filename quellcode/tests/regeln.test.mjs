@@ -2453,3 +2453,45 @@ test('1.164: Schutz laut Bestiarium, Varianten des Bösen Blicks, Ableiten, Angr
   assert.deepEqual(r.r, [true, '', true, '', '1W6', '2W6', '2W6+2']);
   assert.deepEqual(r.k, ['b']);
 });
+
+test('1.165: Einlesen – Abgleich zeigt Unbekanntes, Abweichungen und fehlende Angaben', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, o = {};
+    const xl = H.impTabellen([{ name: 'Held', zeilen: [
+      ['Name', 'Alrike'], ['Rasse', 'Mittelländer'], ['Kultur', 'Mittelreichischer Unfug'], ['Sozialstatus', 7], ['Alter', 23], ['Größe', 178], ['AuP', 33], ['Gottheit', 'Praios'], [],
+      ['MU', 'KL', 'IN', 'CH', 'FF', 'GE', 'KO'], [13, 12, 11, 12, 10, 12, 13], [],
+      ['Talent', 'Probe', 'TaW'], ['Klettern', 'MU/GE/KK', 5], ['Bierkrugwerfen', 'MU/GE/KK', 8], ['Kletern', '', 4], ['Summe', '', 17], [],
+      ['Vorteile'], ['Flink'], ['Herrlich Schief, Eisern'], [], ['Sonderfertigkeiten', 'Finte, Kulturkunde (Orks), Bierzapfen III'], [], ['Liturgien'], ['Heilungssegen'], ['Segen der Kaffeekanne'],
+    ] }]);
+    o.nicht = xl.nicht.map((x) => [x.art, x.text, x.wert]); o.so = [xl.so, xl.alter, xl.groesse, xl.aup]; o.uns = xl.unsicher;
+    const h = H.heldAusImport(xl), a = H.importAbgleich(h);
+    o.h = [h.so, h.groesse, h.liturgiekenntnis.gottheit, Object.keys(h.liturgien), h.sf.Kulturkunde?.ziel, !!h.sf.Finte, Object.keys(h.vn).sort(), H.berechneWerte(h).aupMax];
+    o.fehlt = a.fehlt.map((x) => x[0]); o.werte = a.werte; o.n = H.abgleichOffen(a) > 5; o.notiz = /Bierkrugwerfen 8/.test(h.notizen);
+    // abgehakt fällt weg
+    h.ers.imp.nicht[0].ok = true; o.nach = H.importAbgleich(h).nicht.length;
+    const t = H.impText('Name: Boron\nVorteile: Flink, Zauberhaarspray\nBierkrugwerfen MU/GE/KK 8\nKlettern MU/GE/KK 5\nSozialstatus 9', 'PDF'); o.t = [t.nicht.map((x) => x.text), Object.keys(t.vn), t.so, t.tal.Klettern];
+    const x = H.impXml('<helden><held name="X"><basis><rasse name="Mittelländer"><groesse value="180" gewicht="80"/><aussehen alter="21" haarfarbe="braun"/></rasse><abenteuerpunkte value="1000"/><freieabenteuerpunkte value="120"/></basis><eigenschaften><eigenschaft name="Mut" value="13" mod="0"/><eigenschaft name="Sozialstatus" value="8" mod="0"/></eigenschaften><vt><vorteil name="Quatschvorteil"/></vt><sf><sonderfertigkeit name="Repräsentation: Magier"/><sonderfertigkeit name="Merkmalskenntnis: Hellsicht"/><sonderfertigkeit name="Liturgie: Heilungssegen"/></sf><talentliste><talent name="Klettern" value="4"/><talent name="Teppichknüpfen" value="6"/></talentliste><zauberliste/><gegenstände><gegenstand anzahl="3" name="Wolldecke"/></gegenstände><geldboerse><muenze anzahl="5" name="Dukat" waehrung="Mittelreich"/></geldboerse></held></helden>');
+    const hx = H.heldAusImport(x); o.x = [x.nicht.map((y) => y.text), hx.so, hx.groesse, hx.alter, hx.ap.gesamt - hx.ap.ausgegeben, hx.magie.reps, hx.sf.Merkmalskenntnis?.ziel, Object.keys(hx.liturgien), hx.verw.inventar.map((y) => [y.name, y.anzahl]), hx.verw.geld.D];
+    return o;
+  });
+  assert.deepEqual(r.nicht, [['tal', 'Bierkrugwerfen', '8'], ['vn', 'Herrlich Schief', ''], ['sf', 'Bierzapfen III', ''], ['lit', 'Segen der Kaffeekanne', '']]);
+  assert.deepEqual(r.so, [7, '23', '1,78', 33]);
+  assert.deepEqual(r.uns.map((x) => x.genommen), ['Klettern']);
+  assert.deepEqual(r.h.slice(0, 4), ['7', '1,78', 'Praios', ['Heilungssegen']]);
+  assert.deepEqual(r.h.slice(4, 6), ['Orks', true]); assert.deepEqual(r.h[6], ['Eisern', 'Flink']); assert.equal(r.h[7], 33);
+  for (const w of ['Kultur: „Mittelreichischer Unfug“ kennt die App nicht', 'Profession', 'Eigenschaft KK (steht auf dem Startwert)', 'Muttersprache', 'Waffen', 'Abenteuerpunkte', 'Geld']) assert.ok(r.fehlt.includes(w), `${w} in ${r.fehlt.join(' | ')}`);
+  assert.deepEqual(r.werte, []); assert.equal(r.n, true); assert.equal(r.notiz, true); assert.equal(r.nach, 3);
+  assert.deepEqual(r.t, [['Zauberhaarspray', 'Bierkrugwerfen'], ['Flink'], 9, 5]);
+  assert.deepEqual(r.x, [['Quatschvorteil', 'Teppichknüpfen'].reverse(), '8', '1,80', '21', 120, ['Mag'], 'Hellsicht', ['Heilungssegen'], [['Wolldecke', 3]], 5]);
+});
+
+test('1.165: Tiere erziehen und ausbilden (ZBA S. 17–20)', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, b = { name: 'Rex', wesen: 'Hund', lo: 7, lep: 20, lepMax: 22, pa: 6, ini: '8+1W6', gs: '12', at: [{ n: 'Biss', at: 9, tp: '1W6+2' }], notiz: '' };
+    return { mod: [H.loMod(7), H.loMod(0), H.loMod(-5)], f: [H.loFolge(b, { ok: true }), H.loFolge(b, { ok: false, fehlt: 4 }), H.loFolge(b, { ok: false, fehlt: 11 }), H.loFolge(b, { ok: false, patzer: true, wurf: 3 })].map((x) => [x.lo, x.malus]), max: H.loFolge({ wesen: 'Wolf', lo: 14 }, { ok: true }).lo,
+      k: H.ausbildungAnwenden(b, 'Kampftier'), w: H.ausbildungenFuer({ wesen: 'Wolf' }).filter((x) => x[1]).map((x) => x[0]), lo: H.begleiterAusWesen ? null : 0 };
+  });
+  assert.deepEqual(r.mod, [4, 1, 5]); assert.deepEqual(r.f, [[8, 0], [7, 5], [6, 5], [3, 5]]); assert.equal(r.max, 14);
+  assert.deepEqual([r.k.lepMax, r.k.pa, r.k.ini, r.k.gs, r.k.at[0].at, r.k.at[0].tp, r.k.ausb], [29, 8, '9+1W6', '12', 12, '1W6+3', ['Kampftier']]);
+  assert.deepEqual(r.w.sort(), ['Jagdtier', 'Kampftier', 'Suchtier', 'Tragetier', 'Wachtier'].sort());
+});

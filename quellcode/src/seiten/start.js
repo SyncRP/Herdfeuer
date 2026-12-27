@@ -177,7 +177,7 @@ function StartWahl() {
             zeile(`sf`, `Sonderfertigkeiten`, Object.keys(erg.sf).slice(0, 5).join(`, `)),
             zeile(`waffen`, `Waffen`, erg.waffen.slice(0, 5).map((w) => w.n + (w.tp ? ` ${w.tp}` : ``)).join(`, `)),
             zeile(`ruestung`, `Rüstung`, erg.ruestung.slice(0, 5).map((w) => w.n).join(`, `)),
-            erg.hinweise.length > 0 && jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: `${erg.hinweise.length} Einträge nicht erkannt – stehen danach in den Notizen.` }),
+            erg.nicht.length > 0 && jsx(`div`, { class: `small warn-text`, style: `margin-top:8px`, children: `${erg.nicht.length === 1 ? `1 Eintrag` : `${erg.nicht.length} Einträge`} kennt die App nicht. Nach dem Anlegen zeigt der Abgleich, welche das sind.` }),
             jsx(`div`, {
               class: `row`,
               style: `gap:8px;margin-top:14px`,

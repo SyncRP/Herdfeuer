@@ -1,3 +1,5 @@
+import * as tierKern from './kern/tierausbildung.js';
+import { abgleichOffen, importAbgleich } from './kern/importabgleich.js';
 import { ersatzFuer } from './kern/ableiten.js';
 import { ERSATZ_TALENTE } from './daten/ersatztalente.js';
 import { niederreitTP, rossSperre } from './kern/reiter.js';
@@ -429,6 +431,7 @@ import {
 } from './seiten/karte.js';
 import {
   ImportNachfrage,
+  ImportAbgleich,
   heldAusImport,
   heldStarten,
   impTabellen,
@@ -8604,6 +8607,7 @@ var impIstBild = (d) => (d.type || ``).startsWith(`image/`) || /\.(jpe?g|png|web
 
 // --- 1.91: Rückfragen nach dem Einlesen (Schritt für Schritt, jeder Schritt überspringbar) ---
 var importNachfrage = signal(null),
+  importAbgleichAuf = signal(!1),
   IMP_SCHRITTE = { herkunft: `Herkunft`, grund: `Grunddaten`, details: `Stufen und Details`, waffen: `Waffen und Rüstung`, werte: `Werte` };
 
 
@@ -10564,7 +10568,7 @@ var Rm = document.getElementById(`app`);
 ((Rm.textContent = ``),
   Ce(
     jsx(Fragment, {
-      children: [jsx(Wurzel, {}), jsx(Lm, {}), jsx(UpdateLaeuft, {}), jsx(Ansage, {}), jsx(NeuigkeitenSheet, {}), jsx(NeuerungenSheet, {}), jsx(ImportNachfrage, {})],
+      children: [jsx(Wurzel, {}), jsx(Lm, {}), jsx(UpdateLaeuft, {}), jsx(Ansage, {}), jsx(NeuigkeitenSheet, {}), jsx(NeuerungenSheet, {}), jsx(ImportNachfrage, {}), jsx(ImportAbgleich, {})],
     }),
     Rm,
   ),
@@ -10606,7 +10610,7 @@ var Rm = document.getElementById(`app`);
     rundeFolgen,
     spaltenAnteil,
     // 1.142: Gegner und Kampfbedingungen
-    ...gegnerKern, TALENT_DATEN, ersatzFuer, ERSATZ_TALENTE, rossSperre, niederreitTP, kartenAbgleich, kartenOnline, karteVergessen,
+    ...gegnerKern, ...tierKern, importAbgleich, abgleichOffen, TALENT_DATEN, ersatzFuer, ERSATZ_TALENTE, rossSperre, niederreitTP, kartenAbgleich, kartenOnline, karteVergessen,
     schadenSymbol,
     begl: beglKern,
     lageUebernehmen,
@@ -10981,6 +10985,7 @@ export {
   impIstBild,
   impKatIndex,
   importNachfrage,
+  importAbgleichAuf,
   istDunkel,
   istMeister,
   jetztAktualisieren,

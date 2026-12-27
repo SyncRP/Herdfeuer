@@ -1,3 +1,5 @@
+import { anz } from '../kern/text.js';
+import { IMP_ARTEN, abgleichOffen, importAbgleich } from '../kern/importabgleich.js';
 import { kulturVon } from '../kern/werte.js';
 // Herdfeuer – Oberfläche: einlesen (seit 1.93.4 aus app.js ausgelagert)
 import {
@@ -15,12 +17,16 @@ import {
   heldWerte,
   impIstBild,
   importNachfrage,
+  importAbgleichAuf,
   jsx,
   startWahl,
   tu,
   useEffect,
   useState,
   zeigeMeldung,
+  Tm,
+  offeneSicht,
+  Icon,
 } from '../app.js';
 import {
   Sa,
@@ -29,6 +35,11 @@ import {
 } from '../kern/proben.js';
 import {
   EIGENSCHAFTEN,
+  Kn,
+  sfDaten,
+  _n,
+  zauberDaten,
+  liturgieDaten,
   berechneWerte,
   hn,
   nn,
@@ -46,6 +57,11 @@ import {
   Prof2Wahl,
 } from './erschaffung.js';
 import {
+  impAngabe,
+  impGenau,
+  impLit,
+  impNicht,
+  impSonderform,
   impFinde,
   impKat,
   impLeer,
@@ -62,12 +78,40 @@ import {
   spezListe,
 } from './talente.js';
 
+// 1.165: Listen von Vor-/Nachteilen, SF und Liturgien, auch mehrere Einträge in einer Zelle oder Zeile
+const LISTEN_KOPF = /^(Vor-?\s*(?:und|\/|&)\s*Nachteile|Vorteile|Nachteile|Sonderfertigkeiten|Liturgien)\s*(?::|$)/i,
+  listenArt = (t) => (/^lit/i.test(t) ? `lit` : /^sonder/i.test(t) ? `sf` : `vn`),
+  merkeUnsicher = (r, gelesen, genommen) => r.unsicher.length < 40 && !r.unsicher.some((x) => x.genommen === genommen) && r.unsicher.push({ gelesen: String(gelesen).trim().slice(0, 60), genommen });
+function listeLesen(r, art, text, stufe = null) {
+  for (let t of String(text).split(/[,;•]\s*(?![^()]*\))/).map((x) => x.replace(/^[-–\s]+/, ``).trim()).filter(Boolean)) {
+    if (/^(keine?|–|-)$/i.test(t) || impProf2Vorteil(r, t) || impSonderform(r, t)) continue;
+    if (art === `lit`) {
+      let l = impLit(t);
+      l ? (r.lit[l] = !0) : impNicht(r, `lit`, t);
+      continue;
+    }
+    let ohne = t.replace(/\s*-?\d{1,2}\s*$/, ``),
+      direkt = [...vnDaten.keys()].find((k) => impNorm(k) === impNorm(ohne)),
+      f = direkt ? [`vn`, direkt] : impFinde(ohne, [`vn`, `sf`]),
+      n = stufe ?? (/(\d{1,2})\s*\)?$/.exec(t) ? Number(/(\d{1,2})\s*\)?$/.exec(t)[1]) : null),
+      ziel = /\(([^)\d]{3,})\)/.exec(t)?.[1];
+    if (!f) impNicht(r, art, t, stufe ?? ``);
+    else {
+      r[f[0]][f[1]] = f[0] === `vn` && (n > 0 || ziel) ? { ...(n > 0 && n <= 20 ? { stufe: n } : {}), ...(ziel ? { ziel } : {}) } : !0;
+      f[0] === `sf` && ziel && (r.sfZiel[f[1]] = ziel);
+      direkt || impGenau(ohne) || merkeUnsicher(r, t, f[1]);
+    }
+  }
+}
 // Tabellen (Excel): Bezeichnungen suchen und Werte daneben bzw. darunter lesen
 function impTabellen(blaetter) {
   let r = impLeer();
   r.quelle = `Excel`;
   for (let { name: bn, zeilen: z } of blaetter) {
-    let kopf = null;
+    let kopf = null,
+      // 1.165: Wertspalten und Listen je Spalte, damit unbekannte Einträge auffallen
+      spalten = {},
+      listen = {};
     for (let i = 0; i < z.length; i++) {
       let row = z[i] ?? [];
       // 1.92: Waffen-/Rüstungstabellen über ihre Kopfzeile erkennen (TP, TP/KK, INI, WM, BF bzw. RS, BE)
@@ -153,6 +197,27 @@ function impTabellen(blaetter) {
           /^(Profession|Ausbildung)\s*:?$/i.test(s) && !r.profession && (r.profession = txt());
           /^(2\.\s*Profession|Zweite Profession|Zweitprofession)\s*:?$/i.test(s) && txt() && ((r.profession2 = txt()), r.prof2Art || (r.prof2Art = `breit`));
         }
+        if (impAngabe(r, s.replace(/\s*:$/, ``), row.slice(c + 1, c + 4).find((x) => x != null && String(x).trim()))) continue;
+        // Überschrift einer Liste ohne Werte: „Vorteile“, „Sonderfertigkeiten“, „Liturgien“
+        let ue = LISTEN_KOPF.exec(s);
+        if (ue) {
+          listen[c] = { art: listenArt(ue[1]), i };
+          let rest = s.slice(ue[0].length).trim();
+          // Inhalt in der Zelle daneben, sofern dort nicht die nächste Überschrift steht
+          if (!rest && typeof row[c + 1] == `string` && row[c + 1].trim() && !LISTEN_KOPF.test(row[c + 1].trim()) && !/^(TaW|ZfW|Wert|Stufe|AP|GP|Kosten|Seite|Wirkung|Notiz)$/i.test(row[c + 1].trim())) (rest = row[c + 1].trim()), c++;
+          rest && listeLesen(r, listen[c]?.art ?? listenArt(ue[1]), rest);
+          continue;
+        }
+        if (listen[c] && i - listen[c].i > 2) delete listen[c];
+        if (listen[c] && !/^(TaW|ZfW|Wert|Stufe|AP|GP|Name|Kosten)$/i.test(s)) {
+          let kein = impFinde(s, [`tal`, `kt`, `zau`]) && impZahl(row[c + 1]) !== null;
+          if (!kein) {
+            listen[c].i = i;
+            listeLesen(r, listen[c].art, s, impZahl(row[c + 1]));
+            continue;
+          }
+          delete listen[c];
+        }
         let f = impFinde(s, [`tal`, `kt`, `zau`]);
         if (f) {
           // Wertspalte: Überschrift TaW/ZfW oberhalb im selben Block
@@ -168,7 +233,9 @@ function impTabellen(blaetter) {
           }
           let v = wc >= 0 ? impZahl(row[wc]) : null;
           // 1.157.1: auch negative Talentwerte (Startwerte der Herkunft)
+          if (wc >= 0) spalten[c] = { wc, i, art: f[0] };
           if (v === null || v < -10 || v > 35) continue;
+          impGenau(s) || merkeUnsicher(r, s, f[1]);
           if (f[0] === `kt`) {
             let ap = atpa >= 0 ? /^(\d{1,2})\s*\/\s*(\d{1,2})$/.exec(String(row[atpa] ?? ``)) : null;
             r.kt[f[1]] = { taw: v, at: ap ? Number(ap[1]) : null, pa: ap ? Number(ap[2]) : null };
@@ -176,7 +243,11 @@ function impTabellen(blaetter) {
         } else {
           if (impProf2Vorteil(r, s)) continue;
           let g = impFinde(s, [`vn`, `sf`]);
-          g && impNorm(s.split(/[(:\[]/)[0]) === impNorm(g[1]) && (r[g[0]][g[1]] = !0);
+          if (g && impNorm(s.split(/[(:\[]/)[0]) === impNorm(g[1])) r[g[0]][g[1]] = !0;
+          else if (spalten[c] && i - spalten[c].i <= 3 && /^[A-ZÄÖÜ]/.test(s) && !/^(Summe|Gesamt|Talent|Zauber|Name|Körper|Gesellschaft|Natur|Wissen|Handwerk|Kampf|Sprachen|Schriften|Gaben)/i.test(s)) {
+            let w = impZahl(row[spalten[c].wc]);
+            w !== null && Math.abs(w) <= 35 && ((spalten[c].i = i), impNicht(r, spalten[c].art, s, w));
+          }
         }
       }
     }
@@ -189,6 +260,7 @@ function impText(text, quelle) {
   let r = impLeer();
   r.quelle = quelle;
   let zeilen = String(text).split(/\r?\n/).map((e) => e.replace(/\s+/g, ` `).trim()).filter(Boolean);
+  let abschnitt = ``;
   for (let z of zeilen) {
     let m;
     for (let [k, w] of Object.entries(IMP_EIG)) {
@@ -206,6 +278,14 @@ function impText(text, quelle) {
     /Breitgef[äa]cherte\s+Bildung/i.test(z) && (r.prof2Art = `breit`);
     /(?:^|[\s,;:])Veteran(?:[\s,;.]|$)/.test(z) && !/Söldner-Veteran/i.test(z) && (r.prof2Art = `veteran`);
     (m = /(?:Abenteuerpunkte|AP gesamt|AP)\s*:?\s*(\d{2,6})/i.exec(z)) && r.ap === null && (r.ap = Number(m[1]));
+    if ((m = /^([A-Za-zÄÖÜäöüß]{2,16})\s*:?\s+(.+)$/.exec(z)) && impAngabe(r, m[1], m[2])) continue;
+    if ((m = LISTEN_KOPF.exec(z))) {
+      abschnitt = listenArt(m[1]);
+      let rest = z.slice(m[0].length).trim();
+      rest && listeLesen(r, abschnitt, rest);
+      continue;
+    }
+    if (/^(Talente|Körperliche|Körper|Gesellschaft|Natur|Wissen|Handwerk|Kampf|Zauber|Waffen|Ausrüstung|Eigenschaften|Sprachen|Rüstung|Notizen|Inventar|Geld)/i.test(z) && !/\d/.test(z)) abschnitt = ``;
     // Name am Zeilenanfang, Wert = letzte Zahl der Zeile
     let teile = z.split(/\s+/);
     // 1.92: Waffe/Rüstung am Zeilenanfang (Katalogname), TP und TP/KK aus dem Rest der Zeile
@@ -222,10 +302,13 @@ function impText(text, quelle) {
         continue;
       }
     }
+    let bekannt = !1;
     for (let n = Math.min(4, teile.length); n >= 1; n--) {
       if (/\d/.test(teile.slice(0, n).join(` `))) continue;
       let f = impFinde(teile.slice(0, n).join(` `));
       if (!f) continue;
+      bekannt = !0;
+      impGenau(teile.slice(0, n).join(` `)) || merkeUnsicher(r, teile.slice(0, n).join(` `), f[1]);
       let zahlen = z.slice(teile.slice(0, n).join(` `).length).match(/-?\d{1,2}(?!\d)/g);
       if (f[0] === `vn` || f[0] === `sf`) r[f[0]][f[1]] = f[0] === `vn` && zahlen && Number(zahlen[0]) > 0 && Number(zahlen[0]) <= 20 ? { stufe: Number(zahlen[0]) } : !0;
       else if (zahlen) {
@@ -234,6 +317,10 @@ function impText(text, quelle) {
       }
       break;
     }
+    if (bekannt) continue;
+    // unbekannte Zeile mit Probe („… MU/KL/IN 7“) oder in einer Liste
+    if ((m = /^([A-ZÄÖÜ][A-Za-zÄÖÜäöüß\/ .:-]{2,40}?)\s*\(?[A-Z]{2}\s*\/\s*[A-Z]{2}\s*\/\s*[A-Z]{2}\)?.*?(-?\d{1,2})\s*$/.exec(z))) impNicht(r, `tal`, m[1], m[2]);
+    else abschnitt && /^[A-ZÄÖÜ]/.test(z) && z.length < 90 && listeLesen(r, abschnitt, z);
   }
   return r;
 }
@@ -264,9 +351,12 @@ function impXml(text) {
     k && (r.eig[k] = Number(e.getAttribute(`value`) || 0) + Number(e.getAttribute(`mod`) || 0));
   }
   for (let t of held.querySelectorAll(`talentliste > talent`)) {
-    let f = impFinde(t.getAttribute(`name`), [`tal`, `kt`]);
+    let tn = t.getAttribute(`name`) || ``,
+      f = impFinde(tn.replace(/:\s*/, ` `), [`tal`, `kt`]) ?? impFinde(tn, [`tal`, `kt`]);
     if (!f) {
-      r.hinweise.push(`Talent nicht erkannt: ${t.getAttribute(`name`)}`);
+      let lk = /^Liturgiekenntnis\s*\(?([^)]*)\)?/.exec(t.getAttribute(`name`) || ``);
+      if (lk) (r.gottheit ||= lk[1].trim()), (r.lkw = Number(t.getAttribute(`value`) || 0));
+      else impNicht(r, `tal`, t.getAttribute(`name`), t.getAttribute(`value`));
       continue;
     }
     let v = Number(t.getAttribute(`value`) || 0);
@@ -281,7 +371,10 @@ function impXml(text) {
   }
   for (let z of held.querySelectorAll(`zauberliste > zauber`)) {
     let f = impFinde(z.getAttribute(`name`), [`zau`]);
-    f ? (r.zau[f[1]] = Number(z.getAttribute(`value`) || 0)) : r.hinweise.push(`Zauber nicht erkannt: ${z.getAttribute(`name`)}`);
+    f ? (r.zau[f[1]] = Number(z.getAttribute(`value`) || 0)) : impNicht(r, `zau`, z.getAttribute(`name`), z.getAttribute(`value`));
+    let rep = z.getAttribute(`repraesentation`);
+    rep && !/unbekannt/i.test(rep) && impSonderform(r, `Repräsentation: ${rep}`);
+    f && z.getAttribute(`hauszauber`) === `true` && (r.haus = [...(r.haus ?? []), f[1]]);
   }
   for (let v of held.querySelectorAll(`vt > vorteil`)) {
     let nm = v.getAttribute(`name`) || ``,
@@ -291,25 +384,40 @@ function impXml(text) {
       w = (v.getAttribute(`value`) || ``).trim();
     if (!f) {
       if (impProf2Vorteil(r, nm)) continue;
-      r.hinweise.push(`Vor-/Nachteil nicht erkannt: ${nm}`);
+      impNicht(r, `vn`, nm, w);
       continue;
     }
     r.vn[f[1]] = /^\d{1,2}$/.test(w) ? { stufe: Number(w) } : w ? { ziel: w } : !0;
   }
   for (let s of held.querySelectorAll(`sf > sonderfertigkeit`)) {
-    let f = impFinde(s.getAttribute(`name`), [`sf`]);
-    f ? (r.sf[f[1]] = !0) : r.hinweise.push(`Sonderfertigkeit nicht erkannt: ${s.getAttribute(`name`)}`);
+    let sn = s.getAttribute(`name`) || ``;
+    if (impSonderform(r, sn)) continue;
+    let f = impFinde(sn, [`sf`]) ?? (/^(Waffenloser Kampfstil|Kampfstil|Stabzauber|Ritual)/i.test(sn) ? impFinde(sn.split(`:`)[1], [`sf`]) : null);
+    f ? (r.sf[f[1]] = !0) : impNicht(r, `sf`, sn);
   }
   // 1.92: Ausrüstung – jedes Element mit Namen außerhalb von Talenten, Zaubern, Vor-/Nachteilen und SF
   for (let g of held.querySelectorAll(`[name]`)) {
     if (g.closest(`talentliste, zauberliste, vt, sf, basis, eigenschaften, kampf`)) continue;
     let kat = impKat(g.getAttribute(`name`), null, !0);
-    kat && impWaffeMerken(r, g.getAttribute(`name`).trim(), kat);
+    if (kat) impWaffeMerken(r, g.getAttribute(`name`).trim(), kat);
+    else if (/^gegenst/i.test(g.tagName)) r.inv.push({ n: g.getAttribute(`name`).trim(), anz: Number(g.getAttribute(`anzahl`)) || 1 });
+    else if (/^muenze/i.test(g.tagName)) {
+      let k = { d: `D`, s: `S`, h: `H`, k: `K` }[g.getAttribute(`name`).trim()[0].toLowerCase()];
+      /dukat|silber|heller|kreuzer/i.test(g.getAttribute(`name`)) && k && ((r.geld ??= {})[k] = Number(g.getAttribute(`anzahl`)) || 0);
+    }
   }
+  // Person: Größe in Halbfinger, Gewicht in Stein, Aussehen
+  let gr = b?.querySelector(`groesse`);
+  gr && (impAngabe(r, `Größe`, gr.getAttribute(`value`)), impAngabe(r, `Gewicht`, gr.getAttribute(`gewicht`)));
+  let au = b?.querySelector(`aussehen`);
+  au && (impAngabe(r, `Alter`, au.getAttribute(`alter`)), impAngabe(r, `Haarfarbe`, au.getAttribute(`haarfarbe`)), impAngabe(r, `Augenfarbe`, au.getAttribute(`augenfarbe`)));
+  let fr0 = b?.querySelector(`freieabenteuerpunkte`)?.getAttribute(`value`);
+  fr0 != null && (r.apFrei = Number(fr0));
   for (let e of held.querySelectorAll(`eigenschaften > eigenschaft`)) {
     let n = impNorm(e.getAttribute(`name`)),
       v = Number(e.getAttribute(`value`) || 0) + Number(e.getAttribute(`mod`) || 0);
     n === `lebensenergie` && v && (r._lepZukauf = v);
+    n === `sozialstatus` && v && (r.so ??= v);
   }
   return r;
 }
@@ -417,6 +525,8 @@ function heldAusImport(r, auswahl = {}) {
   for (let [k, m] of [[`rasse`, rassenDaten], [`kultur`, hn], [`profession`, professionDaten]]) {
     let t = impFinden(m, r[k]);
     t ? (h[k] = t) : r[k] && notiz.push(`${k}: ${r[k]}`);
+    // „Soldat“ traf nur den ersten passenden Eintrag: zum Prüfen zeigen
+    t && impNorm(t) !== impNorm(r[k]) && r.unsicher?.push({ gelesen: r[k], genommen: t });
   }
   // 1.154: auf dem Bogen stehen Endwerte; Rasse und Kultur rechnet die App selbst dazu
   if (an(`eig`)) impEigSetzen(h, r.eig);
@@ -428,8 +538,22 @@ function heldAusImport(r, auswahl = {}) {
       let o = typeof v == `object` ? v : {};
       h.vn[k] = vnDaten.get(k)?.stufig ? { stufe: o.stufe ?? 1, ...(o.ziel ? { ziel: o.ziel } : {}) } : { ...o };
     }
-  if (an(`sf`)) for (let k of Object.keys(r.sf)) h.sf[k] = {};
-  if (an(`zau`)) for (let [k, v] of Object.entries(r.zau)) h.zauber[k] = { zfw: v };
+  if (an(`sf`)) for (let k of Object.keys(r.sf)) h.sf[k] = r.sfZiel?.[k] ? { ziel: r.sfZiel[k] } : {};
+  if (an(`zau`)) for (let [k, v] of Object.entries(r.zau)) h.zauber[k] = { zfw: v, ...((r.haus ?? []).includes(k) ? { hauszauber: !0 } : {}) };
+  // 1.165: Liturgien, Gottheit, Repräsentationen, Spezialisierungen, Angaben zur Person, Geld und Gegenstände
+  for (let k of Object.keys(r.lit ?? {})) (h.liturgien[k] = !0), (h.geweiht = !0);
+  let gott = GOETTER.find((g) => impNorm(r.gottheit).includes(impNorm(g)));
+  gott && ((h.liturgiekenntnis.gottheit = gott), (h.geweiht = !0));
+  r.gottheit && !gott && impNicht(r, `sonst`, `Gottheit: ${r.gottheit}`);
+  r.lkw != null && (h.liturgiekenntnis.taw = r.lkw);
+  r.reps?.length && ((h.magie.reps = [...r.reps]), (h.magiebegabt = !0));
+  for (let [k, x] of r.spez ?? []) h.talente[k] && ((h.talente[k].spezL = [...(h.talente[k].spezL ?? []), { n: x, ap: 0 }]), (h.talente[k].spez = h.talente[k].spezL.map((e) => e.n).join(`, `)));
+  r.so != null && (h.so = String(r.so));
+  for (let k of [`alter`, `groesse`, `gewicht`, `haar`, `augen`]) r[k] && (h[k] = String(r[k]));
+  let mut = r.mutter && Rs.sprachen.find((n) => impNorm(n) === impNorm(r.mutter) || impNorm(n).startsWith(impNorm(r.mutter)));
+  mut ? (h.ers.mutter = mut) : r.mutter && impNicht(r, `sonst`, `Muttersprache: ${r.mutter}`);
+  for (let [k, x] of Object.entries(r.geld ?? {})) h.verw.geld[k] = x;
+  for (let x of r.inv ?? []) h.verw.inventar.push({ id: Kn(), name: x.n, anzahl: x.anz, gewicht: 0, wert: 0, ort: ``, notiz: `Eingelesen` });
   // 1.93: zweite Profession
   if (r.prof2Art) {
     let p2 = impFinden(professionDaten, r.profession2);
@@ -461,7 +585,10 @@ function heldAusImport(r, auswahl = {}) {
       h.kampf.ruestung.push(n);
     }
   // 1.91: was gelesen wurde, für die Rückfragen nach dem Einlesen
-  h.ers.imp = { eig: an(`eig`) ? { ...r.eig } : null, waffen: (r.waffen ?? []).length, vnStufe: Object.keys(r.vn).filter((k) => r.vn[k]?.stufe), quelle: r.quelle, t: Date.now(), gelesen: { rasse: r.rasse || ``, kultur: r.kultur || ``, profession: r.profession || ``, profession2: r.profession2 || `` }, bogen: { lep: r.lep, asp: r.asp, kap: r.kap }, ap: r.ap, erledigt: {} };
+  h.ers.imp = { eig: an(`eig`) ? { ...r.eig } : null, waffen: (r.waffen ?? []).length, vnStufe: Object.keys(r.vn).filter((k) => r.vn[k]?.stufe), quelle: r.quelle, t: Date.now(), gelesen: { rasse: r.rasse || ``, kultur: r.kultur || ``, profession: r.profession || ``, profession2: r.profession2 || `` }, bogen: { lep: r.lep, aup: r.aup ?? null, asp: r.asp, kap: r.kap, mr: r.mr ?? null }, ap: r.ap, erledigt: {},
+    // 1.165: Grundlage für den Abgleich mit dem Bogen
+    schau: !0, nicht: (r.nicht ?? []).map((x) => ({ ...x })), unsicher: (r.unsicher ?? []).map((x) => ({ ...x })), kt: an(`kt`) ? structuredClone(r.kt) : {}, kat: (r.waffen ?? []).filter((x) => x.kat).map((x) => x.n), aus: Object.fromEntries(Object.entries(auswahl).map(([k, v]) => [k, v === !1])),
+    zahl: { eig: an(`eig`) ? Object.keys(r.eig).length : 0, tal: an(`tal`) ? Object.keys(r.tal).length : 0, kt: an(`kt`) ? Object.keys(r.kt).length : 0, zau: an(`zau`) ? Object.keys(r.zau).length : 0, lit: Object.keys(r.lit ?? {}).length, vn: an(`vn`) ? Object.keys(r.vn).length : 0, sf: an(`sf`) ? Object.keys(r.sf).length : 0, waffen: an(`waffen`) ? (r.waffen ?? []).length : 0, ruestung: an(`ruestung`) ? (r.ruestung ?? []).length : 0, inv: (r.inv ?? []).length } };
   let w = berechneWerte(h);
   if (an(`kt`))
     for (let [k, v] of Object.entries(r.kt)) {
@@ -472,9 +599,12 @@ function heldAusImport(r, auswahl = {}) {
   r.lep !== null && r.lep > 0 && (h.zukauf.lep += r.lep - w.lepMax);
   r.asp !== null && r.asp > 0 && h.magiebegabt && (h.zukauf.asp += r.asp - berechneWerte(h).aspMax);
   r.kap !== null && r.kap > 0 && (h.zukauf.kap += r.kap - berechneWerte(h).kapMax);
-  r.ap !== null && ((h.ap.gesamt = r.ap), (h.ap.ausgegeben = r.ap));
+  // Ausdauer und Magieresistenz ebenso über den Zukauf
+  r.aup > 0 && (h.zukauf.aup += r.aup - berechneWerte(h).aupMax);
+  r.mr != null && r.mr >= -5 && r.mr <= 30 && (h.zukauf.mr += r.mr - berechneWerte(h).mr);
+  r.ap !== null && ((h.ap.gesamt = r.ap), (h.ap.ausgegeben = r.ap - Math.max(0, Math.min(r.ap, r.apFrei ?? 0))));
   ((h.ers.fertig = !0), (h.ers.schritt = 2), (h.energie = { lep: null, aup: null, asp: null, kap: null }));
-  h.notizen = [`Eingelesen aus ${r.quelle} am ${new Date().toLocaleDateString(`de-DE`)} – bitte Werte prüfen.`, ...notiz, ...r.hinweise].join(`\n`);
+  h.notizen = [`Eingelesen aus ${r.quelle} am ${new Date().toLocaleDateString(`de-DE`)} – bitte Werte prüfen.`, ...notiz, ...r.hinweise, ...(r.nicht ?? []).map((x) => `${IMP_ARTEN[x.art] ?? `Angabe`} nicht erkannt: ${x.text}${x.wert !== `` ? ` ${x.wert}` : ``}`)].join(`\n`);
   return h;
 }
 
@@ -617,6 +747,80 @@ function ImpWaffen() {
 }
 
 // Welche Schritte für diesen Helden noch offen sind
+/** 1.165: unbekannten Eintrag vom Bogen einem Eintrag der App zuordnen */
+function impZuordnen(x, name) {
+  let w = parseInt(x.wert, 10), n = Number.isFinite(w) ? w : 0;
+  heldAendern((t) => {
+    if (x.art === `tal` || x.art === `kt`) _n.has(name) && !talentDaten.has(name) ? (t.kampf.talente[name] = { taw: Math.max(0, n), at: Math.ceil(Math.max(0, n) / 2) }) : (t.talente[name] = { ...(t.talente[name] ?? {}), taw: n });
+    else if (x.art === `zau`) (t.zauber[name] = { zfw: n }), (t.magiebegabt = !0);
+    else if (x.art === `lit`) (t.liturgien[name] = !0), (t.geweiht = !0);
+    else if (vnDaten.has(name)) t.vn[name] = vnDaten.get(name).stufig ? { stufe: Math.max(1, n || 1) } : {};
+    else if (sfDaten.has(name)) t.sf[name] = {};
+    abgehakt(t, `nicht`, x);
+  }, { art: `Einlesen`, text: `„${x.text}“ als ${name} übernommen` });
+}
+const abgehakt = (t, liste, x) => { for (let y of Object.values(t.ers.imp[liste] ?? [])) (liste === `nicht` ? y.text === x.text : y.genommen === x.genommen) && (y.ok = !0); },
+  WAHL_FUER = {
+    tal: () => [...[...talentDaten.keys()].map((name) => ({ name, gruppe: talentDaten.get(name).gruppe })), ...[..._n.keys()].map((name) => ({ name, gruppe: `Kampftalent` }))],
+    zau: () => [...zauberDaten.keys()].map((name) => ({ name })),
+    lit: () => [...liturgieDaten.keys()].map((name) => ({ name })),
+    vn: () => [...[...vnDaten.keys()].map((name) => ({ name, gruppe: `Vor-/Nachteil` })), ...[...sfDaten.keys()].map((name) => ({ name, gruppe: `Sonderfertigkeit` }))],
+  };
+WAHL_FUER.sf = WAHL_FUER.vn;
+WAHL_FUER.kt = WAHL_FUER.tal;
+/** Vergleich zwischen Bogen und Held: was fehlt, was abweicht, was die App nicht kennt */
+function ImportAbgleich() {
+  let h = aktHeld.value,
+    onClose = () => (importAbgleichAuf.value = !1),
+    a = importAbgleichAuf.value && h ? importAbgleich(h) : null;
+  if (!a) return null;
+  let i = h.ers.imp,
+    zu = (f) => (onClose(), setTimeout(f, 60)),
+    ziel = (s) => (s.startsWith(`seite:`) ? ((k) => zu(() => (k === `inv` ? (offeneSicht.value = `inv`) : Tm(k))))(s.slice(6)) : zu(() => (importNachfrage.value = [s]))),
+    teil = (titel, n, hilfe, inhalt) => n > 0 && jsx(Fragment, { children: [jsx(`h4`, { style: `margin:18px 0 2px`, children: `${titel} (${n})` }), jsx(`div`, { class: `small muted`, children: hilfe }), inhalt] }),
+    n = abgleichOffen(a);
+  return jsx(Sheet, { open: !0, onClose, children: [
+    jsx(`h3`, { children: `Abgleich mit dem Bogen` }),
+    jsx(`div`, { class: `small muted`, children: `Quelle: ${i.quelle}${a.uebernommen ? `. Übernommen: ${a.uebernommen}.` : ``}${a.aus?.length ? ` Von dir abgewählt: ${a.aus.join(`, `)}.` : ``}` }),
+    a.zukauf?.length > 0 && jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: `Als Zukauf oder Abzug eingetragen, damit die Werte zum Bogen passen: ${a.zukauf.map(([k, x]) => `${k} ${x > 0 ? `+` : `−`}${Math.abs(x)}`).join(`, `)}.` }),
+    n === 0 && jsx(`div`, { class: `hinweis`, style: `margin-top:12px`, children: `Alles vom Bogen ist übernommen, es fehlt nichts.` }),
+    teil(`Nicht übernommen`, a.nicht.length, `Steht auf dem Bogen, die App kennt den Eintrag aber nicht unter diesem Namen. Ordne ihn zu oder hake ihn ab.`,
+      jsx(`div`, { class: `imp-liste`, children: a.nicht.map((x) => jsx(`div`, { class: `imp-nicht`, children: [
+        jsx(`div`, { class: `row`, style: `align-items:center;gap:8px`, children: [
+          jsx(`div`, { class: `grow`, children: [jsx(`b`, { children: x.text }), jsx(`div`, { class: `small muted`, children: [IMP_ARTEN[x.art], x.wert !== `` && `Wert ${x.wert}`].filter(Boolean).join(` · `) })] }),
+          jsx(`button`, { type: `button`, class: `btn txt`, "aria-label": `${x.text} abhaken`, onClick: () => heldAendern((t) => abgehakt(t, `nicht`, x)), children: `Abhaken` }),
+        ] }),
+        WAHL_FUER[x.art] && jsx(Lr, { label: `Zuordnen`, value: ``, optionen: WAHL_FUER[x.art](), onChange: (v) => v && impZuordnen(x, v), leerText: `Eintrag der App wählen …` }),
+      ] }, x.text)) })),
+    teil(`Unsicher zugeordnet`, a.unsicher.length, `Der Name war nur ähnlich, zum Beispiel durch einen Lesefehler. Bitte kurz prüfen.`,
+      jsx(`div`, { class: `imp-liste`, children: a.unsicher.map((x) => jsx(`div`, { class: `row imp-nicht`, style: `align-items:center;gap:8px`, children: [jsx(`span`, { class: `grow`, children: [`„${x.gelesen}“ → `, jsx(`b`, { children: x.genommen })] }), jsx(`button`, { type: `button`, class: `btn txt`, "aria-label": `${x.genommen} stimmt`, onClick: () => heldAendern((t) => abgehakt(t, `unsicher`, x)), children: `Stimmt` })] }, x.genommen)) })),
+    teil(`Werte weichen ab`, a.werte.length, `Links der Bogen, rechts, was die App rechnet.`,
+      jsx(`table`, { class: `imp-tabelle`, style: `margin-top:6px`, children: [
+        jsx(`thead`, { children: jsx(`tr`, { children: [jsx(`th`, {}), jsx(`th`, { children: `Bogen` }), jsx(`th`, { children: `App` })] }) }),
+        jsx(`tbody`, { children: a.werte.map(([k, b, x]) => jsx(`tr`, { class: `abw`, children: [jsx(`th`, { children: k }), jsx(`td`, { children: b }), jsx(`td`, { children: x })] }, k)) }),
+      ] })),
+    teil(`Keine Daten auf dem Bogen`, a.fehlt.length, `Diese Angaben hat die App nicht gefunden. Antippen führt zur Stelle, an der du sie einträgst.`,
+      jsx(`div`, { class: `list`, style: `margin-top:6px`, children: a.fehlt.map(([t, s]) => jsx(`button`, { type: `button`, class: `item`, disabled: !s, onClick: () => ziel(s), children: [jsx(`span`, { class: `grow`, children: t }), Icon.pfeil] }, t)) })),
+    jsx(`button`, { class: `btn block sheet-fuss`, style: `margin-top:16px`, onClick: () => (heldAendern((t) => (t.ers.imp.gesehen = !0)), onClose()), children: `Fertig` }),
+  ] });
+}
+/** Karte auf der Statusseite, bis der Abgleich angesehen ist; danach unter „Helden“ erreichbar */
+function ImportAbgleichKarte() {
+  let h = aktHeld.value,
+    i = h?.ers?.imp;
+  if (!i?.schau || i.gesehen || importNachfrage.value) return null;
+  let n = abgleichOffen(importAbgleich(h)),
+    o = importOffen(h);
+  return jsx(`div`, { class: `card imp-offen`, children: [
+    jsx(`b`, { children: `Abgleich mit dem Bogen` }),
+    jsx(`div`, { class: `small`, children: n ? `${anz(n, `Punkt ist`, `Punkte sind`)} nicht übernommen, abweichend oder ohne Daten.` : `Alles vom Bogen ist übernommen.` }),
+    jsx(`div`, { class: `row`, style: `gap:8px;margin-top:10px`, children: [
+      o.length > 0 && jsx(`button`, { class: `btn ton grow`, onClick: () => (importNachfrage.value = o), children: `Angaben nachtragen` }),
+      jsx(`button`, { class: `btn grow`, onClick: () => (importAbgleichAuf.value = !0), children: `Ansehen` }),
+    ] }),
+  ] });
+}
+
 function importOffen(h) {
   let i = h?.ers?.imp;
   if (!i) return [];
@@ -656,7 +860,7 @@ function ImportNachfrage() {
     zu = () => (importNachfrage.value = null),
     aend = (fn) => heldAendern(fn),
     erledigt = (k) => aend((t) => (t.ers.imp.erledigt = { ...(t.ers.imp.erledigt ?? {}), [k]: !0 })),
-    weiter = () => (nr + 1 < liste.length ? setNr(nr + 1) : (zu(), zeigeMeldung(importOffen(aktHeld.value).length ? `Übersprungenes steht auf der Statusseite` : `${h.name} ist fertig eingelesen`, !1))),
+    weiter = () => (nr + 1 < liste.length ? setNr(nr + 1) : (zu(), i.schau && !i.gesehen ? setTimeout(() => (importAbgleichAuf.value = !0), 80) : zeigeMeldung(importOffen(aktHeld.value).length ? `Übersprungenes steht auf der Statusseite` : `${h.name} ist fertig eingelesen`, !1))),
     gelesen = (k) => i.gelesen?.[k] && !h[k] && jsx(`div`, { class: `small muted imp-gelesen`, children: [`Auf dem Bogen stand „`, i.gelesen[k], `“ – das hat die App keinem Eintrag zuordnen können.`] }),
     { st, zi } = impVnOffen(h),
     inhalt = null;
@@ -684,7 +888,7 @@ function ImportNachfrage() {
         jsx(Lr, { label: `Muttersprache`, value: h.ers.mutter, optionen: Rs.sprachen.map((name) => ({ name })), onChange: (v) => aend((t) => (t.ers.mutter = v)) }),
         jsx(`div`, {
           class: `imp-drei`,
-          children: [[`alter`, `Alter`, `Jahre`], [`groesse`, `Größe`, `Halbfinger`], [`gewicht`, `Gewicht`, `Stein`]].map(([k, l, ph]) =>
+          children: [[`alter`, `Alter`, `Jahre`], [`groesse`, `Größe`, `z. B. 1,78`], [`gewicht`, `Gewicht`, `Stein`]].map(([k, l, ph]) =>
             jsx(`div`, { children: [jsx(`label`, { class: `fl`, children: l }), jsx(`input`, { class: `f`, value: h[k], placeholder: ph, onInput: (e) => aend((t) => (t[k] = e.target.value)) })] }),
           ),
         }),
@@ -806,7 +1010,7 @@ function ImportNachfrage() {
 function ImportOffenKarte() {
   let h = aktHeld.value,
     o = importOffen(h);
-  if (!o.length || importNachfrage.value) return null;
+  if (!o.length || importNachfrage.value || (h.ers.imp.schau && !h.ers.imp.gesehen)) return null;
   return jsx(`div`, {
     class: `card imp-offen`,
     children: [
@@ -842,6 +1046,9 @@ function FotoSeite({ datei, nr, onWeg }) {
 }
 
 export {
+  ImportAbgleich,
+  ImportAbgleichKarte,
+  impZuordnen,
   impTabellen,
   impText,
   impXml,
