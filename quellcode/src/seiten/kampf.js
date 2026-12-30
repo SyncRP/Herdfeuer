@@ -1467,7 +1467,7 @@ function Gl() {
         }),
       laeuft && !mk && jsx(`div`, { class: `runden-knoepfe`, children: [
         jsx(`button`, { class: `btn ton`, onClick: c, children: `Kampf beenden` }),
-        jsx(`button`, { class: `btn mit-weiter`, onClick: o, children: [`Nächste Kampfrunde`, jsx(Zeichen, { z: `weiter` })] }),
+        jsx(`button`, { class: `btn mit-weiter`, onClick: o, children: [t.nr ? `Nächste Kampfrunde` : `Kampfrunde 1 beginnen`, jsx(Zeichen, { z: `weiter` })] }),
       ] }),
       laeuft &&
         jsx(`button`, {

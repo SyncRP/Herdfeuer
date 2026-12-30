@@ -99,6 +99,37 @@ test('Belohnung: Meister vergibt AP, Spieler nimmt an', async () => {
   await S.foto('3-belohnung');
 });
 
+test('1.167: spezielle Erfahrung nach Wahl des Spielers; Spieler trägt AP selbst ein', async () => {
+  await meisterKnopf('Belohnung');
+  await M.page.getByRole('button', { name: '+ Spezielle Erfahrung' }).click();
+  await M.page.locator('.sheet').getByText('– wählen –').click();
+  await M.page.locator('.sheet').last().getByText('Spieler wählt selbst', { exact: true }).last().click();
+  await M.page.waitForTimeout(500);
+  await M.page.getByRole('button', { name: 'An einen Helden senden', exact: true }).click();
+  await S.page.getByText(/Belohnung vom Meister – ansehen/).click();
+  const an = S.page.getByRole('button', { name: 'Annehmen', exact: true });
+  await an.waitFor();
+  assert.equal(await an.isDisabled(), true, 'erst wählen');
+  await S.page.getByText('– wählen –').click();
+  await S.page.waitForTimeout(300);
+  const name = Object.keys((await heldLokal()).talente).sort((a, b) => a.localeCompare(b, 'de'))[0], vor = (await heldLokal()).talente[name].se ?? 0;
+  await S.page.locator('.sheet').last().getByText(name, { exact: true }).last().click();
+  await S.page.waitForTimeout(500);
+  await an.click();
+  await warteBis(async () => ((await heldLokal()).talente[name].se ?? 0) === vor + 1, 'SE beim gewählten Talent');
+  const ap = (await heldLokal()).ap.gesamt;
+  await S.page.evaluate(() => localStorage.setItem('dsa41.heldreiter', 'ap'));
+  await S.page.reload();
+  await S.page.locator('.kopf-mehr, nav.bottom button').last().click();
+  await S.page.locator('.schublade .sb-item', { hasText: 'Charakter' }).first().click();
+  await S.page.getByRole('button', { name: 'AP und Erfahrungen eintragen' }).click();
+  await S.page.locator('.chip', { hasText: '+100' }).click();
+  await S.page.getByRole('button', { name: 'Eintragen', exact: true }).click();
+  await warteBis(async () => (await heldLokal()).ap.gesamt === ap + 100, 'AP selbst eingetragen');
+  await S.page.waitForTimeout(400);
+  assert.match(await S.page.locator('.sub-ap').innerText(), new RegExp(`von ${(ap + 100).toLocaleString('de-DE').replace('.', '\\.')}`));
+});
+
 test('Schaden: Meister sendet 5 TP ohne Rüstung, Spieler übernimmt', async () => {
   await meisterKnopf('Schaden / Zustand');
   const sheet = M.page.locator('.sheet', { hasText: 'Schaden / Zustand senden' });

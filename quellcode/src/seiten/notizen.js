@@ -375,9 +375,14 @@ function pm() {
   }
 }
 
-/** Letzter Wurf in der Kopfzeile, solange die Leiste unten nicht zu sehen ist */
+/** Berechnung zuklappen; der nächste Wurf meldet sich wieder kurz */
+const wurfRuhe = () => { gm(`leiste`); wurfRuht.value = vm.value[0]?.t ?? 0; };
+/** Letzter Wurf in der Kopfzeile: bleibt immer stehen und klappt die Berechnung auf und zu (am PC direkt darunter) */
 function WurfKopfKnopf() {
-  return vm.value.length > 0 && !ym.value ? jsx(KopfKnopf, { text: `Wurf`, label: `Berechnung des letzten Wurfs zeigen`, bild: Icon.wuerfel, onClick: () => ((wurfRuht.value = 0), gm(`leiste`)) }) : null;
+  let auf = ym.value && hm.value === `auf`;
+  return vm.value.length > 0
+    ? jsx(KopfKnopf, { text: `Wurf`, an: auf, label: auf ? `Letzten Wurf ausblenden` : `Berechnung des letzten Wurfs zeigen`, bild: Icon.wuerfel, onClick: () => (auf ? wurfRuhe() : ((wurfRuht.value = 0), gm(`auf`))) })
+    : null;
 }
 function xm() {
   let [e, t] = useState(!1),
@@ -391,6 +396,12 @@ function xm() {
     let t = setTimeout(() => (wurfRuht.value = zeit), 8000);
     return () => clearTimeout(t);
   }, [zeit, hm.value, wurfRuht.value]);
+  // 1.167: am PC liegt die Berechnung als Menü unter „Wurf“; ein Klick daneben schließt sie
+  useEffect(() => {
+    if (o !== `auf` || !matchMedia(`(min-width: 940px)`).matches) return;
+    let f = (ev) => ev.target.closest?.(`.wurfleiste, .kopf-knoepfe, .sheet, .scrim`) || wurfRuhe();
+    return (addEventListener(`pointerdown`, f), () => removeEventListener(`pointerdown`, f));
+  }, [o]);
   if (!i.length) return null;
   let a = i[0].e;
   return jsx(Fragment, {

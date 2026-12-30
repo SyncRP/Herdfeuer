@@ -275,6 +275,8 @@ function $u(e) {
   );
 }
 
+/** 1.167: spezielle Erfahrung, die der Spieler beim Annehmen selbst zuordnet */
+const SE_WAHL = `Spieler wählt selbst`;
 function ed(e) {
   let t = [];
   e.ap && t.push(`${e.ap} AP`);
@@ -285,7 +287,7 @@ function ed(e) {
   for (let n of e.items)
     n.name.trim() &&
       t.push(`${n.anzahl > 1 ? n.anzahl + `× ` : ``}${n.name.trim()}`);
-  for (let n of e.se) n.name.trim() && t.push(`SE ${n.name.trim()}`);
+  for (let n of e.se) n.name.trim() && t.push(n.name === SE_WAHL ? `SE ${n.art} nach Wahl` : `SE ${n.name.trim()}`);
   return t.join(`, `) || `nichts`;
 }
 
@@ -313,7 +315,7 @@ function nd(e, t) {
           gewicht: n.gewicht || 0,
           wert: n.wert || 0,
           ort: `Rucksack`,
-          notiz: `Belohnung (${t.von})`,
+          notiz: t.selbst ? `Selbst eingetragen` : `Belohnung (${t.von})`,
         });
   }
   for (let r of t.se ?? []) {
@@ -351,7 +353,7 @@ function nd(e, t) {
     }
   }
   return {
-    text: `Belohnung von ${t.von || `Meister`}${t.text ? ` (${t.text})` : ``}: ${ed(t)}`,
+    text: t.selbst ? `Selbst eingetragen${t.text ? ` (${t.text})` : ``}: ${ed(t)}` : `Belohnung von ${t.von || `Meister`}${t.text ? ` (${t.text})` : ``}: ${ed(t)}`,
     hinweise: n,
   };
 }
@@ -2883,7 +2885,7 @@ function MeisterKarte({ mitglieder: mit }) {
       jsx(`div`, {
         class: `meister-tasten`,
         children: [
-          [`🎁`, `Belohnung`, setBel, !ids.length],
+          [`🎁`, `AP & Belohnung`, setBel, !ids.length],
           [`bild`, `Bild teilen`, setBild, !1],
           [`herzbruch`, `Schaden / Zustand`, setSch, !ids.length],
           [`🎲`, `Probe anfordern`, setPro, !ids.length],
@@ -3642,11 +3644,19 @@ function ZweiSpalten({ schluessel, tabs, links: vorgabe, setLinks, standard, art
     links = vorgabe && gibt(vorgabe) ? vorgabe : gibt(sp.links) ? sp.links : standard[0],
     // kommt die rechte Seite nach links, rückt die bisherige linke nach rechts
     rechts = gibt(sp.rechts) && sp.rechts !== links ? sp.rechts : sp.rechts === links && gibt(sp.links) && sp.links !== links ? sp.links : standard.find((x) => x !== links && gibt(x)) ?? tabs.find(([k]) => k !== links)?.[0],
-    zwei = sp.zwei !== !1,
+    // 1.167: ab 1700 px passen drei Spalten; die Zahl dort merkt sich die App getrennt vom Laptop
+    breit3 = useBreit(1700) && tabs.length > 2,
+    anzahl = breit3 ? sp.n ?? 3 : sp.zwei !== !1 ? 2 : 1,
+    zwei = anzahl > 1,
+    drei = anzahl === 3,
+    dritte = [sp.dritte, sp.links, ...standard, ...tabs.map(([k]) => k)].find((x) => gibt(x) && x !== links && x !== rechts),
+    auto3 = [links, rechts, dritte].map((x) => SPALTEN_GEWICHT[x] ?? 2),
+    breiten = drei && Array.isArray(sp.breiten) && sp.breiten.length === 3 && sp.breiten.every((x) => x > 0) ? sp.breiten : auto3,
+    raster3 = (g) => g.map((x) => `minmax(300px, ${Math.round(x * 1000) / 1000}fr)`).join(` 18px `),
     auto = spaltenAnteil(links, rechts),
     anteil = zug.current ?? (typeof sp.breite == `number` ? spaltenGrenze(sp.breite) : auto),
     merke = (x) => {
-      let n = { ...sp, links, rechts, ...x };
+      let n = { ...sp, links, rechts, ...(drei ? { dritte } : {}), ...x };
       setSp(n);
       try {
         localStorage.setItem(schluessel, JSON.stringify(n));
@@ -3654,7 +3664,10 @@ function ZweiSpalten({ schluessel, tabs, links: vorgabe, setLinks, standard, art
     },
     // derselbe Inhalt in beiden Spalten: tauschen
     waehle = (seite, x) => {
-      let n = seite === `links` ? { links: x, rechts: x === rechts ? links : rechts } : { rechts: x, links: x === links ? rechts : links };
+      let akt = { links, rechts, ...(drei ? { dritte } : {}) },
+        war = Object.keys(akt).find((k) => akt[k] === x),
+        n = { ...akt, [seite]: x };
+      war && war !== seite && (n[war] = akt[seite]);
       setLinks(n.links);
       merke(n);
     },
@@ -3712,8 +3725,9 @@ function ZweiSpalten({ schluessel, tabs, links: vorgabe, setLinks, standard, art
       if (e.defaultPrevented || e.ctrlKey || !e.deltaY || !feld.current) return;
       if (e.target.closest?.(`.m-spalte, .sheet, .scrim, .schublade, .hex-voll, .bild-ansicht, .kampf-abfragen, .wurfleiste, .update-hinweis, [role=dialog], textarea, select`) || document.documentElement.classList.contains(`scroll-gesperrt`)) return;
       let t = feld.current.querySelector(`.m-teiler`)?.getBoundingClientRect(),
-        l = feld.current.querySelectorAll(`:scope > .m-spalte`),
-        s = l[t && e.clientX > t.left + t.width / 2 ? 1 : 0];
+        l = [...feld.current.querySelectorAll(`:scope > .m-spalte`)],
+        abst = (x) => { let q = x.getBoundingClientRect(); return Math.max(q.left - e.clientX, e.clientX - q.right, 0); },
+        s = t && l.reduce((a, b) => (abst(b) < abst(a) ? b : a));
       s?.scrollBy({ top: e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? s.clientHeight : 1) });
     };
     return (addEventListener(`wheel`, f, { passive: !0 }), () => removeEventListener(`wheel`, f));
@@ -3721,24 +3735,68 @@ function ZweiSpalten({ schluessel, tabs, links: vorgabe, setLinks, standard, art
   let sym = (kinder) => jsx(`svg`, { class: `i`, viewBox: `0 0 24 24`, "aria-hidden": `true`, children: kinder }),
     knoepfe = [
       zwei && typeof sp.breite == `number` && Math.abs(sp.breite - auto) > 0.01 && jsx(`button`, { class: `icon-btn`, title: `Breite automatisch`, "aria-label": `Breite automatisch`, onClick: () => merke({ breite: null }), children: sym(jsx(`path`, { d: `M12 4v16M2 12h7M6 9l3 3-3 3M22 12h-7M18 9l-3 3 3 3` })) }),
-      jsx(`button`, {
-        class: `icon-btn spalten-knopf`,
-        title: zwei ? `Nur eine Spalte zeigen` : `Zwei Spalten zeigen`,
-        "aria-label": zwei ? `Nur eine Spalte zeigen` : `Zwei Spalten zeigen`,
-        onClick: () => merke({ zwei: !zwei }),
-        children: sym([jsx(`rect`, { x: 3, y: 4, width: 18, height: 16, rx: 2.5 }), !zwei && jsx(`path`, { d: `M12 4v16` })]),
-      }),
+      drei && sp.breiten && jsx(`button`, { class: `icon-btn`, title: `Breite automatisch`, "aria-label": `Breite automatisch`, onClick: () => merke({ breiten: null }), children: sym(jsx(`path`, { d: `M12 4v16M8 9l-3 3 3 3M16 9l3 3-3 3` })) }),
+      (() => {
+        let ziel = breit3 ? (anzahl === 1 ? 3 : anzahl - 1) : zwei ? 1 : 2,
+          t = { 1: `Nur eine Spalte zeigen`, 2: `Zwei Spalten zeigen`, 3: `Drei Spalten zeigen` }[ziel];
+        return jsx(`button`, {
+          class: `icon-btn spalten-knopf`,
+          title: t,
+          "aria-label": t,
+          onClick: () => merke(breit3 ? { n: ziel } : { zwei: ziel === 2 }),
+          children: sym([jsx(`rect`, { x: 3, y: 4, width: 18, height: 16, rx: 2.5 }), ziel === 2 && jsx(`path`, { d: `M12 4v16` }), ziel === 3 && jsx(`path`, { d: `M9 4v16M15 4v16` })]),
+        });
+      })(),
     ],
     spalte = (seite, t) =>
     jsx(`section`, {
       class: `m-spalte`,
       onScroll: (ev) => ev.currentTarget.classList.toggle(`gescrollt`, ev.currentTarget.scrollTop > 4),
-      "aria-label": seite === `links` ? `Linke Spalte` : `Rechte Spalte`,
+      "aria-label": seite === `links` ? `Linke Spalte` : drei && seite === `rechts` ? `Mittlere Spalte` : `Rechte Spalte`,
       children: [
-        jsx(`div`, { class: `sp-kopf`, children: [jsx(`div`, { class: `sp-reiter`, children: leiste(seite, t, (x) => waehle(seite, x)) }), (seite === `rechts` || !zwei) && knoepfe] }),
+        jsx(`div`, { class: `sp-kopf`, children: [jsx(`div`, { class: `sp-reiter`, children: leiste(seite, t, (x) => waehle(seite, x)) }), seite === (drei ? `dritte` : zwei ? `rechts` : `links`) && knoepfe] }),
         inhalt(t, seite),
       ],
-    }, seite);
+    }, seite),
+    // drei Spalten: jeder Teiler verschiebt nur die beiden Spalten neben sich
+    ziehe3 = (nr, x) => {
+      let l = [...feld.current.querySelectorAll(`:scope > .m-spalte`)].map((q) => q.getBoundingClientRect()),
+        g = l.map((q) => q.width),
+        paar = g[nr] + g[nr + 1],
+        a = Math.min(paar - 300, Math.max(300, x - 9 - l[nr].left));
+      ((g[nr] = a), (g[nr + 1] = paar - a));
+      zug.current = g;
+      feld.current.style.gridTemplateColumns = raster3(g);
+    },
+    ende3 = () => { let g = zug.current; zug.current = null; setZieht(!1); Array.isArray(g) && merke({ breiten: g.map((x) => Math.round(x)) }); },
+    teiler3 = (nr) =>
+      jsx(`div`, {
+        class: `m-teiler`,
+        role: `separator`,
+        tabIndex: 0,
+        "aria-orientation": `vertical`,
+        "aria-label": nr ? `Breite der mittleren und rechten Spalte` : `Breite der linken und mittleren Spalte`,
+        title: `Ziehen: Breite ändern. Doppelklick: automatisch.`,
+        onPointerDown: (ev) => (ev.preventDefault(), ev.currentTarget.focus({ preventScroll: !0 }), ev.currentTarget.setPointerCapture?.(ev.pointerId), (zug.current = !0), setZieht(!0)),
+        onPointerMove: (ev) => zug.current && ziehe3(nr, ev.clientX),
+        onPointerUp: () => zug.current && ende3(),
+        onPointerCancel: () => ((zug.current = null), setZieht(!1), (feld.current.style.gridTemplateColumns = raster3(breiten))),
+        onDblClick: () => merke({ breiten: null }),
+        onKeyDown: (ev) => {
+          let w = { ArrowLeft: -40, ArrowRight: 40 }[ev.key];
+          if (!w) return;
+          ev.preventDefault();
+          let q = ev.currentTarget.getBoundingClientRect();
+          (ziehe3(nr, q.left + 9 + w), ende3());
+        },
+      }, `teiler${nr}`);
+  if (drei)
+    return jsx(`div`, {
+      ref: feld,
+      class: `m-spalten drei` + (zieht ? ` zieht` : ``) + ` ${art}`,
+      style: { gridTemplateColumns: raster3(Array.isArray(zug.current) ? zug.current : breiten), height: `${hoehe}px`, "--sp": `${hoehe}px` },
+      children: [spalte(`links`, links), teiler3(0), spalte(`rechts`, rechts), teiler3(1), spalte(`dritte`, dritte)],
+    }, `drei`);
   return jsx(Fragment, { children: [
     jsx(`div`, {
       ref: feld,
@@ -3779,7 +3837,7 @@ function ZweiSpalten({ schluessel, tabs, links: vorgabe, setLinks, standard, art
 }
 function MeisterSpalten({ tabs, tab, d, code, mitglieder, eigeneId }) {
   return jsx(ZweiSpalten, {
-    schluessel: SPALTEN_KEY, tabs, links: tischReiter.value ? tab : null, standard: [`kampf`, `gruppe`], setLinks: (x) => (tischReiter.value = x),
+    schluessel: SPALTEN_KEY, tabs, links: tischReiter.value ? tab : null, standard: [`kampf`, `gruppe`, `karte`], setLinks: (x) => (tischReiter.value = x),
     leiste: (seite, t, waehle) => jsx(TischReiterLeiste, { tabs, tab: t, meister: seite === `links`, d, code, setTab: waehle }),
     inhalt: (t) => jsx(TischInhalt, { tab: t, t: d, e: partySitzung.value, mitglieder, eigeneId }, t),
   });
@@ -4828,6 +4886,7 @@ export {
   $u,
   ed,
   nd,
+  SE_WAHL,
   ad,
   od,
   sd,

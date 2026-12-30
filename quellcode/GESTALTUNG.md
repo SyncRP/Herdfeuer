@@ -40,3 +40,11 @@ Ziel: Wer die App zum ersten Mal öffnet, findet alles ohne Hilfe. Gleiches sieh
 ## Bildschirmgrößen
 - Handy ab 360 px: eine Spalte. Tablet hoch (700–939 px): eine Spalte, Status in zwei Kartenspalten. Ab 940 px (Tablet quer, Laptop): zwei Bereiche nebeneinander, Reiter mit Namen, auf keiner Seite eine untere Leiste. Beim Drehen bleibt ein offenes Fenster stehen.
 - Jede neue Ansicht bei 360, 412, 744, 1133 und 1366 px und in Hell und Dunkel ansehen. Es darf nie quer scrollen.
+
+## Breite Bildschirme (seit 1.167)
+
+- Unter 940 px eine Seite, ab 940 px zwei Spalten, ab 1700 px drei Spalten (`ZweiSpalten`, Spieler und Meister gleich). Die Zahl schaltet der Knopf rechts neben den Reitern um.
+- Kopfzeile und Inhalt haben denselben Rand: `--rand`. Nichts in der Kopfzeile bekommt einen eigenen Abstand.
+- Was oben ausgelöst wird, öffnet am PC oben: Heldenwahl unter dem Namen (`Sheet` mit `art: 'unter-name'`), letzter Wurf unter „Wurf“.
+- Knöpfe der Kopfzeile verschwinden beim Anklicken nicht; offen heißt Goldton (`KopfKnopf` mit `an`).
+- Freie und gesamte AP stehen immer unter dem Heldennamen.

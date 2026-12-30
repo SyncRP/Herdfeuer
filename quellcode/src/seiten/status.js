@@ -1,3 +1,4 @@
+import { Lf } from './start.js';
 import { anz } from '../kern/text.js';
 import { kulturName, professionName } from '../kern/werte.js';
 // Herdfeuer – Oberfläche: status (seit 1.93.4 aus app.js ausgelagert)
@@ -1085,7 +1086,8 @@ function HudWerte() {
         ? [
             [
               `FK`,
-              o?.fk ?? t.fkBasis,
+              // ohne eingetragene Waffe zählt das gewählte Kampftalent, nicht nur der Grundwert
+              (f?.typ === `kt` ? n.get(f.id.slice(3))?.at : null) ?? o?.fk ?? t.fkBasis,
               () =>
                 l({
                   art: `FK`,
@@ -2403,7 +2405,7 @@ function il() {
               aktion: jsx(rl, {
                 onClick: () => r(`ap`),
               }),
-              children: jsx(`div`, {
+              children: jsx(Fragment, { children: [jsx(`div`, {
                 class: `angaben`,
                 children: [
                   jsx(nl, {
@@ -2420,6 +2422,8 @@ function il() {
                   }),
                 ],
               }),
+              jsx(`button`, { class: `btn`, style: `margin-top:12px`, onClick: () => r(`bel`), children: `AP und Erfahrungen eintragen` }),
+              ] }),
             }),
             jsx(Klappkarte, {
               id: `held.zustand`,
@@ -2678,6 +2682,7 @@ function il() {
           }),
         ],
       }),
+      jsx(Lf, { selbst: !0, open: n === `bel`, onClose: i }),
       jsx(Sheet, {
         open: n === `ap`,
         onClose: i,
@@ -2685,14 +2690,7 @@ function il() {
           jsx(`h3`, {
             children: `Abenteuerpunkte`,
           }),
-          spielerGebunden(e)
-            ? jsx(Fragment, {
-                children: [
-                  jsx(`div`, { class: `row`, style: `margin-top:10px`, children: [jsx(`span`, { class: `grow`, children: mz(`AP gesamt 🔒`) }), jsx(`span`, { class: `wert`, children: e.ap.gesamt })] }),
-                  jsx(`div`, { class: `small muted`, children: `In der Party vergibt der Meister die AP (Belohnung).` }),
-                ],
-              })
-            : jsx(Qc, {
+          jsx(Qc, {
                 label: `AP gesamt`,
                 wert: e.ap.gesamt,
                 set: (e) =>

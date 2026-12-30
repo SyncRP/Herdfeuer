@@ -57,13 +57,13 @@ test('Mausrad am äußeren Rand bewegt die nähere Spalte', async () => {
     await p.setViewportSize({ width: 2200, height: 520 });
     await p.waitForTimeout(300);
     const oben = () => p.evaluate(() => [...document.querySelectorAll('.m-spalte')].map((x) => [Math.round(x.scrollTop), x.scrollHeight - x.clientHeight > 60]));
-    for (const [x, i] of [[20, 0], [2180, 1]]) {
-      const [vor, geht] = (await oben())[i];
+    for (const [x, i] of [[20, 0], [2180, -1]]) {
+      const [vor, geht] = (await oben()).at(i);
       if (!geht) continue;
       await p.mouse.move(x, 300);
       await p.mouse.wheel(0, 50);
       await p.waitForTimeout(200);
-      assert.ok((await oben())[i][0] > vor, `Spalte ${i} bewegt sich`);
+      assert.ok((await oben()).at(i)[0] > vor, `Spalte ${i} bewegt sich`);
     }
     await p.setViewportSize({ width: 1366, height: 768 });
   }
@@ -85,6 +85,44 @@ test('Ohne untere Leiste: „Mehr“ steht oben und öffnet das Menü; einspalti
   }
   await M.foto('laptop');
   await S.foto('laptop');
+});
+
+test('1.167: breiter Bildschirm – drei Spalten, Zahl der Spalten umschaltbar, Heldenwahl und letzter Wurf oben', async () => {
+  for (const p of [M.page, S.page]) {
+    await p.setViewportSize({ width: 2400, height: 1200 });
+    await p.locator('.m-spalten.drei').waitFor();
+    assert.equal(await p.locator('.m-spalte').count(), 3);
+    await p.getByRole('button', { name: 'Zwei Spalten zeigen' }).click();
+    await p.waitForTimeout(700);
+    assert.equal(await p.locator('.m-spalte').count(), 2);
+    await p.getByRole('button', { name: 'Nur eine Spalte zeigen' }).click();
+    await p.waitForTimeout(700);
+    assert.equal(await p.locator('.m-spalte').count(), 1);
+    await p.getByRole('button', { name: 'Drei Spalten zeigen' }).click();
+    await p.waitForTimeout(700);
+    assert.equal(await p.locator('.m-spalte').count(), 3);
+  }
+  const p = S.page, rand = async (s) => (await p.locator(s).first().boundingBox());
+  await p.getByRole('button', { name: 'Held wechseln' }).last().click();
+  await p.waitForTimeout(400);
+  assert.ok((await rand('.sheet.unter-name')).y < 90, 'Heldenwahl direkt unter dem Namen');
+  await p.locator('.scrim').click({ position: { x: 1800, y: 1000 } });
+  await p.waitForTimeout(600);
+  await p.locator('.eig').first().click();
+  await p.locator('.sheet').getByRole('button', { name: /würfeln/i }).first().click();
+  await p.waitForTimeout(500);
+  await p.locator('.scrim').click({ position: { x: 1900, y: 1000 } });
+  await p.waitForTimeout(700);
+  const w = p.locator('.kopf-knoepfe button', { hasText: 'Wurf' });
+  await w.click();
+  await p.locator('.wurfleiste.auf').waitFor();
+  assert.equal(await w.isVisible(), true, 'Symbol bleibt stehen');
+  assert.ok((await rand('.wurfleiste')).y < 90);
+  await S.foto('drei');
+  await w.click();
+  await p.locator('.wurfleiste').waitFor({ state: 'detached' });
+  assert.equal(await w.isVisible(), true);
+  await M.foto('drei');
 });
 
 test('keine Fehler', () => assert.deepEqual([...M.fehler, ...S.fehler], []));

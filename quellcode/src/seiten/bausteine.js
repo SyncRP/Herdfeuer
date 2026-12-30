@@ -273,7 +273,7 @@ function FokusFalle() {
   useEffect(() => fokusHalten(document.querySelector(`.schublade`), `.schublade`), []);
   return null;
 }
-function Sheet({ open: e, onClose: t, children: n, voll: r = !1 }) {
+function Sheet({ open: e, onClose: t, children: n, voll: r = !1, art = `` }) {
   useScrollSperre(!!e);
   // 1.156: Tastatur und Vorleser – der Fokus bleibt im Fenster und kehrt danach zum Auslöser zurück
   let fenster = useRef(null);
@@ -291,7 +291,7 @@ function Sheet({ open: e, onClose: t, children: n, voll: r = !1 }) {
               onClick: sheetSchliessen,
             }),
             jsx(`div`, {
-              class: `sheet` + (r ? ` voll` : ``),
+              class: `sheet` + (r ? ` voll` : ``) + (art ? ` ${art}` : ``),
               ref: fenster,
               tabIndex: -1,
               role: `dialog`,
@@ -386,8 +386,8 @@ function SeitenKopf({ titel, zurueck, was = `Zurück` }) {
   ] });
 }
 /** 1.164: Knopf in der Kopfzeile (Symbol mit kleiner Beschriftung), z. B. Notizen und letzter Wurf */
-function KopfKnopf({ text, label, onClick, bild, klasse = `` }) {
-  return jsx(`button`, { type: `button`, class: `icon-btn kopf-knopf ` + klasse, "aria-label": label, title: label, onClick, children: [bild, jsx(`span`, { class: `kopf-lbl`, children: text })] });
+function KopfKnopf({ text, label, onClick, bild, klasse = ``, an }) {
+  return jsx(`button`, { type: `button`, class: `icon-btn kopf-knopf ` + klasse + (an ? ` offen` : ``), "aria-pressed": an === void 0 ? void 0 : !!an, "aria-label": label, title: label, onClick, children: [bild, jsx(`span`, { class: `kopf-lbl`, children: text })] });
 }
 function G({ value: e, options: t, onChange: n }) {
   return jsx(`div`, {

@@ -9067,7 +9067,7 @@ var wp = [
     ],
     [
       `Nach dem Abenteuer`,
-      `AP eintragen (Mehr → Charakter → Abenteuerpunkte) oder vom Meister über die Party erhalten. Steigern: Talente → Bearbeiten → Stift; die App rechnet die Kosten aus.`,
+      `Nach dem Abenteuer vergibt der Meister AP und spezielle Erfahrungen am Spieltisch an alle zugleich (Aktionen → AP & Belohnung). Du kannst sie auch selbst eintragen: Charakter → Abenteuerpunkte. Freie und gesamte AP stehen immer oben unter deinem Namen. Steigern: Talente → Bearbeiten → Stift; die App rechnet die Kosten aus.`,
     ],
     [
       `Mit der Gruppe`,
@@ -9440,7 +9440,8 @@ var vm = computed(() =>
     wurfVerlauf.value.filter((e) => e.held === aktHeld.value?.id),
   ),
   // 1.164: Zeit des Wurfs, dessen Leiste sich schon zurückgezogen hat
-  wurfRuht = signal(0),
+  // ein alter Wurf klappt beim Start nicht mehr auf
+  wurfRuht = signal(vm.value[0]?.t ?? 0),
   ym = computed(() => vm.value.length > 0 && hm.value !== `zu` && !(hm.value === `leiste` && wurfRuht.value === vm.value[0].t)),
   bm = (e) =>
     new Date(e).toLocaleTimeString(`de-DE`, {
@@ -9754,6 +9755,7 @@ function useTiefe(tief, zurueck) {
     return () => { window.removeEventListener(`popstate`, h); raus || stillZurueck(); };
   }, [tief]);
 }
+const zahlKurz = (x) => Number(x || 0).toLocaleString(`de-DE`);
 function HauptApp() {
   let breit = useBreit(940);
   let [e, t] = useState(!1),
@@ -9832,11 +9834,12 @@ function HauptApp() {
               }),
               jsx(`span`, {
                 class: `sub`,
-                children:
-                  [n.rasse, n.profession].filter(Boolean).join(` · `) ||
-                  (n.ers.fertig
-                    ? `Held antippen zum Wechseln`
-                    : `in Erschaffung`),
+                children: n.ers.fertig
+                  ? [
+                      jsx(`span`, { class: `sub-ap`, title: `Abenteuerpunkte: frei und gesamt`, children: [jsx(`b`, { children: zahlKurz(c.apFrei) }), ` AP frei von `, zahlKurz(n.ap.gesamt)] }),
+                      jsx(`span`, { class: `sub-her`, children: [n.rasse, n.profession].filter(Boolean).join(` · `) }),
+                    ]
+                  : [n.rasse, n.profession].filter(Boolean).join(` · `) || `in Erschaffung`,
               }),
             ],
           }),
@@ -9927,7 +9930,8 @@ function HauptApp() {
                       art: `spieler`,
                       tabs: m,
                       links: h,
-                      standard: [`tisch`, `kampf`],
+                      // 1.167: am breiten Bildschirm drei Spalten; ohne Party steht rechts der Charakter statt des leeren Spieltischs
+                      standard: [`tisch`, `kampf`, partySitzung.value ? `spiel` : `held`],
                       setLinks: (x) => (x !== h || offeneSicht.value) && Tm(x),
                       leiste: (seite, t, waehle) => jsx(`div`, { class: `tisch-reiter`, role: `tablist`, children: m.filter(([k]) => k !== `einst` || t === k).map(([k, l, ic]) => jsx(`button`, { role: `tab`, class: t === k ? `on` : ``, "aria-selected": t === k, title: l, onClick: () => waehle(k), children: [ic, jsx(`span`, { children: l })] }, k)) }),
                       // 1.157: Ausrüstung, Vor-/Nachteile und Zustände öffnen in der linken Spalte
@@ -10065,6 +10069,7 @@ function HauptApp() {
           meldungAktuell.value.id,
         ),
       jsx(Sheet, {
+        art: `unter-name`,
         open: r,
         onClose: () => i(!1),
         children: [

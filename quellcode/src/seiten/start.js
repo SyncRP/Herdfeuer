@@ -15,7 +15,9 @@ import {
   If,
   MEISTER_PORTRAIT,
   Qu,
+  aktHeld,
   alleHelden,
+  heldAendern,
   anmeldung,
   fehlerText,
   firebaseKonfig,
@@ -82,6 +84,8 @@ import {
   _f,
   belohnungSenden,
   ed,
+  nd,
+  SE_WAHL,
   gf,
   kampfReihe,
   partyGruenden,
@@ -272,8 +276,10 @@ function TischHud({ mitglieder: mit, eigeneId: eig }) {
   });
 }
 
-function Lf({ open: e, an: t, onClose: n, empf: _empf }) {
-  let [r, i] = useState(Qu()),
+/** Belohnung nach dem Abenteuer: der Meister verteilt sie an die Runde; mit `selbst` trägt der Spieler sie bei sich ein */
+function Lf({ open: e, an: t = [], onClose: n, empf: _empf, selbst = !1 }) {
+  let neu = () => ({ ...Qu(), ...(selbst ? { selbst: !0, von: `` } : {}) }),
+    [r, i] = useState(neu()),
     [a, o] = useState(``),
     [s, c] = useState(!1),
     l = partyDaten.value?.mitglieder ?? {},
@@ -287,9 +293,11 @@ function Lf({ open: e, an: t, onClose: n, empf: _empf }) {
     onClose: n,
     children: [
       jsx(`h3`, {
-        children: `Belohnung verteilen`,
+        children: selbst ? `AP und Erfahrungen eintragen` : `AP und Belohnung verteilen`,
       }),
-      _empf
+      selbst
+        ? jsx(`div`, { class: `small muted`, children: `Was du nach dem Abenteuer bekommen hast. In einer Party am besten nur eintragen, was der Meister nicht schon verteilt hat.` })
+        : _empf
         ? jsx(Fragment, { children: [_empf, jsx(`div`, { class: `small muted`, children: `Jeder ausgewählte Held bekommt die Belohnung einmal.` })] })
         : jsx(`div`, {
             class: `small muted`,
@@ -314,7 +322,7 @@ function Lf({ open: e, an: t, onClose: n, empf: _empf }) {
       }),
       jsx(`label`, {
         class: `fl`,
-        children: `Abenteuerpunkte je Held`,
+        children: selbst ? `Abenteuerpunkte` : `Abenteuerpunkte je Held`,
       }),
       jsx(`div`, {
         class: `row`,
@@ -350,7 +358,7 @@ function Lf({ open: e, an: t, onClose: n, empf: _empf }) {
       }),
       jsx(`label`, {
         class: `fl`,
-        children: `Geld je Held`,
+        children: selbst ? `Geld` : `Geld je Held`,
       }),
       jsx(`div`, {
         class: `row`,
@@ -476,7 +484,7 @@ function Lf({ open: e, an: t, onClose: n, empf: _empf }) {
       }),
       jsx(`label`, {
         class: `fl`,
-        children: `Spezielle Erfahrungen (je Held)`,
+        children: selbst ? `Spezielle Erfahrungen` : `Spezielle Erfahrungen (je Held)`,
       }),
       r.se.map((e, t) =>
         jsx(
@@ -527,7 +535,7 @@ function Lf({ open: e, an: t, onClose: n, empf: _empf }) {
                 jsx(Lr, {
                   label: e.art,
                   value: e.name,
-                  optionen: If(e.art),
+                  optionen: selbst ? seEigene(aktHeld.value, e.art) : [{ name: SE_WAHL }, ...If(e.art)],
                   onChange: (e) =>
                     u((n) => {
                       n.se[t].name = e;
@@ -562,11 +570,17 @@ function Lf({ open: e, an: t, onClose: n, empf: _empf }) {
         }),
       jsx(`button`, {
         class: `btn block sheet-fuss`,
-        disabled: s || t.length === 0 || $u(r),
+        disabled: s || (!selbst && t.length === 0) || $u(r),
         onClick: async () => {
+          if (selbst) {
+            let hin = [];
+            heldAendern((x) => { hin = nd(x, r).hinweise; }, { art: `AP`, text: `Selbst eingetragen${r.text ? ` (${r.text})` : ``}: ${ed(r)}` });
+            (i(neu()), zeigeMeldung(hin.length ? `Eingetragen, außer: ${hin.join(`; `)}` : `Eingetragen: ${ed(r)}`, !hin.length), sheetSchliessen());
+            return;
+          }
           (o(``), c(!0));
           try {
-            (await belohnungSenden(t, r), i(Qu()), zeigeMeldung(t.length === 1 ? `Belohnung gesendet` : `Belohnung an ${t.length} Helden gesendet`, !1, `ok`), sheetSchliessen());
+            (await belohnungSenden(t, r), i(neu()), zeigeMeldung(t.length === 1 ? `Belohnung gesendet` : `Belohnung an ${t.length} Helden gesendet`, !1, `ok`), sheetSchliessen());
           } catch (e) {
             o(fehlerText(e));
           } finally {
@@ -575,7 +589,7 @@ function Lf({ open: e, an: t, onClose: n, empf: _empf }) {
         },
         children: [
           // 1.84.2: „An einen Helden senden“ statt „An 1 Held senden“
-          t.length === 1 ? `An einen Helden senden` : `An ${t.length} Helden senden`,
+          selbst ? `Eintragen` : t.length === 1 ? `An einen Helden senden` : `An ${t.length} Helden senden`,
         ],
       }),
     ],
@@ -598,8 +612,15 @@ function Rf({ onOeffnen: e }) {
     : null;
 }
 
+/** Was der Held für eine spezielle Erfahrung überhaupt kann */
+function seEigene(h, art) {
+  let l = { Talent: h?.talente, Kampftalent: h?.kampf?.talente, Zauber: h?.zauber }[art];
+  return l ? Object.keys(l).filter((k) => l[k]).sort((a, b) => a.localeCompare(b, `de`)).map((name) => ({ name })) : If(art);
+}
 function zf() {
-  let [e, t] = useState([]),
+  let [wahl, setWahl] = useState({}),
+    held = alleHelden.value.find((x) => x.id === partySitzung.value?.heldId) ?? aktHeld.value,
+    [e, t] = useState([]),
     [n, r] = useState(``),
     i = hf.value;
   return !i.length && !e.length && !n
@@ -629,6 +650,8 @@ function zf() {
                       zeitKurz(e.t),
                     ],
                   }),
+                  // 1.167: „Spieler wählt selbst“ – erst zuordnen, dann annehmen
+                  (e.se ?? []).map((x, nr) => x.name === SE_WAHL && jsx(Lr, { label: `Spezielle Erfahrung: ${x.art} wählen`, value: wahl[`${e.id}:${nr}`] ?? ``, optionen: seEigene(held, x.art), leerText: `– wählen –`, onChange: (v) => setWahl({ ...wahl, [`${e.id}:${nr}`]: v }) }, nr)),
                   jsx(`div`, {
                     class: `row`,
                     style: `margin-top:8px`,
@@ -644,9 +667,10 @@ function zf() {
                       }),
                       jsx(`button`, {
                         class: `btn grow`,
+                        disabled: (e.se ?? []).some((x, nr) => x.name === SE_WAHL && !wahl[`${e.id}:${nr}`]),
                         onClick: () => {
                           (r(``),
-                            gf(e)
+                            gf({ ...e, se: (e.se ?? []).map((x, nr) => (x.name === SE_WAHL ? { ...x, name: wahl[`${e.id}:${nr}`] } : x)) })
                               .then(t)
                               .catch((e) => r(fehlerText(e))));
                         },
