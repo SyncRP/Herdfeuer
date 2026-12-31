@@ -56,7 +56,7 @@ test('App: kein Querscrollen, Knöpfe hoch genug, Kopf auf jeder Unterseite, nic
     await p.waitForTimeout(80);
   };
   for (const t of await p.locator('nav.bottom button').allInnerTexts()) { const n = t.split('\n').pop().trim(); if (n === 'Mehr') continue; await p.locator('nav.bottom button', { hasText: n }).first().click(); await messe(n); }
-  const mehr = () => p.locator('nav.bottom button').last().click();
+  const mehr = () => p.locator('.kopf-mehr').click();
   await mehr();
   const punkte = await p.locator('.schublade .sb-item').count();
   for (let i = 0; i < punkte; i++) {
@@ -82,12 +82,12 @@ test('App: Zurück führt dorthin, wo man war; Drehen schließt kein offenes Fen
   await p.reload();
   await p.waitForTimeout(600);
   const unten = (n) => p.locator('nav.bottom button', { hasText: n }).first().click(), an = () => p.locator('nav.bottom button.on').innerText();
-  const mehr = async (n) => { await p.locator('nav.bottom button').last().click(); await p.locator('.schublade .sb-item', { hasText: n }).first().click(); await p.waitForTimeout(250); };
+  const mehr = async (n) => { await p.locator('.kopf-mehr').click(); await p.locator('.schublade .sb-item', { hasText: n }).first().click(); await p.waitForTimeout(250); };
   // Pfeil und Zurück-Taste
   for (const zurueck of [() => p.locator('.seiten-kopf .icon-btn').click(), () => p.goBack()]) {
     await unten('Talente');
     await mehr('Einstellungen');
-    assert.equal((await an()).trim(), 'Mehr');
+    assert.equal(await p.locator('.kopf-mehr.offen').count(), 1);
     await p.locator('.list .item', { hasText: 'Hilfe' }).first().click();
     await p.waitForTimeout(250);
     await zurueck();

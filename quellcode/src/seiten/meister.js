@@ -1,3 +1,4 @@
+import { regelAn } from '../kern/werte.js';
 import { liturgieDaten, sfDaten } from '../kern/werte.js';
 import { xa as REPS, Sa as REP_NAMEN } from '../kern/proben.js';
 import { TierAusbildung } from './tierausbildung.js';
@@ -324,8 +325,8 @@ function lageWerte(liste) {
   return m;
 }
 
-function LageZelle({ v, max, min, anzahl }) {
-  return jsx(`td`, { class: `lage-z` + (v === void 0 ? ` leer` : anzahl > 1 && v === max ? ` best` : anzahl > 1 && v === min ? ` schwach` : ``), children: v === void 0 ? `–` : v });
+function LageZelle({ v, max, min, von }) {
+  return jsx(`td`, { class: `lage-z` + (v === void 0 ? ` leer` : max !== min && v === max ? ` best` : max !== min && v === min ? ` schwach` : ``), children: v === void 0 ? `–` : von ? [v, jsx(`small`, { class: `muted`, children: ` / ${von}` })] : v });
 }
 
 function LageTabelle({ titel, zeilen, helden, suche }) {
@@ -342,12 +343,12 @@ function LageTabelle({ titel, zeilen, helden, suche }) {
           children: [
             jsx(`thead`, { children: jsx(`tr`, { children: [jsx(`th`, { children: `` }), ...helden.map((h) => jsx(`th`, { title: h.name, children: h.kurz }, h.id))] }) }),
             jsx(`tbody`, {
-              children: rows.map(([n, vals, inv]) => {
+              children: rows.map(([n, vals, inv, von]) => {
                 let zahlen = vals.filter((v) => v !== void 0),
                   max = Math.max(...zahlen),
                   min = Math.min(...zahlen);
                 inv && ([max, min] = [min, max]);
-                return jsx(`tr`, { children: [jsx(`th`, { scope: `row`, children: n }), ...vals.map((v, i) => jsx(LageZelle, { v, max, min, anzahl: zahlen.length }, i))] }, n);
+                return jsx(`tr`, { children: [jsx(`th`, { scope: `row`, children: n }), ...vals.map((v, i) => jsx(LageZelle, { v, max, min, von: von?.[i] }, i))] }, n);
               }),
             }),
           ],
@@ -380,10 +381,10 @@ function Lagebild({ mitglieder: mit, eigeneId: _eig }) {
   if (!ids.length) return jsx(`div`, { class: `card leer`, children: `Noch keine Helden in der Party – lade deine Spieler im Reiter „Party“ über Code oder QR-Code ein.` });
   let helden = ids.map((id) => ({ id, name: mit[id].held || `?`, kurz: (mit[id].held || `?`).split(/\s+/)[0].slice(0, 9) })),
     energie = [
-      [`LeP`, ids.map((id) => mit[id].lep)],
-      [`AuP`, ids.map((id) => mit[id].aup)],
-      ...(ids.some((id) => mit[id].aspMax) ? [[`AsP`, ids.map((id) => (mit[id].aspMax ? mit[id].asp : void 0))]] : []),
-      ...(ids.some((id) => mit[id].kapMax) ? [[`KaP`, ids.map((id) => (mit[id].kapMax ? mit[id].kap : void 0))]] : []),
+      [`LeP`, ids.map((id) => mit[id].lep), !1, ids.map((id) => mit[id].lepMax)],
+      [`AuP`, ids.map((id) => mit[id].aup), !1, ids.map((id) => mit[id].aupMax)],
+      ...(ids.some((id) => mit[id].aspMax) ? [[`AsP`, ids.map((id) => (mit[id].aspMax ? mit[id].asp : void 0)), !1, ids.map((id) => mit[id].aspMax)]] : []),
+      ...(ids.some((id) => mit[id].kapMax) ? [[`KaP`, ids.map((id) => (mit[id].kapMax ? mit[id].kap : void 0)), !1, ids.map((id) => mit[id].kapMax)]] : []),
       [`INI`, ids.map((id) => (typeof mit[id].ini == `number` ? mit[id].ini : void 0))],
       [`Wunden`, ids.map((id) => (mit[id].wundenZonen ?? []).reduce((s, x) => s + (x || 0), 0) || mit[id].wunden || 0), !0],
     ],
@@ -405,7 +406,7 @@ function Lagebild({ mitglieder: mit, eigeneId: _eig }) {
           warn.some(([a]) => a !== `info`) &&
             jsx(`div`, { class: `lage-achtung`, role: `status`, children: [jsx(`b`, { children: `Achtung: ` }), warn.filter(([a]) => a !== `info`).map(([, t]) => t).join(` · `)] }),
           jsx(LageTabelle, { titel: `Energie und Zustand`, zeilen: energie, helden }),
-          jsx(`div`, { class: `small muted`, children: [jsx(`span`, { class: `lage-mark best`, children: `grün` }), ` = höchster Wert, `, jsx(`span`, { class: `lage-mark schwach`, children: `rot` }), ` = niedrigster Wert in der Gruppe.`] }),
+          helden.length > 1 && jsx(`div`, { class: `small muted`, children: [jsx(`span`, { class: `lage-mark best`, children: `grün` }), ` = höchster Wert, `, jsx(`span`, { class: `lage-mark schwach`, children: `rot` }), ` = niedrigster Wert in der Gruppe.`] }),
         ],
       }),
       zeigeVergleich
@@ -789,7 +790,7 @@ function MeisterApp() {
           }),
           jsx(`div`, {
             class: `kopf-knoepfe`,
-            children: [jsx(KopfKnopf, { text: `Notizen`, label: `Notizen öffnen`, bild: Icon.notiz, onClick: () => (notizOffen.value = !0) }), (geteilt.value || breit) && jsx(`button`, { class: `icon-btn kopf-mehr`, "aria-label": `Mehr`, onClick: () => (meisterMenue.value = !0), children: [Icon.burger, jsx(`span`, { class: `kopf-lbl`, children: `Mehr` })] })],
+            children: [jsx(KopfKnopf, { text: `Notizen`, label: `Notizen öffnen`, bild: Icon.notiz, onClick: () => (notizOffen.value = !0) }), jsx(`button`, { class: `icon-btn kopf-mehr` + (!breit && (schmal ? sicht !== `tisch` || !haupt.includes(tab) : !1) ? ` offen` : ``), "aria-label": `Mehr`, onClick: () => (meisterMenue.value = !0), children: [jsx(`span`, { class: `ic`, children: [Icon.burger, weitere.some((x) => x[3] && x[0] !== tab) && jsx(`i`, { class: `tr-punkt`, "aria-label": `neu` })] }), jsx(`span`, { class: `kopf-lbl`, children: `Mehr` })] })],
           }),
         ],
       }),
@@ -838,7 +839,6 @@ function MeisterApp() {
             let an = sicht === (schmal ? `tisch` : k) && (!schmal || tab === k);
             return jsx(`button`, { class: an ? `on` : ``, "aria-current": an ? `page` : void 0, onClick: () => (schmal ? zuReiter(k) : setze(k)), children: [jsx(`span`, { class: `ic`, children: [ic, punkt && !an && jsx(`i`, { class: `tr-punkt`, "aria-label": `neu` })] }), l] }, k);
           }),
-          jsx(`button`, { class: meisterMenue.value || (schmal && (sicht !== `tisch` || !haupt.includes(tab))) ? `on` : ``, onClick: () => (meisterMenue.value = !0), "aria-label": `Mehr`, children: [jsx(`span`, { class: `ic`, children: [Icon.burger, weitere.some((x) => x[3] && x[0] !== tab) && jsx(`i`, { class: `tr-punkt`, "aria-label": `neu` })] }), `Mehr`] }, `mehr`),
         ],
       }),
       meisterMenue.value &&
@@ -1765,7 +1765,7 @@ function begleiterWurf(b, titel, text, wuerfel, schritte) {
 
 // 1.81: 1 und 20 mit Bestätigungswurf (WdS): bestätigte 1 = Glückstreffer mit doppelten TP, bestätigte 20 = Patzer
 function begleiterBestaetigt(w, wert) {
-  if (w !== 1 && w !== 20) return { w2: null, gluck: !1, patzer: !1 };
+  if ((w !== 1 && w !== 20) || !regelAn(aktHeld.value, `Glueck`)) return { w2: null, gluck: !1, patzer: !1 };
   let w2 = Y(20),
     gelingt = w2 !== 20 && w2 <= wert;
   return { w2, gluck: w === 1 && gelingt, patzer: w === 20 && !gelingt };

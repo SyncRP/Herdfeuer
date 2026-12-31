@@ -360,7 +360,7 @@ function KampfAktion({ onAktion: e }) {
                                 .filter((t) => e.includes(t.typ))
                                 .map((e) => ({
                                   name: e.name,
-                                  info: `WM ${e.wm} · INI ${e.ini >= 0 ? `+` : ``}${e.ini} · BF ${e.bf} · ${e.quelle}`,
+                                  info: `WM ${e.wm}${regelAn(t, `WM`) ? ` · INI ${e.ini >= 0 ? `+` : ``}${e.ini}` : ``}${regelAn(t, `BF`) ? ` · BF ${e.bf}` : ``} · ${e.quelle}`,
                                 })),
                               onChange: (e) =>
                                 heldAendern(
@@ -383,7 +383,7 @@ function KampfAktion({ onAktion: e }) {
                                 class: `small muted`,
                                 style: `margin-top:4px`,
                                 children: [
-                                  t.kampf.neben === `Schild` ? `BF ${nebenBF(t)}. AT- und INI-Modifikator sind bei der Hauptwaffe eingerechnet.` : `BF ${nebenBF(t)}. Der INI-Modifikator ist eingerechnet, die AT der Hauptwaffe bleibt gleich.`,
+                                  [regelAn(t, `BF`) && `BF ${nebenBF(t)}.`, regelAn(t, `WM`) && (t.kampf.neben === `Schild` ? `AT- und INI-Modifikator sind bei der Hauptwaffe eingerechnet.` : `Der INI-Modifikator ist eingerechnet, die AT der Hauptwaffe bleibt gleich.`)].filter(Boolean).join(` `),
                                 ],
                               }),
                           ],
@@ -414,7 +414,7 @@ function KampfAktion({ onAktion: e }) {
                           }),
                         ],
                       }),
-                    t.kampf.neben !== `keine` &&
+                    t.kampf.neben !== `keine` && regelAn(t, `WM`) &&
                       [[`nebenAT`, `eigenAT`, t.kampf.neben === `Schild` ? `AT-WM (gilt für die Hauptwaffe)` : `AT-WM (nur Tod von Links)`], [`nebenINI`, `ini`, `INI-Modifikator`]].map(([k, m, l]) =>
                         jsx(`div`, {
                           class: `row`,
@@ -1489,7 +1489,7 @@ function Gl() {
           }),
           // 1.148.3: selten gebraucht, deshalb nicht mehr oben auf der Karte
           laeuft && jsx(`button`, { class: `btn ton kachel`, onClick: s, children: kachel(`wind`, `Atem holen`) }),
-          laeuft && !e.kampf.reitet && jsx(`button`, { class: `btn ton kachel`, "aria-pressed": t.schritt > 0, onClick: () => heldAendern((x) => (x.kampf.kr.schritt > 0 ? bewegenZurueck(x) : bewegenBuchen(x, KNOPF_SCHRITT, 0)), { art: `Kampf`, text: t.schritt > 0 ? `Bewegen zurückgenommen` : `Bewegen (eine Aktion)` }), children: kachel(`📍`, t.schritt > 0 ? `Bewegen ✓` : `Bewegen`) }),
+          laeuft && !reitet(e) && jsx(`button`, { class: `btn ton kachel`, "aria-pressed": t.schritt > 0, onClick: () => heldAendern((x) => (x.kampf.kr.schritt > 0 ? bewegenZurueck(x) : bewegenBuchen(x, KNOPF_SCHRITT, 0)), { art: `Kampf`, text: t.schritt > 0 ? `Bewegen zurückgenommen` : `Bewegen (eine Aktion)` }), children: kachel(`📍`, t.schritt > 0 ? `Bewegen ✓` : `Bewegen`) }),
           laeuft && t.ini !== null && jsx(`button`, { class: `btn ton kachel`, onClick: () => h(() => orientieren(e, Math.random, nahkampfWerte(e, heldWerte.value).find((x) => x.w.id === e.kampf.waffe)?.ini ?? null, e.kampf.reitet && e.talente.Reiten ? reitenInKampf(e, heldWerte.value) : null)), children: kachel(`auge`, `Orientieren`) }),
           // 1.156: Kampfrausch und Blutrausch heben Abzüge durch Wunden und niedrige LeP auf (WdH S. 254, 261)
           laeuft && (e.vn?.Kampfrausch || e.vn?.Blutrausch || t.rausch) && jsx(`button`, { class: `btn ton kachel`, onClick: () => h(() => rauschUmschalten(e)), children: kachel(`flamme`, t.rausch ? `${t.rausch} beenden` : e.vn?.Kampfrausch ? `Kampfrausch` : `Blutrausch`) }),
@@ -2552,7 +2552,7 @@ function nu() {
                           e.ini,
                           ` · DK `,
                           e.w.dk || `–`,
-                          e.w.bf === null ? `` : ` · BF ${e.w.bf}`,
+                          e.w.bf === null || !regelAn(aktHeld.value, `BF`) ? `` : ` · BF ${e.w.bf}`,
                         ],
                       }),
                     ],

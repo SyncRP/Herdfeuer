@@ -2543,3 +2543,28 @@ test('1.166: Einlesen – ausgefülltes Heldendokument (PDF-Formular) und eigene
   assert.deepEqual(r.zE, [{ zfw: 5, hauszauber: true }, ['Mag']]); assert.deepEqual(r.tE, [7, 2, 6]); assert.deepEqual(r.geld, [20, 5]); assert.deepEqual(r.inv, [['Seil', 2], ['Erz', 1]]); assert.deepEqual(r.nE, ['Blatt „NPC“ (Notizen)']);
   assert.deepEqual(r.kk, [150, 75, 40]);
 });
+
+test('1.168: Zustand nennt Auslöser und Ende; ausgeschaltete Regeln wirken nicht mehr', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, h = JSON.parse(localStorage.getItem('dsa41.helden.v1'))[0], o = {};
+    for (const k of Object.keys(h.eig)) h.eig[k].start = 13;
+    h.vn = {}; h.sf = {}; h.wunden = h.wunden.map(() => 0); h.kampf.effekte = [];
+    for (const k of Object.keys(h.opt)) h.opt[k] = true;
+    h.energie.lep = null;
+    const max = H.berechneWerte(h).lepMax;
+    h.energie.lep = Math.ceil(max / 3);
+    h.protokoll = [{ t: 0, art: 'Schaden', text: 'Biss: 9 SP' }];
+    o.max = max; o.lep = H.zustandGrund(h, 'LeP-Abzug: Eig./AT/PA +1, Talente/Zauber +3');
+    o.eff = H.effektGrund({ name: 'Armatrutz', mods: { rs: 3 }, rest: 1, einheit: 'KR', quelle: 'Effekt' });
+    o.krank = H.effektGrund({ name: 'Zorgan', mods: {}, rest: 1, einheit: 'Tage', quelle: 'Krankheit' });
+    h.kampf.reitet = 'fuss';
+    o.reitet = [H.reitet(h), H.reitet({ ...h, opt: { ...h.opt, Pferd: false } })];
+    const eins = () => 0, zwanzig = () => 0.999, g = { name: 'X', at: 10, pa: 10 }, a = { n: 'Biss', at: 10 };
+    o.at = [H.gegnerAttacke(g, a, {}, eins), H.gegnerAttacke(g, a, { glueck: false }, eins), H.gegnerAttacke(g, a, {}, zwanzig), H.gegnerAttacke(g, a, { glueck: false }, zwanzig)].map((x) => [x.ok, x.krit, x.gluck, x.patzer]);
+    return o;
+  });
+  assert.match(r.lep, /unter ½/); assert.match(r.lep, /Biss: 9 SP/); assert.ok(r.lep.includes(`Endet ab ${Math.ceil(r.max / 2)} LeP`));
+  assert.equal(r.eff, 'Armatrutz: Zauber (RS +3). Hält noch 1 KR an.'); assert.equal(r.krank, 'Zorgan: Krankheit. Hält noch 1 Tag an.');
+  assert.deepEqual(r.reitet, ['fuss', '']);
+  assert.deepEqual(r.at, [[true, true, true, false], [true, false, false, false], [false, false, false, true], [false, false, false, false]]);
+});

@@ -3290,14 +3290,14 @@ function _c() {
                 onClick: () => {
                   (o(`ein`), m(``), u(1), f(``));
                 },
-                children: kachel(`muenzen`, `Einnehmen`),
+                children: kachel(`einnehmen`, `Einnehmen`),
               }),
               jsx(`button`, {
                 class: `btn ton kachel`,
                 onClick: () => {
                   (o(`aus`), m(``), u(1), f(``), setKauf(null), setMenge(1), setInsInv(!0));
                 },
-                children: kachel(`muenzen`, `Ausgeben`),
+                children: kachel(`ausgeben`, `Ausgeben`),
               }),
               jsx(`button`, {
                 class: `btn ton kachel`,
@@ -3349,7 +3349,7 @@ function _c() {
                     }),
                   ],
                 }),
-                jsx(`tr`, {
+                regelAn(e, `Last`) && jsx(`tr`, {
                   children: [
                     jsx(`td`, {
                       children: `Tragkraft (KK)`,
@@ -3360,13 +3360,10 @@ function _c() {
                     }),
                   ],
                 }),
-                jsx(`tr`, {
+                regelAn(e, `Last`) && jsx(`tr`, {
                   children: [
                     jsx(`td`, {
-                      children: [
-                        `BE durch Last`,
-                        regelAn(e, `Last`) ? `` : ` (Optionalregel aus)`,
-                      ],
+                      children: `BE durch Last`,
                     }),
                     jsx(`td`, {
                       class: `n`,

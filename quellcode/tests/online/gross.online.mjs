@@ -79,6 +79,7 @@ test('Acht Spieler treten gleichzeitig bei, der Meister sieht alle', async () =>
   assert.ok((await breit(M)) <= 1);
   console.log('# offene Verbindungen je Gerät:', [M, ...S].map((g) => g.strom.size).join(' '), [...M.strom].map((x) => M.url.get(x)?.replace(/\?.*/, '')).join(' '));
   await M.foto('1-gruppe');
+
   await blick(M, 'm-gruppe');
   await blick(S[1], 's-gruppe');
 });
@@ -90,6 +91,10 @@ test('Alle ändern gleichzeitig ihre LeP, der Meister sieht jeden Wert', async (
     await Promise.all(S.map((g, i) => g.page.evaluate((n) => __herdfeuer.heldAendern((h) => { h.kampf.lepVerlust = 1; h.energie = { ...h.energie, lep: 10 + n }; }, { art: 'Test', text: 'LeP' }), i)));
     await warteBis(async () => { const m = await party('mitglieder'); return S.every((g, i) => m[g.id].lep === 10 + i); }, 'alle LeP beim Server');
   });
+  // 1.168: höchster und niedrigster Wert farbig, Werte mit Maximum
+  await reiter(S[0], 'Gruppe');
+  await warteBis(() => S[0].page.evaluate(() => { const z = [...document.querySelectorAll('.lage-tab tbody tr')][0]; return z && z.querySelectorAll('.best').length === 1 && z.querySelectorAll('.schwach').length === 1; }), 'LeP-Zeile gefärbt');
+  await S[0].foto('1-gruppe');
   await new Promise((r) => setTimeout(r, 1500));
   console.log('# empfangen je Gerät (Zeichen):', [M, ...S].map((g, i) => g.bytes - vor[i]).join(' '));
 });
@@ -168,7 +173,7 @@ test('Kampf mit acht Helden und vier Gegnern: Initiative zugleich, zwei Kampfrun
       else await p.getByRole('button', { name: `Zug von ${k.gegner[k.dran].name} beenden` }).first().click();
       await warteBis(async () => (await party('kampf')).dran !== k.dran, 'Zug weiter');
       dauer.push(Date.now() - t);
-      if (kr === 1 && dran.length === 2) { await M.foto('5-kampf'); await reiter(S[7], 'Kampf'); await S[7].foto('5-kampf'); assert.ok((await breit(M)) <= 1 && (await breit(S[7])) <= 1); }
+      if (kr === 1 && dran.length === 2) { await M.foto('5-kampf'); await reiter(S[7], 'Kampf'); await S[7].foto('5-kampf'); await reiter(S[7], 'Gruppe'); assert.equal(await S[7].page.locator('[data-reiter=kampf] .tr-punkt').count(), 0, 'Punkt am Kampf nur, bis man ihn gesehen hat'); await reiter(S[7], 'Kampf'); assert.ok((await breit(M)) <= 1 && (await breit(S[7])) <= 1); }
     }
     assert.equal(dran.length, 12, `KR ${kr}: alle zwölf waren dran`);
     console.log(`# KR ${kr}, Zugwechsel in ms:`, dauer.join(' '));

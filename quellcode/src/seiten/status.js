@@ -5,6 +5,7 @@ import { kulturName, professionName } from '../kern/werte.js';
 import { Q } from './held.js';
 import { ritualLernAP } from '../kern/werte.js';
 import { zeigeMeldung } from '../app.js';
+import { effektGrund, zustandGrund } from '../kern/zustand.js';
 import { ZielSenden } from './zielsenden.js';
 import { mz } from '../zeichen.js';
 import { EFFEKT_KATALOG } from '../daten/effektkatalog.js';
@@ -962,7 +963,7 @@ function WundEffekte({ held: h, werte: w }) {
           }),
       ign > 0 &&
         jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: `${ign === 1 ? `1 Wunde` : `${ign} Wunden`} per Selbstbeherrschung ignoriert – ohne Auswirkung.` }),
-      jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: `Quelle: WdS S. 57 und 107 ff. Die Abzüge sind in allen Werten und Proben der App schon eingerechnet.` }),
+      jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: `Wunden bleiben, bis sie geheilt sind (Nachtruhe, Heilkunde Wunden, Heilzauber oder Heiltrank). Quelle: WdS S. 57 und 107 ff. Die Abzüge sind in allen Werten und Proben der App schon eingerechnet.` }),
       jsx(`button`, { class: `btn block`, style: `margin-top:16px`, onClick: sheetSchliessen, children: `Fertig` }),
     ],
   });
@@ -975,7 +976,9 @@ function HudZustand({ kopf: e = !0, onErholung: _erhOeffnen }) {
     r = n.zustand.split(` · `),
     i = r[0],
     a = r.slice(1),
-    o = regelAn(t, `Wunden`);
+    o = regelAn(t, `Wunden`),
+    // 1.168: Antippen nennt Auslöser und Ende
+    grund = (text) => zeigeMeldung(text, !1, `info lang`);
   return jsx(`div`, {
     class: `card hud`,
     children: [
@@ -996,15 +999,14 @@ function HudZustand({ kopf: e = !0, onErholung: _erhOeffnen }) {
                   class: `chips hud-zustand`,
                   children: [
                     !(i.startsWith(`in Ordnung`) && (a.length || effektListe(t).length)) &&
-                      jsx(`span`, {
-                        class:
-                          `chip` +
-                          (i.startsWith(`in Ordnung`) ? ` gut` : ` warn`),
-                        children: i,
-                      }),
+                      (i.startsWith(`in Ordnung`)
+                        ? jsx(`span`, { class: `chip gut`, children: i })
+                        : jsx(`button`, { type: `button`, class: `chip warn chip-knopf`, onClick: () => grund(zustandGrund(t, n, i)), children: i })),
                     effektListe(t).map((x) =>
-                      jsx(`span`, {
-                        class: `chip eff-chip`,
+                      jsx(`button`, {
+                        type: `button`,
+                        class: `chip eff-chip chip-knopf`,
+                        onClick: () => grund(effektGrund(x)),
                         title: [x.quelle, effektKurz(x)].filter(Boolean).join(` · `),
                         children: [x.name, x.rest > 0 && x.einheit && x.einheit !== `Tage` ? jsx(`small`, { children: [` · ${x.rest} ${x.einheit}`] }) : null, effektKurz(x) ? jsx(`small`, { children: [` (${effektKurz(x)})`] }) : null],
                       }, `eff-` + x.name),
@@ -1022,9 +1024,11 @@ function HudZustand({ kopf: e = !0, onErholung: _erhOeffnen }) {
                             e,
                           )
                         : jsx(
-                            `span`,
+                            `button`,
                             {
-                              class: `chip warn`,
+                              type: `button`,
+                              class: `chip warn chip-knopf`,
+                              onClick: () => grund(zustandGrund(t, n, e)),
                               children: e,
                             },
                             e,

@@ -6,6 +6,7 @@ import { wesenZuGegner } from '../kern/wesen.js';
 import { G, ModWahl, SchalterFeld, Sheet, WurfErgebnis, schadenSymbol } from './bausteine.js';
 import { Q } from './held.js';
 import { AngriffStand, ZielWahl, zielFrisch, fensterAngriff, zielOffen, angriffLoeschen, angriffMelden, angriffStand, schadenMelden, zielGegner } from './heldangriff.js';
+import { partyRegel } from './gegnerkampf.js';
 import { Wl, meisterKampf } from './kampf.js';
 import { begleiterIniWert, begleiterMitEffekten } from './meister.js';
 
@@ -93,7 +94,7 @@ function BegleiterWurfFenster({ o }) {
   }, [hid]);
   if (!b) return null;
   let wuerfeln = () => {
-      let r = a ? gegnerAttacke({ name: b.name }, a, { mod, ansage, x, ueberrascht: ueberr }) : gegnerAbwehr(begleiterGegner(b0), { mod, halb });
+      let r = a ? gegnerAttacke({ name: b.name }, a, { mod, ansage, x, ueberrascht: ueberr, glueck: partyRegel(`Glueck`) }) : gegnerAbwehr(begleiterGegner(b0), { mod, halb, glueck: partyRegel(`Glueck`) });
       (setErg(r), (letzterWurf.value = r));
       setTimeout(zielFrisch);
       // Aktionen je Kampfrunde mitzählen

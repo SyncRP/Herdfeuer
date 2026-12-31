@@ -154,7 +154,7 @@ import { elementHeld, gegnerAusweichen, gegnerEffekt, trefferAuf } from '../kern
 import { erledigen, sicherSenden, offenZaehler, gegnerAendern, gegnerStand, istErledigt } from './einmal.js';
 import { beglKampfId, beglTeilen, beglZugEnde, begleiterTreffer } from './begleiterkampf.js';
 import { heldAktionen } from './kampf.js';
-import { GegnerAktion, KampfStart, OffeneAngriffe, effektKurz, iniFehlt, kampfBeenden, lageText, restText } from './gegnerkampf.js';
+import { partyRegel, GegnerAktion, KampfStart, OffeneAngriffe, effektKurz, iniFehlt, kampfBeenden, lageText, restText } from './gegnerkampf.js';
 import {
   BilderMeister,
 } from './bilder.js';
@@ -3031,8 +3031,8 @@ function SchadenSenden({ an, mit, fertig, empf, vor = {} }) {
               jsx(Q, { l: `Trefferpunkte`, v: tp, set: setTp, min: 0, max: 99 }),
               jsx(Wl, { t: `Ausdauerschaden (TP(A))`, s: `statt LeP`, children: jsx(SchalterFeld, { checked: tpA, onChange: setTpA, label: `TP(A)` }) }),
               jsx(Wl, { t: `Rüstung abziehen`, s: `RS des Helden`, children: jsx(SchalterFeld, { checked: rs, onChange: setRs, label: `RS` }) }),
-              jsx(`label`, { class: `fl`, children: `Trefferzone` }),
-              jsx(`select`, {
+              partyRegel(`Zonen`) && jsx(`label`, { class: `fl`, children: `Trefferzone` }),
+              partyRegel(`Zonen`) && jsx(`select`, {
                 class: `f`,
                 value: zone,
                 onChange: (e) => setZone(Number(e.target.value)),
@@ -3559,6 +3559,8 @@ function ReiterReihenfolge() {
 // Zeitstempel der neuesten Karte bzw. des neuesten Wurfs (für die Punkte „neu“)
 function tischNeu(t, e) {
   return {
+    // 1.168: der Punkt meldet nur einen neuen Kampf, den man noch nicht angesehen hat
+    kampf: t?.kampf?.aktiv ? t.kampf.lage?.t || 1 : 0,
     karte: Math.max(0, ...Object.values(t?.kartepings ?? {}).map((p) => p?.t || 0), t?.karte?.t || 0),
     wuerfe: Math.max(0, ...Object.values({ ...(t?.wuerfe ?? {}), ...(e?.rolle === `meister` ? (verdecktWuerfe.value ?? {}) : {}) }).map((w) => w?.t || 0)),
   };
@@ -3567,7 +3569,7 @@ function tischReiterListe(t, e, meister) {
   let neu = tischNeu(t, e),
     gs = tischGesehen.value;
   return [
-    [`kampf`, `Kampf`, Icon.schwert, !!t?.kampf?.aktiv],
+    [`kampf`, `Kampf`, Icon.schwert, neu.kampf > (gs.kampf || 0)],
     ...(meister || (t?.karte?.aktiv && !t.karte.verdeckt) ? [[`karte`, `Karte`, TISCH_HEX, !!t?.karte?.aktiv && neu.karte > (gs.karte || 0)]] : []),
     [`gruppe`, `Gruppe`, Icon.gruppe, !1],
     [`kalender`, `Kalender`, TISCH_KAL, !1],

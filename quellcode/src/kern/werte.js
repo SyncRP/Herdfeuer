@@ -1282,7 +1282,7 @@ function berechneWerte(e) {
       re +
       me -
       // zu Pferd zählt die BE für die INI nur halb (WdS S. 103)
-      (P(e, `Rüstungsgewöhnung III`) ? Math.floor(pe / 2) : e.kampf.reitet ? runden(pe / 2) : pe) -
+      (P(e, `Rüstungsgewöhnung III`) ? Math.floor(pe / 2) : e.kampf.reitet && regelAn(e, `Pferd`) ? runden(pe / 2) : pe) -
       _.ini,
     ge = 0;
   for (let t of Object.keys(e.sf)) {

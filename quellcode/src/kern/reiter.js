@@ -1,12 +1,12 @@
 // Herdfeuer – Rechenkern: Kampf vom Pferd (seit 1.156, WdS S. 101–103)
-import { P, vnWirkungS } from './werte.js';
+import { P, regelAn, vnWirkungS } from './werte.js';
 
 const ZWEI = [`Infanteriewaffen`, `Stäbe`, `Zweihandflegel`, `Zweihand-Hiebwaffen`, `Zweihandschwerter/-säbel`],
   NIE = [`Ausfall`, `Festnageln`, `Finte`, `Finte + Wuchtschlag`, `Formation`, `Windmühle`, `Tod von Links`, `Doppelangriff`, `zweite Schild-/Parierwaffenparade`],
   KRIEG = [`Binden`, `Entwaffnen`, `Gegenhalten`, `Gezielter Stich`, `Klingensturm`, `Klingenwand`, `Meisterparade`, `Todesstoß`, `Umreißen`, `Waffe zerbrechen`],
   UM = [`Umgewandelte Abwehraktion`, `Umgewandelte Angriffsaktion`];
 /** `fuss` = zu Pferd gegen Fußkämpfer, `reiter` = gegen Reiter, sonst zu Fuß */
-export const reitet = (h) => h?.kampf?.reitet || ``;
+export const reitet = (h) => (h?.kampf?.reitet && regelAn(h, `Pferd`) ? h.kampf.reitet : ``);
 export const zweihaendig = (w) => !!w && ZWEI.includes(w.talent) && !/einhändig/.test(w.fuehrung ?? ``);
 /** Zuschläge auf AT und PA mit der Waffe: [Name, Wert][] */
 export function reiterMods(h, w, art) {

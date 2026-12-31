@@ -114,7 +114,12 @@ test('1.167: breiter Bildschirm – drei Spalten, Zahl der Spalten umschaltbar, 
   await p.locator('.scrim').click({ position: { x: 1900, y: 1000 } });
   await p.waitForTimeout(700);
   const w = p.locator('.kopf-knoepfe button', { hasText: 'Wurf' });
+  // die kurze Zeile steht nach dem Wurf noch da; ein Klick auf das Symbol blendet sie aus, der nächste wieder ein
+  if (await p.locator('.wurfleiste').count()) { await w.click(); await p.locator('.wurfleiste').waitFor({ state: 'detached' }); await p.waitForTimeout(600); }
   await w.click();
+  // 1.168: erst die kurze Zeile (leuchtet), sie öffnet die Berechnung
+  await p.locator('.wurfleiste.leuchtet').waitFor();
+  await p.locator('.wurfleiste .wl-titel').click();
   await p.locator('.wurfleiste.auf').waitFor();
   assert.equal(await w.isVisible(), true, 'Symbol bleibt stehen');
   assert.ok((await rand('.wurfleiste')).y < 90);

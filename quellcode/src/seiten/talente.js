@@ -882,7 +882,7 @@ function Cl() {
                             })
                           : jsx(`div`, {
                               class: `small muted`,
-                              children: mz(`Gottheit über ✎ bei der Liturgiekenntnis wählen: zeigt Mirakel+/−, primäre Segnung und filtert die Liturgien der Kirche.`),
+                              children: mz(`Gottheit über ✎ bei der Liturgiekenntnis wählen: zeigt Mirakel+/−${regelAn(e, `PrimSeg`) ? `, primäre Segnung` : ``} und filtert die Liturgien der Kirche.`),
                             }),
                         regelAn(e, `Entrueck`) &&
                           jsx(`div`, {
@@ -912,7 +912,7 @@ function Cl() {
                               onClick: () => ho(`queste`),
                               children: `Karmalqueste`,
                             }),
-                            jsx(`button`, {
+                            regelAn(e, `Entrueck`) && jsx(`button`, {
                               class: `chip`,
                               onClick: () => ho(`entr`),
                               children: `Entrückung`,
@@ -1077,7 +1077,7 @@ function Cl() {
                     jsx(`div`, {
                       class: `small muted`,
                       style: `margin:8px 4px`,
-                      children: mz(`Nicht gelernte Liturgie antippen = erlernen (Mirakelprobe, AP). Der Schalter hakt ohne Probe an. ★ = primäre Segnung.`),
+                      children: mz(`Nicht gelernte Liturgie antippen = erlernen (Mirakelprobe, AP). Der Schalter hakt ohne Probe an.${regelAn(t, `PrimSeg`) ? ` ★ = primäre Segnung.` : ``}`),
                     }),
                 ],
               }),
@@ -1120,7 +1120,7 @@ function Cl() {
                   leerText: `– keine –`,
                   optionen: on.map((e) => ({
                     name: e.name,
-                    info: `${e.alveranisch ? `alveranisch` : `Halbgott`}, Weihe ${e.kap} KaP, primäre Segnung ${e.primaer}`,
+                    info: `${e.alveranisch ? `alveranisch` : `Halbgott`}, Weihe ${e.kap} KaP${regelAn(aktHeld.value, `PrimSeg`) ? `, primäre Segnung ${e.primaer}` : ``}`,
                   })),
                   onChange: (e) =>
                     heldAendern((t) => {

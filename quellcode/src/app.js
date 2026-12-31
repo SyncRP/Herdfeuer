@@ -1,8 +1,9 @@
+import { effektGrund, zustandGrund } from './kern/zustand.js';
 import * as tierKern from './kern/tierausbildung.js';
 import { abgleichOffen, importAbgleich } from './kern/importabgleich.js';
 import { ersatzFuer } from './kern/ableiten.js';
 import { ERSATZ_TALENTE } from './daten/ersatztalente.js';
-import { niederreitTP, rossSperre } from './kern/reiter.js';
+import { niederreitTP, reitet, rossSperre } from './kern/reiter.js';
 import { anz } from './kern/text.js';
 import { KopfKnopf, SeitenKopf } from './seiten/bausteine.js';
 import { WurfKopfKnopf } from './seiten/notizen.js';
@@ -2426,7 +2427,7 @@ function zeigeMeldung(e, t, art) {
     }),
     (vr = setTimeout(() => {
       meldungAktuell.value = null;
-    }, 5e3)));
+    }, / lang$/.test(art ?? ``) ? 9e3 : 5e3)));
 }
 /** still: Verwaltung im Hintergrund (Zug beendet, Post vermerkt), „Rückgängig“ bleibt möglich */
 function heldAendern(e, t, still = !1) {
@@ -4072,7 +4073,7 @@ function Eo() {
                     jsx(`div`, {
                       class: `small muted`,
                       style: `margin-top:4px`,
-                      children: `Tipp: Gottheit bei der Liturgiekenntnis wählen (primäre Segnung, Mirakel+/−).`,
+                      children: `Tipp: Gottheit bei der Liturgiekenntnis wählen (${regelAn(t, `PrimSeg`) ? `primäre Segnung, ` : ``}Mirakel+/−).`,
                     }),
                 ],
               }),
@@ -9404,7 +9405,8 @@ var wurfVerlauf = signal(pm()),
     (() => {
       try {
         let e = localStorage.getItem(dm);
-        return e === `zu` || e === `auf` ? e : `leiste`;
+        // 1.168: „zu“ gibt es nicht mehr, der Wurf meldet sich immer kurz
+        return e === `auf` ? e : `leiste`;
       } catch {
         return `leiste`;
       }
@@ -9874,7 +9876,7 @@ function HauptApp() {
                   jsx(`span`, { class: `kopf-lbl`, children: sicherungStand.value ? `Gesichert` : `Sichern` }),
                 ],
               }),
-              (geteilt.value || oben) && jsx(`button`, { class: `icon-btn kopf-mehr`, "aria-label": `Mehr: alle weiteren Bereiche`, onClick: () => o(!0), children: [Icon.burger, (d > 0 || !n.ers.fertig) && jsx(`span`, { class: `badge`, "aria-label": `${d} Belohnungen`, children: d || `!` }), jsx(`span`, { class: `kopf-lbl`, children: `Mehr` })] }),
+              offeneSicht.value !== `ers` && jsx(`button`, { class: `icon-btn kopf-mehr` + (!oben && (offeneSicht.value ? !_sicht.some((x) => x.k === offeneSicht.value) : !_sicht.some((x) => x.k === h)) ? ` offen` : ``), "aria-label": `Mehr: alle weiteren Bereiche`, onClick: () => o(!0), children: [Icon.burger, (d > 0 || !n.ers.fertig) && jsx(`span`, { class: `badge`, "aria-label": `${d} Belohnungen`, children: d || `!` }), jsx(`span`, { class: `kopf-lbl`, children: `Mehr` })] }),
             ],
           }),
         ],
@@ -10019,20 +10021,6 @@ function HauptApp() {
                       e,
                     ))([_x.k, ZUSATZ_SICHTEN.find(([e]) => e === _x.k)[1]])
                 : null,
-          ),
-          jsx(
-            `button`,
-            {
-              // „Mehr“ ist markiert, solange man auf einer Seite aus dem Menü ist
-              class: a || (offeneSicht.value ? !_sicht.some((x) => x.k === offeneSicht.value) : !_sicht.some((x) => x.k === h)) ? `on` : ``,
-              "aria-label": `Mehr: alle weiteren Bereiche`,
-              onClick: () => o(!0),
-              children: [
-                jsx(`span`, { class: `ic`, children: [Icon.burger, (d > 0 || !n.ers.fertig) && jsx(`span`, { class: `badge`, "aria-label": d > 0 ? `${d} Belohnungen` : `Erschaffung offen`, title: d > 0 ? `${d} Belohnungen vom Meister` : `Erschaffung nicht abgeschlossen`, children: d > 0 ? d : `!` })] }),
-                `Mehr`,
-              ],
-            },
-            `mehr`,
           ),
         ],
       }),
@@ -10612,6 +10600,8 @@ var Rm = document.getElementById(`app`);
     steigern: Fo,
     paketName: nc,
     zustandText: (h) => berechneWerte(h).zustand,
+    // 1.168
+    zustandGrund: (h, t) => zustandGrund(h, berechneWerte(h), t), effektGrund, reitet,
 
     // 1.154
     kostenAuswerten, impEigSetzen, waffenlosFolge, _i, trefferAuf: trefferAufKern, erschaffungAbschluss: oc, heldNormieren: or, gegnerAendern, partyNorm,

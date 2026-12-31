@@ -48,3 +48,11 @@ Ziel: Wer die App zum ersten Mal öffnet, findet alles ohne Hilfe. Gleiches sieh
 - Was oben ausgelöst wird, öffnet am PC oben: Heldenwahl unter dem Namen (`Sheet` mit `art: 'unter-name'`), letzter Wurf unter „Wurf“.
 - Knöpfe der Kopfzeile verschwinden beim Anklicken nicht; offen heißt Goldton (`KopfKnopf` mit `an`).
 - Freie und gesamte AP stehen immer unter dem Heldennamen.
+
+## Kopfzeile und Meldungen (seit 1.168)
+
+- „Mehr“ steht auf jeder Breite oben rechts, nie in der unteren Leiste.
+- „Wurf“ blendet erst die kurze Zeile ein (Rand läuft grün, bei Misserfolg rot); sie öffnet die Berechnung. Zuklappen schließt beides ganz.
+- Ein Zustand ist ein Knopf und nennt in der Pille Auslöser und Ende (`kern/zustand.js`).
+- Der Punkt an einem Reiter heißt „neu“ und verschwindet, sobald man die Seite gesehen hat.
+- Schaltet eine optionale Regel etwas ab, verschwinden auch ihre Felder, Spalten und Hinweise (`regelAn`, in der Party `partyRegel`).

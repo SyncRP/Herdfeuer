@@ -120,7 +120,7 @@ test('1.167: spezielle Erfahrung nach Wahl des Spielers; Spieler trägt AP selbs
   const ap = (await heldLokal()).ap.gesamt;
   await S.page.evaluate(() => localStorage.setItem('dsa41.heldreiter', 'ap'));
   await S.page.reload();
-  await S.page.locator('.kopf-mehr, nav.bottom button').last().click();
+  await S.page.locator('.kopf-mehr').click();
   await S.page.locator('.schublade .sb-item', { hasText: 'Charakter' }).first().click();
   await S.page.getByRole('button', { name: 'AP und Erfahrungen eintragen' }).click();
   await S.page.locator('.chip', { hasText: '+100' }).click();
@@ -144,7 +144,7 @@ test('Schaden: Meister sendet 5 TP ohne Rüstung, Spieler übernimmt', async () 
   await warteBis(async () => (await heldLokal()).energie?.lep === 22, 'LeP 27 → 22 beim Spieler');
   await warteBis(async () => (await party(`mitglieder/${S.heldId}`))?.lep === 22, 'neue LeP beim Server');
   await reiter(M, 'Gruppe');
-  await M.page.locator('td', { hasText: /^22$/ }).first().waitFor();
+  await M.page.locator('td.lage-z', { hasText: /^22 \/ \d+$/ }).first().waitFor();
   await M.foto('4-schaden');
 });
 

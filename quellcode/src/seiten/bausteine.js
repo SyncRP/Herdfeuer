@@ -3891,7 +3891,6 @@ function yo() {
           children: [
             jsx(`h3`, {
               children: [`Entrückung`, jsx(InfoI, { text: [
-                regelAn(t, `Entrueck`) ? `` : `Optionalregel ist aus. `,
                 `+1 je eingesetztem oder regeneriertem KaP. Abbau: 1 je Stunde weltlicher Tätigkeit, 1 je 2 Stunden Schlaf; Meditation und Gebet bauen nichts ab (WdG S. 243f.).`,
               ] })],
             }),
@@ -4089,7 +4088,19 @@ function SymbolBild({ art, wert, lbl, ohneText }) {
   ] });
 }
 // 1.141: Rechenweg zuerst zugeklappt; „offen“ nur dort, wo er ausdrücklich verlangt wurde
-function WurfErgebnis({ e, kompakt: t = !1, offen = !1, symbole }) {
+/** 1.168: Symbole eines gemerkten Wurfs; Zauber und Liturgien tragen Schaden und Kosten in der Wirkung */
+function wurfSymbole(e) {
+  if (e.symbole) return e.symbole;
+  let wk = e.ok && e.wirkung;
+  if (!wk) return [];
+  return [
+    ...(wk.schaden ?? []).filter((q) => /^(TP|SP)/.test(q.art)).map((q) => schadenSymbol(q.wert, q.art)),
+    ...(EFFEKT_KATALOG[wk.name]?.heil ? [] : (wk.schaden ?? []).filter((q) => q.art === `LeP` || q.art === `AuP`)).map((q) => ({ art: q.art === `AuP` ? `aup` : wk.name === `Schwarz und Rot` ? `schaden` : `heil`, wert: q.wert, lbl: q.art })),
+    ...(wk.kosten?.asp > 0 ? [{ art: `asp`, wert: wk.kosten.asp, lbl: `AsP` }] : []),
+    ...(e.kap > 0 ? [{ art: `kap`, wert: e.kap, lbl: `KaP` }] : []),
+  ];
+}
+function WurfErgebnis({ e, kompakt: t = !1, offen = !1, symbole = wurfSymbole(e) }) {
   let erg = e, [n, r] = useState(offen),
     _a = wurfArt(e);
   useEffect(() => {
@@ -4104,9 +4115,9 @@ function WurfErgebnis({ e, kompakt: t = !1, offen = !1, symbole }) {
           children: wurfLabel[_a],
         }),
       jsx(`div`, {
-        class: `wuerfel` + ((symbole ?? e.symbole)?.length ? ` mit-symbol` : ``),
+        class: `wuerfel` + (symbole.length ? ` mit-symbol` : ``),
         // 1.144: erst die Würfel, dann Schaden, Wunden und Kosten
-        children: [...e.wuerfel.filter((x) => !(x.s === 0 && (symbole ?? e.symbole)?.length)).map((e, t) =>
+        children: [...e.wuerfel.filter((x) => !(x.s === 0 && symbole.length)).map((e, t) =>
           jsx(
             `div`,
             {
@@ -4119,7 +4130,7 @@ function WurfErgebnis({ e, kompakt: t = !1, offen = !1, symbole }) {
             },
             t,
           ),
-        ), (symbole ?? e.symbole)?.length > 0 && e.wuerfel.length > 2 && jsx(`i`, { class: `umbruch` }), ...(symbole ?? e.symbole ?? []).map((x, i) => jsx(SymbolBild, { ...x, ohneText: x.lbl !== `TP extra` }, `s` + i))],
+        ), symbole.length > 0 && e.wuerfel.length > 2 && jsx(`i`, { class: `umbruch` }), ...symbole.map((x, i) => jsx(SymbolBild, { ...x, ohneText: x.lbl !== `TP extra` }, `s` + i))],
       }),
       jsx(`div`, {
         class: `ergebnis ` + (e.ok ? `ok` : `bad`) + ` ` + _a,

@@ -55,7 +55,7 @@ test('Rüstung löschen und mit „Rückgängig“ zurückholen', async () => {
   const p = S.page, namen = () => p.evaluate(() => JSON.parse(localStorage.getItem('dsa41.helden.v1'))[0].kampf.ruestung.map((x) => x.name));
   await p.goto(app.url); await p.waitForTimeout(1500); await p.keyboard.press('Escape');
   await p.evaluate(() => globalThis.__herdfeuer.heldAendern((h) => { h.kampf.ruestung = [{ id: 'r1', name: 'Kettenhemd', rs: [0, 3, 3, 2, 2, 2, 0, 0], be: 3, getragen: true }, { id: 'r2', name: 'Lederhelm', rs: [2, 0, 0, 0, 0, 0, 0, 0], be: 1, getragen: true }]; }));
-  await p.locator('nav.bottom').getByText('Mehr', { exact: true }).click();
+  await p.locator('.kopf-mehr').click();
   await p.getByText('Ausrüstung & Inventar').first().click();
   await p.getByText('Kettenhemd').first().click();
   await p.locator('.sheet').last().getByRole('button', { name: 'Löschen' }).click();

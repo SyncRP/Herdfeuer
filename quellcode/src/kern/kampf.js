@@ -962,7 +962,8 @@ function mi(e, t, n, w, tal, be = 0) {
     : (t === `AT` && n.id === 18 && !regelAn(e, `Umwandeln`)) ||
         (t === `PA` && n.id === 8 && !regelAn(e, `Umwandeln`)) ||
         (t === `PA` && n.id === 9 && !regelAn(e, `FKOpt`)) ||
-        (t === `FK` && n.id === 1 && !regelAn(e, `FKOpt`))
+        (t === `FK` && n.id === 1 && !regelAn(e, `FKOpt`)) ||
+        (n.name === `Passierschlag` && !regelAn(e, `Bodenplan`))
       ? `Optionalregel aus`
       : ``;
 }

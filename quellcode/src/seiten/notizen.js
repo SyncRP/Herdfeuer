@@ -377,11 +377,11 @@ function pm() {
 
 /** Berechnung zuklappen; der nächste Wurf meldet sich wieder kurz */
 const wurfRuhe = () => { gm(`leiste`); wurfRuht.value = vm.value[0]?.t ?? 0; };
-/** Letzter Wurf in der Kopfzeile: bleibt immer stehen und klappt die Berechnung auf und zu (am PC direkt darunter) */
+/** Letzter Wurf in der Kopfzeile: bleibt immer stehen; blendet die kurze Zeile ein (leuchtet auf) und wieder aus. Die Zeile öffnet die Berechnung. */
 function WurfKopfKnopf() {
-  let auf = ym.value && hm.value === `auf`;
+  let auf = ym.value;
   return vm.value.length > 0
-    ? jsx(KopfKnopf, { text: `Wurf`, an: auf, label: auf ? `Letzten Wurf ausblenden` : `Berechnung des letzten Wurfs zeigen`, bild: Icon.wuerfel, onClick: () => (auf ? wurfRuhe() : ((wurfRuht.value = 0), gm(`auf`))) })
+    ? jsx(KopfKnopf, { text: `Wurf`, an: auf, label: auf ? `Letzten Wurf ausblenden` : `Letzten Wurf zeigen`, bild: Icon.wuerfel, onClick: () => (ym.value ? wurfRuhe() : ((wurfRuht.value = 0), gm(`leiste`))) })
     : null;
 }
 function xm() {
@@ -410,7 +410,7 @@ function xm() {
       o === `zu`
         ? null
         : jsx(`section`, {
-            class: `wurfleiste` + (o === `auf` ? ` auf` : ``),
+            class: `wurfleiste ` + (o === `auf` ? `auf` : a.ok ? `leuchtet` : `leuchtet bad`),
             "aria-label": `Berechnung – letzter Wurf`,
             children: [
               jsx(`div`, {
@@ -418,7 +418,7 @@ function xm() {
                 children: [
                   jsx(`button`, {
                     class: `wl-titel`,
-                    onClick: () => gm(o === `auf` ? `leiste` : `auf`),
+                    onClick: () => (o === `auf` ? wurfRuhe() : gm(`auf`)),
                     "aria-expanded": o === `auf`,
                     children: [
                       jsx(`span`, {
@@ -451,8 +451,8 @@ function xm() {
                   }),
                   jsx(`button`, {
                     class: `icon-btn`,
-                    "aria-label": `Leiste einklappen`,
-                    onClick: () => gm(`zu`),
+                    "aria-label": `Letzten Wurf ausblenden`,
+                    onClick: wurfRuhe,
                     children: Icon.schliessen,
                   }),
                 ],

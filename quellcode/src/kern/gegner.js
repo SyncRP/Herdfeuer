@@ -220,15 +220,15 @@ export function gegnerAngriffe(g) {
   wesenZahl(w?.fk) > 0 && l.push({ n: `Fernkampf`, dk: ``, at: wesenZahl(w.fk), tp: ``, tpA: !1, sp: !1, zusatz: `Schaden nach Waffe`, fern: !0 });
   return l;
 }
-function w20Wurf(ziel, s, rnd) {
+function w20Wurf(ziel, s, rnd, gl = !0) {
   let w = Y(20, rnd),
-    w2 = w === 1 || w === 20 ? Y(20, rnd) : null,
+    w2 = gl && (w === 1 || w === 20) ? Y(20, rnd) : null,
     best = w2 != null && w2 !== 20 && w2 <= ziel;
   (s.z(`= Zielwert`, ziel), s.z(`Wurf (W20)`, w), w2 != null && s.z(`Bestätigungswurf (W20)`, w2));
-  return { w, w2, ok: w === 1 || (w !== 20 && w <= ziel), krit: w === 1 && best, gluck: w === 1, patzer: w === 20 && !best };
+  return { w, w2, ok: w === 1 || (w !== 20 && w <= ziel), krit: w === 1 && best, gluck: gl && w === 1, patzer: gl && w === 20 && !best };
 }
 /** Attacke eines Gegners. mod und Ansage erschweren (positiv), „ueberrascht“ erleichtert um 5 (WdS S. 78). */
-export function gegnerAttacke(g, a, { mod = 0, ansage = ``, x = 0, ueberrascht = !1, lage = [], le = !0 } = {}, rnd = Math.random) {
+export function gegnerAttacke(g, a, { mod = 0, ansage = ``, x = 0, ueberrascht = !1, lage = [], le = !0, glueck = !0 } = {}, rnd = Math.random) {
   if (a.auto) return { ok: !0, krit: !1, gluck: !1, patzer: !1, w: null, w2: null, titel: `${g.name}: ${a.n}`, text: `Trifft automatisch (Bestiarium)`, wuerfel: [], schritte: [{ text: `Trifft ohne Attacke-Wurf`, wert: `` }] };
   let s = new RechenSchritte(),
     ans = ansage === `Passierschlag` ? 4 : ansage ? Math.max(0, x) : 0,
@@ -247,7 +247,7 @@ export function gegnerAttacke(g, a, { mod = 0, ansage = ``, x = 0, ueberrascht =
   ans && s.z(ansage === `Passierschlag` ? `Passierschlag (WdS S. 83)` : `Ansage ${ansage}`, mitVorzeichen(-ans));
   mod && s.z(mod > 0 ? `Erschwernis` : `Erleichterung`, mitVorzeichen(-mod));
   let ziel = a.at - wu + eff - lz - ma + li + (ueberrascht ? 5 : 0) - ans - mod,
-    r = w20Wurf(ziel, s, rnd);
+    r = w20Wurf(ziel, s, rnd, glueck);
   return {
     ...r,
     rest: ziel - r.w,
@@ -271,7 +271,7 @@ export function gegnerSchaden(ausdruck, { krit = !1, plus = 0, halbiert = !1 } =
   return { tp, txt: l.txt, wuerfel: l.wuerfel ?? [], schritte: s.schritte };
 }
 /** Parade eines Gegners; „halb“ nach einer 1 des Helden. */
-export function gegnerAbwehr(g, { mod = 0, halb = !1, art = `PA`, lage = [], le = !0 } = {}, rnd = Math.random) {
+export function gegnerAbwehr(g, { mod = 0, halb = !1, art = `PA`, lage = [], le = !0, glueck = !0 } = {}, rnd = Math.random) {
   let s = new RechenSchritte(),
     pa = zahl(g.pa) ?? 0,
     wu = wundAbzug(g),
@@ -288,7 +288,7 @@ export function gegnerAbwehr(g, { mod = 0, halb = !1, art = `PA`, lage = [], le 
   lz && s.z(`Niedrige LeP`, mitVorzeichen(-lz));
   ma && s.z(`misslungene Ansage davor (WdS S. 59)`, mitVorzeichen(-ma));
   lage.forEach(([t, v]) => s.z(t, mitVorzeichen(v)));
-  let r = w20Wurf(basis - wu + eff - lz - ma + li - mod, s, rnd);
+  let r = w20Wurf(basis - wu + eff - lz - ma + li - mod, s, rnd, glueck);
   return { ...r, titel: `${g.name}: ${art === `AW` ? `Ausweichen` : `Parade`}`, text: r.krit ? `GLÜCKLICHE PARADE` : r.patzer ? `PATZER!` : r.ok ? `ABGEWEHRT (Wurf ${r.w})` : `NICHT ABGEWEHRT (Wurf ${r.w})`, wuerfel: [{ w: r.w }, ...(r.w2 != null ? [{ w: r.w2 }] : [])], schritte: s.schritte };
 }
 /** 1.158: Ein Gegner bindet die Waffe des Helden (WdS S. 67f.): Zuschlag auf die Parade und Gesamt-Ansage danach */

@@ -50,6 +50,9 @@ const K = (x, y, r, voll) => ({ x, y, r, voll }),
     wind: [`M3 9h11a3 3 0 1 0-3-3M3 13h15.5a2.8 2.8 0 1 1-2.8 2.8M3 17h7.5a2 2 0 1 1-2 2`],
     flasche: [`M10 3h4M10.5 3v6L5.5 18a2 2 0 0 0 1.8 3h9.4a2 2 0 0 0 1.8-3l-5-9V3M7.8 14.5h8.4`],
     muenzen: [E(9, 7, 5.5, 2.8), `M3.5 7v5c0 1.5 2.5 2.8 5.5 2.8M14.5 7v2.5`, E(15, 13.5, 5.5, 2.8), `M9.5 13.5v4c0 1.5 2.5 2.8 5.5 2.8s5.5-1.3 5.5-2.8v-4`],
+    // 1.168: Geld einnehmen (grünes Plus) und ausgeben (rotes Minus)
+    einnehmen: [E(8, 9.5, 5, 2.6), `M3 9.500v4.500c0 1.400 2.200 2.600 5 2.600`, E(13.5, 15.5, 5, 2.6), `M8.5 15.500v3.500c0 1.400 2.200 2.600 5 2.600s5-1.200 5-2.600v-3.500`, { d: `M18.500 2v7M15 5.500h7`, farbe: `var(--ok)` }],
+    ausgeben: [E(8, 9.5, 5, 2.6), `M3 9.500v4.500c0 1.400 2.200 2.600 5 2.600`, E(13.5, 15.5, 5, 2.6), `M8.5 15.500v3.500c0 1.400 2.200 2.600 5 2.600s5-1.200 5-2.600v-3.500`, { d: `M15 5.500h7`, farbe: `var(--bad)` }],
     pflaster: [`M4.7 13.5l8.8-8.8a4 4 0 0 1 5.8 5.8l-8.8 8.8a4 4 0 0 1-5.8-5.8zM8.5 9.7l5.8 5.8M12 10.7v.01M13.3 12v.01M10.7 12v.01M12 13.3v.01`],
     lanze: [`M3 21L17 7M14 4.5L20.5 3.5 19.5 10zM5 15l4 4`],
     '▾': [`M6 9.5l6 6 6-6`],
@@ -82,6 +85,7 @@ const K = (x, y, r, voll) => ({ x, y, r, voll }),
 function Zeichen({ z, gross, wort }) {
   return jsx(`svg`, { class: (gross ? `i` : `i zi`) + (z === `★` ? ` voll` : ``), viewBox: `0 0 24 24`, ...(wort ? { role: `img`, "aria-label": wort } : { "aria-hidden": `true` }), children: ZEICHEN[z].map((f, i) =>
     typeof f == `string` ? jsx(`path`, { d: f }, i)
+    : f.d ? jsx(`path`, { d: f.d, class: `zi-farbe`, style: `stroke:${f.farbe}` }, i)
     : f.w ? jsx(`rect`, { x: f.x, y: f.y, width: f.w, height: f.h, rx: f.r }, i)
     : f.rx ? jsx(`ellipse`, { cx: f.x, cy: f.y, rx: f.rx, ry: f.ry }, i)
     : jsx(`circle`, { cx: f.x, cy: f.y, r: f.r, ...(f.voll ? { fill: `currentColor`, stroke: `none` } : {}) }, i)) });
