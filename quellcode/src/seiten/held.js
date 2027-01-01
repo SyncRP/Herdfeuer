@@ -844,8 +844,10 @@ function Jo(e, t, n = Math.random) {
   // 1.64: alle gewürfelten Würfel anzeigen (LeP-W6, KO-W20, AsP-W6, IN-W20)
   let wl = [{ w: f, s: 6, lbl: `LeP 1W6` }];
   let p = Y(20, n),
-    m = i.probe.KO + o - (c ? 2 : 0) - verw;
+    m = i.probe.KO + o - (c ? 2 : 0) - verw - i.maliLeP;
   wl.push({ w: p, eig: `KO`, lbl: `KO-Probe` });
+  // 1.169.1: Entscheid der Runde – der Aufschlag für niedrige LeP gilt auch hier (WdS S. 57)
+  i.maliLeP && a.z(`Niedrige LeP: KO-Probe erschwert`, mitVorzeichen(-i.maliLeP));
   (a.z(
     `KO-Probe (${p} gegen ${m}${o || c || verw ? `, mit Vor-/Nachteil` : ``})`,
     p <= m ? `+1` : `0`,
@@ -4106,7 +4108,7 @@ function ErholungSheet({ open: e, onClose: t, start: _start }) {
             jsx(`div`, {
               class: `nacht-wuerfe`,
               children: [
-                jsx(`div`, { children: [jsx(`b`, { children: `LeP` }), ` 1W6, +1 bei gelungener KO-Probe`] }),
+                jsx(`div`, { children: [jsx(`b`, { children: `LeP` }), ` 1W6, +1 bei gelungener KO-Probe (niedrige LeP erschweren sie)`] }),
                 r.magiebegabt
                   ? jsx(`div`, { children: [jsx(`b`, { children: `AsP` }), P(n, `Meisterliche Regeneration`) ? ` Leiteigenschaft/3 +3 (Meisterliche Regeneration), +1 bei gelungener IN-Probe` : ` 1W6, +1 bei gelungener IN-Probe, dazu SF/Vorteile`] })
                   : null,

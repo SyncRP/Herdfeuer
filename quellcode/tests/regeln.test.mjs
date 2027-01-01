@@ -2602,3 +2602,15 @@ test('1.169: Prüfung vom 31.12. – Rausch, freie Aktionen, Reiten, Orientieren
   });
   assert.deepEqual(r, { rausch: [3, false], ueber: 0, malus: 4, reiten: 4, orient: 6, wAus: [0, 0], wAn: [true, 2], hohe: [11, 10], art: ['gut', 'schlecht', 'misch', ''], namen: ['Alrik', 'Alrik (2)', 'Alrik (2)'], prot: ['Treffer an Alrik: 6 TP'] });
 });
+
+test('1.169.1: Nachtruhe – niedrige LeP erschweren die KO-Probe, mit ausgeschalteter Regel nicht', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, h = JSON.parse(localStorage.getItem('dsa41.helden.v1'))[0];
+    for (const k of Object.keys(h.eig)) h.eig[k].start = 13;
+    h.vn = {}; h.sf = {}; h.wunden = h.wunden.map(() => 0); h.kampf.effekte = []; h.erschoepfung = 0; h.opt.NiedrigLE = true;
+    const gegen = (lep, an = true) => { const x = structuredClone(h); x.opt.NiedrigLE = an; x.energie.lep = lep; return Number(H.nachtruhe(x, { umst: 0, stunden: 8 }, () => 0.5).erg.schritte.map((s) => s.text).join(' ').match(/KO-Probe \(\d+ gegen (\d+)/)[1]); };
+    const max = H.berechneWerte(h).lepMax, ko = H.berechneWerte(h).probe.KO;
+    return [gegen(max), gegen(Math.ceil(max / 2) - 1), gegen(Math.ceil(max / 3) - 1), gegen(Math.ceil(max / 4) - 1), gegen(Math.ceil(max / 4) - 1, false)].map((x) => x - ko);
+  });
+  assert.deepEqual(r, [0, -1, -2, -3, 0]);
+});
