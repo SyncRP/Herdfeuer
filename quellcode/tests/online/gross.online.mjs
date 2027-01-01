@@ -168,6 +168,8 @@ test('Kampf mit acht Helden und vier Gegnern: Initiative zugleich, zwei Kampfrun
         await blick(M, `m-${n}`); await blick(S[7], `s-${n}`);
         for (const x of [M, S[7]]) await x.page.setViewportSize({ width: 412, height: 839 });
       }
+      // würfelt ein Gegner die niedrigste Initiative, beendet „Nächste Kampfrunde“ seinen Zug gleich mit
+      if (!g && dran.length === 12) break;
       const t = Date.now();
       if (g) await g.page.locator('.zug-banner').getByRole('button', { name: 'Zug beenden' }).click();
       else await p.getByRole('button', { name: `Zug von ${k.gegner[k.dran].name} beenden` }).first().click();
