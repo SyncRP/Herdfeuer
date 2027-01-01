@@ -127,7 +127,7 @@ test('1.167: spezielle Erfahrung nach Wahl des Spielers; Spieler trägt AP selbs
   await S.page.getByRole('button', { name: 'Eintragen', exact: true }).click();
   await warteBis(async () => (await heldLokal()).ap.gesamt === ap + 100, 'AP selbst eingetragen');
   await S.page.waitForTimeout(400);
-  assert.match(await S.page.locator('.sub-ap').innerText(), new RegExp(`von ${(ap + 100).toLocaleString('de-DE').replace('.', '\\.')}`));
+  assert.match(await S.page.locator('.char-ap').innerText(), new RegExp(`von ${(ap + 100).toLocaleString('de-DE').replace('.', '\\.')}`));
 });
 
 test('Schaden: Meister sendet 5 TP ohne Rüstung, Spieler übernimmt', async () => {

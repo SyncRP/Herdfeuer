@@ -855,7 +855,7 @@ function tr(e = `Neuer Held`) {
     protokoll: [],
   };
 }
-var regelAn = (e, t) => e.opt[t] !== !1,
+var regelAn = (e, t) => e?.opt?.[t] !== !1,
   P = (e, t) => !!e.sf[t],
   vnWirkungS = (e, t) => !!e.vn[t];
 function vnWirkung(e, t) {
@@ -878,6 +878,7 @@ function awBoni(e) {
   t !== null &&
     t >= 12 &&
     n.push([`Akrobatik TaW ${t} (ab 12: +1, je 3 weitere +1)`, 1 + Math.floor((t - 12) / 3)]);
+  // ab BE 5 verfällt der Bonus (WdH S. 251)
   e.vn?.Flink && n.push([`Vorteil Flink`, 1]);
   e.vn?.[`Behäbig`] && n.push([`Nachteil Behäbig`, -1]);
   // 1.125: Mantel um Schulter und Arm (Klingentänzer S. 141)
@@ -951,7 +952,8 @@ var WZ = {
   ],
 };
 function wzAktiv(e) {
-  if (!regelAn(e, `Wunden`)) return [0, 0, 0, 0, 0, 0, 0, 0];
+  // wie in berechneWerte: im Rausch und mit keineWundMali wirken Wunden nicht
+  if (!regelAn(e, `Wunden`) || effektFlag(e, `keineWundMali`) || e.kampf.kr?.rausch) return [0, 0, 0, 0, 0, 0, 0, 0];
   let t = regelAn(e, `Selbstbeh`) ? (e.kampf.wundIgn ?? []) : [];
   return e.wunden.map((e, n) => Math.max(0, e - (t[n] ?? 0)));
 }
@@ -971,8 +973,8 @@ function wzText(e, t) {
 var EFFEKT_WERTE = [[`MU`, `MU`], [`KL`, `KL`], [`IN`, `IN`], [`CH`, `CH`], [`FF`, `FF`], [`GE`, `GE`], [`KO`, `KO`], [`KK`, `KK`], [`at`, `AT`], [`pa`, `PA`], [`fk`, `FK`], [`ini`, `INI`], [`aw`, `Ausweichen`], [`tp`, `Nahkampf-TP`], [`rs`, `RS`], [`ws`, `Wundschwelle`], [`be`, `BE`], [`mr`, `MR`], [`gs`, `GS`], [`gat`, `Gegner-AT gegen dich`], [`gfk`, `Gegner-FK gegen dich`], [`probe`, `alle Proben`], [`talent`, `Talentproben`], [`zauber`, `Zauberproben`], [`bfH`, `BF hölzerner Waffen und Schilde`], [`bfM`, `BF metallener Waffen und Schilde`]];
 function effektListe(e) {
   let l = [];
-  for (let x of e.kampf?.effekte ?? []) x.rest > 0 && l.push({ name: x.name, mods: x.mods ?? {}, rest: x.rest, einheit: x.einheit, quelle: `Effekt` });
-  for (let x of e.verw?.zustaende ?? []) x.aktiv && l.push({ name: x.name || x.art, mods: x.mods ?? {}, rest: x.rest, einheit: `Tage`, quelle: x.art });
+  for (let x of e.kampf?.effekte ?? []) x.rest > 0 && l.push({ name: x.name, mods: x.mods ?? {}, rest: x.rest, einheit: x.einheit, quelle: `Effekt`, von: x.von, art: x.art, hinweis: x.hinweis, x2: x.x2, halb: x.halb, sf: x.sf, flags: x.flags, rsSetzen: x.rsSetzen, kampfunf: x.kampfunf });
+  for (let x of e.verw?.zustaende ?? []) x.aktiv && l.push({ name: x.name || x.art, mods: x.mods ?? {}, rest: x.rest, einheit: `Tage`, quelle: x.art, hinweis: x.wirkung, von: x.notiz });
   // 1.109: magische Gegenstände im Inventar wirken, solange sie angelegt sind
   for (let x of gegenstandWirkungen(e)) l.push(x);
   return l;
@@ -1149,7 +1151,8 @@ function berechneWerte(e) {
       geist: 2 * l,
       kokk: u + d,
     },
-    v = regelAn(e, `Erschoepfung`) ? Math.max(0, e.erschoepfung - a.KO) : 0,
+    // im Kampfrausch keine Einbußen durch Überanstrengung (WdH S. 254)
+    v = regelAn(e, `Erschoepfung`) && !e.kampf.kr?.rausch ? Math.max(0, e.erschoepfung - a.KO) : 0,
     y = {
       ...a,
     };

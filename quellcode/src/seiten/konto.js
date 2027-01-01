@@ -195,7 +195,7 @@ function yp({ eingebettet = !1 } = {}) {
         jsx(`p`, {
           class: `small muted`,
           children: [
-            `Spieler: einfach den QR-Code des Meisters im Mehr → Party scannen, dann ist alles eingetragen.`,
+            `Spieler: einfach den QR-Code des Meisters unter Mehr → Party scannen, dann ist alles eingetragen.`,
             jsx(`br`, {}),
             `Meister: Server mit dem Assistenten einrichten.`,
           ],

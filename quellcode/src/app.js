@@ -1,4 +1,4 @@
-import { effektGrund, zustandGrund } from './kern/zustand.js';
+import { effektArt, effektGrund, zustandGrund } from './kern/zustand.js';
 import * as tierKern from './kern/tierausbildung.js';
 import { abgleichOffen, importAbgleich } from './kern/importabgleich.js';
 import { ersatzFuer } from './kern/ableiten.js';
@@ -13,7 +13,8 @@ const __APP_VERSION__ = `1.15.1`;
 import { Ro } from './seiten/held.js';
 import { elementHeld } from './kern/gegner.js';
 import { eisBF } from './kern/manoever.js';
-import { spurenLoeschen } from './seiten/party.js';
+import {
+  regelFolgen, spurenLoeschen } from './seiten/party.js';
 import { KalenderWache } from './seiten/einmal.js';
 import { eineHand, reiterMods, reiterSperre } from "./kern/reiter.js";
 import { META, metaWert } from "./seiten/metatalente.js";
@@ -32,7 +33,8 @@ import { waffenlosFolge } from './kern/kampf.js';
 import { trefferAuf as trefferAufKern } from './kern/gegner.js';
 import { impEigSetzen } from './seiten/einlesen.js';
 import { impFormular } from './seiten/bogenlesen.js';
-import { impLeer } from './seiten/meister.js';
+import {
+  sitzungsEreignisse, impLeer } from './seiten/meister.js';
 import { ODUN } from './daten/odun.js';
 import { RITUALE, ritualVon, ritualKosten } from './daten/rituale.js';
 import { ZAUBER_VARIANTEN } from './daten/zaubervarianten.js';
@@ -500,6 +502,11 @@ function fehlerMerken(e, t) {
       localStorage.setItem(FEHLER_KEY, JSON.stringify(n.slice(0, 30))));
   } catch {}
 }
+// 1.169: Fehler aus alten Fassungen verschwinden nach zwei Wochen von selbst
+try {
+  let l = JSON.parse(localStorage.getItem(FEHLER_KEY) || `[]`), neu = l.filter((x) => Date.now() - x.t < 12096e5);
+  neu.length < l.length && localStorage.setItem(FEHLER_KEY, JSON.stringify(neu));
+} catch {}
 (addEventListener(`error`, (e) =>
   /ResizeObserver loop/.test(e.message ?? ``) || fehlerMerken(e.error ?? e.message, `${e.filename}:${e.lineno}`),
 ),
@@ -3510,7 +3517,9 @@ function Eo() {
     wk = _?.wirkung,
     sch = wk?.schaden?.filter((q) => /^(TP|SP)/.test(q.art)) ?? [],
     // 1.159: Ziele mit ihrem Schaden (nur bei Flächenzaubern vom ersten Wert verschieden)
-    opferListe = !zg ? [] : wk?.abstand ? [[zielId, wk.abstand[0].tp], ...Object.entries(flaeche).filter(([id, n]) => n > 0 && id !== zielId).map(([id, n]) => [id, wk.abstand[n - 1]?.tp ?? 0])].filter(([, tp]) => tp > 0) : [zielId, ...(k === `zau` && T.anzahl[15] ? weitereZiele.value : [])].map((id) => [id]),
+    // 1.169: Variante „Mehrere Ziele“ der -faxius-Zauber: die TP verteilen sich gleichmäßig auf bis zu fünf Opfer (LC)
+    geteiltAuf = k === `zau` && zauberVarWahl[A] === `Mehrere Ziele` && zg ? ((l) => l.map((id, i) => [id, Math.floor((sch[0]?.wert ?? 0) / l.length) + (i < (sch[0]?.wert ?? 0) % l.length ? 1 : 0)]))([zielId, ...weitereZiele.value]) : null,
+    opferListe = !zg ? [] : geteiltAuf ? geteiltAuf : wk?.abstand ? [[zielId, wk.abstand[0].tp], ...Object.entries(flaeche).filter(([id, n]) => n > 0 && id !== zielId).map(([id, n]) => [id, wk.abstand[n - 1]?.tp ?? 0])].filter(([, tp]) => tp > 0) : [zielId, ...(k === `zau` && T.anzahl[15] ? weitereZiele.value : [])].map((id) => [id]),
     symbole = magisch
       ? [
           ...sch.map((q) => schadenSymbol(q.wert, q.art)),
@@ -3619,7 +3628,7 @@ function Eo() {
                   onChange: o,
                 }),
               }),
-            [`zau`, `lit`].includes(k) && A && jsx(ZielWahl, { held: t, noetig: angriffsZauber, anzahl: k === `zau` && T.anzahl[15] ? Math.max(2, T.zahl[15] ?? 2) : 1, onWahl: (q) => Ae && u(q ? gegnerMR(q) : 0), onWeitere: (ids) => Ae && k === `zau` && kampfGegner(t).length > 1 && ids.length > 0 && u(Math.max(0, ...ids.map((id) => gegnerMR(zielGegner(t, id)) || 0))) }),
+            [`zau`, `lit`].includes(k) && A && jsx(ZielWahl, { held: t, noetig: angriffsZauber, anzahl: k === `zau` && T.anzahl[15] ? Math.max(2, T.zahl[15] ?? 2) : k === `zau` && zauberVarWahl[A] === `Mehrere Ziele` ? 5 : 1, onWahl: (q) => Ae && u(q ? gegnerMR(q) : 0), onWeitere: (ids) => Ae && k === `zau` && kampfGegner(t).length > 1 && ids.length > 0 && u(Math.max(0, ...ids.map((id) => gegnerMR(zielGegner(t, id)) || 0))) }),
             Ae &&
               jsx(Fragment, {
                 children: [
@@ -9002,7 +9011,7 @@ var vp = (e) =>
 var wp = [
     [
       `Menü „Mehr“`,
-      `Unten rechts öffnet „Mehr“ das Menü mit allen übrigen Bereichen: Charakter, Ausrüstung & Inventar, Zustände & Reise, Party und Einstellungen. Vor- und Nachteile und Sonderfertigkeiten stehen unter Charakter. Die Zurück-Taste schließt es wieder. Am Laptop und am Tablet im Querformat stehen zwei Bereiche nebeneinander und „Mehr“ rechts oben: Reiter über jeder Spalte wählen, die Teilung ziehen (Doppelklick: automatisch), das Symbol rechts oben schaltet auf eine Spalte um.`,
+      `Oben rechts öffnet „Mehr“ das Menü mit allen übrigen Bereichen: Charakter, Ausrüstung & Inventar, Zustände & Reise, Party und Einstellungen. Vor- und Nachteile und Sonderfertigkeiten stehen unter Charakter. Die Zurück-Taste schließt es wieder. Am Laptop und am Tablet im Querformat stehen zwei Bereiche nebeneinander und „Mehr“ rechts oben: Reiter über jeder Spalte wählen, die Teilung ziehen (Doppelklick: automatisch), das Symbol rechts oben schaltet auf eine Spalte um.`,
     ],
     [
       `Spieltisch`,
@@ -9068,7 +9077,7 @@ var wp = [
     ],
     [
       `Nach dem Abenteuer`,
-      `Nach dem Abenteuer vergibt der Meister AP und spezielle Erfahrungen am Spieltisch an alle zugleich (Aktionen → AP & Belohnung). Du kannst sie auch selbst eintragen: Charakter → Abenteuerpunkte. Freie und gesamte AP stehen immer oben unter deinem Namen. Steigern: Talente → Bearbeiten → Stift; die App rechnet die Kosten aus.`,
+      `Nach dem Abenteuer vergibt der Meister AP und spezielle Erfahrungen am Spieltisch an alle zugleich (Aktionen → AP & Belohnung). Du kannst sie auch selbst eintragen: Charakter → Abenteuerpunkte. Freie und gesamte AP stehen unter Charakter links neben den Reitern; antippen öffnet die Abenteuerpunkte. Steigern: Talente → Bearbeiten → Stift; die App rechnet die Kosten aus.`,
     ],
     [
       `Mit der Gruppe`,
@@ -9419,6 +9428,7 @@ var wurfVerlauf = signal(pm()),
     } catch {}
   },
   _m = null;
+effektAusfuehren(() => gegnerKern.gegnerWundenRegel(partyDaten.value?.regeln?.opt ? partyDaten.value.regeln.opt.Wunden !== !1 : aktHeld.value?.opt?.Wunden !== !1));
 effektAusfuehren(() => {
   let e = letzterWurf.value,
     t = aktHeld.peek();
@@ -9735,7 +9745,7 @@ function SeitenInhalt({ h }) {
     children: [
       h === `tisch` && jsx(`div`, { class: `karten-raster`, children: jsx(StatusSeite, {}) }),
       h === `kampf` && jsx(KampfSeite, {}),
-      h === `held` && jsx(Fragment, { children: [jsx(il, {}), jsx(nm, {})] }),
+      h === `held` && jsx(il, {}),
       h === `tal` && jsx(Sl, {}),
       h === `magie` && jsx(Fragment, { children: [jsx(SchnellMagie, {}), jsx(Cl, {})] }),
       h === `notiz` && jsx(NotizSeite, {}),
@@ -9757,7 +9767,7 @@ function useTiefe(tief, zurueck) {
     return () => { window.removeEventListener(`popstate`, h); raus || stillZurueck(); };
   }, [tief]);
 }
-const zahlKurz = (x) => Number(x || 0).toLocaleString(`de-DE`);
+var zahlKurz = (x) => Number(x || 0).toLocaleString(`de-DE`);
 function HauptApp() {
   let breit = useBreit(940);
   let [e, t] = useState(!1),
@@ -9838,8 +9848,7 @@ function HauptApp() {
                 class: `sub`,
                 children: n.ers.fertig
                   ? [
-                      jsx(`span`, { class: `sub-ap`, title: `Abenteuerpunkte: frei und gesamt`, children: [jsx(`b`, { children: zahlKurz(c.apFrei) }), ` AP frei von `, zahlKurz(n.ap.gesamt)] }),
-                      jsx(`span`, { class: `sub-her`, children: [n.rasse, n.profession].filter(Boolean).join(` · `) }),
+                      [n.rasse, n.profession].filter(Boolean).join(` · `),
                     ]
                   : [n.rasse, n.profession].filter(Boolean).join(` · `) || `in Erschaffung`,
               }),
@@ -9876,7 +9885,7 @@ function HauptApp() {
                   jsx(`span`, { class: `kopf-lbl`, children: sicherungStand.value ? `Gesichert` : `Sichern` }),
                 ],
               }),
-              offeneSicht.value !== `ers` && jsx(`button`, { class: `icon-btn kopf-mehr` + (!oben && (offeneSicht.value ? !_sicht.some((x) => x.k === offeneSicht.value) : !_sicht.some((x) => x.k === h)) ? ` offen` : ``), "aria-label": `Mehr: alle weiteren Bereiche`, onClick: () => o(!0), children: [Icon.burger, (d > 0 || !n.ers.fertig) && jsx(`span`, { class: `badge`, "aria-label": `${d} Belohnungen`, children: d || `!` }), jsx(`span`, { class: `kopf-lbl`, children: `Mehr` })] }),
+              offeneSicht.value !== `ers` && jsx(`button`, { class: `icon-btn kopf-mehr` + (!oben && (offeneSicht.value ? !_sicht.some((x) => x.k === offeneSicht.value) : !_sicht.some((x) => x.k === h)) ? ` offen` : ``), "aria-label": `Mehr: alle weiteren Bereiche${d ? `, ${d === 1 ? `1 Belohnung` : `${d} Belohnungen`}` : n.ers.fertig ? `` : `, Erschaffung offen`}`, onClick: () => o(!0), children: [Icon.burger, (d > 0 || !n.ers.fertig) && jsx(`span`, { class: `badge`, "aria-hidden": `true`, children: d || `!` }), jsx(`span`, { class: `kopf-lbl`, children: `Mehr` })] }),
             ],
           }),
         ],
@@ -9947,6 +9956,7 @@ function HauptApp() {
                       ],
                     }),
               }),
+          !(breit && n.ers.fertig && m.length > 1 && !(offeneSicht.value && ![`ausr`, `inv`, `vn`, `sf`, `zus`].includes(offeneSicht.value))) && jsx(nm, {}),
         ],
       }),
       jsx(xm, {}),
@@ -9954,7 +9964,7 @@ function HauptApp() {
       jsx(BegleiterIniWache, {}),
       jsx(BegleiterWurf, {}),
       jsx(`nav`, {
-        class: `bottom` + (geteilt.value || oben ? ` weg` : ``) + (_sicht.length + 1 > 6 ? ` viele` : ``) + (offeneSicht.value === `ers` ? ` im-assistent` : ``),
+        class: `bottom` + (geteilt.value || oben ? ` weg` : ``) + (_sicht.length > 6 ? ` viele` : ``) + (offeneSicht.value === `ers` ? ` im-assistent` : ``),
         ref: s,
         children: [
           ..._sicht.map((_x) =>
@@ -9977,7 +9987,7 @@ function HauptApp() {
                                 class: `badge`,
                                 "aria-label":
                                   e === `kampf`
-                                    ? `${p[e]} Wunden`
+                                    ? p[e] === `1` ? `1 Wunde` : `${p[e]} Wunden`
                                     : e === `held` && d
                                       ? `${d} Belohnungen`
                                       : `Erschaffung offen`,
@@ -10601,7 +10611,7 @@ var Rm = document.getElementById(`app`);
     paketName: nc,
     zustandText: (h) => berechneWerte(h).zustand,
     // 1.168
-    zustandGrund: (h, t) => zustandGrund(h, berechneWerte(h), t), effektGrund, reitet,
+    zustandGrund: (h, t) => zustandGrund(h, berechneWerte(h), t), effektGrund, effektArt, reitet, bi, Ii, sitzungsEreignisse, regelFolgen,
 
     // 1.154
     kostenAuswerten, impEigSetzen, waffenlosFolge, _i, trefferAuf: trefferAufKern, erschaffungAbschluss: oc, heldNormieren: or, gegnerAendern, partyNorm,
@@ -10766,6 +10776,7 @@ export { o as t };
 
 // Für die Seiten-Module (src/seiten/) freigegeben
 export {
+  zahlKurz,
   einladungGemerkt,
   einladungVergessen,
   rueckText,

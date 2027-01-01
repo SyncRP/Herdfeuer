@@ -643,7 +643,7 @@ function spezBuchen(h, w, an, liste = `nk`) {
 function kampfUnfaehig(h) {
   let w = berechneWerte(h);
   if (/^(bewusstlos|kampfunfähig|tot)/.test(w.zustand)) return `Zustand: ${w.zustand.split(` · `)[0]}.`;
-  return w.lep <= 0 ? `Lebensenergie ${w.lep}: Du bist bewusstlos.` : w.lep <= 5 && regelAn(h, `NiedrigLE`) ? `Lebensenergie ${w.lep}: Du bist kampfunfähig.` : w.aup <= 0 && w.aupMax > 0 ? `Ausdauer 0: Du bist kampfunfähig.` : ``;
+  return w.lep <= 0 ? `Lebensenergie ${w.lep}: Du bist bewusstlos.` : w.aup <= 0 && w.aupMax > 0 && regelAn(h, `NiedrigAU`) ? `Ausdauer 0: Du bist kampfunfähig.` : ``;
 }
 function KampfProbe({ anf: e, onClose: t }) {
   let e0 = e;
@@ -1763,7 +1763,7 @@ function Kl() {
                   }),
                   jsx(Wl, {
                     t: `Rüstungsschutz abziehen`,
-                    s: a
+                    s: a || !regelAn(e, `Zonen`)
                       ? `gRS ${ruestungWerte(e.kampf, regelAn(e, `Zonen`)).grs}`
                       : `RS der Trefferzone`,
                     children: jsx(SchalterFeld, {

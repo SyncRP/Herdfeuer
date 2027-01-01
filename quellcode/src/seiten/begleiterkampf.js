@@ -25,7 +25,7 @@ function begleiterGegner(b0) {
   let b = begleiterMitEffekten(b0),
     w = gegnerWesen({ wesen: b.wesen, name: b.name }),
     r = w ? wesenZuGegner(w) : { wr: `keine` };
-  return { name: b.name, wesen: b.wesen, lep: b.lep, lepMax: b.lepMax, pa: Number(b.pa) || 0, rs: Number(b.rs) || 0, ko: r.ko, ws: r.ws, wr: r.wr, nieLE: r.nieLE, wunden: 0 };
+  return { name: b.name, wesen: b.wesen, lep: b.lep, lepMax: b.lepMax, pa: Number(b.pa) || 0, rs: Number(b.rs) || 0, ko: r.ko, ws: r.ws, wr: r.wr, nieLE: r.nieLE, ini: b0.kini?.v, wunden: 0 };
 }
 /** Initiative für alle mitkämpfenden Begleiter ohne gültigen Wurf; ändert den übergebenen Helden */
 function begleiterIniSetzen(h, t = meisterKampf(h)?.lage?.t ?? 0) {
@@ -94,7 +94,8 @@ function BegleiterWurfFenster({ o }) {
   }, [hid]);
   if (!b) return null;
   let wuerfeln = () => {
-      let r = a ? gegnerAttacke({ name: b.name }, a, { mod, ansage, x, ueberrascht: ueberr, glueck: partyRegel(`Glueck`) }) : gegnerAbwehr(begleiterGegner(b0), { mod, halb, glueck: partyRegel(`Glueck`) });
+      let r = a ? gegnerAttacke({ name: b.name, lep: b.lep, lepMax: b.lepMax, nieLE: begleiterGegner(b0).nieLE }, a, { le: partyRegel(`NiedrigLE`), mod, ansage, x, ueberrascht: ueberr, glueck: partyRegel(`Glueck`) }) : gegnerAbwehr(begleiterGegner(b0), { mod, halb, le: partyRegel(`NiedrigLE`), hohe: partyRegel(`HoheINI`), glueck: partyRegel(`Glueck`) });
+      r.text = `${b.name}: ${r.text}`;
       (setErg(r), (letzterWurf.value = r));
       setTimeout(zielFrisch);
       // Aktionen je Kampfrunde mitzählen

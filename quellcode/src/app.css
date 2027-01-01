@@ -2276,7 +2276,7 @@ button.hud-port:active .hud-bild { transform: scale(.95); }
 .hex-objekte image { filter: drop-shadow(0 0.05px 0.12px #000a); }
 /* 1.68: zurückhaltendes Raster, Linienzüge */
 .hex-raster-tusche { fill: none; stroke: #2a1f14; stroke-opacity: .42; stroke-width: 0.022; mix-blend-mode: multiply; }
-.hex-raster-hauch { fill: none; stroke: #fff; stroke-opacity: .09; stroke-width: 0.02; }
+.hex-raster-hauch { fill: none; stroke: #fff; stroke-opacity: .2; stroke-width: 0.02; }
 .hex-raster-punkt { fill: none; stroke: #f4ecdc; stroke-opacity: .7; stroke-width: 0.075; stroke-linecap: round; }
 .hex-raster-punkt-hof { fill: none; stroke: #000; stroke-opacity: .35; stroke-width: 0.13; stroke-linecap: round; }
 .hex-obj.zug img { object-fit: cover; border-radius: 4px; }
@@ -3071,9 +3071,6 @@ body:has(main.im-assistent):not(:has(.sheet)) .meldung { top: auto; bottom: calc
 /* 1.166: Wirkung ohne feste Werte – Zeile zum Aufklappen */
 .freie-wirkung > .klapp { display: flex; width: 100%; align-items: center; gap: 8px; min-height: 44px; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; padding: 0; cursor: pointer; }
 /* 1.167: PC – Heldenwahl unter dem Namen, letzter Wurf unter seinem Symbol */
-.sub-her::before { content: " · "; }
-.sub-ap b { color: var(--text); }
-@media (max-width: 599px) { .sub-her { display: none; } }
 .kopf-knopf.offen, .kopf-knopf.offen .kopf-lbl { color: var(--wahl-text); }
 .kopf-knopf.offen { background: var(--wahl); }
 @media (min-width: 940px) {
@@ -3103,3 +3100,21 @@ body:has(main.im-assistent):not(:has(.sheet)) .meldung { top: auto; bottom: calc
 .kopf-mehr.offen, .kopf-mehr.offen .kopf-lbl { color: var(--wahl-text); }
 .kopf-mehr.offen { background: var(--wahl); }
 .kopf-mehr .ic { position: relative; display: flex; }
+/* 1.169: AP-Feld vor den Reitern im Charakter, Fußnote, Rahmen für Boni und Mali */
+.char-kopf { display: flex; gap: 8px; align-items: stretch; position: sticky; top: calc(env(safe-area-inset-top) + var(--kopf-h)); z-index: 18; margin: 0 -16px 10px; padding: 6px 0 6px 16px; background: var(--bg); }
+.char-kopf .char-reiter { flex: 1; min-width: 0; margin: 0; padding: 0 16px 0 0; }
+.char-ap { flex: none; display: grid; align-content: center; justify-items: center; gap: 2px; min-width: 76px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--text); font: inherit; line-height: 1.1; }
+.char-ap span { font-size: var(--fs-mini); color: var(--muted); white-space: nowrap; }
+.m-spalten .char-kopf { margin-inline: 0; padding-inline: 0; top: 66px; }
+.m-spalten .char-kopf .char-reiter { padding: 0; }
+.fussnote { margin: 20px 4px 4px; line-height: 1.45; }
+.startseite .fussnote { margin-top: 24px; }
+.chip.rahmen-gut, .rahmen-gut { border: 2px solid var(--ok); }
+.chip.rahmen-schlecht, .rahmen-schlecht { border: 2px solid var(--bad); }
+.chip.rahmen-misch, .rahmen-misch { border: 2px solid; border-color: var(--ok) var(--bad) var(--bad) var(--ok); }
+.eff-zeile[class*=rahmen-], .item[class*=rahmen-] { border-radius: 12px; padding: 8px 12px; margin: 6px; }
+.eff-zeile[class*=rahmen-] { margin-inline: 0; }
+.m-spalten:not(.eine) .gescrollt .sp-kopf { background: var(--bg); box-shadow: 0 10px 0 var(--bg); }
+.char-kopf .char-reiter { scroll-behavior: smooth; }
+.stepper input.lang { width: 92px; }
+body:has(.meldung):has(.m-spalten) .wurfleiste { top: calc(env(safe-area-inset-top) + var(--kopf-h) + 66px); }

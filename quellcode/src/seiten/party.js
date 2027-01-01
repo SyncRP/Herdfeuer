@@ -1,3 +1,7 @@
+import { fernkampfWerte, nahkampfWerte } from './bausteine.js';
+import { reitet as reitetJetzt } from '../kern/reiter.js';
+import { gegnerWundenAn } from '../kern/gegner.js';
+import { nm as Fussnote } from './einstellungen.js';
 import { kopieren } from './einmal.js';
 import { SeitenKopf } from './bausteine.js';
 import { effektSumme, effektZeilen } from '../kern/werte.js';
@@ -245,8 +249,8 @@ function partyStatus(e, t) {
     mr: t.mr ?? null,
     // 1.153: Bewegungsweite auf der Karte
     // zu Pferd zählt die GS des Reittiers
-    gs: e.kampf?.reitet ? Number(e.kampf.reittier?.gs) || t.gs : (t.gs ?? null),
-    reitet: e.kampf?.reitet || null,
+    gs: reitetJetzt(e) ? Number(e.kampf.reittier?.gs) || t.gs : (t.gs ?? null),
+    reitet: reitetJetzt(e) || null,
     // 1.155: liegend oder kniend, für die Attacken der Gegner
     pos: e.kampf?.ks?.pos && e.kampf.ks.pos !== `stehend` ? e.kampf.ks.pos : null,
     // 1.164: Schutz, der die Attacken der Gegner erschwert (Aura des Regenbogens, Kirschblütenregen)
@@ -1501,6 +1505,12 @@ function partyNorm(e) {
   if (!e || typeof e !== `object`) return e;
   for (let t of Object.values(e.mitglieder ?? {}))
     t && ((t.zustaende ??= []), (t.geld ??= {}), (t.wunden ??= 0));
+  // 1.169: gleiche Heldennamen unterscheidbar machen
+  let _n = {};
+  for (let id of Object.keys(e.mitglieder ?? {}).sort()) {
+    let m = e.mitglieder[id], k = m?.held;
+    k && (_n[k] = (_n[k] || 0) + 1) > 1 && !/ \(\d+\)$/.test(k) && (m.held = `${k} (${_n[k]})`);
+  }
   for (let t of Object.values(e.belohnungen ?? {}))
     for (let n of Object.values(t ?? {}))
       n && typeof n === `object` && ((n.items ??= []), (n.se ??= []), (n.geld ??= {}));
@@ -2679,9 +2689,9 @@ function KampfKarte({ mitglieder: mit, eigeneId: eig }) {
               jsx(Wl, { t: `Ausdauerschaden (TP(A))`, s: `zur Hälfte gegen die LeP`, children: jsx(SchalterFeld, { checked: !!treffer.tpA, onChange: (e) => setTreffer({ ...treffer, tpA: e }), label: `TP(A)` }) }),
               jsx(Wl, { t: `RS abziehen`, s: `RS ${gegnerEffektiv(tg).rs}`, children: jsx(SchalterFeld, { checked: treffer.rs, onChange: (e) => setTreffer({ ...treffer, rs: e }), label: `RS abziehen` }) }),
               // 1.89: Tiere – Fernkampf und Gezielter Stich verwunden schon über KO/2 (ZBA S. 10)
-              tg.wr === `tier` &&
+              tg.wr === `tier` && gegnerWundenAn() &&
                 jsx(Wl, { t: `Fernkampf / Gezielter Stich`, s: `Wunde schon über KO/2`, children: jsx(SchalterFeld, { checked: !!treffer.fern, onChange: (e) => setTreffer({ ...treffer, fern: e }), label: `Fernkampf oder Gezielter Stich` }) }),
-              jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `Wundregel: ${WUNDREGELN.find((x) => x[0] === (tg.wr || `held`))?.[2]} · ${wundregelText(tg)}` }),
+              gegnerWundenAn() && jsx(`div`, { class: `small muted`, style: `margin-top:6px`, children: `Wundregel: ${WUNDREGELN.find((x) => x[0] === (tg.wr || `held`))?.[2]} · ${wundregelText(tg)}` }),
               (() => {
                 let r = gegnerTreffer(tg, treffer.tp, treffer.rs, treffer.fern, treffer.tpA);
                 return jsx(`div`, { class: `small`, style: `margin-top:8px`, children: `${r._sp} SP → LeP ${r.lep}/${tg.lepMax}${r._w ? `, ${r._w === 1 ? `1 Wunde` : `${r._w} Wunden`} (${wundregelText(tg)}) → AT/PA/INI je −${2 * r._w}` : ``}${r.lep <= 0 ? ` – außer Gefecht` : gegnerEffektiv(r).kampfunfaehig ? ` – kampfunfähig` : ``}` });
@@ -2734,11 +2744,11 @@ function GegnerForm({ g, set, k }) {
       n(`pa`, `PA`),
       n(`aw`, `Ausweichen (0 = ${gegnerAusweichen({ ...g, aw: 0 }).wert}, ${gegnerAusweichen({ ...g, aw: 0 }).aus})`, 0, 40),
       n(`rs`, `RS`),
-      jsx(`label`, { class: `fl`, children: `Wunden` }),
-      jsx(G, { value: g.wr || `held`, options: WUNDREGELN.map(([k, t]) => [k, t]), onChange: (e) => set({ ...g, wr: e }) }),
-      jsx(`div`, { class: `small muted`, style: `margin:4px 2px 0`, children: WUNDREGELN.find((x) => x[0] === (g.wr || `held`))?.[2] }),
-      (g.wr || `held`) === `held` && n(`ws`, `Wundschwelle`),
-      (g.wr || `held`) === `held` ? n(`ko`, `KO (für 2./3. Wunde, leer = 2×/3×WS)`, 0, 40) : (g.wr === `tier` && n(`ko`, `KO (Wunde über KO)`, 0, 40)),
+      gegnerWundenAn() && jsx(`label`, { class: `fl`, children: `Wunden` }),
+      gegnerWundenAn() && jsx(G, { value: g.wr || `held`, options: WUNDREGELN.map(([k, t]) => [k, t]), onChange: (e) => set({ ...g, wr: e }) }),
+      gegnerWundenAn() && jsx(`div`, { class: `small muted`, style: `margin:4px 2px 0`, children: WUNDREGELN.find((x) => x[0] === (g.wr || `held`))?.[2] }),
+      gegnerWundenAn() && (g.wr || `held`) === `held` && n(`ws`, `Wundschwelle`),
+      gegnerWundenAn() && ((g.wr || `held`) === `held` ? n(`ko`, `KO (für 2./3. Wunde, leer = 2×/3×WS)`, 0, 40) : (g.wr === `tier` && n(`ko`, `KO (Wunde über KO)`, 0, 40))),
       n(`iniBasis`, `INI-Basis`),
       jsx(`label`, { class: `fl`, children: `INI-Würfel` }),
       jsx(`input`, { class: `f`, value: g.iniWurf || `1W6`, placeholder: `1W6`, onInput: (e) => set({ ...g, iniWurf: e.target.value.toUpperCase() }) }),
@@ -2903,7 +2913,7 @@ function MeisterKarte({ mitglieder: mit }) {
             children: [
               jsx(`h3`, { children: [`Alles auffüllen`, jsx(InfoI, { text: `Setzt LeP, AuP, AsP und KaP der gewählten Helden auf das Maximum – z. B. nach einer langen Pause zwischen Abenteuern. Der Spieler bestätigt es auf seinem Gerät.` })] }),
               empf(`Für wen`),
-              jsx(Wl, { t: `Wunden heilen`, s: `alle Wundenzähler auf 0`, children: jsx(SchalterFeld, { checked: vollWunden, onChange: setVollWunden, label: `Wunden heilen` }) }),
+              gegnerWundenAn() && jsx(Wl, { t: `Wunden heilen`, s: `alle Wundenzähler auf 0`, children: jsx(SchalterFeld, { checked: vollWunden, onChange: setVollWunden, label: `Wunden heilen` }) }),
               jsx(`button`, {
                 class: `btn block`,
                 style: `margin-top:14px`,
@@ -3266,9 +3276,9 @@ function MeisterPost() {
                           if (a.lep > 0) J(e, `lep`, Math.min(a.lep, Math.max(0, berechneWerte(e).lepMax - berechneWerte(e).lep)));
                           a.behandlung > 0 && (e.verw.behandlung = Math.max(Number(e.verw.behandlung) || 0, Math.min(15, Number(a.behandlung) || 0)));
                           a.wunde && wundenSchliessen(e, Number(a.wunde) || 1);
-                          a.eff && (e.kampf.effekte = [...(e.kampf.effekte ?? []), { ...a.eff, id: Kn(), name: a.name }]);
+                          a.eff && (e.kampf.effekte = [...(e.kampf.effekte ?? []), { ...a.eff, id: Kn(), name: a.name, von: a.text || (a.art === `hilfeAn` ? a.von : `vom Meister`), ...(a.zart && a.zart !== `Sonstiges` ? { art: a.zart } : {}), ...(a.wirkung ? { hinweis: a.wirkung } : {}) }]);
                           a.eff?.mods?.aup && typeof e.energie.aup === `number` && (e.energie.aup += a.eff.mods.aup);
-                          if (a.art === `hilfeAn` || (a.eff && !a.wirkung)) return;
+                          if (a.art === `hilfeAn` || a.eff) return;
                           e.verw.zustaende.push({ id: Kn(), name: a.name, art: a.zart || `Sonstiges`, wirkung: a.wirkung || ``, stufe: ``, beginn: ``, dauer: null, rest: null, aktiv: !0, notiz: a.text || `vom Meister` });
                         },
                         { art: a.art === `hilfeAn` ? `Heilung` : `Zustand`, text: a.art === `hilfeAn` ? `${a.von}: ${a.name}${a.lep ? ` (+${a.lep} LeP)` : ``}` : `Vom Meister: ${a.name}` },
@@ -3758,6 +3768,8 @@ function ZweiSpalten({ schluessel, tabs, links: vorgabe, setLinks, standard, art
       children: [
         jsx(`div`, { class: `sp-kopf`, children: [jsx(`div`, { class: `sp-reiter`, children: leiste(seite, t, (x) => waehle(seite, x)) }), seite === (drei ? `dritte` : zwei ? `rechts` : `links`) && knoepfe] }),
         inhalt(t, seite),
+        // 1.169: Fußnote einmal je Bildschirm, am Ende der linken Spalte
+        seite === `links` && jsx(Fussnote, {}),
       ],
     }, seite),
     // drei Spalten: jeder Teiler verschiebt nur die beiden Spalten neben sich
@@ -4194,7 +4206,7 @@ function PartyVerbunden() {
         onClose: () => d(!1),
         children: [
           jsx(`h3`, {
-            children: [`Einladung zur Party`, jsx(InfoI, { text: `Spieler scannen in der App im Mehr → Party → „QR scannen“ – oder mit der normalen Handykamera. Server und Code werden automatisch übernommen.` })],
+            children: [`Einladung zur Party`, jsx(InfoI, { text: `Spieler scannen in der App unter Mehr → Party → „QR scannen“ – oder mit der normalen Handykamera. Server und Code werden automatisch übernommen.` })],
           }),
           !firebaseKonfig.value &&
             jsx(`div`, {
@@ -4244,6 +4256,10 @@ function regelFolgen(e, t) {
     a = REGEL_FELDER.filter(
       ([e]) => typeof n[e] == `number` && n[e] !== i[e],
     ).map(([e, t]) => [t, n[e], i[e]]);
+  // 1.169: auch die Kampfwerte der geführten Waffe (WM, TP/KK, Führung)
+  let waffe = (h, w) => nahkampfWerte(h, w).find((x) => x.w.id === h.kampf.waffe) ?? fernkampfWerte(h, w).find((x) => x.w.id === h.kampf.waffe) ?? nahkampfWerte(h, w)[0],
+    wv = waffe(e, n), wn = waffe(r, i);
+  wv && wn && [[`at`, `AT`], [`pa`, `PA`], [`fk`, `FK`], [`ini`, `INI`]].forEach(([k, l]) => typeof wv[k] === `number` && wv[k] !== wn[k] && a.push([`${l} ${wv.w.name}`, wv[k], wn[k]]));
   for (let e of EIGENSCHAFTEN)
     n.probe[e] !== i.probe[e] &&
       a.push([`${e} für Proben`, n.probe[e], i.probe[e]]);

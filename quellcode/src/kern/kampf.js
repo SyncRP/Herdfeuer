@@ -1,6 +1,6 @@
 // Herdfeuer – Rechenkern: kampf (seit 1.93.3 aus app.js ausgelagert)
 import { anz } from './text.js';
-import { rauschSperre, reiterSperre, reiterZone, reitet } from './reiter.js';
+import { rauschSperre, reiterSperre, reiterZone, reitet, zweihaendig } from './reiter.js';
 import { Mn, P, _n, berechneWerte, jn, kn, regelAn, sfDaten, vnWirkungS, effektiveBE, runden } from './werte.js';
 import { RechenSchritte, Y, mitVorzeichen } from './proben.js';
 import { ARSENAL_DATEN } from '../daten/arsenal.js';
@@ -964,6 +964,7 @@ function mi(e, t, n, w, tal, be = 0) {
         (t === `PA` && n.id === 9 && !regelAn(e, `FKOpt`)) ||
         (t === `FK` && n.id === 1 && !regelAn(e, `FKOpt`)) ||
         (n.name === `Passierschlag` && !regelAn(e, `Bodenplan`))
+        || (n.name === `Parade mit Bruchtest` && !regelAn(e, `BF`)) || (n.name === `Gezielter Schlag` && !regelAn(e, `Zonen`))
       ? `Optionalregel aus`
       : ``;
 }
@@ -1084,20 +1085,20 @@ function hi(e, t, n, r, i, a, o) {
         ((s.erschw = 4 + c),
           (s.schwierig = !0),
           (s.name = `Niederwerfen`),
-          (s.folgen = [{ eig: `KK`, mod: c, folge: AM_BODEN, sonst: `1W6` }]),
+          (s.folgen = [{ eig: `KK`, mod: c, folge: AM_BODEN, sonst: `1W6`, ini: `2W6` }]),
           o.z(`Niederwerfen: Grunderschwernis`, `−4`),
           c && o.z(`Ansage`, mitVorzeichen(-c)),
-          (s.effekt = ` – Niederwerfen: normaler Schaden; Gegner KK-Probe${c ? ` +` + c : ``} (Standfest −1, Balance −2, Herausragende Balance −4): gelingt sie, INI −1W6, sonst stürzt er`));
+          (s.effekt = ` – Niederwerfen: normaler Schaden; Gegner KK-Probe${c ? ` +` + c : ``} (Standfest −1, Balance −2, Herausragende Balance −4): gelingt sie, INI −1W6, sonst stürzt er und verliert 2W6 INI (WdS S. 63)`));
         break;
       case 7:
         ((s.erschw = 8 + c),
           (s.ohneSchaden = !0),
-          (s.folgen = [{ eig: `KK`, mod: c, folge: { name: `entwaffnet`, rest: 999 } }]),
+          (s.folgen = [{ eig: `KK`, mod: c + (P(e, `Meisterliches Entwaffnen`) ? 10 : 8), folge: { name: `entwaffnet`, rest: 999 } }]),
           (s.name = `Entwaffnen`),
           o.z(`Entwaffnen: Grunderschwernis`, `−8`),
           c && o.z(`Ansage`, mitVorzeichen(-c)),
           e.kampf.ks.mantelGriff && ((s.erschw -= 2), o.z(`Klinge mit dem Mantel gegriffen`, `+2`)),
-          (s.effekt = ` – Entwaffnen: kein Schaden; Gegner KK-Probe, um die Waffe zu halten (WdS S. 61)`));
+          (s.effekt = ` – Entwaffnen: kein Schaden; Gegner KK-Probe +${c + (P(e, `Meisterliches Entwaffnen`) ? 10 : 8)}, um die Waffe zu halten (WdS S. 61)`));
         break;
       case 8: {
         let e = i.sw ?? 0;
@@ -1227,7 +1228,6 @@ function hi(e, t, n, r, i, a, o) {
         break;
       case 22:
         s.erschw = 8 + c;
-        s.schwierig = !0;
         s.name = `Umreißen`;
         s.nurProbe = !0;
         s.hinweis = `Abwehr nur mit Gezieltem Ausweichen, Waffenparade +8 oder Beinarbeit.`;
@@ -1249,7 +1249,6 @@ function hi(e, t, n, r, i, a, o) {
         s.ohne = sm;
         s.wuchtTP = l(y, `Wuchtschlag`);
         s.zone = zo;
-        s.schwierig = !0;
         s.name = `Gezielter Schlag`;
         s.paPlus = (zo === 0 ? -4 : zo === 1 || zo === 2 ? -2 : 0) - (reitet(e) === `fuss` ? 2 : 0);
         o.z(`Gezielter Schlag: Grunderschwernis`, `−2`);
@@ -1361,7 +1360,8 @@ function hi(e, t, n, r, i, a, o) {
         let v = Math.max(0, Math.round(i.v ?? 0));
         if (v && !P(e, `Kampfgespür`)) throw new q(`Die PA frei aufteilen kann nur, wer Kampfgespür beherrscht (WdS S. 69).`);
         let w = aufspalten(a.wert, n, v, !0),
-          uz = regelAn(e, `Ueberzahl`) ? Math.min(2, Math.max(0, -(e.kampf.ks.ueberzahl ?? 0))) : 0;
+          // der PA-Abzug durch Überzahl gilt unabhängig von der optionalen INI-Regel
+          uz = Math.min(2, Math.max(0, -(e.kampf.ks.ueberzahl ?? 0)));
         s.erschw = a.wert - w - uz;
         s.name = `Klingenwand`;
         s.teile = n;
@@ -1550,14 +1550,14 @@ function J(e, t, n, r = !1) {
 function bi(e, t, n, r, i) {
   let a = Math.max(0, Math.floor((e.talente.Kriegskunst?.taw ?? 0) / 2)),
     o = Math.floor((e.vn.Gefahreninstinkt?.stufe ?? 0) / 2);
-  (r.z(`Intuition (IN)`, t.eig.IN),
+  (r.z(`Intuition (IN)`, t.probe.IN),
     n && r.z(`Erschwernis / Erleichterung`, mitVorzeichen(-n)),
     a && r.z(`Kriegskunst (je 2 TaW 1 Punkt)`, mitVorzeichen(a)),
     o && r.z(`Gefahreninstinkt (je 2 Punkte 1 Punkt)`, mitVorzeichen(o)));
   // 1.133: Sonderfertigkeiten erleichtern die Probe (WdS S. 78)
   let sf = 0;
   for (let [n, w] of [[`Aufmerksamkeit`, 4], [`Kampfgespür`, 4], [`Blindkampf`, 2]]) P(e, n) && ((sf += w), r.z(`SF ${n}`, mitVorzeichen(w)));
-  let s = t.eig.IN - n + a + o + sf,
+  let s = t.probe.IN - n + a + o + sf,
     c = Y(20, i);
   (r.z(`= Zielwert`, s), r.z(`Wurf (W20)`, c, `IN`));
   let l = c === 1 || (c !== 20 && c <= s);
@@ -1739,18 +1739,19 @@ function atemHolen(e) {
   };
 }
 /** Aktion Orientieren: INI wie mit gewürfelter 6 (WdS S. 55); Aufmerksamkeit: eine Aktion, keine Probe */
-function orientieren(h, rnd = Math.random, iniWaffe = null, reit = null) {
+function orientieren(h, rnd = Math.random, iniWaffe = null, reit = null, klinge = P(h, `Klingentänzer`)) {
   if ((h.kampf.effekte ?? []).some((x) => x.name === AM_BODEN.name && x.rest > 0) || h.kampf.ks?.pos === `liegend`) throw new q(`Am Boden kannst du dich nicht orientieren (WdS S. 55).`);
   if (h.kampf.kr.rausch === `Blutrausch`) throw new q(`Im Blutrausch ist Orientieren nicht möglich (WdH S. 261).`);
   let w = berechneWerte(h), mali = w.maliLeP + w.maliAuP, pf = reitet(h) ? 1 : 0, a = P(h, `Aufmerksamkeit`), s = new RechenSchritte();
   if (h.kampf.kr.ini == null) throw new q(`Orientieren geht erst nach der Initiative.`);
   // 1.158: zu Pferd zählt die bessere Reiten-Probe, durch Kopfwunden verlorene INI bleibt verloren (WdS S. 55, 103)
   let reitPlus = reitet(h) ? Math.max(h.kampf.kr.reitPlus || 0, reit?.ok ? runden((reit.punkte ?? 0) / 2) : 0) : 0;
-  let voll = (iniWaffe ?? w.iniEff ?? w.ini) + 6 - (h.kampf.kr.iniWund || 0) + reitPlus, k = Math.floor((h.talente?.Kriegskunst?.taw ?? 0) / 2), z = w.eig.IN + k - mali + pf, p = a ? 0 : Y(20, rnd), ok = a || p === 1 || (p !== 20 && p <= z),
+  let voll = (iniWaffe ?? w.iniEff ?? w.ini) + (klinge ? 12 : 6) - (h.kampf.kr.iniWund || 0) + reitPlus, k = Math.floor((h.talente?.Kriegskunst?.taw ?? 0) / 2), z = w.probe.IN + k - mali + pf, p = a ? 0 : Y(20, rnd), ok = a || p === 1 || (p !== 20 && p <= z),
     neu = ok ? Math.max(h.kampf.kr.ini, voll) : h.kampf.kr.ini;
-  a ? s.z(`SF Aufmerksamkeit: eine Aktion, keine IN-Probe`, ``) : (s.z(`IN`, w.eig.IN), k && s.z(`Kriegskunst (halber TaW)`, `+${k}`), mali && s.z(`niedrige LeP/AuP`, `−${mali}`), pf && s.z(`zu Pferd: bessere Übersicht (WdS S. 103)`, `+1`), s.z(`Wurf (W20)`, p));
+  a ? s.z(`SF Aufmerksamkeit: eine Aktion, keine IN-Probe`, ``) : (s.z(`IN`, w.probe.IN), k && s.z(`Kriegskunst (halber TaW)`, `+${k}`), mali && s.z(`niedrige LeP/AuP`, `−${mali}`), pf && s.z(`zu Pferd: bessere Übersicht (WdS S. 103)`, `+1`), s.z(`Wurf (W20)`, p));
   reitPlus && s.z(`Reiten: halbe TaP*, bessere Probe (WdS S. 103)`, `+${reitPlus}`);
   h.kampf.kr.iniWund && s.z(`durch Kopfwunden verloren (WdS S. 55)`, `−${h.kampf.kr.iniWund}`);
+  klinge && s.z(`Klingentänzer: INI-Basis +12 statt +6 (WdS S. 73)`, ``);
   s.z(`INI höchstens`, voll);
   return { titel: `Orientieren`, ok, wuerfel: a ? [] : [{ w: p, eig: `IN` }], schritte: s.schritte, text: `Orientieren (${a ? `eine Aktion` : `zwei Aktionen`}): ${ok ? (neu > h.kampf.kr.ini ? `INI steigt auf ${neu}` : `INI bleibt ${neu}`) : `IN-Probe misslungen, INI bleibt ${neu}`}${!a && h.kampf.kr.ruhe !== `atem` && freieAktionen(h) === 1 ? ` (nur eine Aktion frei: wirkt in der nächsten Kampfrunde, wenn nichts dazwischenkommt)` : ``}`,
     aenderung: (x) => {
@@ -1759,6 +1760,8 @@ function orientieren(h, rnd = Math.random, iniWaffe = null, reit = null) {
       let frei = !a && x.kampf.kr.ruhe === `atem`;
       if (!a && !frei && freieAktionen(x) === 1) return langBeginnen(x, { art: `orientieren`, name: `Orientieren`, ini: neu }, 2);
       x.kampf.kr.ini = neu;
+      // wer sich neu orientiert, hebt die Folge einer misslungenen Ansage auf (WdS S. 59)
+      x.kampf.ansageMalus = 0;
       a ? aktionNehmen(x, `x`) : frei ? (x.kampf.kr.ruhe = ``) : (handlungBuchen(x, 2), (x.kampf.kr.ruhe = `orientieren`));
     } };
 }
@@ -1946,6 +1949,11 @@ function Pi(e, t, n, r, i = Math.random, { krit = !1, klinge = `` } = {}) {
     }
   );
 }
+/** Schild oder Zweihandwaffe zu Pferd: alle Reiten-Proben +4 (WdS S. 103) */
+function reitLast(e) {
+  let w = e.kampf.nk.find((x) => x.id === e.kampf.waffe);
+  return reitet(e) && (e.kampf.neben === `Schild` || zweihaendig(w)) ? 4 : 0;
+}
 function Fi(e) {
   let t = berechneWerte(e),
     n = e.kampf.reittier;
@@ -1961,14 +1969,15 @@ function Fi(e) {
     Math.max(0, t.beEff - 2) +
     3 * t.wunden +
     3 * n.wunden +
-    n.gelaende
+    n.gelaende +
+    reitLast(e)
   );
 }
 function Ii(e, t, n) {
   let r = Fi(e) + t;
   if (
     (n.z(
-      `Zuschläge (Reittier, Sattel, Gegner, BE, Wunden, Gelände)`,
+      `Zuschläge (Reittier, Sattel, Gegner, BE, Wunden, Gelände${reitLast(e) ? `, Schild/Zweihandwaffe +4` : ``})`,
       mitVorzeichen(Fi(e)),
     ),
     t && n.z(`weitere Zuschläge`, mitVorzeichen(t)),

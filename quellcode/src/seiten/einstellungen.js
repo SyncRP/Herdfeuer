@@ -1067,7 +1067,7 @@ function LeisteEinstellen() {
     class: `card`,
     children: [
       jsx(`b`, {
-        children: [`Reiter in der unteren Leiste`, jsx(InfoI, { text: `Schalter: Reiter ein- oder ausblenden. Pfeile: Reihenfolge ändern. Ausgeblendete Reiter erreichst du weiter über das Mehr. Passen nicht alle aufs Handy, lässt sich die Leiste seitlich wischen.` })],
+        children: [`Reiter in der unteren Leiste`, jsx(InfoI, { text: `Schalter: Reiter ein- oder ausblenden. Pfeile: Reihenfolge ändern. Ausgeblendete Reiter erreichst du weiter über „Mehr“. Passen nicht alle aufs Handy, lässt sich die Leiste seitlich wischen.` })],
       }),
       jsx(`div`, {
         class: `list leiste-liste`,
@@ -1205,15 +1205,12 @@ function AnsichtSeite() {
   });
 }
 
+/** 1.169: Fußnote unter jeder Seite (Spieler und Meister) und auf dem Startbildschirm */
 function nm() {
-  return jsx(`div`, {
-    class: `small muted`,
-    style: `margin:16px 4px`,
-    children: [
-      `Herdfeuer · App-Version `,
-      __APP_VERSION__,
-    ],
-  });
+  return jsx(`footer`, { class: `fussnote small muted`, children: [
+    jsx(`div`, { children: [`Herdfeuer · App-Version `, __APP_VERSION__] }),
+    jsx(`div`, { children: `Reines Fanprojekt zu Das Schwarze Auge, ohne kommerziellen Zweck. Kein offizielles Produkt.` }),
+  ] });
 }
 
 /** 1.164: Menüpunkt mit einer Zeile, die sagt, was darin steckt */

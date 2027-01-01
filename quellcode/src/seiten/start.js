@@ -1,3 +1,4 @@
+import { nm as Fussnote } from './einstellungen.js';
 import { useEffect, useRef } from '../app.js';
 // Herdfeuer – Oberfläche: start (seit 1.93.4 aus app.js ausgelagert)
 import { Vd } from './party.js';
@@ -369,18 +370,7 @@ function Lf({ open: e, an: t = [], onClose: n, empf: _empf, selbst = !1 }) {
             {
               class: `grow`,
               children: [
-                jsx(`input`, {
-                  class: `f`,
-                  inputMode: `numeric`,
-                  value: r.geld[e] || ``,
-                  placeholder: e,
-                  onInput: (t) => {
-                    let n = parseInt(t.target.value, 10);
-                    u((t) => {
-                      t.geld[e] = Number.isFinite(n) ? n : 0;
-                    });
-                  },
-                }),
+                jsx(ZahlFeld, { label: { D: `Dukaten`, S: `Silber`, H: `Heller`, K: `Kreuzer` }[e], platz: e, wert: r.geld[e], ganz: !0, onChange: (n) => u((t) => { t.geld[e] = n; }) }),
                 jsx(`div`, {
                   class: `small muted`,
                   style: `text-align:center`,
@@ -433,19 +423,7 @@ function Lf({ open: e, an: t = [], onClose: n, empf: _empf, selbst = !1 }) {
                   });
                 },
               }),
-              jsx(`input`, {
-                class: `f`,
-                style: `flex:1`,
-                inputMode: `decimal`,
-                placeholder: `Unzen`,
-                value: e.gewicht || ``,
-                onInput: (e) => {
-                  let n = Number(e.target.value.replace(`,`, `.`));
-                  u((e) => {
-                    e.items[t].gewicht = Number.isFinite(n) ? n : 0;
-                  });
-                },
-              }),
+              jsx(ZahlFeld, { label: `Gewicht in Unzen`, platz: `Unzen`, stil: `flex:1`, wert: e.gewicht, onChange: (n) => u((e) => { e.items[t].gewicht = Math.max(0, n); }) }),
               jsx(`button`, {
                 class: `btn txt`,
                 "aria-label": `entfernen`,
@@ -798,6 +776,13 @@ function StartAnmeldung({ kompakt = !1 } = {}) {
   });
 }
 
+/** 1.169: Zahl mit Komma oder Minus tippen; der Text bleibt stehen, bis er eine andere Zahl meint */
+function ZahlFeld({ label, platz, wert, onChange, stil, ganz = !1 }) {
+  let zahl = (x) => { let n = Number(String(x).replace(/[−–]/g, `-`).replace(`,`, `.`)); return Number.isFinite(n) ? (ganz ? Math.trunc(n) : n) : 0; },
+    [text, setText] = useState(wert ? String(wert).replace(`.`, `,`) : ``),
+    zeige = zahl(text) === (Number(wert) || 0) ? text : wert ? String(wert).replace(`.`, `,`) : ``;
+  return jsx(`input`, { class: `f`, style: stil, inputMode: ganz ? `text` : `decimal`, "aria-label": label, placeholder: platz, value: zeige, onInput: (e) => (setText(e.target.value), onChange(zahl(e.target.value))) });
+}
 function StartSeite() {
   return jsx(`div`, {
     class: `startseite`,
@@ -840,6 +825,7 @@ function StartSeite() {
       }),
       jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: `Du kannst später jederzeit im Menü „Mehr“ umschalten.` }),
       jsx(StartAnmeldung, {}),
+      jsx(Fussnote, {}),
       jsx(`div`, { class: `start-ki small muted`, children: `Diese App – Programmcode, Texte und Bilder – wurde mit KI (künstlicher Intelligenz) erstellt.` }),
       jsx(StartWahl, {}),
     ],
@@ -1049,7 +1035,7 @@ function EinrichtungsAssistent({ onFertig }) {
         schritt(
           [
             jsx(`b`, { children: `5. Fertig – los geht's` }),
-            jsx(`p`, { class: `small`, children: `Sobald die Spieler beigetreten sind, siehst du ihre Helden unter „Helden“. Am Spieltisch leitest du den Kampf, teilst Bilder und Karten, verteilst Belohnungen und schlägst im Meisterschirm nach.` }),
+            jsx(`p`, { class: `small`, children: `Sobald die Spieler beigetreten sind, siehst du ihre Helden am Spieltisch unter „Gruppe“. Am Spieltisch leitest du den Kampf, teilst Bilder und Karten, verteilst Belohnungen und schlägst im Meisterschirm nach.` }),
             jsx(`p`, { class: `small`, children: `Tipp: Unter Party → „Regeln festlegen“ gibst du vor, mit welchen Optionalregeln eure Runde spielt. Neue Helden bekommen sie dann automatisch angeboten.` }),
           ],
           [

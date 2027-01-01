@@ -1,3 +1,6 @@
+import { gegnerWundenAn } from '../kern/gegner.js';
+import { nm as Fussnote } from './einstellungen.js';
+import { effektRahmen } from '../kern/zustand.js';
 import { regelAn } from '../kern/werte.js';
 import { liturgieDaten, sfDaten } from '../kern/werte.js';
 import { xa as REPS, Sa as REP_NAMEN } from '../kern/proben.js';
@@ -378,15 +381,15 @@ function Lagebild({ mitglieder: mit, eigeneId: _eig }) {
       wz >= 2 && warn.push([wz >= 3 ? `krit` : `warn`, `${n}: ${wz} Wunden`]),
       (m.zustaende ?? []).length && warn.push([`info`, `${n}: ${(m.zustaende ?? []).join(`, `)}`]));
   }
-  if (!ids.length) return jsx(`div`, { class: `card leer`, children: `Noch keine Helden in der Party – lade deine Spieler im Reiter „Party“ über Code oder QR-Code ein.` });
-  let helden = ids.map((id) => ({ id, name: mit[id].held || `?`, kurz: (mit[id].held || `?`).split(/\s+/)[0].slice(0, 9) })),
+  if (!ids.length) return jsx(`div`, { class: `card leer`, children: `Noch keine Helden in der Party – lade deine Spieler unter Mehr → Party über Code oder QR-Code ein.` });
+  let helden = ids.map((id) => ({ id, name: mit[id].held || `?`, kurz: ((x) => (x[0].length > 12 ? x[0].slice(0, 11) + `…` : x[0]) + (/^\(\d+\)$/.test(x.at(-1)) ? ` ${x.at(-1)}` : ``))((mit[id].held || `?`).split(/\s+/)) })),
     energie = [
       [`LeP`, ids.map((id) => mit[id].lep), !1, ids.map((id) => mit[id].lepMax)],
       [`AuP`, ids.map((id) => mit[id].aup), !1, ids.map((id) => mit[id].aupMax)],
       ...(ids.some((id) => mit[id].aspMax) ? [[`AsP`, ids.map((id) => (mit[id].aspMax ? mit[id].asp : void 0)), !1, ids.map((id) => mit[id].aspMax)]] : []),
       ...(ids.some((id) => mit[id].kapMax) ? [[`KaP`, ids.map((id) => (mit[id].kapMax ? mit[id].kap : void 0)), !1, ids.map((id) => mit[id].kapMax)]] : []),
       [`INI`, ids.map((id) => (typeof mit[id].ini == `number` ? mit[id].ini : void 0))],
-      [`Wunden`, ids.map((id) => (mit[id].wundenZonen ?? []).reduce((s, x) => s + (x || 0), 0) || mit[id].wunden || 0), !0],
+      ...(gegnerWundenAn() ? [[`Wunden`, ids.map((id) => (mit[id].wundenZonen ?? []).reduce((s, x) => s + (x || 0), 0) || mit[id].wunden || 0), !0]] : []),
     ],
     mitDetails = ids.filter((id) => mit[id].details),
     vergleich = (feld, filter) => {
@@ -406,7 +409,7 @@ function Lagebild({ mitglieder: mit, eigeneId: _eig }) {
           warn.some(([a]) => a !== `info`) &&
             jsx(`div`, { class: `lage-achtung`, role: `status`, children: [jsx(`b`, { children: `Achtung: ` }), warn.filter(([a]) => a !== `info`).map(([, t]) => t).join(` · `)] }),
           jsx(LageTabelle, { titel: `Energie und Zustand`, zeilen: energie, helden }),
-          helden.length > 1 && jsx(`div`, { class: `small muted`, children: [jsx(`span`, { class: `lage-mark best`, children: `grün` }), ` = höchster Wert, `, jsx(`span`, { class: `lage-mark schwach`, children: `rot` }), ` = niedrigster Wert in der Gruppe.`] }),
+          helden.length > 1 && jsx(`div`, { class: `small muted`, children: [jsx(`span`, { class: `lage-mark best`, children: `grün` }), ` = bester Wert, `, jsx(`span`, { class: `lage-mark schwach`, children: `rot` }), ` = schlechtester Wert in der Gruppe.`] }),
         ],
       }),
       zeigeVergleich
@@ -829,6 +832,7 @@ function MeisterApp() {
           sicht === `setup` && jsx(EinrichtungsAssistent, { onFertig: (z) => setze(z) }),
           sicht === `hilfe` && jsx(HilfeSeite, {}),
           sicht === `fehler` && jsx(FehlerSeite, {}),
+          !(sicht === `tisch` && s && breit) && jsx(Fussnote, {}),
         ],
       }),
       jsx(`nav`, {
@@ -1049,7 +1053,7 @@ function LaufendeEffekte() {
       ] }) }),
       eff.map((x, i) =>
         jsx(`div`, {
-          class: `eff-zeile` + (x.rest <= 1 ? ` endet` : ``),
+          class: `eff-zeile` + (x.rest <= 1 ? ` endet` : ``) + effektRahmen(x),
           children: [
             jsx(`span`, { class: `grow`, children: [jsx(`b`, { children: x.name }), jsx(`span`, { class: `small muted`, style: `display:block`, children: [`noch ${x.rest} ${x.einheit}`, effektKurz(x) ? ` · ${effektKurz(x)}` : ``] }), x.hinweis && jsx(`span`, { class: `small muted`, style: `display:block`, children: x.hinweis })] }),
             jsx(`button`, { class: `btn ton`, onClick: () => setEff((l) => ((l[i] = { ...l[i], rest: l[i].rest - 1 }), l), { art: `Effekt`, text: `${x.name}: noch ${x.rest - 1} ${x.einheit}` }), children: `−1` }),
@@ -1239,7 +1243,8 @@ function sitzungsEreignisse(a, b) {
     }
   let gesehen = _rastGesehen;
   for (let [hid, akt] of Object.entries(b.aktionen ?? {}))
-    for (let id of neu(a.aktionen?.[hid], akt)) {
+    // 1.169: ein Gegnerangriff wird erst beim Trefferwurf zum Schaden (gleiche Kennung)
+    for (let id of [...neu(a.aktionen?.[hid], akt), ...Object.keys(akt ?? {}).filter((i) => akt[i]?.art === `schaden` && a.aktionen?.[hid]?.[i] && a.aktionen[hid][i].art !== `schaden`)]) {
       let x = akt[id];
       if (![`rast`, `schaden`, `zustand`, `auffuellen`, `hilfeAn`].includes(x?.art) && !(x?.art == null && x?.name)) continue;
       if (x.art === `auffuellen`) ev.push(`Alles aufgefüllt bei ${name(hid)}`);
@@ -1863,7 +1868,7 @@ function BegleiterKarte({ b: b0, i, setze, loesche }) {
           b.aspMax > 0 && jsx(`div`, { class: `begl-balken`, children: [jsx(`span`, { children: `AsP` }), jsx(`div`, { class: `begl-bar asp`, children: jsx(`i`, { style: { width: `${Math.max(0, Math.min(100, (b.asp / b.aspMax) * 100))}%` } }) }), jsx(Zaehler, { value: b.asp, min: 0, max: b.aspMax * 2, onChange: (v) => s(() => ({ asp: v })) }), jsx(`span`, { class: `small muted`, children: `/ ${b.aspMax}` })] }),
         ],
       }),
-      effL.length > 0 && jsx(`div`, { class: `begl-effekte small`, children: effL.map((x) => jsx(`div`, { class: `row`, style: `gap:6px;align-items:center`, children: [
+      effL.length > 0 && jsx(`div`, { class: `begl-effekte small`, children: effL.map((x) => jsx(`div`, { class: `row eff-zeile` + effektRahmen(x), style: `gap:6px;align-items:center`, children: [
         jsx(`span`, { class: `grow`, children: [jsx(`b`, { children: x.name }), ` · noch ${x.rest} ${x.einheit}`, effektText(x) ? ` · ${effektText(x)}` : ``] }),
         jsx(`button`, { class: `btn txt`, "aria-label": `${x.name}: eine Einheit weniger`, onClick: () => s((y) => ({ effekte: (y.effekte ?? []).map((z) => (z.id === x.id ? { ...z, rest: z.rest - 1 } : z)).filter((z) => z.rest > 0) })), children: `−1` }),
         jsx(`button`, { class: `btn txt`, "aria-label": `${x.name} beenden`, onClick: () => s((y) => ({ effekte: (y.effekte ?? []).filter((z) => z.id !== x.id) })), children: mz(`✕`) }),

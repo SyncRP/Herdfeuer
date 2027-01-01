@@ -1,3 +1,4 @@
+import { reitet as reitetJetzt } from '../kern/reiter.js';
 // Herdfeuer – Oberfläche: karte (seit 1.93.4 aus app.js ausgelagert)
 import { Zeichen, mz } from '../zeichen.js';
 import { gegnerWesen } from '../kern/gegner.js';
@@ -451,7 +452,7 @@ function KarteNeu() {
       jsx(`input`, { class: `f`, value: titel, placeholder: `z. B. Lichtung am Bach`, onInput: (e) => setTitel(e.target.value) }),
       jsx(`div`, {
         class: `row`,
-        style: `gap:10px`,
+        style: `gap:4px 10px;flex-wrap:wrap`,
         children: [
           jsx(`div`, { class: `grow`, children: [jsx(`label`, { class: `fl`, children: `Breite (Felder)` }), jsx(Zaehler, { value: sp, onChange: setSp, min: 6, max: 60 })] }),
           jsx(`div`, { class: `grow`, children: [jsx(`label`, { class: `fl`, children: bild ? `Höhe: passt sich an` : `Höhe (Felder)` }), !bild && jsx(Zaehler, { value: ze, onChange: setZe, min: 4, max: 60 })] }),
@@ -635,7 +636,7 @@ function HexkarteAnsicht({ k, d, s, meister, mitglieder }) {
       let alt = marker[id],
         dist = alt ? hexAbstand([alt.c, alt.r], cr) : null;
       (schreib([[`kartemarker/${id}`, { c: cr[0], r: cr[1], t: Date.now() }]]),
-        !meister && dist > 0 && aktHeld.value?.id === id && d?.kampf?.aktiv && imKampf(aktHeld.value) && !aktHeld.value.kampf.reitet && heldAendern((h) => bewegenBuchen(h, dist, heldWerte.value.gs), { art: `Kampf`, text: `Bewegen auf der Karte: ${dist} Schritt` }),
+        !meister && dist > 0 && aktHeld.value?.id === id && d?.kampf?.aktiv && imKampf(aktHeld.value) && !reitetJetzt(aktHeld.value) && heldAendern((h) => bewegenBuchen(h, dist, heldWerte.value.gs), { art: `Kampf`, text: `Bewegen auf der Karte: ${dist} Schritt` }),
         dist !== null && zeigen(`${mitglieder?.[id]?.held || `Marker`}: ${dist} Schritt`));
     },
     // 1.69.1: Treffer über die echte (gedrehte) Objektfläche, kleinstes Objekt zuerst

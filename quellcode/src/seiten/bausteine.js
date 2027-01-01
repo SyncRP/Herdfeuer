@@ -337,6 +337,7 @@ function Zaehler({
       a
         ? jsx(`input`, {
             type: `number`,
+            class: String(roh ?? e).length > 3 ? `lang` : void 0,
             inputMode: `numeric`,
             value: roh ?? e,
             onInput: (ev) => {
@@ -396,7 +397,9 @@ function G({ value: e, options: t, onChange: n }) {
       jsx(
         `button`,
         {
+          type: `button`,
           class: t === e ? `on` : ``,
+          "aria-pressed": t === e,
           onClick: () => n(t),
           children: r,
         },
@@ -1091,7 +1094,6 @@ function gi(e, t, n = Math.random) {
         let n = Math.max(0, Sn.indexOf(c.w.fuehrung)),
           r = regelAn(e, `WM`) ? (t === `PA` ? c.w.wmPa : c.w.wmAt) : 0;
         c.klein && (i.z(`Kleinwüchsig: Waffe über 1,5 Schritt`, `−3`), (a -= 3));
-        t === `AT` && e.kampf.kr?.rausch === `Kampfrausch` && rauschMan && (i.z(`Kampfrausch: Manöver`, `+2`), (a += 2));
         for (let [n, w] of reiterMods(e, c.w, t)) (i.z(n, mitVorzeichen(w)), (a += w));
         let nbA = t === `AT` && regelAn(e, `WM`) ? nebenMods(e).at : 0;
         (r && i.z(`Waffenmodifikator (WM)`, mitVorzeichen(r)),
@@ -1135,7 +1137,7 @@ function gi(e, t, n = Math.random) {
         _aw += Number(n.wert);
       }
     }
-    for (let [t, n] of awBoni(e)) (i.z(t, mitVorzeichen(n)), (_aw += n));
+    for (let [t, n] of awBoni(e).filter(([x]) => !(x === `Vorteil Flink` && r.beEff >= 5))) (i.z(t, mitVorzeichen(n)), (_aw += n));
     for (let [t, n] of effektZeilen(e, `aw`)) (i.z(`Effekt ${t}`, mitVorzeichen(n)), (_aw += n));
     let _rest = h - r.paBasis + r.beEff + r.wm.aw - _aw;
     (_rest && i.z(`nicht zugeordnet (bitte melden)`, mitVorzeichen(_rest)),
@@ -1391,10 +1393,12 @@ function gi(e, t, n = Math.random) {
     bew = u !== `FK` && e.kampf.kr.schritt > 0 && imKampf(e) && !reitet(e) && !aktionFrei(y.name) ? 4 : 0,
     nach4 = u !== `FK` && !bew && nachHandlung(e) && !aktionFrei(y.name) && !/^umgewandelte/.test(y.name ?? ``) && !umwandelnFrei(e, c?.w?.talent),
     zweit = u === `FK` ? zweiterSchuss(e, d) : null,
-    lage = [...(t.lage ?? []), ...(zweit ? [zweit] : []), ...(fkNach ? [[fkNach, -4]] : bew ? [[`Bewegen in dieser Kampfrunde (WdS S. 54)`, -4]] : nach4 ? [[`zweite Aktion nach einer längeren Handlung (WdS S. 54)`, -4]] : [])].reduce((z, [n, v]) => (i.z(n, mitVorzeichen(v)), z + v), 0);
-  u === `FK` && t.mod + y.erschw + w > h
+    lage = [...(t.lage ?? []), ...(u === `AT` && e.kampf.kr?.rausch === `Kampfrausch` && rauschMan ? [[`Kampfrausch: Manöver (WdH S. 254)`, 2]] : []), ...(zweit ? [zweit] : []), ...(fkNach ? [[fkNach, -4]] : bew ? [[`Bewegen in dieser Kampfrunde (WdS S. 54)`, -4]] : nach4 ? [[`zweite Aktion nach einer längeren Handlung (WdS S. 54)`, -4]] : [])].reduce((z, [n, v]) => (i.z(n, mitVorzeichen(v)), z + v), 0);
+  let fkLage = u === `FK` ? (zweit ? 4 : 0) + (fkNach ? 4 : 0) : 0;
+  // 1.169: auch zweiter Schuss und Nachladen zählen zu den Erschwernissen (WdS S. 93)
+  u === `FK` && t.mod + y.erschw + w + fkLage > h
     ? (i.z(
-        `Erschwernisse (${t.mod + y.erschw + w}) größer als FK-Wert (${h})`,
+        `Erschwernisse (${t.mod + y.erschw + w + fkLage}) größer als FK-Wert (${h})`,
         `daneben`,
       ),
       (D = {
@@ -1402,7 +1406,7 @@ function gi(e, t, n = Math.random) {
         wu: [],
         typ: 0,
         best: 0,
-        text: `AUTOMATISCH DANEBEN (Erschwernisse ${t.mod + y.erschw + w} > FK-Wert ${h})`,
+        text: `AUTOMATISCH DANEBEN (Erschwernisse ${t.mod + y.erschw + w + fkLage} > FK-Wert ${h})`,
       }))
     : ((zielwert = h - halb - t.mod - y.erschw - w - C - S + ee + te - re + E + lage),
       (D = li(
@@ -1437,13 +1441,15 @@ function gi(e, t, n = Math.random) {
       : D.typ === -1 && (ie = ` – ` + ui(oe === `FK` ? `FK` : `NK`, i, n, e, oe !== `FK` && !c?.w && /raufen|ringen/i.test(d)));
   let se = ``,
     ce = 0;
+  let t0 = e;
   if (u !== `FK` && regelAn(e, `AuKampf`)) {
-    let e = [];
-    ((y.schwierig || u === `AW`) &&
-      ((ce = 1), e.push(u === `AW` ? `Ausweichen` : y.name)),
-      r.beEff >= 3 &&
+    let e = [], frei = (u === `AW` && !b) || aktionFrei(y.name), grossSchild = u === `PA` && p === `Schild` && /groß|turm|sehr/i.test(t0.kampf.nebenName ?? ``);
+    // 1.169: freie Aktionen kosten nichts, freies Ausweichen genau 1 (WdS S. 83)
+    ((y.schwierig || u === `AW` || grossSchild) && !aktionFrei(y.name) &&
+      ((ce = 1), e.push(u === `AW` ? `Ausweichen` : y.schwierig ? y.name : `großer Schild`)),
+      !frei && r.beEff >= 3 &&
         ((ce += Math.floor(r.beEff / 3)), e.push(`BE ` + r.beEff)),
-      c && c.w.gewicht > r.eig.KK * 10 && (ce++, e.push(`schwere Waffe`)),
+      !frei && u !== `AW` && c && c.w.gewicht > r.eig.KK * 10 && (ce++, e.push(`schwere Waffe`)),
       ce && (se = ` – AuP −${ce} (${e.join(`, `)})`));
   }
   let amN = D.ok ? 0 : ansageMalus(e, y),
@@ -1472,7 +1478,8 @@ function gi(e, t, n = Math.random) {
         u === `FK` && l && imKampf(e) && ((e.kampf.fkm.zielen = 0), (e.kampf.kr.fk = (e.kampf.kr.fk || 0) + 1), fkLadezeit(e, l.w).n > 0 && e.kampf.fk.forEach((w) => w.id === l.w.id && (w.leer = !0))),
         awI && e.kampf.kr.ini != null && (e.kampf.kr.ini -= awI),
         (u === `PA` || u === `AW`) && D.ok && (y.mp || y.mpAT) && ((e.kampf.mpBonus = y.mp || y.mpAT), (e.kampf.mpNurAT = !y.mp)),
-        (e.kampf.ansageMalus = D.ok ? 0 : ansageMalus(e, y)),
+        // freies Ausweichen ist keine Aktion und hebt die Erschwernis nicht auf (WdS S. 59)
+        (u === `AW` && !b) || aktionFrei(y.name) || (e.kampf.ansageMalus = D.ok ? 0 : ansageMalus(e, y)),
         u === `FK` && l && munitionVorrat(l.w) !== null)
       ) {
         let t = e.kampf.fk.find((e) => e.id === l.w.id);
@@ -2116,7 +2123,10 @@ function Ni(e, t, n = Math.random) {
       e && ((f += e), i.z(`SF ` + n.name, mitVorzeichen(-e)));
     }
   let p = li(e, o - s - u - t.mod - d + f - sfBoni(e, r, `AT`, i), i, n, !1),
-    m = ``;
+    m = ``,
+    // Klammer, Schwitzkasten, Sprung, Sprungtritt und Wurf kosten Ausdauer, dazu je 3 BE (WdS S. 83)
+    wAup = regelAn(e, `AuKampf`) ? (/^(Klammer|Schwitzkasten|Sprung|Sprungtritt|Wurf)$/.test(l?.name ?? ``) ? 1 : 0) + Math.floor(r.beEff / 3) : 0;
+  wAup && (c += ` – AuP −${wAup}`);
   return (
     p.typ === 2 && t.art === `AT`
       ? (m = ` – KRITISCHER TREFFER: Gegner wehrt nur mit halbem PA-/Ausweichen-Wert ab; TP werden verdoppelt.`)
@@ -2139,6 +2149,7 @@ function Ni(e, t, n = Math.random) {
       aenderung: (e) => {
         p.typ === 2 && t.art === `PA` || aktionNehmen(e, t.art === `PA` ? `pa` : `at`);
         t.art === `AT` && rauschAusdauer(e);
+        wAup && (J(e, `aup`, -wAup), (e.kampf.kr.aup += wAup));
         mpb && ((e.kampf.mpBonus = 0), (e.kampf.mpNurAT = !1));
         e.kampf.ansageMalus = p.ok ? 0 : u ? ansageMalus(e, { name: l.name, erschw: u + l.erschw }) : 0;
         bgn && e.magie.blutgeist?.einmal && Object.assign(e.magie.blutgeist, { at: 0, pa: 0, einmal: !1 });

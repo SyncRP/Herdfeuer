@@ -2568,3 +2568,37 @@ test('1.168: Zustand nennt Auslöser und Ende; ausgeschaltete Regeln wirken nich
   assert.deepEqual(r.reitet, ['fuss', '']);
   assert.deepEqual(r.at, [[true, true, true, false], [true, false, false, false], [false, false, false, true], [false, false, false, false]]);
 });
+
+test('1.169: Prüfung vom 31.12. – Rausch, freie Aktionen, Reiten, Orientieren, Begleiter und Gegner nach den Regeln der Runde', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, o = {}, neu = () => {
+      const h = JSON.parse(localStorage.getItem('dsa41.helden.v1'))[0];
+      for (const k of Object.keys(h.eig)) h.eig[k].start = 14;
+      for (const k of Object.keys(h.opt)) h.opt[k] = true;
+      h.vn = {}; h.sf = {}; h.wunden = h.wunden.map(() => 0); h.kampf.effekte = []; h.energie = { lep: null, aup: null, asp: null, kap: null }; h.erschoepfung = 0;
+      h.kampf.talente = { Schwerter: { taw: 10, at: 12 } }; h.kampf.nk = [{ id: 'w', name: 'Langschwert', talent: 'Schwerter', tp: '1W6+4', tpkk: '11/4', ini: 0, wmAt: 0, wmPa: 0, dk: 'N', gewicht: 80 }]; h.kampf.waffe = 'w'; h.kampf.neben = 'keine';
+      return h;
+    }, sum = (e) => e.schritte.map((s) => `${s.text} ${s.wert}`).join(' | ');
+    // Kampfrausch: +2 auf Manöver wirkt, Überanstrengung nicht
+    let h = neu(), ziel = (x) => Number(x.schritte.find((s) => /Zielwert/.test(s.text))?.wert);
+    const opt = { art: 'AT', waffeId: 'w', talent: 'Schwerter', mod: 0, man: 2, p: { x: 2 }, sf: {}, aw: { art: 1, fk: 0, nah: false } };
+    const a = H.kampfProbe(h, opt, () => 0.5); h.kampf.kr.rausch = 'Kampfrausch'; const b = H.kampfProbe(h, opt, () => 0.5);
+    o.rausch = [ziel(b) - ziel(a), /nicht zugeordnet/.test(sum(b))];
+    h.erschoepfung = 30; o.ueber = H.berechneWerte(h).ueberanstrengung;
+    // misslungene Ansage bleibt nach freiem Ausweichen
+    h = neu(); h.kampf.ansageMalus = 4; h.kampf.kr.ini = 10; H.kampfProbe(h, { ...opt, art: 'AW', man: 0 }, () => 0.9).aenderung(h); o.malus = h.kampf.ansageMalus;
+    // Reiten mit Schild +4, ohne Regel „Pferd“ nichts
+    h = neu(); h.kampf.reitet = 'fuss'; const z = { z() {} }, ohne = H.Ii(h, 0, z); h.kampf.neben = 'Schild'; o.reiten = H.Ii(h, 0, z) - ohne;
+    // Orientieren: Klingentänzer +12
+    h = neu(); h.sf.Aufmerksamkeit = true; h.kampf.kr.ini = 5; const i1 = H.orientieren(h, () => 0.1); i1.aenderung(h); const n1 = h.kampf.kr.ini; h = neu(); h.sf.Aufmerksamkeit = true; h.sf.Klingentänzer = true; h.kampf.kr.ini = 5; H.orientieren(h, () => 0.1).aenderung(h); o.orient = h.kampf.kr.ini - n1;
+    // Gegner ohne Wunden, wenn die Regel aus ist
+    const g = { name: 'X', lep: 30, lepMax: 30, ws: 5, wr: 'held', rs: 0, pa: 10, wunden: 1 };
+    H.gegnerWundenRegel(false); o.wAus = [H.trefferAuf(g, { tp: 12 }).wunden, H.wundAbzug(g)]; H.gegnerWundenRegel(true); o.wAn = [H.trefferAuf(g, { tp: 12 }).wunden > 0, H.wundAbzug(g)];
+    o.hohe = [{ hohe: true }, {}].map((x) => Number(H.gegnerAbwehr({ ...g, wunden: 0, ini: 25 }, x, () => 0.5).schritte.find((s) => /Zielwert/.test(s.text)).wert));
+    o.art = [{ mods: { gat: -4 } }, { mods: { at: -1 } }, { mods: { KK: 2, GE: -1 } }, { mods: {} }].map(H.effektArt);
+    const n = H.partyNorm({ mitglieder: { a: { held: 'Alrik' }, b: { held: 'Alrik' } } }); o.namen = [n.mitglieder.a.held, n.mitglieder.b.held, H.partyNorm(n).mitglieder.b.held];
+    o.prot = H.sitzungsEreignisse({ mitglieder: { a: { held: 'Alrik' } }, aktionen: { a: { 1: { art: 'angriff' } } } }, { mitglieder: { a: { held: 'Alrik' } }, aktionen: { a: { 1: { art: 'schaden', tp: 6 } } } });
+    return o;
+  });
+  assert.deepEqual(r, { rausch: [3, false], ueber: 0, malus: 4, reiten: 4, orient: 6, wAus: [0, 0], wAn: [true, 2], hohe: [11, 10], art: ['gut', 'schlecht', 'misch', ''], namen: ['Alrik', 'Alrik (2)', 'Alrik (2)'], prot: ['Treffer an Alrik: 6 TP'] });
+});

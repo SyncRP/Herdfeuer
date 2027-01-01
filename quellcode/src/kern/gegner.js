@@ -1,12 +1,16 @@
 // Herdfeuer – Rechenkern: Gegner des Meisters (seit 1.142): Attacke, Schaden, Abwehr, Fähigkeiten, Zauber
 import { WESEN } from '../daten/bestiarium.js';
-import { _i } from './kampf.js';
+import { _i, Jr as hoheIni } from './kampf.js';
 import { RechenSchritte, Y, mitVorzeichen } from './proben.js';
 import { zauberDaten } from './werte.js';
 import { gegnerTrefferWunden, wesenKampfwert, wesenTp, wesenZahl } from './wesen.js';
 
 const zahl = (v) => (v == null || v === `` || !Number.isFinite(Number(v)) ? null : Number(v));
-export const wundAbzug = (g) => 2 * (g?.wunden || 0);
+/** 1.169: optionale Regel „Wunden“ der Runde gilt auch für Gegner und Begleiter */
+let wundenAn = !0;
+export const gegnerWundenRegel = (an) => void (wundenAn = an !== !1);
+export const gegnerWundenAn = () => wundenAn;
+export const wundAbzug = (g) => (wundenAn ? 2 * (g?.wunden || 0) : 0);
 // 1.143: Wirkungen von Zaubern auf Gegnern: { id, name, at, pa, fk, ini, rs, rest } – rest in Kampfrunden
 export const gegnerEffekt = (g, k) => Object.values(g?.effekte ?? {}).reduce((s, x) => s + (Number(x?.[k]) || 0), 0);
 export const gegnerRS = (g) => Math.max(0, (Number(g?.rs) || 0) + gegnerEffekt(g, `rs`));
@@ -22,9 +26,9 @@ export function trefferAuf(g, { tp, sp = !1, tpA = !1, krit = !1, fern = !1, erz
     // TP(A) gehen voll gegen die Ausdauer, zur Hälfte gegen die LeP (WdS S. 57)
     schaden = tpA ? Math.round(roh / 2) : roh,
     // Erz verwundet schon 2 SP früher (LC S. 123), Pfeile, Stich und Todesstoß senken die Wundschwelle um 2
-    w = keineWunde || (g.wr === `keine`) ? 0 : gegnerTrefferWunden(g, schaden + (tpA ? -2 : 0) + (erz && schaden > 0 ? 2 : 0) - (schaden > 0 ? ws : 0), fern || (wPlus > 0 && g.wr === `tier`));
+    w = !wundenAn || keineWunde || g.wr === `keine` ? 0 : gegnerTrefferWunden(g, schaden + (tpA ? -2 : 0) + (erz && schaden > 0 ? 2 : 0) - (schaden > 0 ? ws : 0), fern || (wPlus > 0 && g.wr === `tier`));
   krit && w > 0 && w++;
-  !keineWunde && g.wr !== `keine` && roh > 0 && (w += wPlus);
+  wundenAn && !keineWunde && g.wr !== `keine` && roh > 0 && (w += wPlus);
   let lep = (g.lep ?? g.lepMax) - schaden,
     aupMax = gegnerAupMax(g),
     aup = tpA && aupMax ? Math.max(0, (g.aup ?? aupMax) - roh) : null;
@@ -271,7 +275,7 @@ export function gegnerSchaden(ausdruck, { krit = !1, plus = 0, halbiert = !1 } =
   return { tp, txt: l.txt, wuerfel: l.wuerfel ?? [], schritte: s.schritte };
 }
 /** Parade eines Gegners; „halb“ nach einer 1 des Helden. */
-export function gegnerAbwehr(g, { mod = 0, halb = !1, art = `PA`, lage = [], le = !0, glueck = !0 } = {}, rnd = Math.random) {
+export function gegnerAbwehr(g, { mod = 0, halb = !1, art = `PA`, lage = [], le = !0, glueck = !0, hohe = !1 } = {}, rnd = Math.random) {
   let s = new RechenSchritte(),
     pa = zahl(g.pa) ?? 0,
     wu = wundAbzug(g),
@@ -288,7 +292,10 @@ export function gegnerAbwehr(g, { mod = 0, halb = !1, art = `PA`, lage = [], le 
   lz && s.z(`Niedrige LeP`, mitVorzeichen(-lz));
   ma && s.z(`misslungene Ansage davor (WdS S. 59)`, mitVorzeichen(-ma));
   lage.forEach(([t, v]) => s.z(t, mitVorzeichen(v)));
-  let r = w20Wurf(basis - wu + eff - lz - ma + li - mod, s, rnd, glueck);
+  // optionale Regel „Hohe Initiative“ (WdS S. 78)
+  let hi = hohe ? hoheIni(g.ini) : 0;
+  hi && s.z(`Hohe Initiative (INI ${g.ini})`, mitVorzeichen(hi));
+  let r = w20Wurf(hi + basis - wu + eff - lz - ma + li - mod, s, rnd, glueck);
   return { ...r, titel: `${g.name}: ${art === `AW` ? `Ausweichen` : `Parade`}`, text: r.krit ? `GLÜCKLICHE PARADE` : r.patzer ? `PATZER!` : r.ok ? `ABGEWEHRT (Wurf ${r.w})` : `NICHT ABGEWEHRT (Wurf ${r.w})`, wuerfel: [{ w: r.w }, ...(r.w2 != null ? [{ w: r.w2 }] : [])], schritte: s.schritte };
 }
 /** 1.158: Ein Gegner bindet die Waffe des Helden (WdS S. 67f.): Zuschlag auf die Parade und Gesamt-Ansage danach */

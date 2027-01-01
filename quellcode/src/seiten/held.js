@@ -1,3 +1,4 @@
+import { effektRahmen } from '../kern/zustand.js';
 import { anz } from '../kern/text.js';
 import { kulturGewaehlt, professionName } from '../kern/werte.js';
 import { kulturVon, kulturOffen, istWanderer } from '../kern/werte.js';
@@ -843,7 +844,7 @@ function Jo(e, t, n = Math.random) {
   // 1.64: alle gewürfelten Würfel anzeigen (LeP-W6, KO-W20, AsP-W6, IN-W20)
   let wl = [{ w: f, s: 6, lbl: `LeP 1W6` }];
   let p = Y(20, n),
-    m = i.eig.KO + o - (c ? 2 : 0) - verw;
+    m = i.probe.KO + o - (c ? 2 : 0) - verw;
   wl.push({ w: p, eig: `KO`, lbl: `KO-Probe` });
   (a.z(
     `KO-Probe (${p} gegen ${m}${o || c || verw ? `, mit Vor-/Nachteil` : ``})`,
@@ -881,8 +882,8 @@ function Jo(e, t, n = Math.random) {
       arB && a.z(arB > 0 ? `Astrale Regeneration: IN-Probe erleichtert (WdH S. 247)` : `Astraler Block: IN-Probe erschwert`, mitVorzeichen(arB)),
       verw && a.z(`Verwöhnt, ohne Bett: IN-Probe erschwert`, mitVorzeichen(-verw)),
       inBonus - arB + verw && a.z(schlafk ? `Schlafkunde: IN-Probe erleichtert` : `Meditationskammer: IN-Probe erleichtert`, `+${inBonus - arB + verw}`),
-      a.z(`IN-Probe (${p} gegen ${i.eig.IN + inBonus})`, p <= i.eig.IN + inBonus ? `+1` : `0`),
-      p <= i.eig.IN + inBonus ? e++ : verw && (a.z(`Verwöhnt: Probe misslungen`, `−1`), e--),
+      a.z(`IN-Probe (${p} gegen ${i.probe.IN + inBonus})`, p <= i.probe.IN + inBonus ? `+1` : `0`),
+      p <= i.probe.IN + inBonus ? e++ : verw && (a.z(`Verwöhnt: Probe misslungen`, `−1`), e--),
       s && (a.z(s > 0 ? `Astrale Regeneration` : `Astrale Regeneration / Astraler Block`, mitVorzeichen(s)), (e += s)));
     let _best = null;
     for (let t of Object.keys(r.sf)) {
@@ -972,8 +973,8 @@ function Yo(e, t = Math.random) {
   i.z(`3W6 (${a.join(`+`)})`, o);
   let s = Y(20, t);
   return (
-    i.z(`KO-Probe (${s} gegen ${r.eig.KO})`, s <= r.eig.KO ? `+6` : `0`),
-    s <= r.eig.KO && (o += 6),
+    i.z(`KO-Probe (${s} gegen ${r.probe.KO})`, s <= r.probe.KO ? `+6` : `0`),
+    s <= r.probe.KO && (o += 6),
     J(n, `aup`, o, !0),
     {
       erg: {
@@ -3045,9 +3046,9 @@ function gc() {
                 class: `chip`,
                 onClick: () => mc(`basis`, t),
                 children: [
-                  t === `mr` ? `MR` : t.slice(0, 2).toUpperCase() + `P`,
-                  ` +`,
-                  e.zukauf[t],
+                  t === `mr` ? `MR` : { lep: `LeP`, aup: `AuP`, asp: `AsP`, kap: `KaP` }[t] ?? t,
+                  ` `,
+                  mitVorzeichen(e.zukauf[t]),
                 ],
               },
               t,
@@ -3199,7 +3200,7 @@ function _c() {
             return (e(n), n);
           })
         : heldAendern((t) => e(t.verw.inventar.find((e) => e.id === r))),
-    _ = n.inventar.reduce((e, t) => e + t.anzahl * t.gewicht, 0),
+    _ = n.inventar.reduce((e, t) => e + (Number(t.anzahl) || 0) * (Number(t.gewicht) || 0), 0),
     v = n.inventar.reduce((e, t) => e + t.anzahl * t.wert, 0),
     y = Vo(n.geld),
     b = () => {
@@ -3286,7 +3287,7 @@ function _c() {
             style: `margin-top:10px`,
             children: [
               jsx(`button`, {
-                class: `btn kachel`,
+                class: `btn ton kachel`,
                 onClick: () => {
                   (o(`ein`), m(``), u(1), f(``));
                 },
@@ -5084,7 +5085,7 @@ function wc() {
             jsx(
               `div`,
               {
-                class: `item` + (e.aktiv ? `` : ` off`),
+                class: `item` + (e.aktiv ? effektRahmen(e) : ` off`),
                 children: [
                   jsx(`button`, {
                     class: `grow`,

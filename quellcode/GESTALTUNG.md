@@ -4,9 +4,9 @@ Ziel: Wer die App zum ersten Mal öffnet, findet alles ohne Hilfe. Gleiches sieh
 `tests/gestaltung.test.mjs` prüft die Regeln, die sich automatisch prüfen lassen.
 
 ## Aufbau
-- **Kopfzeile**: links Bild und Name (Held oder Party wechseln), rechts die Werkzeuge: letzter Wurf, Notizen, Sicherung, ab 940 px „Mehr“ (`KopfKnopf`). Neue Werkzeuge kommen dorthin.
+- **Kopfzeile**: links Bild und Name (Held oder Party wechseln), rechts die Werkzeuge: letzter Wurf, Notizen, Sicherung, „Mehr“ (`KopfKnopf`). Neue Werkzeuge kommen dorthin.
 - **Nichts schwebt über dem Inhalt.** Keine schwebenden Knöpfe. Ausnahmen: die Leiste mit dem letzten Wurf, die sich nach 8 s in die Kopfzeile zurückzieht, und ein verkleinertes Bild des Meisters.
-- **Untere Leiste**: höchstens fünf bis sechs Hauptbereiche plus „Mehr“. Der Bereich wird dort markiert und bekommt deshalb beim Spieler keine eigene Überschrift.
+- **Untere Leiste**: höchstens sieben Hauptbereiche, „Mehr“ steht oben. Der Bereich wird dort markiert und bekommt deshalb beim Spieler keine eigene Überschrift.
 - **„Mehr“**: Gruppen Held/Am Spieltisch, Runde, Einstellungen. Jeder Punkt hat eine zweite Zeile, die sagt, was darin steckt (`MenueText`, `SICHT_WAS`). Jede Seite gibt es genau einmal im Menü.
 - **Unterseiten** beginnen immer mit `SeitenKopf` (Zurück-Pfeil und Titel in einer Zeile). Der Titel heißt wie der Menüpunkt. Pfeil und Zurück-Taste führen dorthin, wo man vorher war (`useTiefe`), auf dem Menüpunkt „Mehr“ steht so lange die Markierung.
 - **Fenster** (`Sheet`): Titel `h3`, Inhalt, Hauptknopf unten. Bei langen Fenstern bleibt er mit `sheet-fuss` sichtbar. Fenster liegen immer oben, auch über der Vollbildkarte; Vollbild und Fenster hängen an Zurück-Taste und Escape (`sheetZurueck`).
@@ -47,7 +47,7 @@ Ziel: Wer die App zum ersten Mal öffnet, findet alles ohne Hilfe. Gleiches sieh
 - Kopfzeile und Inhalt haben denselben Rand: `--rand`. Nichts in der Kopfzeile bekommt einen eigenen Abstand.
 - Was oben ausgelöst wird, öffnet am PC oben: Heldenwahl unter dem Namen (`Sheet` mit `art: 'unter-name'`), letzter Wurf unter „Wurf“.
 - Knöpfe der Kopfzeile verschwinden beim Anklicken nicht; offen heißt Goldton (`KopfKnopf` mit `an`).
-- Freie und gesamte AP stehen immer unter dem Heldennamen.
+- Freie und gesamte AP stehen nur auf der Seite Charakter, als Feld links vor den Reitern (`.char-ap`); es bleibt beim Scrollen sichtbar.
 
 ## Kopfzeile und Meldungen (seit 1.168)
 
@@ -56,3 +56,6 @@ Ziel: Wer die App zum ersten Mal öffnet, findet alles ohne Hilfe. Gleiches sieh
 - Ein Zustand ist ein Knopf und nennt in der Pille Auslöser und Ende (`kern/zustand.js`).
 - Der Punkt an einem Reiter heißt „neu“ und verschwindet, sobald man die Seite gesehen hat.
 - Schaltet eine optionale Regel etwas ab, verschwinden auch ihre Felder, Spalten und Hinweise (`regelAn`, in der Party `partyRegel`).
+- Fußnote (`Fussnote`, Version und Fanprojekt) unter jeder Seite und auf dem Startbildschirm; in mehreren Spalten einmal, links.
+- Zustände und Effekte: grüner Rahmen nur Boni, roter nur Mali, beide Farben bei gemischter Wirkung (`effektRahmen`). Grün heißt hier „Bonus“, nicht „gewählt“.
+- Ansehen zusätzlich bei 839×412, 1920 und 2546 px.

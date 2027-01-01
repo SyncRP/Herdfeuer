@@ -4,8 +4,8 @@ import { kulturName, professionName } from '../kern/werte.js';
 // Herdfeuer – Oberfläche: status (seit 1.93.4 aus app.js ausgelagert)
 import { Q } from './held.js';
 import { ritualLernAP } from '../kern/werte.js';
-import { zeigeMeldung } from '../app.js';
-import { effektGrund, zustandGrund } from '../kern/zustand.js';
+import { zahlKurz, zeigeMeldung } from '../app.js';
+import { effektGrund, effektRahmen, zustandGrund, zustandRahmen } from '../kern/zustand.js';
 import { ZielSenden } from './zielsenden.js';
 import { mz } from '../zeichen.js';
 import { EFFEKT_KATALOG } from '../daten/effektkatalog.js';
@@ -446,7 +446,7 @@ function WundenKarte() {
                             color: c(e.wunden[n]),
                           },
                           onClick: () => r(n),
-                          "aria-label": `${t}: ${e.wunden[n]} Wunden`,
+                          "aria-label": `${t}: ${anz(e.wunden[n], `Wunde`, `Wunden`)}`,
                           children: n === 7 ? [jsx(`span`, { children: `Ohne Trefferzone` }), e.wunden[n] > 0 && jsx(`b`, { children: e.wunden[n] })] : e.wunden[n] || ``,
                         },
                         n,
@@ -849,7 +849,7 @@ function IcFigur() {
                       color: s(e.wunden[n]),
                     },
                     onClick: () => r(n),
-                    "aria-label": `${t}: ${e.wunden[n]} Wunden`,
+                    "aria-label": `${t}: ${anz(e.wunden[n], `Wunde`, `Wunden`)}`,
                     children: n === 7 ? [jsx(`span`, { children: `Ohne Trefferzone` }), e.wunden[n] > 0 && jsx(`b`, { children: e.wunden[n] })] : e.wunden[n] || ``,
                   },
                   n,
@@ -1001,11 +1001,11 @@ function HudZustand({ kopf: e = !0, onErholung: _erhOeffnen }) {
                     !(i.startsWith(`in Ordnung`) && (a.length || effektListe(t).length)) &&
                       (i.startsWith(`in Ordnung`)
                         ? jsx(`span`, { class: `chip gut`, children: i })
-                        : jsx(`button`, { type: `button`, class: `chip warn chip-knopf`, onClick: () => grund(zustandGrund(t, n, i)), children: i })),
+                        : jsx(`button`, { type: `button`, class: `chip chip-knopf` + zustandRahmen(i), onClick: () => grund(zustandGrund(t, n, i)), children: i })),
                     effektListe(t).map((x) =>
                       jsx(`button`, {
                         type: `button`,
-                        class: `chip eff-chip chip-knopf`,
+                        class: `chip eff-chip chip-knopf` + effektRahmen(x),
                         onClick: () => grund(effektGrund(x)),
                         title: [x.quelle, effektKurz(x)].filter(Boolean).join(` · `),
                         children: [x.name, x.rest > 0 && x.einheit && x.einheit !== `Tage` ? jsx(`small`, { children: [` · ${x.rest} ${x.einheit}`] }) : null, effektKurz(x) ? jsx(`small`, { children: [` (${effektKurz(x)})`] }) : null],
@@ -1016,7 +1016,7 @@ function HudZustand({ kopf: e = !0, onErholung: _erhOeffnen }) {
                         ? jsx(
                             `button`,
                             {
-                              class: `chip warn chip-knopf`,
+                              class: `chip chip-knopf rahmen-schlecht`,
                               "aria-label": `${e} – Auswirkungen anzeigen`,
                               onClick: () => setWundSheet(!0),
                               children: [e, mz(` ›`)],
@@ -1027,7 +1027,7 @@ function HudZustand({ kopf: e = !0, onErholung: _erhOeffnen }) {
                             `button`,
                             {
                               type: `button`,
-                              class: `chip warn chip-knopf`,
+                              class: `chip chip-knopf` + zustandRahmen(e),
                               onClick: () => grund(zustandGrund(t, n, e)),
                               children: e,
                             },
@@ -1123,7 +1123,7 @@ function HudWerte() {
     pw = p.filter(([k]) => (istFK ? k !== `AT` && k !== `PA` : k !== `FK`)),
     m = [
       [`RS`, ruestungWerte(e.kampf, regelAn(e, `Zonen`)).grs],
-      [`WS`, String(t.ws).replace(`.`, `,`)],
+      ...(regelAn(e, `Wunden`) ? [[`WS`, String(t.ws).replace(`.`, `,`)]] : []),
       [`MR`, t.mr],
       [`GS`, t.gs],
       [`BE`, t.beEff],
@@ -1441,7 +1441,7 @@ function KampfwerteKarte() {
       [`FK`, o?.fk ?? t.fkBasis],
       [`Ausw.`, t.ausweichen],
       [`RS`, ruestungWerte(e.kampf, regelAn(e, `Zonen`)).grs],
-      [`WS`, String(t.ws).replace(`.`, `,`)],
+      ...(regelAn(e, `Wunden`) ? [[`WS`, String(t.ws).replace(`.`, `,`)]] : []),
       [`MR`, t.mr],
     ];
   let [_ir, _sir] = useState(null),
@@ -2260,12 +2260,20 @@ function il() {
     _setRt = (e) => {
       (_setRtS(e),
         localStorage.setItem(`dsa41.heldreiter`, e),
-        window.scrollTo(0, 0));
+        window.scrollTo(0, 0),
+        // am PC rollt die Spalte, nicht das Fenster
+        kopfRef.current?.closest(`.m-spalte`)?.scrollTo(0, 0));
     },
+    kopfRef = useRef(null),
     e = aktHeld.value,
     t = heldWerte.value,
     [n, r] = useState(``),
     i = () => r(``);
+  // der gewählte Reiter bleibt in der wischbaren Leiste sichtbar
+  useEffect(() => {
+    let l = kopfRef.current?.querySelector(`.char-reiter`), b = l?.querySelector(`button.on`);
+    b && (l.scrollLeft = b.offsetLeft - l.offsetLeft - 24);
+  }, [_rt]);
   // 1.154: von Hand geänderte AP stehen einmal im Protokoll und lassen sich zurücknehmen
   useEffect(() => {
     if (n !== `ap` || !aktHeld.value) return;
@@ -2280,7 +2288,10 @@ function il() {
   }, [n]);
   return jsx(Fragment, {
     children: [
-      jsx(`div`, {
+      jsx(`div`, { ref: kopfRef, class: `char-kopf`, children: [
+        // 1.169: freie und gesamte AP stehen nur hier und bleiben beim Scrollen sichtbar
+        jsx(`button`, { type: `button`, class: `char-ap`, "aria-label": `${t.apFrei} Abenteuerpunkte frei von ${e.ap.gesamt}`, onClick: () => _setRt(`ap`), children: [jsx(`b`, { children: zahlKurz(t.apFrei) }), jsx(`span`, { children: [`von `, zahlKurz(e.ap.gesamt), ` AP`] })] }),
+        jsx(`div`, {
         class: `char-reiter`,
         children: jsx(G, {
           value: _rt,
@@ -2293,7 +2304,7 @@ function il() {
           ],
           onChange: _setRt,
         }),
-      }),
+      })] }),
       _rt === `ueb` &&
         jsx(Fragment, {
           children: [
@@ -2405,7 +2416,7 @@ function il() {
             jsx(Klappkarte, {
               id: `held.ap`,
               titel: `Abenteuerpunkte`,
-              info: `${t.apFrei} frei von ${e.ap.gesamt}`,
+              info: `${zahlKurz(t.apFrei)} frei von ${zahlKurz(e.ap.gesamt)}`,
               aktion: jsx(rl, {
                 onClick: () => r(`ap`),
               }),
@@ -2414,15 +2425,15 @@ function il() {
                 children: [
                   jsx(nl, {
                     k: `AP gesamt`,
-                    v: e.ap.gesamt,
+                    v: zahlKurz(e.ap.gesamt),
                   }),
                   jsx(nl, {
                     k: `ausgegeben`,
-                    v: e.ap.ausgegeben,
+                    v: zahlKurz(e.ap.ausgegeben),
                   }),
                   jsx(nl, {
                     k: `frei`,
-                    v: t.apFrei,
+                    v: zahlKurz(t.apFrei),
                   }),
                 ],
               }),
@@ -3743,6 +3754,8 @@ function pl() {
                   r.rkw !== null &&
                     jsx(`button`, {
                       class: `btn ton grow`,
+                      // erst mit Tradition, sonst verschwindet der leere Eintrag beim Schließen
+                      disabled: r.name === `Ritualkenntnis ()`,
                       onClick: () => {
                         let e = r.id;
                         (sheetSchliessen(), setTimeout(() => mc(`rk`, e), 50));

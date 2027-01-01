@@ -582,7 +582,7 @@ function Em() {
               }),
               ` eingeladen`,
               firebaseKonfig.value ? ` – der Server ist schon eingetragen` : ``,
-              `. Lege zuerst deinen Helden an; danach trittst du im Mehr → Party bei.`,
+              `. Lege zuerst deinen Helden an; danach trittst du unter Mehr → Party bei.`,
             ],
           })
         : jsx(Fragment, {

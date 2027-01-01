@@ -105,7 +105,8 @@ function KampfStart({ mit, k, fertig }) {
     !uzAuf && jsx(Q, { l: `Überzahl (+ Helden, − Gegner)`, v: ueberzahl, set: setUeberzahl, min: -6, max: 6 }),
     ids.length > 1 && jsx(Wl, { t: `Überzahl je Held festlegen`, children: jsx(SchalterFeld, { checked: uzAuf, onChange: setUzAuf, label: `Überzahl je Held` }) }),
     uzAuf && ids.filter((i) => helden[i] !== `nicht`).map((i) => jsx(Q, { l: `Überzahl bei ${mit[i].held}`, v: uz[i] ?? ueberzahl, set: (n) => setUz({ ...uz, [i]: n }), min: -6, max: 6 }, i)),
-    jsx(`button`, { class: `btn block sheet-fuss`, style: `margin-top:14px`, onClick: sende, children: k?.aktiv ? `Bedingungen übernehmen` : `Kampf starten` }),
+    !k?.aktiv && !ids.some((i) => helden[i] !== `nicht`) && !Object.keys(k?.gegner ?? {}).length && jsx(`div`, { class: `hinweis`, children: `Es ist noch niemand dabei: Füge Gegner hinzu oder lade Spieler ein.` }),
+    jsx(`button`, { class: `btn block sheet-fuss`, style: `margin-top:14px`, disabled: !k?.aktiv && !ids.some((i) => helden[i] !== `nicht`) && !Object.keys(k?.gegner ?? {}).length, onClick: sende, children: k?.aktiv ? `Bedingungen übernehmen` : `Kampf starten` }),
   ] });
 }
 
@@ -262,7 +263,7 @@ function HeldAngriff({ h, id, a, k }) {
     endwert = (art) => (a.halb ? Math.round((art === `AW` ? aw : pa) / 2) : art === `AW` ? aw : pa) - wundAbzug(g) + gegnerEffekt(g, `pa`) - (leRegel() ? lepAbzug(g) : 0) - (g.malus || 0) + lageFuer(art).reduce((z, [, v]) => z + v, 0) - (bind && art === `PA` ? mod - (a.finte || 0) + (a.zonePA || 0) + gegnerBinden(Math.max(a.ansage || 0, a.finte || 0), bind).mod : mod),
     abwehren = (art) => {
       let b = bind && art === `PA` ? gegnerBinden(Math.max(a.ansage || 0, a.finte || 0), bind) : null,
-        r = art === `keine` ? null : gegnerAbwehr({ ...g, pa: art === `AW` ? aw : pa }, { mod: b ? mod - (a.finte || 0) + (a.zonePA || 0) + b.mod : mod, halb: !!a.halb, art, le: leRegel(), glueck: partyRegel(`Glueck`), lage: lageFuer(art) });
+        r = art === `keine` ? null : gegnerAbwehr({ ...g, pa: art === `AW` ? aw : pa }, { mod: b ? mod - (a.finte || 0) + (a.zonePA || 0) + b.mod : mod, halb: !!a.halb, art, hohe: partyRegel(`HoheINI`), le: leRegel(), glueck: partyRegel(`Glueck`), lage: lageFuer(art) });
       setErg(r);
       art === `keine` || aktionMerken(a.ziel, `pa`);
       b && r.ok && b.gesamt > 0 && (gegnerAendern(a.ziel, (x) => ({ ...x, bind: { h, n: b.gesamt } })).catch(meldeFehler), zeigeMeldung(`Waffe gebunden: die nächste Attacke von ${g.name} auf ${a.von} ist um ${b.gesamt} erleichtert, die Abwehr dagegen um ${b.gesamt} erschwert`, !1));
@@ -525,12 +526,12 @@ function GegnerAktion({ id, g, mit: helden, k, onTreffer }) {
       ] }),
     ] }),
     reiter === `pa` && jsx(Fragment, { children: [
-      jsx(Wl, { t: `Glückliche Attacke des Helden`, s: `Abwehr nur mit halbem Wert`, children: jsx(SchalterFeld, { checked: halb, onChange: setHalb, label: `halber Wert` }) }),
+      partyRegel(`Glueck`) && jsx(Wl, { t: `Glückliche Attacke des Helden`, s: `Abwehr nur mit halbem Wert`, children: jsx(SchalterFeld, { checked: halb, onChange: setHalb, label: `halber Wert` }) }),
       jsx(ModWahl, { value: mod, onChange: setMod }),
       [...(gegnerEffekt(g, `pa`) ? [[`Zauberwirkung`, gegnerEffekt(g, `pa`)]] : []), ...lageWehr(`PA`), ...(liegt(g) ? [[`liegt am Boden, kein Ausweichen möglich`, null]] : [])].map(([t, v]) => jsx(`div`, { class: `small muted`, children: v == null ? t : `${t}: ${vz(v)}` }, t)),
       jsx(`div`, { class: `row angriff-knoepfe`, style: `margin-top:14px`, children: [
-        jsx(`button`, { class: `btn`, onClick: () => (aktionMerken(id, `pa`), setErg(gegnerAbwehr(g, { mod, halb, le: leRegel(), glueck: partyRegel(`Glueck`), lage: lageWehr(`PA`) }))), children: erg ? `Noch einmal (PA ${g.pa ?? 0})` : `Parade würfeln (PA ${g.pa ?? 0})` }),
-        jsx(`button`, { class: `btn ton`, disabled: liegt(g), onClick: () => (aktionMerken(id, `pa`), setErg(gegnerAbwehr({ ...g, pa: gegnerAusweichen(g).wert }, { mod, halb, art: `AW`, le: leRegel(), glueck: partyRegel(`Glueck`), lage: lageWehr(`AW`) }))), children: `Ausweichen (${gegnerAusweichen(g).wert})` }),
+        jsx(`button`, { class: `btn`, onClick: () => (aktionMerken(id, `pa`), setErg(gegnerAbwehr(g, { mod, halb, hohe: partyRegel(`HoheINI`), le: leRegel(), glueck: partyRegel(`Glueck`), lage: lageWehr(`PA`) }))), children: erg ? `Noch einmal (PA ${g.pa ?? 0})` : `Parade würfeln (PA ${g.pa ?? 0})` }),
+        jsx(`button`, { class: `btn ton`, disabled: liegt(g), onClick: () => (aktionMerken(id, `pa`), setErg(gegnerAbwehr({ ...g, pa: gegnerAusweichen(g).wert }, { mod, halb, art: `AW`, hohe: partyRegel(`HoheINI`), le: leRegel(), glueck: partyRegel(`Glueck`), lage: lageWehr(`AW`) }))), children: `Ausweichen (${gegnerAusweichen(g).wert})` }),
       ] }),
       erg && jsx(WurfErgebnis, { e: erg }),
       erg && !erg.ok && jsx(`button`, { class: `btn block`, style: `margin-top:12px`, onClick: onTreffer, children: `Treffer eintragen` }),
@@ -800,7 +801,7 @@ function KampfAbfragen() {
     },
     beglWehr = (id, a) => {
       let b = (h.begleiter ?? []).find((x) => x.id === a.begl),
-        r = b && gegnerAbwehr(begleiterGegner(b), { mod: a.finte || 0, halb: !!a.halb, glueck: partyRegel(`Glueck`) });
+        r = b && gegnerAbwehr(begleiterGegner(b), { mod: a.finte || 0, halb: !!a.halb, le: leRegel(), hohe: partyRegel(`HoheINI`), glueck: partyRegel(`Glueck`) });
       if (!r) return antwort(id, { art: `keine`, ok: !1, text: `keine Abwehr` });
       (setWehr(r), (letzterWurf.value = r), antwort(id, { art: `PA`, ok: !!r.ok, text: `Parade: ${r.text}`.slice(0, 160) }));
     },
