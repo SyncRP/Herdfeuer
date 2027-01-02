@@ -113,14 +113,14 @@ test('Meister zieht den Spielermarker und setzt einen Gegner', async () => {
   await feldTippen(M, 13, 9); // ein Feld weiter
   await warteBis(async () => (await party(`kartemarker/${heldId}`))?.c === 13, 'Marker auf 13,9');
   await M.page.getByText('Alrik Testmann: 1 Schritt').waitFor();
-  await feldTippen(M, 10, 10); // leeres Feld ohne Auswahl: nichts entsteht
+  await feldTippen(M, 12, 7); // leeres Feld ohne Auswahl: nichts entsteht
   await M.page.getByText('Wähle zuerst eine Figur aus.').waitFor();
   assert.equal(await party('karte/gegner'), null, 'kein versehentlicher Gegner');
   await M.page.locator('.kw-figuren .chip', { hasText: 'Freie Figur' }).click();
-  await feldTippen(M, 10, 10);
+  await feldTippen(M, 12, 7);
   const g = await warteBis(() => party('karte/gegner'), 'Gegner auf der Karte');
   const [gegner] = Object.values(g);
-  assert.deepEqual([gegner.c, gegner.r, gegner.name], [10, 10, 'Figur 1']);
+  assert.deepEqual([gegner.c, gegner.r, gegner.name], [12, 7, 'Figur 1']);
   await warteBis(async () => (await S.page.locator('.hex-token').count()) >= 2, 'Spieler sieht Marker und Gegner');
   await M.foto('1-karte');
   await S.foto('1-karte');
