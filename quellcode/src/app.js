@@ -1,3 +1,5 @@
+import { nd as belohnungAnwenden } from './seiten/party.js';
+import { geldBuendeln } from './kern/geld.js';
 import { gefuehrteWaffe } from './seiten/kampf.js';
 import { partyRegel } from './seiten/gegnerkampf.js';
 import { effektArt, effektGrund, zustandGrund } from './kern/zustand.js';
@@ -2187,7 +2189,7 @@ function heldenPruefen(liste) {
         h = structuredClone(h);
         // leere Einträge in den Listen entfernen
         for (let l of [h.talente, h.zauber, h.liturgien, h.sf, h.vn, h.kampf?.talente]) for (let k of Object.keys(l ?? {})) l[k] == null && delete l[k];
-        let x = rkpNachtragen(or(h));
+        let x = geldBuendeln(rkpNachtragen(or(h)));
         berechneWerte(x);
         return [x];
       } catch (f) {
@@ -2447,6 +2449,7 @@ function heldAendern(e, t, still = !1) {
   (e(r),
     r.kampf && (r.kampf.natRS = natRSAusVN(r)),
     dschinnAnwenden(r),
+    geldBuendeln(r),
     effekteNachfuehren(r),
     (r.geaendert = Math.max(Date.now(), n.geaendert + 1)),
     t &&
@@ -2473,6 +2476,7 @@ function br(e, t, fest = !1) {
   if (!n) return !1;
   let r = structuredClone(n),
     i = t(r);
+  geldBuendeln(r);
   return (
     (r.geaendert = Math.max(Date.now(), n.geaendert + 1)),
     r.protokoll.unshift({
@@ -10676,6 +10680,7 @@ var Rm = document.getElementById(`app`);
     nahkampfWerte,
     wesenKo,
     gefuehrteWaffe, katalogZahl, partyRegel,
+    aktHeld, belohnen: (b) => heldAendern((h) => { belohnungAnwenden(h, b); }),
     updateHinweis: (l) => ((neuerungenNeu.value = l), (Pm.value = !0)),
     sicherungenListe,
     heldAusImport,

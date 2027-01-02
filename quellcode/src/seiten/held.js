@@ -734,7 +734,7 @@ function Uo(e, t, n) {
       : {
           ok: !0,
           neu: Ho(i - r),
-          text: `Mit anderen Münzen bezahlt, Wechselgeld neu verteilt.`,
+          text: ``,
         };
 }
 
@@ -3283,7 +3283,7 @@ function _c() {
             children: [
               `Gesamt `,
               x(y / 100),
-              ` Silbertaler · 1 D = 10 S = 100 H = 1000 K`,
+              ` Silbertaler · 1 D = 10 S = 100 H = 1000 K. Münzen tauscht die App selbst um.`,
             ],
           }),
           jsx(`div`, {
@@ -3303,20 +3303,6 @@ function _c() {
                   (o(`aus`), m(``), u(1), f(``), setKauf(null), setMenge(1), setInsInv(!0));
                 },
                 children: kachel(`ausgeben`, `Ausgeben`),
-              }),
-              jsx(`button`, {
-                class: `btn ton kachel`,
-                onClick: () =>
-                  heldAendern(
-                    (e) => {
-                      e.verw.geld = Ho(Vo(e.verw.geld));
-                    },
-                    {
-                      art: `Geld`,
-                      text: `Gewechselt (${x(y / 100)} S gesamt)`,
-                    },
-                  ),
-                children: kachel(`⇄`, `Wechseln`),
               }),
             ],
           }),

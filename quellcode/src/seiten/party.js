@@ -1,3 +1,4 @@
+import { inKreuzer, ausKreuzern } from '../kern/geld.js';
 import { aktiverReiter } from '../app.js';
 import { fernkampfWerte, nahkampfWerte } from './bausteine.js';
 import { reitet as reitetJetzt } from '../kern/reiter.js';
@@ -300,11 +301,9 @@ function nd(e, t) {
   let n = [],
     r = Math.trunc(t.ap || 0);
   r && (e.ap.gesamt = Math.max(0, e.ap.gesamt + r));
-  for (let n of [`D`, `S`, `H`, `K`])
-    e.verw.geld[n] = Math.max(
-      0,
-      (e.verw.geld[n] || 0) + Math.trunc(t.geld[n] || 0),
-    );
+  // über den Gesamtwert rechnen, sonst ginge ein Abzug in Silber bei lauter Dukaten verloren
+  let plus = Object.fromEntries([`D`, `S`, `H`, `K`].map((n) => [n, Math.trunc(t.geld?.[n] || 0)]));
+  Object.values(plus).some(Boolean) && (e.verw.geld = ausKreuzern(inKreuzer(e.verw.geld) + inKreuzer(plus)));
   for (let n of t.items ?? []) {
     let r = n.name.trim();
     if (!r) continue;

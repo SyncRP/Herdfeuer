@@ -2624,3 +2624,15 @@ test('1.170: Held ohne geführte Waffe, Katalogpreise ohne Zahl, Begleiter folgt
   });
   assert.deepEqual(r, { absturz: '', preise: [0, 0, 0, 3, 0.5, 45, 150, 0], ini: 10, hohe: false, le: true });
 });
+
+test('1.171: Geld tauscht sich selbst in die größten Münzen um, Abzüge gehen nicht verloren', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, g = () => { const x = H.aktHeld.value.verw.geld; return [x.D, x.S, x.H, x.K]; }, o = [], alt = structuredClone(H.aktHeld.value.verw.geld);
+    H.heldAendern((h) => { h.verw.geld = { D: 0, S: 25, H: 13, K: 4 }; }); o.push(g());
+    H.belohnen({ items: [], se: [], geld: { S: -7 } }); o.push(g());
+    H.belohnen({ items: [], se: [], geld: { D: -9 } }); o.push(g());
+    H.heldAendern((h) => { h.verw.geld = alt; });
+    return o;
+  });
+  assert.deepEqual(r, [[2, 6, 3, 4], [1, 9, 3, 4], [0, 0, 0, 0]]);
+});
