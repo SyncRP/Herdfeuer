@@ -1,3 +1,5 @@
+import { zeigeMeldung } from '../app.js';
+import { inKreuzer, ausKreuzern } from '../kern/geld.js';
 import { effektRahmen } from '../kern/zustand.js';
 import { anz } from '../kern/text.js';
 import { kulturGewaehlt, professionName } from '../kern/werte.js';
@@ -711,31 +713,6 @@ function Ho(e) {
       K: e,
     }
   );
-}
-
-function Uo(e, t, n) {
-  let r = n * zo[t],
-    i = Vo(e);
-  return r > i
-    ? {
-        ok: !1,
-        neu: e,
-        text: `Nicht genug Geld! Vorhanden: ${(i / 100).toFixed(2).replace(`.`, `,`)} Silbertaler.`,
-      }
-    : e[t] >= n
-      ? {
-          ok: !0,
-          neu: {
-            ...e,
-            [t]: e[t] - n,
-          },
-          text: ``,
-        }
-      : {
-          ok: !0,
-          neu: Ho(i - r),
-          text: ``,
-        };
 }
 
 function Wo(e) {
@@ -3088,8 +3065,8 @@ function silberText(s) {
 
 function GegenstandSuche({ label = `Gegenstand`, value: v, onText, onWahl, placeholder = `Name eingeben, z. B. Langbogen oder Heiltrank` }) {
   let [fokus, setFokus] = useState(!1),
-    treffer = fokus ? katalogSuchen(v) : [],
-    exakt = treffer.some((e) => e.name.toLowerCase() === (v || ``).trim().toLowerCase());
+    // auch beim ausgeschriebenen Namen bleibt der Eintrag wählbar, sonst fehlten Preis und Gewicht
+    treffer = fokus ? katalogSuchen(v) : [];
   return jsx(`div`, {
     class: `gs-wrap`,
     children: [
@@ -3106,7 +3083,6 @@ function GegenstandSuche({ label = `Gegenstand`, value: v, onText, onWahl, place
         onBlur: () => setTimeout(() => setFokus(!1), 150),
       }),
       treffer.length > 0 &&
-        !exakt &&
         jsx(`div`, {
           class: `gs-liste`,
           role: `listbox`,
@@ -3182,19 +3158,18 @@ function _c() {
     n = e.verw,
     [r, i] = useState(null),
     [a, o] = useState(``),
-    [s, c] = useState(`S`),
-    [l, u] = useState(1),
+    // 1.173: alle vier Münzen auf einmal, „Buchen“ trägt ein und schließt
+    [betrag, setBetrag] = useState({}),
     [d, f] = useState(``),
-    [p, m] = useState(``),
     [kauf, setKauf] = useState(null),
     [menge, setMenge] = useState(1),
     [insInv, setInsInv] = useState(!0),
     [entwurf, setEntwurf] = useState(null),
+    preisSetzen = (silber) => setBetrag(ausKreuzern(silber * 100)),
     _kaufWahl = (e) => {
       setKauf(e);
       f(e.name);
-      let p = e.wert * menge;
-      p >= 10 && Math.abs(p / 10 - Math.round(p / 10)) < 1e-9 ? (c(`D`), u(Math.round(p / 10))) : p >= 1 && Math.abs(p - Math.round(p)) < 1e-9 ? (c(`S`), u(Math.round(p))) : (c(`H`), u(Math.max(1, Math.round(p * 10))));
+      preisSetzen(e.wert * menge);
     },
     h = r === `__neu` ? entwurf : n.inventar.find((e) => e.id === r),
     g = (e) =>
@@ -3207,40 +3182,24 @@ function _c() {
     _ = n.inventar.reduce((e, t) => e + (Number(t.anzahl) || 0) * (Number(t.gewicht) || 0), 0),
     v = n.inventar.reduce((e, t) => e + t.anzahl * t.wert, 0),
     y = Vo(n.geld),
+    summe = inKreuzer(betrag),
+    zuViel = a === `aus` && summe > y,
+    muenzText = (g) => [`D`, `S`, `H`, `K`].filter((k) => g[k] > 0).map((k) => `${g[k]} ${k}`).join(` `),
     b = () => {
-      if (!(l <= 0)) {
-        if (a === `ein`)
-          (heldAendern(
-            (e) => {
-              e.verw.geld[s] += l;
-            },
-            {
-              art: `Geld`,
-              text: `${d || `Einnahme`}: +${l} ${s}`,
-            },
-          ),
-            m(`+${l} ${Bo[s]}`));
-        else {
-          let e = Uo(n.geld, s, l);
-          if (!e.ok) {
-            m(e.text);
-            return;
-          }
-          let dingName = (kauf?.name || ``).trim() || (insInv && d.trim() ? d.trim() : ``),
-            ding = dingName ? { ...(kauf && kauf.name === dingName ? kauf : { name: dingName, gewicht: 0, wert: Math.round(((l * zo[s]) / 100 / Math.max(1, menge)) * 100) / 100 }) } : null;
-          (heldAendern(
-            (t) => {
-              ((t.verw.geld = e.neu), ding && insInv && inventarAufnehmen(t, ding, menge));
-            },
-            {
-              art: `Geld`,
-              text: `${d || `Ausgabe`}: −${l} ${s}${e.text ? ` (` + e.text + `)` : ``}${ding && insInv ? ` · ${menge}× ${ding.name} ins Inventar` : ``}`,
-            },
-          ),
-            m(`−${l} ${Bo[s]}${e.text ? `. ` + e.text : ``}${ding && insInv ? ` · ${menge}× ${ding.name} liegt jetzt im Inventar.` : ``}`),
-            setKauf(null));
-        }
+      if (summe <= 0 || zuViel) return;
+      let txt = muenzText(betrag);
+      if (a === `ein`) {
+        heldAendern((e) => { e.verw.geld = ausKreuzern(inKreuzer(e.verw.geld) + summe); }, { art: `Geld`, text: `${d.trim() || `Einnahme`}: +${txt}` });
+        zeigeMeldung(`${txt} eingenommen.`);
+      } else {
+        let dingName = (kauf?.name || ``).trim() || (insInv && d.trim() ? d.trim() : ``),
+          ding = dingName ? { ...(kauf && kauf.name === dingName ? kauf : { name: dingName, gewicht: 0, wert: Math.round((summe / Math.max(1, menge))) / 100 }) } : null,
+          rein = ding && insInv;
+        heldAendern((t) => { ((t.verw.geld = ausKreuzern(inKreuzer(t.verw.geld) - summe)), rein && inventarAufnehmen(t, ding, menge)); },
+          { art: `Geld`, text: `${d.trim() || `Ausgabe`}: −${txt}${rein ? ` · ${menge}× ${ding.name} ins Inventar` : ``}` });
+        zeigeMeldung(`${txt} ausgegeben.${rein ? ` ${menge}× ${ding.name} liegt jetzt im Inventar.` : ``}`);
       }
+      sheetSchliessen();
     },
     x = (e) =>
       e.toLocaleString(`de-DE`, {
@@ -3293,14 +3252,14 @@ function _c() {
               jsx(`button`, {
                 class: `btn ton kachel`,
                 onClick: () => {
-                  (o(`ein`), m(``), u(1), f(``));
+                  (o(`ein`), setBetrag({}), f(``));
                 },
                 children: kachel(`einnehmen`, `Einnehmen`),
               }),
               jsx(`button`, {
                 class: `btn ton kachel`,
                 onClick: () => {
-                  (o(`aus`), m(``), u(1), f(``), setKauf(null), setMenge(1), setInsInv(!0));
+                  (o(`aus`), setBetrag({}), f(``), setKauf(null), setMenge(1), setInsInv(!0));
                 },
                 children: kachel(`ausgeben`, `Ausgeben`),
               }),
@@ -3657,10 +3616,7 @@ function _c() {
                             min: 1,
                             onChange: (x) => {
                               setMenge(x);
-                              if (kauf?.wert) {
-                                let p = kauf.wert * x;
-                                p >= 10 && Math.abs(p / 10 - Math.round(p / 10)) < 1e-9 ? (c(`D`), u(Math.round(p / 10))) : p >= 1 && Math.abs(p - Math.round(p)) < 1e-9 ? (c(`S`), u(Math.round(p))) : (c(`H`), u(Math.max(1, Math.round(p * 10))));
-                              }
+                              kauf?.wert && preisSetzen(kauf.wert * x);
                             },
                           }),
                         ],
@@ -3670,42 +3626,23 @@ function _c() {
                         style: `align-items:center;gap:10px;margin-top:8px`,
                         children: [jsx(`span`, { class: `grow small`, children: kauf ? `Ins Inventar legen (${kauf.gewicht ? kauf.gewicht.toLocaleString(`de-DE`) + ` Unzen, ` : ``}${silberText(kauf.wert)} je Stück)` : `Ins Inventar legen` }), jsx(SchalterFeld, { checked: insInv, onChange: setInsInv, label: `Ins Inventar legen` })],
                       }),
-                      kauf && jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: `Listenpreis eingetragen – den tatsächlich gezahlten Betrag kannst du unten anpassen.` }),
+                      kauf?.wert > 0 && jsx(`div`, { class: `small muted`, style: `margin-top:4px`, children: `Listenpreis eingetragen – den tatsächlich gezahlten Betrag kannst du unten anpassen.` }),
                     ],
                   }),
               ],
             }),
-          jsx(`label`, {
-            class: `fl`,
-            children: `Münze`,
-          }),
-          jsx(G, {
-            value: s,
-            options: [
-              [`D`, `Dukaten`],
-              [`S`, `Silber`],
-              [`H`, `Heller`],
-              [`K`, `Kreuzer`],
-            ],
-            onChange: c,
-          }),
-          jsx(Q, {
-            l: `Anzahl`,
-            v: l,
-            set: u,
-            min: 1,
-          }),
+          jsx(`div`, { class: `geld-felder`, role: `group`, "aria-label": `Betrag`, children: [`D`, `S`, `H`, `K`].map((k) =>
+            jsx(`label`, { children: [
+              jsx(`span`, { class: `small muted`, children: Bo[k] }),
+              jsx(`input`, { class: `f`, inputMode: `numeric`, placeholder: `0`, value: betrag[k] || ``, onInput: (e) => setBetrag({ ...betrag, [k]: Number(e.target.value.replace(/\D/g, ``).slice(0, 6)) || 0 }), onKeyDown: (e) => e.key === `Enter` && b() }),
+            ] }, k)) }),
           a === `ein` &&
             jsx(uc, {
               l: `Wofür? (optional)`,
               v: d,
               set: f,
             }),
-          p &&
-            jsx(`div`, {
-              class: `hinweis`,
-              children: p,
-            }),
+          zuViel && jsx(`div`, { class: `hinweis`, role: `status`, children: `So viel Geld hast du nicht. Vorhanden: ${muenzText(ausKreuzern(y)) || `nichts`}.` }),
           jsx(`div`, {
             class: `row`,
             style: `margin-top:16px`,
@@ -3713,10 +3650,11 @@ function _c() {
               jsx(`button`, {
                 class: `btn ton grow`,
                 onClick: sheetSchliessen,
-                children: `Fertig`,
+                children: `Abbrechen`,
               }),
               jsx(`button`, {
                 class: `btn grow`,
+                disabled: summe <= 0 || zuViel,
                 onClick: b,
                 children: `Buchen`,
               }),
@@ -6254,7 +6192,6 @@ export {
   Lo,
   Ro,
   Ho,
-  Uo,
   Wo,
   Go,
   Ko,
