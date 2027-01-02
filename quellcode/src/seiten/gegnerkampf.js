@@ -13,7 +13,7 @@ import { kachel } from '../zeichen.js';
 import { Fragment, useRef, aktHeld, jsx, letzterWurf, partyDaten, partyServer, partySitzung, signal, useEffect, useState, zeigeMeldung } from '../app.js';
 import { bindbar, furchtAbzug, gegnerAusweichen, gegnerElement, gegnerUmgebung, umgebungZaehlt, gegnerBinden, gegnerAktionen, gegnerFlieht, gegnerGroesse, gegnerSchutz, lepAbzug, elementFolge, gegnerEig, gegnerProbe, gegnerAbwehr, gegnerAngriffe, gegnerEffekt, gegnerRS, gegnerRunde, trefferAuf, gegnerAttacke, gegnerEigenschaften, gegnerFaehigkeiten, gegnerSchaden, gegnerWesen, gegnerZauber, wundAbzug, zauberFinden } from '../kern/gegner.js';
 import { RechenSchritte, eigenschaftsProbe } from '../kern/proben.js';
-import { EIGENSCHAFTEN, ZONEN, regelAn, zauberDaten } from '../kern/werte.js';
+import { EIGENSCHAFTEN, OPT_REGELN, ZONEN, regelAn, zauberDaten } from '../kern/werte.js';
 import { G, ModWahl, SchalterFeld, Sheet, SymbolBild, schadenSymbol, WurfErgebnis, probe3W20 } from './bausteine.js';
 import { Q } from './held.js';
 import { gegnerAendern, istErledigt, sicherSenden } from './einmal.js';
@@ -32,7 +32,9 @@ const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(
 /** Optionale Regel „Niedrige LeP“ der Party; ohne Vorgabe an */
 /** Optionale Regel der Runde (Meister und Spieler rechnen gleich) */
 export function partyRegel(k) {
-  return partyDaten.value?.regeln?.opt?.[k] !== !1;
+  let o = partyDaten.value?.regeln?.opt?.[k];
+  // ohne Vorgabe der Runde gilt derselbe Standard wie beim Helden (neuere Expertenregeln sind aus)
+  return typeof o == `boolean` ? o : ((e) => e?.an ?? !e?.neu)(OPT_REGELN.find((e) => e.key === k));
 }
 const leRegel = () => partyDaten.value?.regeln?.opt?.NiedrigLE !== !1,
   liegt = (g) => Object.values(g?.effekte ?? {}).some((x) => x?.boden),
@@ -489,7 +491,7 @@ function GegnerAktion({ id, g, mit: helden, k, onTreffer }) {
   ] });
   return jsx(Fragment, { children: [
     jsx(`h3`, { children: g.name }),
-    jsx(`div`, { class: `small muted`, children: [`LeP ${g.lep ?? g.lepMax}/${g.lepMax}`, `RS ${gegnerRS(g)}`, gegnerWesen(g)?.mr != null && `MR ${gegnerWesen(g).mr}`, g.wunden && `${g.wunden === 1 ? `1 Wunde` : `${g.wunden} Wunden`}: AT/PA −${wundAbzug(g)}`, leRegel() && lepAbzug(g) && `niedrige LeP: AT/PA −${lepAbzug(g)}`].filter(Boolean).join(` · `) }),
+    jsx(`div`, { class: `small muted`, children: [`LeP ${g.lep ?? g.lepMax}/${g.lepMax}`, `RS ${gegnerRS(g)}`, gegnerWesen(g)?.mr != null && `MR ${gegnerWesen(g).mr}`, g.wunden && wundAbzug(g) > 0 && `${g.wunden === 1 ? `1 Wunde` : `${g.wunden} Wunden`}: AT/PA −${wundAbzug(g)}`, leRegel() && lepAbzug(g) && `niedrige LeP: AT/PA −${lepAbzug(g)}`].filter(Boolean).join(` · `) }),
     g.zaubert && (k?.kr || 1) < g.zaubert.kr && jsx(`div`, { class: `hinweis`, children: `Zaubert ${g.zaubert.n} bis KR ${g.zaubert.kr}. Angriff oder Abwehr bricht den Zauber ab.` }),
     gegnerFlieht(g) && jsx(`div`, { class: `hinweis`, children: `So schwer verletzt flieht ein Tier üblicherweise (WdS S. 112).` }),
     g.ueberr && jsx(`div`, { class: `hinweis`, children: [`Überrascht: noch ohne INI-Würfel. `, jsx(`button`, { class: `btn txt`, onClick: () => gegnerAendern(id, (x) => ({ ...x, ueberr: null, ini: (x.ini || 0) + _i(x.iniWurf || `1W6`).summe })).catch(meldeFehler), children: `Überraschung überwunden (+${g.iniWurf || `1W6`})` })] }),

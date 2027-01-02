@@ -925,12 +925,6 @@ function bearbeitenUmschalten() {
   try {
     localStorage.setItem(`dsa41.bearbeiten`, bearbeitenModus.value ? `1` : `0`);
   } catch {}
-  zeigeMeldung(
-    bearbeitenModus.value
-      ? `Stift neben jedem Eintrag: Werte ändern und steigern. Antippen würfelt weiterhin.`
-      : `Fertig – antippen würfelt`,
-    !1,
-  );
 }
 
 function leisteSetzen(e) {

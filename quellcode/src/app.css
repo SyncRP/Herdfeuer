@@ -21,7 +21,7 @@
   --surface2: #efece4;
   --line: #e2ddd1;
   --text: #1d1b16;
-  --muted: #5c574c;
+  --muted: #4f4a40;
   --accent: #8a6a12;
   --accent-c: #fff;
   --accent-soft: #f3e6c2;
@@ -1121,7 +1121,7 @@ table.werte td.n {
 }
 .druckbogen .f,
 .druckbogen td.f {
-  color: #777;
+  color: #666;
   font-size: var(--fs-mini);
 }
 .db-kopf {
@@ -1966,7 +1966,7 @@ body { background: transparent; }
 .einricht-schritte button span { width: 22px; height: 22px; border-radius: 50%; background: var(--surface2); display: grid; place-items: center; font-size: var(--fs-hinweis); font-weight: 700; }
 .einricht-schritte button.an { color: var(--text); border-color: var(--accent); }
 .einricht-schritte button.an span { background: var(--accent); color: var(--accent-c); }
-.einricht-schritte button.ok span { background: var(--ok); color: #fff; }
+.einricht-schritte button.ok span { background: var(--ok); color: var(--surface); }
 .einricht-ok { margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--ok) 15%, transparent); }
 .einricht-code { text-align: center; font-size: var(--fs-gross); font-weight: 700; letter-spacing: .2em; margin: 10px 0; }
 .einricht-karte p { line-height: 1.5; }
@@ -3118,3 +3118,31 @@ body:has(main.im-assistent):not(:has(.sheet)) .meldung { top: auto; bottom: calc
 .char-kopf .char-reiter { scroll-behavior: smooth; }
 .stepper input.lang { width: 92px; }
 body:has(.meldung):has(.m-spalten) .wurfleiste { top: calc(env(safe-area-inset-top) + var(--kopf-h) + 66px); }
+/* 1.170: Tippflächen mindestens 40 px (GESTALTUNG.md), Kontrast mindestens 4,5 : 1 */
+.tal-kopf, .schirm-kopf, .wl-titel, .klang-knopf, .item button.grow, .sb-fuss-knopf, .nz-reiter-knopf, .nz-reiter-name { min-height: 40px; }
+.item button.grow { align-content: center; }
+.klang-regler { height: 40px; }
+.nz-knopf, .nz-leiste .nz-knopf, .kw-punkt { min-width: 40px; height: 40px; }
+.nz-farbe, .begl-kmp-pm, .ers-schritte button, .wiki-link, .meldung button, .einricht-schritte button, .topbar button:has(img) { position: relative; }
+.nz-farbe::after, .begl-kmp-pm::after, .ers-schritte button::after, .wiki-link::after, .meldung button::after, .einricht-schritte button::after, .topbar button:has(img)::after { content: ""; position: absolute; inset: -8px 0; }
+.nz-farbe::after, .begl-kmp-pm::after { inset: -8px -7px; }
+.wiki-link::after { inset: -11px -4px; }
+.meldung button::after { inset: -6px -4px; }
+.topbar button:has(img)::after { inset: -3px; }
+.zone-alle-weg::after, .zone-pkt.zone-allg::after { inset: -7px 0; }
+.info-i:hover, .info-i.auf { background: #1d4ed8; border-color: #1d4ed8 !important; color: #fff !important; }
+.wurf-ok .wurf-art { color: var(--ok); }
+.wurf-bad .wurf-art { color: var(--bad); }
+.chip:is(button) { position: relative; }
+.chip:is(button)::after { content: ""; position: absolute; inset: -1px -4px; }
+.chip.unpassend { border: 1px dashed var(--line); color: var(--muted); }
+.hud-chip, .check-punkt:is(button), .begl-kmp-name, .ers-probleme, .tal-null-hinweis, .klang-transport .btn { min-height: 40px; }
+.begl-kmp-name { padding: 8px 0; min-width: 44px; }
+.icon-btn { min-width: 40px; min-height: 40px; }
+input[type=range] { height: 40px; }
+.kw-gruppe .marken-farbe::after { inset: -7px; }
+.zugfolge li.gegner .grow { color: color-mix(in srgb, var(--bad) 78%, var(--text)); }
+.sb-hinweis > b { color: var(--bad-c); }
+.m-spalten:not(.eine):has(.hud-figur) .kampf-leiste { pointer-events: none; }
+.wurf-ok .wurf-art, .ergebnis.ok, .check-punkt.ok { color: color-mix(in srgb, var(--ok) 78%, var(--text)); }
+.chip.warn { color: color-mix(in srgb, var(--warn) 78%, var(--text)); }

@@ -2614,3 +2614,13 @@ test('1.169.1: Nachtruhe – niedrige LeP erschweren die KO-Probe, mit ausgescha
   });
   assert.deepEqual(r, [0, -1, -2, -3, 0]);
 });
+
+test('1.170: Held ohne geführte Waffe, Katalogpreise ohne Zahl, Begleiter folgt den Regeln des Helden', async () => {
+  const r = await page.evaluate(() => {
+    const H = globalThis.__herdfeuer, h = JSON.parse(localStorage.getItem('dsa41.helden.v1'))[0];
+    h.kampf.waffe = null; h.kampf.nk = []; h.kampf.fk = [];
+    let absturz = ''; try { H.gefuehrteWaffe(h); } catch (e) { absturz = e.message; }
+    return { absturz, preise: ['uvk.', 'uvk. / 40 K', 'var.', 'ca. 3', '0,5', '45 S / 25 K', '150+', ''].map(H.katalogZahl), ini: H.gegnerEffektiv({ at: 10, pa: 8, ini: 12, wunden: 1, lep: 20, lepMax: 20 }).ini, hohe: H.partyRegel('HoheINI'), le: H.partyRegel('NiedrigLE') };
+  });
+  assert.deepEqual(r, { absturz: '', preise: [0, 0, 0, 3, 0.5, 45, 150, 0], ini: 10, hohe: false, le: true });
+});

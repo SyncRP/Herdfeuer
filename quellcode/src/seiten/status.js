@@ -388,7 +388,7 @@ function WundenKarte() {
           : e === 2
             ? `#e66e1e`
             : `#c81e28`,
-    c = (e) => (e === 0 ? `var(--muted)` : e === 1 ? `#1b1d23` : `#fff`),
+    c = (e) => (e === 0 ? `var(--muted)` : e < 3 ? `#1b1d23` : `#fff`),
     l = (e, t) =>
       aktHeld.value.wunden[e] + t < 0 || (e < 7 && aktHeld.value.wunden[e] + t > 3) ? zeigeMeldung(t < 0 ? `Dort ist keine Wunde.` : `Höchstens drei Wunden je Zone (WdS S. 108).`, !1) :
       heldAendern(
@@ -811,7 +811,7 @@ function IcFigur() {
           : e === 2
             ? `#e66e1e`
             : `#c81e28`,
-    s = (e) => (e === 0 ? `var(--muted)` : e === 1 ? `#1b1d23` : `#fff`),
+    s = (e) => (e === 0 ? `var(--muted)` : e < 3 ? `#1b1d23` : `#fff`),
     c = (t, n) =>
       heldAendern(
         (e) => {
@@ -3389,6 +3389,7 @@ function fl({ r: e, onClose: t }) {
                   }),
                   jsx(`button`, {
                     class: `btn grow`,
+                    disabled: !e.name?.trim(),
                     onClick: () => h(!1),
                     children: `Übernehmen`,
                   }),
@@ -3688,11 +3689,12 @@ function pl() {
                 children: `Ritualkenntnis`,
               }),
               jsx(ll, {
-                l: `Tradition`,
-                v: r.name,
+                l: `Tradition (z. B. Gildenmagie)`,
+                // nur die Tradition eintippen, „Ritualkenntnis (…)“ ergänzt die App
+                v: r.name.match(/^Ritualkenntnis \((.*)\)$/)?.[1] ?? r.name,
                 set: (e) =>
                   i((t) => {
-                    t.name = e;
+                    t.name = /^Ritualkenntnis \(.*\)$/.test(t.name) ? `Ritualkenntnis (${e})` : e;
                   }),
               }),
               jsx(`label`, {
@@ -4989,6 +4991,7 @@ function vl({ af: e, onClose: t }) {
                   }),
                   jsx(`button`, {
                     class: `btn grow`,
+                    disabled: !e.name?.trim(),
                     onClick: () => u(!1),
                     children: `Übernehmen`,
                   }),
@@ -5115,6 +5118,7 @@ function vl({ af: e, onClose: t }) {
                 children: [
                   jsx(`button`, {
                     class: `btn ton`,
+                    "aria-label": `Bearbeiten`,
                     onClick: () => u(!0),
                     children: Icon.stift,
                   }),

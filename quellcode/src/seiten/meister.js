@@ -1,4 +1,4 @@
-import { gegnerWundenAn } from '../kern/gegner.js';
+import { gegnerWundenAn, wundAbzug } from '../kern/gegner.js';
 import { nm as Fussnote } from './einstellungen.js';
 import { effektRahmen } from '../kern/zustand.js';
 import { regelAn } from '../kern/werte.js';
@@ -240,10 +240,10 @@ function Kalender() {
               children: [
                 jsx(`div`, {
                   class: `row`,
-                  style: `gap:8px`,
+                  style: `gap:8px;flex-wrap:wrap`,
                   children: [
-                    jsx(`div`, { class: `grow`, children: [jsx(`label`, { class: `fl`, children: `Jahr (BF)` }), jsx(Zaehler, { value: k.j, min: -2000, max: 3000, onChange: (v) => kalenderSetzen(`j`, v) })] }),
-                    jsx(`div`, { class: `grow`, children: [jsx(`label`, { class: `fl`, children: `Tag` }), jsx(Zaehler, { value: k.t, min: 1, max: avTageImMonat(k.m), onChange: (v) => kalenderSetzen(`t`, v) })] }),
+                    jsx(`div`, { class: `grow`, style: `flex-basis:170px`, children: [jsx(`label`, { class: `fl`, children: `Jahr (BF)` }), jsx(Zaehler, { value: k.j, min: -2000, max: 3000, onChange: (v) => kalenderSetzen(`j`, v) })] }),
+                    jsx(`div`, { class: `grow`, style: `flex-basis:170px`, children: [jsx(`label`, { class: `fl`, children: `Tag` }), jsx(Zaehler, { value: k.t, min: 1, max: avTageImMonat(k.m), onChange: (v) => kalenderSetzen(`t`, v) })] }),
                   ],
                 }),
                 jsx(`label`, { class: `fl`, children: `Monat` }),
@@ -1782,7 +1782,7 @@ function begleiterEff(b, k) {
 }
 function begleiterMitEffekten(b) {
   // 1.144: Wunden wirken wie bei Gegnern, je −2 auf AT und PA (INI rechnet die Zugfolge)
-  let wu = 2 * (b.wunden || 0);
+  let wu = wundAbzug(b);
   if (!wu && !(b.effekte ?? []).some((x) => x.rest > 0)) return b;
   let at = begleiterEff(b, `at`) - wu, pa = begleiterEff(b, `pa`) - wu, rs = begleiterEff(b, `rs`), tp = begleiterEff(b, `tp`), gs = begleiterEff(b, `gs`), mr = begleiterEff(b, `mr`),
     x2 = (k) => (b.effekte ?? []).some((x) => x.rest > 0 && x.x2?.includes(k)),
@@ -1885,7 +1885,7 @@ function BegleiterKarte({ b: b0, i, setze, loesche }) {
         ],
       }),
       b0.lep < b0.lepMax && jsx(`button`, { class: `btn txt`, style: `margin-top:8px;padding-left:0`, onClick: () => { let w = Y(6); s((x) => ({ lep: Math.min(x.lepMax, x.lep + w), ...(x.aspMax > 0 ? { asp: Math.min(x.aspMax, (x.asp ?? 0) + Y(6)) } : {}) })); zeigeMeldung(`${b0.name}: Nachtruhe, LeP +${w}`, !1); }, children: `Nachtruhe (+1W6 LeP${b0.aspMax > 0 ? ` und AsP` : ``})` }),
-      b0.wunden > 0 && jsx(`div`, { class: `row`, style: `margin-top:8px;align-items:center`, children: [jsx(`span`, { class: `grow small`, children: `${b0.wunden === 1 ? `1 Wunde` : `${b0.wunden} Wunden`}: AT, PA und INI −${2 * b0.wunden}` }), jsx(`button`, { class: `btn txt`, onClick: () => s((x) => ({ wunden: Math.max(0, (x.wunden || 0) - 1) })), children: `Wunde heilen` })] }),
+      b0.wunden > 0 && gegnerWundenAn() && jsx(`div`, { class: `row`, style: `margin-top:8px;align-items:center`, children: [jsx(`span`, { class: `grow small`, children: `${b0.wunden === 1 ? `1 Wunde` : `${b0.wunden} Wunden`}: AT, PA und INI −${2 * b0.wunden}` }), jsx(`button`, { class: `btn txt`, onClick: () => s((x) => ({ wunden: Math.max(0, (x.wunden || 0) - 1) })), children: `Wunde heilen` })] }),
       jsx(`div`, { class: `begl-kampf`, children: [jsx(`span`, { class: `grow`, children: [`Kämpft mit`, b0.versteckt && b0.kampf !== !1 && jsx(`div`, { class: `small muted`, children: `Erst möglich, wenn er für die Gruppe sichtbar ist.` })] }), jsx(SchalterFeld, { label: `${b.name} kämpft mit`, checked: b0.kampf !== !1, onChange: (v) => s(() => ({ kampf: v })) })] }),
       b.notiz && !bearb && jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: b.notiz }),
       bearb &&

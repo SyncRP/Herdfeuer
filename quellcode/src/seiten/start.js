@@ -1,3 +1,4 @@
+import { kopieren } from './einmal.js';
 import { nm as Fussnote } from './einstellungen.js';
 import { useEffect, useRef } from '../app.js';
 // Herdfeuer – Oberfläche: start (seit 1.93.4 aus app.js ausgelagert)
@@ -1021,8 +1022,10 @@ function EinrichtungsAssistent({ onFertig }) {
                   class: `btn ton block`,
                   onClick: async () => {
                     try {
-                      navigator.share ? await navigator.share({ title: `DSA-Party`, text: `Tritt unserer Party bei: Code ${s.code}`, url: link }) : (await navigator.clipboard.writeText(link), setKopiert(!0), setTimeout(() => setKopiert(!1), 2e3));
-                    } catch {}
+                      navigator.share ? await navigator.share({ title: `DSA-Party`, text: `Tritt unserer Party bei: Code ${s.code}`, url: link }) : (await kopieren(link), setKopiert(!0), setTimeout(() => setKopiert(!1), 2e3));
+                    } catch (x) {
+                      x?.name !== `AbortError` && zeigeMeldung(`Teilen hat nicht geklappt. Nenne deinen Spielern den Code ${s.code}.`, !1);
+                    }
                   },
                   children: kopiert ? `Link kopiert` : `Einladungslink teilen`,
                 }),

@@ -1831,7 +1831,7 @@ function yi(e, t, n = Math.random) {
   }
   if (c > 0 && t.ignorieren && regelAn(e, `Selbstbeh`)) {
     let t = e.wunden.reduce((e, t) => e + t, 0) + c,
-      n = g(`Wunden ignorieren (4 × ${t} Wunden)`, 4 * t);
+      n = g(`Wunden ignorieren (4 × ${t === 1 ? `1 Wunde` : `${t} Wunden`})`, 4 * t);
     ((p = n.ok),
       f.push(
         n.ok
@@ -2028,7 +2028,7 @@ function Ti(e, t = Math.random) {
   return {
     ...r,
     titel: `Wunden ignorieren`,
-    text: `Wunden ignorieren (4 × ${n} Wunden): ${r.text}${r.ok ? ` – bis zum Kampfende ohne Wundabzüge` : ``}`,
+    text: `Wunden ignorieren (4 × ${n === 1 ? `1 Wunde` : `${n} Wunden`}): ${r.text}${r.ok ? ` – bis zum Kampfende ohne Wundabzüge` : ``}`,
     aenderung: (e) => {
       r.ok && (e.kampf.wundIgn = [...e.wunden]);
     },
@@ -2056,7 +2056,7 @@ function Ei(e, t, n = Math.random) {
     (o = a.ok
       ? t.aufheben
         ? `gelungen – der Überzahl-Modifikator der Gegner entfällt, der Anführer bestimmt die Kampfpaarungen`
-        : `gelungen – ${Math.min(6, a.punkte ?? 0)} Punkte möglichst gleichmäßig auf die INI von Mitkämpfern mit Kriegskunst-TaW über 0 verteilen (nicht auf sich selbst; darf INI-Basis +6 übersteigen)`
+        : `gelungen – ${((n) => (n === 1 ? `1 Punkt` : `${n} Punkte`))(Math.min(6, a.punkte ?? 0))} möglichst gleichmäßig auf die INI von Mitkämpfern mit Kriegskunst-TaW über 0 verteilen (nicht auf sich selbst; darf INI-Basis +6 übersteigen)`
       : `misslungen – jeder positionierte Mitkämpfer verliert 1 INI`),
     {
       ...a,
@@ -4387,8 +4387,8 @@ function FreieWirkung({ wk, text = ``, onMods }) {
     jsx(`button`, { type: `button`, class: `klapp`, style: `margin-top:8px`, "aria-expanded": auf, onClick: () => setAuf(!auf), children: [jsx(`span`, { class: `grow`, children: `Wirkung mitzählen` }), jsx(`span`, { class: `small muted`, children: `${rest} ${einheit}${kurz ? ` · ${kurz}` : ``}` }), jsx(`span`, { class: `pf` + (auf ? ` auf` : ``), "aria-hidden": `true`, children: Icon.pfeil })] }),
     auf && jsx(Fragment, { children: [
       jsx(`div`, { class: `small muted`, children: `Das Buch nennt keine feste Zahl. Trage Werte nach Absprache mit dem Meister ein oder zähle nur die Dauer mit.` }),
-      jsx(`div`, { class: `row`, style: `gap:8px;align-items:center;margin-top:6px`, children: [
-        jsx(`span`, { class: `small grow`, children: `Dauer` }),
+      jsx(`div`, { class: `row`, style: `gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap`, children: [
+        jsx(`span`, { class: `small grow`, style: `flex-basis:60px`, children: `Dauer` }),
         jsx(Zaehler, { value: rest, min: 1, max: 999, onChange: setRest }),
         jsx(`select`, { class: `f`, style: `width:auto`, "aria-label": `Einheit der Dauer`, value: einheit, onChange: (e) => setEinheit(e.target.value), children: [`KR`, `SR`, `Stunden`, `Tage`].map((u) => jsx(`option`, { value: u, children: u }, u)) }),
       ] }),

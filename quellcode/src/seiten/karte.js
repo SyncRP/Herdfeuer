@@ -454,8 +454,8 @@ function KarteNeu() {
         class: `row`,
         style: `gap:4px 10px;flex-wrap:wrap`,
         children: [
-          jsx(`div`, { class: `grow`, children: [jsx(`label`, { class: `fl`, children: `Breite (Felder)` }), jsx(Zaehler, { value: sp, onChange: setSp, min: 6, max: 60 })] }),
-          jsx(`div`, { class: `grow`, children: [jsx(`label`, { class: `fl`, children: bild ? `Höhe: passt sich an` : `Höhe (Felder)` }), !bild && jsx(Zaehler, { value: ze, onChange: setZe, min: 4, max: 60 })] }),
+          jsx(`div`, { class: `grow`, style: `flex-basis:160px`, children: [jsx(`label`, { class: `fl`, children: `Breite (Felder)` }), jsx(Zaehler, { value: sp, onChange: setSp, min: 6, max: 60 })] }),
+          jsx(`div`, { class: `grow`, style: `flex-basis:160px`, children: [jsx(`label`, { class: `fl`, children: bild ? `Höhe: passt sich an` : `Höhe (Felder)` }), !bild && jsx(Zaehler, { value: ze, onChange: setZe, min: 4, max: 60 })] }),
         ],
       }),
       jsx(`label`, {

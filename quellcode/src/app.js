@@ -1,3 +1,5 @@
+import { gefuehrteWaffe } from './seiten/kampf.js';
+import { partyRegel } from './seiten/gegnerkampf.js';
 import { effektArt, effektGrund, zustandGrund } from './kern/zustand.js';
 import * as tierKern from './kern/tierausbildung.js';
 import { abgleichOffen, importAbgleich } from './kern/importabgleich.js';
@@ -2425,6 +2427,7 @@ function meldungArt(e) {
       : `info`;
 }
 function zeigeMeldung(e, t, art) {
+  if (!String(e ?? ``).trim()) return;
   (clearTimeout(vr),
     (meldungAktuell.value = {
       id: Date.now(),
@@ -3471,11 +3474,7 @@ function Eo() {
                                 text: `${Te}: −${n} KaP${e ? `, davon ${e} permanent` : ``}`,
                               },
                             ),
-                              zeigeMeldung(
-                                e
-                                  ? `${e} KaP permanent eingesetzt (KaP-Maximum −${e}).`
-                                  : ``,
-                              ),
+                              e && zeigeMeldung(`${e} KaP permanent eingesetzt (KaP-Maximum −${e}).`),
                               S(!0));
                           } else
                             (heldAendern(
@@ -10676,6 +10675,7 @@ var Rm = document.getElementById(`app`);
     kampftalentWerte,
     nahkampfWerte,
     wesenKo,
+    gefuehrteWaffe, katalogZahl, partyRegel,
     updateHinweis: (l) => ((neuerungenNeu.value = l), (Pm.value = !0)),
     sicherungenListe,
     heldAusImport,

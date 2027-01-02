@@ -1,6 +1,7 @@
+import { aktiverReiter } from '../app.js';
 import { fernkampfWerte, nahkampfWerte } from './bausteine.js';
 import { reitet as reitetJetzt } from '../kern/reiter.js';
-import { gegnerWundenAn } from '../kern/gegner.js';
+import { gegnerWundenAn, wundAbzug } from '../kern/gegner.js';
 import { nm as Fussnote } from './einstellungen.js';
 import { kopieren } from './einmal.js';
 import { SeitenKopf } from './bausteine.js';
@@ -906,7 +907,7 @@ function $d({ open: e, onClose: t, onFertig: n }) {
               class: `chip`,
               style:
                 t === r
-                  ? `background:var(--accent);color:#fff`
+                  ? `background:var(--wahl);color:var(--wahl-text)`
                   : t < r
                     ? `opacity:.7`
                     : ``,
@@ -2415,7 +2416,8 @@ function gegnerVorlageSpeichern(g) {
 
 // 1.83: Wunden wirken beim Gegner wie beim Helden ohne Trefferzone: je Wunde AT, PA, INI −2 und GS −1; ab 5 LeP kampfunfähig
 function gegnerEffektiv(g) {
-  let w = g?.wunden || 0,
+  // 1.170: ohne die Regel „Wunden“ zählen auch vorhandene Wunden nicht
+  let w = gegnerWundenAn() ? g?.wunden || 0 : 0,
     lep = g?.lep ?? g?.lepMax ?? 0,
     zahl = (v) => (typeof v == `number` ? v : v == null || v === `` ? null : +v);
   return {
@@ -2450,7 +2452,7 @@ function kampfReihe(mitglieder, kampf) {
       for (let b of Object.values(m?.begleiter ?? {})) {
         let id = b && beglKampfId(hid, b.id);
         b && !b.nk && b.lep > 0 && typeof b.ini == `number` && b.kampfT === (kampf.lage?.t ?? 0) && kampf.lage?.helden?.[hid] !== `nicht` && kampf.lage?.helden?.[id] !== `nicht` &&
-          r.push({ id, art: `begl`, name: b.n, ini: b.ini - 2 * (b.wunden || 0), besitzer: hid, b, m });
+          r.push({ id, art: `begl`, name: b.n, ini: b.ini - wundAbzug(b), besitzer: hid, b, m });
       }
   for (let [id, g] of Object.entries(kampf?.gegner ?? {}))
     g && typeof g.ini == `number` && !g.aus && r.push({ id, art: `gegner`, name: g.name, ini: gegnerEffektiv(g).ini, g });
@@ -2529,7 +2531,8 @@ function ZugBanner() {
     class: `zug-banner`,
     children: [
       // 1.149: Antippen führt zum Kampf am Spieltisch
-      jsx(`button`, { type: `button`, class: `grow zug-info`, "aria-label": `${bn ? `${bn} ist dran` : `Du bist dran`} – zum Kampf am Spieltisch`, onClick: () => (Tm(`spiel`), (tischReiter.value = `kampf`)), children: [
+      // steht man schon dort, ist es nur ein Hinweis
+      jsx(aktiverReiter.value === `spiel` && tischReiter.value === `kampf` ? `div` : `button`, { class: `grow zug-info`, ...(aktiverReiter.value === `spiel` && tischReiter.value === `kampf` ? {} : { type: `button`, "aria-label": `${bn ? `${bn} ist dran` : `Du bist dran`} – zum Kampf am Spieltisch`, onClick: () => (Tm(`spiel`), (tischReiter.value = `kampf`)) }), children: [
         jsx(`b`, { children: bn ? `${bn} ist dran` : `Du bist dran` }),
         jsx(`span`, { class: `small`, children: [`KR ${k.kr || 1}`, a && `${a.offen} von ${a.soll} Aktionen offen`].filter(Boolean).join(` · `) }),
         jsx(`span`, { class: `small`, children: danach ? `Danach: ${danach}` : `Danach endet die Kampfrunde` }),
@@ -4021,7 +4024,9 @@ function PartyVerbunden() {
           : (await kopieren(p),
             l(!0),
             setTimeout(() => l(!1), 2e3));
-      } catch {}
+      } catch (x) {
+        x?.name !== `AbortError` && zeigeMeldung(`Teilen hat nicht geklappt. Nenne deinen Spielern den Code ${e.code}.`, !1);
+      }
     },
     h = Object.entries(t?.verlauf ?? {})
       .sort((e, t) => t[1].t - e[1].t)
@@ -4067,7 +4072,7 @@ function PartyVerbunden() {
                           ref: (el) => el && !el.dataset.f && ((el.dataset.f = 1), el.focus()),
                         }),
                         jsx(`button`, { class: `btn`, disabled: !_nameNeu.trim(), onClick: _nameSpeichern, children: `Speichern` }),
-                        jsx(`button`, { class: `btn ton`, onClick: () => _setNameEdit(!1), children: mz(`✕`) }),
+                        jsx(`button`, { class: `btn ton`, "aria-label": `Abbrechen`, onClick: () => _setNameEdit(!1), children: mz(`✕`) }),
                       ],
                     })
                   : jsx(`b`, {

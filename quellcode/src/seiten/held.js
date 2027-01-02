@@ -3067,7 +3067,9 @@ function gc() {
 }
 
 function katalogZahl(v) {
-  let m = String(v ?? ``).replace(`,`, `.`).match(/[\d.]+/);
+  // „uvk.“ und „var.“ haben keinen Preis, „ca. 3“ ist 3
+  if (/uvk|unverk|var\./i.test(String(v ?? ``))) return 0;
+  let m = String(v ?? ``).replace(`,`, `.`).match(/\d+(\.\d+)?/);
   return m ? Number(m[0]) : 0;
 }
 

@@ -151,7 +151,8 @@ import {
 } from './talente.js';
 
 function gefuehrteWaffe(e) {
-  let t = e.kampf.waffe;
+  // 1.170: ein Held ohne geführte Waffe (waffe = null) darf hier nicht abstürzen
+  let t = String(e.kampf.waffe ?? ``);
   if (e.kampf.nk.some((e) => e.id === t))
     return {
       typ: `nk`,
@@ -3719,8 +3720,7 @@ function iu({ alsChip, an, onWahl } = {}) {
                         return jsx(
                           `button`,
                           {
-                            class: `chip` + (s === t.name ? ` on` : ``),
-                            style: n ? `` : `opacity:.45`,
+                            class: `chip` + (s === t.name ? ` on` : ``) + (n ? `` : ` unpassend`),
                             onClick: () => c(t.name),
                             children: t.name,
                           },

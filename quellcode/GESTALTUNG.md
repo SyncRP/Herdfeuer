@@ -29,7 +29,7 @@ Ziel: Wer die App zum ersten Mal öffnet, findet alles ohne Hilfe. Gleiches sieh
 ## Farbe, Schrift, Maße
 - Farben nur über Variablen. **Gold heißt „gewählt“** (`--wahl`), nie „Hauptaktion“ und nie Schriftfarbe. Rot heißt Gefahr oder Schaden, Grün heißt erledigt oder Heilung.
 - Schriftgrößen nur aus der Skala `--fs-mini … --fs-anzeige`, eine Schriftfamilie. Ausnahmen: Notizbuch und Druckbogen.
-- Ecken: Karten `--radius`, Knöpfe und Felder `--knopf-r` bzw. 12 px. Tippflächen mindestens 40 px, Knöpfe 44 px hoch.
+- Ecken: Karten `--radius`, Knöpfe und Felder `--knopf-r` bzw. 12 px. Tippflächen mindestens 40 px (kleinere Zeichen bekommen die Fläche über `::after`), Knöpfe 44 px hoch. Hinweise zu einem Modus stehen als Zeile in der Seite, nie als Meldung über den Bedienelementen. Was hier nicht passt, aber wählbar bleibt: `chip unpassend`.
 - Symbole nur aus `Icon` und `src/zeichen.js`, keine Emojis im sichtbaren Text (über `mz()`).
 
 ## Sprache

@@ -1,12 +1,12 @@
 // Herdfeuer – Begleiter im Kampf (seit 1.144): eigene Initiative, Angriff auf Gegner des Meisters, Abwehr und Treffer
-import { elementHeld } from '../kern/gegner.js';
+import { elementHeld, gegnerWundenAn, lepAbzug, wundAbzug } from '../kern/gegner.js';
 import { Fragment, aktHeld, heldAendern, jsx, letzterWurf, partyServer, partySitzung, signal, useEffect, useState } from '../app.js';
 import { gegnerAbwehr, gegnerAttacke, gegnerSchaden, gegnerWesen, tpZerlegen, trefferAuf } from '../kern/gegner.js';
 import { wesenZuGegner } from '../kern/wesen.js';
 import { G, ModWahl, SchalterFeld, Sheet, WurfErgebnis, schadenSymbol } from './bausteine.js';
 import { Q } from './held.js';
 import { AngriffStand, ZielWahl, zielFrisch, fensterAngriff, zielOffen, angriffLoeschen, angriffMelden, angriffStand, schadenMelden, zielGegner } from './heldangriff.js';
-import { partyRegel } from './gegnerkampf.js';
+import { regelAn } from '../kern/werte.js';
 import { Wl, meisterKampf } from './kampf.js';
 import { begleiterIniWert, begleiterMitEffekten } from './meister.js';
 
@@ -94,7 +94,7 @@ function BegleiterWurfFenster({ o }) {
   }, [hid]);
   if (!b) return null;
   let wuerfeln = () => {
-      let r = a ? gegnerAttacke({ name: b.name, lep: b.lep, lepMax: b.lepMax, nieLE: begleiterGegner(b0).nieLE }, a, { le: partyRegel(`NiedrigLE`), mod, ansage, x, ueberrascht: ueberr, glueck: partyRegel(`Glueck`) }) : gegnerAbwehr(begleiterGegner(b0), { mod, halb, le: partyRegel(`NiedrigLE`), hohe: partyRegel(`HoheINI`), glueck: partyRegel(`Glueck`) });
+      let r = a ? gegnerAttacke({ name: b.name, lep: b.lep, lepMax: b.lepMax, nieLE: begleiterGegner(b0).nieLE }, a, { le: regelAn(h, `NiedrigLE`), mod, ansage, x, ueberrascht: ueberr, glueck: regelAn(h, `Glueck`) }) : gegnerAbwehr(begleiterGegner(b0), { mod, halb, le: regelAn(h, `NiedrigLE`), hohe: regelAn(h, `HoheINI`), glueck: regelAn(h, `Glueck`) });
       r.text = `${b.name}: ${r.text}`;
       (setErg(r), (letzterWurf.value = r));
       setTimeout(zielFrisch);
@@ -151,9 +151,10 @@ function BegleiterWurfFenster({ o }) {
 
 /** Aktionsfeld auf der Kampf-Seite für einen Begleiter */
 function BegleiterAktionen({ b: b0 }) {
-  let b = begleiterMitEffekten(b0);
+  let b = begleiterMitEffekten(b0),
+    le = lepAbzug({ lep: b.lep, lepMax: b.lepMax, nieLE: begleiterGegner(b0).nieLE }, regelAn(aktHeld.value, `NiedrigLE`));
   return jsx(Fragment, { children: [
-    jsx(`div`, { class: `small muted`, style: `margin:10px 0 8px`, children: [`LeP ${b.lep}/${b.lepMax}`, b0.kini && `INI ${b0.kini.v - 2 * (b0.wunden || 0)}`, `RS ${b.rs || 0}`, b0.wunden > 0 && `${b0.wunden === 1 ? `1 Wunde` : `${b0.wunden} Wunden`}`].filter(Boolean).join(` · `) }),
+    jsx(`div`, { class: `small muted`, style: `margin:10px 0 8px`, children: [`LeP ${b.lep}/${b.lepMax}`, b0.kini && `INI ${b0.kini.v - wundAbzug(b0)}`, `RS ${b.rs || 0}`, b0.wunden > 0 && gegnerWundenAn() && `${b0.wunden === 1 ? `1 Wunde` : `${b0.wunden} Wunden`}`, le > 0 && `niedrige LeP: AT/PA −${le}`].filter(Boolean).join(` · `) }),
     jsx(`div`, { class: `aktionen`, children: [
       ...(b.at ?? []).map((a, nr) => jsx(`button`, { class: `akt`, onClick: () => (beglOffen.value = { id: b.id, nr }), children: [jsx(`span`, { children: a.n }), jsx(`b`, { children: a.at })] }, nr)),
       Number(b.pa) > 0 && jsx(`button`, { class: `akt`, onClick: () => (beglOffen.value = { id: b.id, nr: -1 }), children: [jsx(`span`, { children: `Parade` }), jsx(`b`, { children: b.pa })] }),

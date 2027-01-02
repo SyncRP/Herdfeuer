@@ -5,6 +5,7 @@ import { aktionNehmen, imKampf } from '../kern/aktionen.js';
 import { AM_BODEN, Ii, _i } from '../kern/kampf.js';
 import { RechenSchritte, Y, mitVorzeichen } from '../kern/proben.js';
 import { P } from '../kern/werte.js';
+import { wundAbzug } from '../kern/gegner.js';
 import { niederreitTP, rossSperre } from '../kern/reiter.js';
 import { Sheet, WurfErgebnis, schadenSymbol, talentProbe } from './bausteine.js';
 import { ZielWahl, angriffMelden, zielFrisch, zielGegner, zielOffen } from './heldangriff.js';
@@ -37,7 +38,7 @@ function RossManoever() {
         teil = `Reiten-Probe ${r.ok ? `gelungen` : `misslungen`}`;
       if (ok && art !== `Niederreiten`) {
         let w = Y(20),
-          at = (Number(n.at) || 11) - 2 * (Number(n.wunden) || 0),
+          at = (Number(n.at) || 11) - wundAbzug(n),
           w2 = w === 1 ? Y(20) : null;
         ok = w === 1 || (w !== 20 && w <= at);
         halb = w === 1;

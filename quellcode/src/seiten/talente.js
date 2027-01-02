@@ -476,6 +476,7 @@ function Sl() {
           jsx(BearbeitenKnopf, {}),
         ],
       }),
+      bearbeitenModus.value && jsx(`div`, { class: `small muted`, role: `status`, style: `margin:8px 4px 0`, children: `Der Stift ändert und steigert Werte. Antippen würfelt weiterhin.` }),
       jsx(Suchfeld, {
         value: i,
         onInput: a,
@@ -678,6 +679,7 @@ function Cl() {
                 jsx(BearbeitenKnopf, {}),
               ],
             }),
+            bearbeitenModus.value && jsx(`div`, { class: `small muted`, role: `status`, style: `margin:8px 4px 0`, children: `Der Stift ändert und steigert Werte. Antippen würfelt weiterhin.` }),
             jsx(Suchfeld, {
               value: l,
               onInput: u,
