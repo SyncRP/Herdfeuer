@@ -3718,7 +3718,7 @@ function _c() {
               jsx(`button`, {
                 class: `btn grow`,
                 onClick: b,
-                children: [`Buchen (`, String((l * zo[s]) / 100).replace(`.`, `,`), ` S)`],
+                children: `Buchen`,
               }),
             ],
           }),
