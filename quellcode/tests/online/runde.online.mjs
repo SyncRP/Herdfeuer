@@ -153,3 +153,24 @@ test('Einladung übersteht das Neuladen', async () => {
 test('keine Fehler', () => {
   assert.deepEqual([...M.fehler, ...S.fehler], []);
 });
+
+test('1.172: Tage zählen im Kalender; Datum einstellen nur beim Meister, im Spielermodus mit Weg dorthin', async () => {
+  await setze('info/kalender', { j: 1021, m: 0, t: 30, wt: 0 });
+  await reiter(S, 'Kalender');
+  const p = S.page, wahl = (n) => p.getByLabel(n, { exact: true }), erg = () => p.locator('.tage-ergebnis').innerText();
+  await p.getByText(/Das Datum stellt der Meister ein/).waitFor();
+  assert.match(await erg(), /^0 Tage/);
+  await wahl('Endtag: Monat').selectOption({ label: 'Rondra' }); await wahl('Endtag: Tag').selectOption('12');
+  assert.match(await erg(), /^12 Tage\s+Das ist 1 Woche und 5 Tage\. Start- und Endtag mitgezählt: 13 Tage\.$/);
+  // über die Namenlosen Tage und den Jahreswechsel: 29. Rahja bis 2. Praios = 1 + 5 + 2
+  await wahl('Starttag: Monat').selectOption({ label: 'Rahja' }); await wahl('Starttag: Tag').selectOption('29');
+  await wahl('Endtag: Monat').selectOption({ label: 'Praios' }); await wahl('Endtag: Tag').selectOption('2'); await wahl('Endtag: Jahr BF').fill('1022');
+  assert.match(await erg(), /^8 Tage/);
+  await wahl('Endtag: Jahr BF').fill('1021');
+  assert.match(await erg(), /Der Endtag liegt vor dem Starttag/);
+  await wahl('Endtag: Jahr BF').fill('');
+  assert.match(await erg(), /Trage bei beiden Tagen das Jahr ein/);
+  await wahl('Endtag: Jahr BF').fill('1022');
+  await p.locator('.tage-zaehlen').scrollIntoViewIfNeeded(); await S.foto('tage');
+  await reiter(M, 'Kalender'); await M.page.getByRole('button', { name: 'Datum einstellen', exact: true }).waitFor(); await M.foto('kalender');
+});

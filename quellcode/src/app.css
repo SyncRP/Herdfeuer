@@ -3146,3 +3146,7 @@ input[type=range] { height: 40px; }
 .m-spalten:not(.eine):has(.hud-figur) .kampf-leiste { pointer-events: none; }
 .wurf-ok .wurf-art, .ergebnis.ok, .check-punkt.ok { color: color-mix(in srgb, var(--ok) 78%, var(--text)); }
 .chip.warn { color: color-mix(in srgb, var(--warn) 78%, var(--text)); }
+/* 1.172: Tage zählen im Kalender */
+.tage-datum { border: 0; padding: 0; margin: 0 0 10px; display: grid; grid-template-columns: minmax(64px, 1fr) minmax(0, 2.2fr) minmax(76px, 1.2fr); gap: 8px; min-width: 0; }
+.tage-datum legend { padding: 0; }
+.tage-ergebnis .wert { font-size: var(--fs-titel); text-align: left; }

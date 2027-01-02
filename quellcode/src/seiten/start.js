@@ -1104,6 +1104,7 @@ function KontoZeile({ onOeffnen }) {
 }
 
 export {
+  ZahlFeld,
   StartWahl,
   TischHud,
   Lf,

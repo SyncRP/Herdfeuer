@@ -1,3 +1,5 @@
+import { ZahlFeld } from './start.js';
+import { anz } from '../kern/text.js';
 import { gegnerWundenAn, wundAbzug } from '../kern/gegner.js';
 import { nm as Fussnote } from './einstellungen.js';
 import { effektRahmen } from '../kern/zustand.js';
@@ -177,6 +179,40 @@ import {
   AvatarMitStatus,
 } from './status.js';
 
+/** 1.172: Tage zwischen zwei aventurischen Daten zählen */
+function TageZaehlen({ k }) {
+  let [von, setVon] = useState(null),
+    [bis, setBis] = useState(null),
+    a = von ?? { j: k.j, m: k.m, t: k.t },
+    b = bis ?? { j: k.j, m: k.m, t: k.t },
+    diff = avTagIndex(b.j, b.m, b.t) - avTagIndex(a.j, a.m, a.t),
+    n = Math.abs(diff),
+    wochen = Math.floor(n / 7),
+    fehlt = !a.j || !b.j,
+    datum = (titel, d, set) =>
+      jsx(`fieldset`, { class: `tage-datum`, children: [
+        jsx(`legend`, { class: `fl`, children: titel }),
+        jsx(`select`, { class: `f`, "aria-label": `${titel}: Tag`, value: d.t, onChange: (e) => set({ ...d, t: +e.target.value }), children: Array.from({ length: avTageImMonat(d.m) }, (_, i) => jsx(`option`, { value: i + 1, children: `${i + 1}.` }, i)) }),
+        jsx(`select`, { class: `f`, "aria-label": `${titel}: Monat`, value: d.m, onChange: (e) => set({ ...d, m: +e.target.value, t: Math.min(d.t, avTageImMonat(+e.target.value)) }), children: AV_MONATE.map(([x], i) => jsx(`option`, { value: i, children: x }, x)) }),
+        jsx(ZahlFeld, { label: `${titel}: Jahr BF`, platz: `Jahr`, wert: d.j, ganz: !0, onChange: (j) => set({ ...d, j }) }),
+      ] });
+  return jsx(`div`, { class: `card tage-zaehlen`, children: [
+    jsx(`h2`, { children: `Tage zählen` }),
+    datum(`Starttag`, a, setVon),
+    datum(`Endtag`, b, setBis),
+    jsx(`div`, { class: `tage-ergebnis`, role: `status`, children: fehlt
+      ? jsx(`div`, { class: `small muted`, children: `Trage bei beiden Tagen das Jahr ein.` })
+      : [
+          jsx(`div`, { class: `wert`, children: anz(n, `Tag`, `Tage`) }),
+          jsx(`div`, { class: `small muted`, children: [
+            diff < 0 ? `Der Endtag liegt vor dem Starttag. ` : ``,
+            n >= 7 ? `Das ${wochen === 1 ? `ist` : `sind`} ${anz(wochen, `Woche`, `Wochen`)}${n % 7 ? ` und ${anz(n % 7, `Tag`, `Tage`)}` : ``}. ` : ``,
+            `Start- und Endtag mitgezählt: ${anz(n + 1, `Tag`, `Tage`)}.`,
+          ].join(``) }),
+        ] }),
+  ] });
+}
+
 function Kalender() {
   let k = kalenderDaten(),
     meister = istMeister.value,
@@ -203,7 +239,7 @@ function Kalender() {
       jsx(`button`, {
         type: `button`,
         class: `kal-tag` + (heute(t) ? ` heute` : ``) + (f.length ? ` fest` : ``) + (wahl === t ? ` gewaehlt` : ``) + (vm === 12 ? ` namenlos` : ``),
-        "aria-label": `${avDatumText(k, vj, vm, t)}${f.length ? `, ` + f.map((x) => x.n).join(`, `) : ``}${ev.length ? `, ${ev.length} Ereignis(se)` : ``}`,
+        "aria-label": `${avDatumText(k, vj, vm, t)}${f.length ? `, ` + f.map((x) => x.n).join(`, `) : ``}${ev.length ? `, ${anz(ev.length, `Ereignis`, `Ereignisse`)}` : ``}`,
         onClick: () => setWahl(wahl === t ? null : t),
         children: [jsx(`b`, { children: t }), jsx(`span`, { class: `kal-punkte`, children: [f.length > 0 && jsx(`i`, { class: `p-fest` }), ev.length > 0 && jsx(`i`, { class: `p-ev` })] })],
       }, t),
@@ -214,7 +250,7 @@ function Kalender() {
     for (let f of avFeiertage(k, j, m, t)) kommend.length < 5 && kommend.push({ d: [j, m, t], n: f.n, b: f.b, n0: n });
     for (let [, e] of ereig(j, m, t)) kommend.length < 5 && kommend.push({ d: [j, m, t], n: e.text, b: `Ereignis`, ev: !0, n0: n });
   }
-  return jsx(`div`, {
+  return jsx(Fragment, { children: [jsx(`div`, {
     class: `card kalender`,
     children: [
       jsx(`div`, {
@@ -233,6 +269,7 @@ function Kalender() {
                 jsx(`button`, { class: `btn ton`, onClick: () => setEinst(!einst), children: einst ? `Fertig` : `Datum einstellen` }),
               ],
             }),
+          !meister && jsx(`div`, { class: `small muted`, style: `margin-top:8px`, children: `Das Datum stellt der Meister ein. Leitest du die Runde, wechsle unter „Mehr“ mit „Als Meister leiten“.` }),
           meister &&
             einst &&
             jsx(`div`, {
@@ -315,7 +352,7 @@ function Kalender() {
         }),
       jsx(`div`, { class: `kal-legende small muted`, children: [jsx(`i`, { class: `p-fest` }), ` Feiertag `, jsx(`i`, { class: `p-ev` }), ` Ereignis des Meisters`] }),
     ],
-  });
+  }, `kal`), jsx(TageZaehlen, { k }, `tage`)] });
 }
 
 // --- 1.52: Lagebild – wer ist wo am stärksten, wer schwächelt ---
